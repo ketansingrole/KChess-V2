@@ -1,12 +1,3 @@
-//! One database's file: its schema, kept by append-only migrations as `kchess.db`'s are
-//! (`store/migrations.rs`), and how it is opened to read or to write.
-//!
-//! Games name their players and event by id (`players`, `events`), so a name search reads the
-//! few hundred thousand names rather than every game, and each name is stored once. A game's
-//! moves are `kchess_domain::gamedb`'s one byte a move; its text is kept only when the columns
-//! cannot write it again. `tree` is the opening tree: one row a position and the move played from
-//! it, up to `meta.index_depth` plies, with the best-rated and the latest game through it.
-
 use std::path::Path;
 
 use rusqlite::{Connection, OpenFlags, OptionalExtension as _};
@@ -16,10 +7,8 @@ use crate::store::sql::{self, Sql as _};
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{DatabaseInfo, DatabaseSource, PlayerGames};
 
-/// A database file's name: its id and this extension.
 pub(crate) const EXTENSION: &str = "kdb";
 
-/// The plies from the start the opening tree covers by default.
 pub(crate) const INDEX_DEPTH: u32 = 40;
 
 const MIGRATIONS: &[&str] = &[
@@ -93,13 +82,8 @@ const MIGRATIONS: &[&str] = &[
     game INTEGER NOT NULL,
     PRIMARY KEY (key, mv)
   ) WITHOUT ROWID;"#,
-    // What the explorer replays of each game, in id order, a tenth of the games' rows: reading
-    // every game's moves through it takes a third of the time (`explore`).
     "CREATE INDEX IF NOT EXISTS games_replay
        ON games (id, import_id, year, low_elo, result, rating, date_key, fen, moves);",
-    // Each word of each name, so that a search for a player or an event reads the names whose
-    // words start with it from an index instead of every name (`search::names`). The names a
-    // file already has are split here: folded names are words joined by one space.
     r#"CREATE TABLE player_words (
     word TEXT NOT NULL,
     id INTEGER NOT NULL,
@@ -124,18 +108,11 @@ const MIGRATIONS: &[&str] = &[
     FROM split WHERE rest <> ''
   )
   INSERT OR IGNORE INTO event_words (word, id) SELECT word, id FROM split WHERE word <> '';"#,
-    // The structures each finished game passes through past the opening tree, by bucket
-    // (`deep`). The games a file already has are indexed by `deep::ensure` once it opens, which
-    // sets `deep_built`; until then a lookup past the tree replays every game.
     "CREATE TABLE deep (bucket INTEGER PRIMARY KEY, entries BLOB NOT NULL);
      ALTER TABLE meta ADD COLUMN deep_built INTEGER NOT NULL DEFAULT 0;",
-    // The download a player's database was made from, as JSON (`PlayerGames`), which an
-    // update repeats.
     "ALTER TABLE meta ADD COLUMN player TEXT;",
 ];
 
-/// The games' indexes, built after a new database's games are in: building them once is much
-/// faster than keeping them up to date row by row.
 pub(crate) const INDEXES: &str = "
   CREATE INDEX IF NOT EXISTS games_white ON games (white, date_key);
   CREATE INDEX IF NOT EXISTS games_black ON games (black, date_key);
@@ -146,13 +123,10 @@ pub(crate) const INDEXES: &str = "
   CREATE INDEX IF NOT EXISTS games_eco ON games (eco);
   CREATE INDEX IF NOT EXISTS games_import ON games (import_id);";
 
-/// Apply every migration newer than the file's `user_version`, each in its own transaction. A
-/// file a newer release wrote is refused rather than changed.
 pub(crate) fn migrate(db: &Connection) -> Result<()> {
     sql::migrate(db, MIGRATIONS, &NEWER)
 }
 
-/// Why a file a newer release wrote is not opened.
 const NEWER: kchess_contracts::said::Said =
     kchess_contracts::said::THIS_DATABASE_WAS_WRITTEN_BY_A_NEWER;
 
@@ -164,7 +138,6 @@ fn opened(path: &Path, flags: OpenFlags) -> Result<Connection> {
     Ok(db)
 }
 
-/// The file to search: read-only, so a search can never change it.
 #[doc(hidden)]
 pub fn open_read(path: &Path) -> Result<Connection> {
     let db = opened(
@@ -177,8 +150,6 @@ pub fn open_read(path: &Path) -> Result<Connection> {
     Ok(db)
 }
 
-/// Brings a file an older release wrote up to this one's schema, so that what its readers
-/// expect is there; a file already current is only read.
 #[doc(hidden)]
 pub fn upgrade(path: &Path) -> Result<()> {
     let db = opened(
@@ -192,8 +163,6 @@ pub fn upgrade(path: &Path) -> Result<()> {
     Ok(())
 }
 
-/// An existing file to add games to, migrated and its position index built first (`deep`); WAL,
-/// so searches go on meanwhile.
 pub(crate) fn open_write(path: &Path) -> Result<Connection> {
     let db = opened(
         path,
@@ -206,8 +175,6 @@ pub(crate) fn open_write(path: &Path) -> Result<Connection> {
     Ok(db)
 }
 
-/// A new file, written alone until it is renamed into place: nothing reads it, and a failure
-/// throws it away, so it needs no journal.
 pub(crate) fn create(
     path: &Path,
     name: &str,
@@ -236,7 +203,6 @@ pub(crate) fn create(
     Ok(db)
 }
 
-/// A finished new file made ready to be read: indexed, its journal WAL as every reader expects.
 pub(crate) fn finish(db: &Connection) -> Result<()> {
     db.execute_batch(INDEXES).sql()?;
     db.execute_batch("ANALYZE; PRAGMA journal_mode = WAL;")
@@ -265,8 +231,6 @@ fn source_of(text: &str) -> DatabaseSource {
     }
 }
 
-/// `meta.player`, or NULL in a file an older release wrote that could not be upgraded: it is
-/// still read (`GameDbService::reader`).
 fn player_column(db: &Connection) -> Result<&'static str> {
     let present: i64 = db
         .query_row(
@@ -278,8 +242,6 @@ fn player_column(db: &Connection) -> Result<&'static str> {
     Ok(if present > 0 { "player" } else { "NULL" })
 }
 
-/// Records the download a player's database was made from, which `info` lists and an update
-/// repeats.
 pub(crate) fn set_player(db: &Connection, player: &PlayerGames) -> Result<()> {
     let text = serde_json::to_string(player).map_err(|e| {
         CoreError::caused_by(
@@ -292,7 +254,6 @@ pub(crate) fn set_player(db: &Connection, player: &PlayerGames) -> Result<()> {
     Ok(())
 }
 
-/// The database `id` as `gameDbStatus` lists it; None when the file holds no database.
 pub(crate) fn info(db: &Connection, id: &str, bytes: u64) -> Result<Option<DatabaseInfo>> {
     let meta = db
         .query_row(
@@ -318,10 +279,7 @@ pub(crate) fn info(db: &Connection, id: &str, bytes: u64) -> Result<Option<Datab
     let Some((name, source, updated_at, index_depth, attribution, player)) = meta else {
         return Ok(None);
     };
-    // A request this release cannot read (a newer one's) only loses its update.
     let player = player.and_then(|text| serde_json::from_str::<PlayerGames>(&text).ok());
-    // Each finished import records how many games it kept; counting the games table would read
-    // millions of rows.
     let games: i64 = db
         .query_row(
             "SELECT COALESCE(SUM(games), 0) FROM imports WHERE finished_at IS NOT NULL",
@@ -331,7 +289,6 @@ pub(crate) fn info(db: &Connection, id: &str, bytes: u64) -> Result<Option<Datab
         .sql()?;
     let games = u64::try_from(games).unwrap_or(0);
     let source = source_of(&source);
-    // The floor is the database's id (`lichess-2400`): what it was made for.
     let lichess_rating = match source {
         DatabaseSource::Lichess => super::lichess::rating_of(id),
         _ => None,
@@ -354,8 +311,6 @@ pub(crate) fn info(db: &Connection, id: &str, bytes: u64) -> Result<Option<Datab
 mod tests {
     use super::*;
 
-    /// FNV-1a over a migration's text: stable across Rust releases, unlike `DefaultHasher`, and
-    /// without carriage returns, which a Windows checkout may add.
     fn fingerprint(sql: &str) -> u64 {
         sql.bytes()
             .filter(|byte| *byte != b'\r')
@@ -364,9 +319,6 @@ mod tests {
             })
     }
 
-    /// Each shipped migration's fingerprint, in order. A profile that ran one never runs it again,
-    /// so an edit to it reaches nobody who has it: append a new migration instead, and add its
-    /// fingerprint here.
     const SHIPPED: &[u64] = &[
         0xa2cce8d319ed292f,
         0x982072161fa4a5a7,

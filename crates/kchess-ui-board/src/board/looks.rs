@@ -1,7 +1,3 @@
-//! Boards and pieces (`crates/kchess-ui-board/data/looks.json`): the
-//! board images and their coordinate colors, and the piece sets, rasterized at the exact size they
-//! are shown so they stay sharp at any board size.
-
 use kchess_ui::text;
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, LazyLock};
@@ -19,17 +15,12 @@ const LOOKS_JSON: &str = include_str!("../../data/looks.json");
 pub struct BoardLook {
     pub id: String,
     pub name: String,
-    /// How its squares are drawn.
     #[serde(flatten)]
     pub surface: Surface,
-    /// Coordinate labels on dark squares.
     pub coord_white: String,
-    /// Coordinate labels on light squares.
     pub coord_black: String,
 }
 
-/// A board's squares: two flat colours the board paints itself, sharp at any size and with no
-/// texture to hold, or a textured image (`apps/gpui/assets/boards`) stretched under it.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Surface {
@@ -51,7 +42,6 @@ fn hex<'de, D: serde::Deserializer<'de>>(from: D) -> Result<u32, D::Error> {
 }
 
 impl Surface {
-    /// The image's path among the assets (`boards/wood.jpg`), for a textured board.
     pub(crate) fn image_path(&self) -> Option<String> {
         match self {
             Self::Image(image) => Some(format!("boards/{image}")),
@@ -60,16 +50,11 @@ impl Surface {
     }
 }
 
-/// Whether the square at `column`, `row` from the viewer's top left is dark: the corners at the
-/// viewer's bottom left and top right are, from either side.
 #[doc(hidden)]
 pub fn dark_square(column: u32, row: u32) -> bool {
     (column + row) % 2 == 1
 }
 
-/// The squares of a drawn board in `bounds`: the light colour over all of it, the dark squares
-/// over that, each corner square taking the board's own `corners`, so they stay concentric with
-/// what holds it. Edges fall on whole device pixels, so no square blurs into its neighbour.
 pub(crate) fn paint_squares(
     bounds: gpui_kit::Bounds<gpui_kit::Pixels>,
     light: u32,
@@ -106,9 +91,6 @@ pub(crate) fn paint_squares(
     }
 }
 
-/// A board's squares filling what holds them, with the board's `corners`: drawn in one paint for
-/// a flat board (no layout of its own beyond the one box, nothing to notify), or the image
-/// stretched for a textured one.
 pub fn surface(
     surface: &Surface,
     corners: gpui_kit::Corners<gpui_kit::Pixels>,
@@ -136,8 +118,6 @@ pub fn surface(
     }
 }
 
-/// The 32 dark squares by column and row, each with the board's corners it rounds: the dark
-/// squares at the top right and bottom left take those corners, the rest none.
 pub(crate) fn dark_squares(
     board: gpui_kit::Corners<gpui_kit::Pixels>,
 ) -> impl Iterator<Item = (u32, u32, gpui_kit::Corners<gpui_kit::Pixels>)> {
@@ -178,27 +158,21 @@ struct Looks {
 
 static LOOKS: LazyLock<Looks> = LazyLock::new(|| match serde_json::from_str(LOOKS_JSON) {
     Ok(looks) => looks,
-    // `looks.json` is checked in and read by this crate's tests.
     Err(cause) => panic!("looks.json does not decode: {cause}"),
 });
 
-/// How long a piece slides for the Settings choice (`animationMs`): `none`, `fast`, `normal`,
-/// `slow`.
 pub(crate) fn animation_ms(choice: &str) -> f64 {
     LOOKS.animation_ms.get(choice).copied().unwrap_or(250.)
 }
 
-/// Every board look, in the order Settings shows them.
 pub fn boards() -> &'static [BoardLook] {
     &LOOKS.boards
 }
 
-/// Every piece set, in the order Settings shows them.
 pub fn piece_sets() -> &'static [PieceSet] {
     &LOOKS.piece_sets
 }
 
-/// The board look `id`, or the default one.
 #[doc(hidden)]
 pub fn board(id: &str) -> &'static BoardLook {
     LOOKS
@@ -214,7 +188,6 @@ pub fn board(id: &str) -> &'static BoardLook {
         .unwrap_or(&LOOKS.boards[0])
 }
 
-/// The piece set `id`, or the default one.
 pub fn piece_set(id: &str) -> &'static str {
     LOOKS
         .piece_sets
@@ -223,7 +196,6 @@ pub fn piece_set(id: &str) -> &'static str {
         .map_or(LOOKS.default_piece_set.as_str(), |set| set.id.as_str())
 }
 
-/// The image of a piece in a set (`pieces/cburnett/wK.svg`).
 pub fn piece_path(set: &str, piece: Piece) -> String {
     let color = match piece.color {
         Color::White => 'w',
@@ -240,23 +212,17 @@ pub fn piece_path(set: &str, piece: Piece) -> String {
     format!("pieces/{}/{color}{role}.svg", piece_set(set))
 }
 
-/// Pieces rasterized per set and size; the oldest sizes are dropped while a window resizes.
 #[derive(Default)]
 struct PieceImages {
     images: HashMap<(String, u32), Arc<RenderImage>>,
     order: VecDeque<(String, u32)>,
-    /// Sets and sizes being rasterized in the background (`rasterize_later`), each with the
-    /// views to draw again once it is done.
     pending: HashMap<(String, u32), Vec<EntityId>>,
-    /// Views that asked for a size while `MOST_PENDING` were already being rasterized: they are
-    /// drawn again when one finishes, and ask again.
     deferred: Vec<EntityId>,
 }
 
 impl Global for PieceImages {}
 
 impl PieceImages {
-    /// Keeps `image`; returns the images it pushed out, whose textures the caller releases.
     #[must_use]
     fn keep(&mut self, key: (String, u32), image: Arc<RenderImage>) -> Vec<Arc<RenderImage>> {
         let mut dropped = Vec::new();
@@ -276,9 +242,6 @@ impl PieceImages {
     }
 }
 
-/// Releases the textures of pieces no longer kept: GPUI keeps a drawn image's texture until it
-/// is dropped, so every size a resize passed through stayed in the GPU atlas. Deferred, since
-/// the window being drawn is not among the app's windows until it has been drawn.
 fn release(dropped: Vec<Arc<RenderImage>>, cx: &mut App) {
     if dropped.is_empty() {
         return;
@@ -290,7 +253,6 @@ fn release(dropped: Vec<Arc<RenderImage>>, cx: &mut App) {
     });
 }
 
-/// The piece images kept now, of `pixels` device pixels.
 #[cfg(any(test, feature = "test-support"))]
 pub fn kept_images(pixels: u32, cx: &mut App) -> Vec<Arc<RenderImage>> {
     cx.default_global::<PieceImages>()
@@ -301,18 +263,16 @@ pub fn kept_images(pixels: u32, cx: &mut App) -> Vec<Arc<RenderImage>> {
         .collect()
 }
 
-/// The most images kept: two piece sets at four sizes.
-const MAX_IMAGES: usize = 12 * 8;
+const PIECES_IN_A_SET: usize = 12;
 
-/// The most sizes rasterized in the background at once; a window being resized asks for a new
-/// size every frame.
+const SETS_KEPT: usize = 2;
+
+const SIZES_KEPT_PER_SET: usize = 4;
+
+const MAX_IMAGES: usize = PIECES_IN_A_SET * SETS_KEPT * SIZES_KEPT_PER_SET;
+
 const MOST_PENDING: usize = 2;
 
-/// A piece of set `set`, `pixels` device pixels square, as `viewer` draws it.
-///
-/// A size not rasterized yet is rasterized in the background, the set's twelve pieces at once,
-/// and `viewer` is drawn again once they are; until then the piece's nearest size stands in,
-/// scaled. A piece with no size at all is rasterized here and now.
 pub(crate) fn piece_image(
     set: &str,
     piece: Piece,
@@ -353,7 +313,6 @@ fn rasterize(path: &str, pixels: u32, renderer: &SvgRenderer) -> Option<Arc<Rend
         .ok()
 }
 
-/// Rasterize every piece of `set` at `pixels` on a background thread, then draw `viewer` again.
 fn rasterize_later(set: &str, pixels: u32, viewer: EntityId, cx: &mut App) {
     let key = (set.to_string(), pixels);
     let images = cx.default_global::<PieceImages>();
