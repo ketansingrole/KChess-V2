@@ -20,6 +20,9 @@ What the sources do, that the check relies on:
 - GitHub's API allows a token a higher rate limit, which CI's shared runners need.
 - curl's `--dump-header` with `--location` writes each redirect's headers before the final
   answer's.
+- Community sources rot fast: one chess database's domain now serves a casino. That is why every
+  third-party address the core reaches lives in `crates/kchess-upstream/src/sources.rs`, as plain
+  data with its owner, and never as a literal elsewhere in the core.
 
 ## Decision
 `cargo xtask source-check` asks each source only for a small part: an archive's `list.txt` and
@@ -44,6 +47,14 @@ processes could read it.
 A failure names the source, its owner and its address. The weekly Sources workflow
 (`.github/workflows/sources.yml`) runs the check; `ci.yml` never does.
 
+- The sources fall into three lists, which `EVERY_SOURCE` joins: `DOWNLOADS`, each checked weekly
+  by a part small enough to fetch; `SERVICES`, asked one question at a time, which a person sees
+  fail where they ask, so they get no weekly fetch but each still names its owner; and
+  `OTHER_ADDRESSES`, hosts the core reaches on the way to something else (GitHub's release
+  downloads, Lichess's pictures and their older address).
+- A `Source`'s `name` is what a failed check names; its `owner` is who runs it and where to look
+  or ask when it changes.
+
 ## Consequences
 A new download in `sources.rs` needs a check in `check_of`, which a test enforces, and every
 third-party address in the core's shipped code must be a source, which another test enforces.
@@ -61,3 +72,4 @@ weekly run fails. An outage upstream shows up as a failed weekly run, not on pul
 - `tooling/xtask/src/source_check.rs`: `github_token`
 - `.github/workflows/sources.yml`
 - `crates/kchess-upstream/src/sources.rs`
+- `crates/kchess-upstream/src/sources.rs`: `DOWNLOADS`, `SERVICES`, `OTHER_ADDRESSES`
