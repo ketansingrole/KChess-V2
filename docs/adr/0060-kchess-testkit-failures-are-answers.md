@@ -29,3 +29,4 @@ not start with.
 - `tooling/xtask/src/check.rs`: `every_crate_root_denies_unwrap_outside_tests`
 - `crates/kchess-page-home/src/lib.rs`: crate attributes
 - `crates/kchess-page-players/src/lib.rs`: crate attributes
+- `crates/kchess-page-tournaments/src/lib.rs`: crate attributes

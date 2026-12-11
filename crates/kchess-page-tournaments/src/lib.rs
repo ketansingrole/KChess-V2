@@ -1,12 +1,3 @@
-//! Tournaments: Lichess's arena schedule as a
-//! timeline with the account's teams' Swiss events, one tournament's details (join, standings or
-//! a finished arena's results, a team battle's teams, the top game, games in progress and
-//! totals, its games into a database, a Swiss event's TRF), and organising: creating and editing
-//! arenas and Swiss events, a team battle's teams, a Swiss round's start, and ending an event.
-//! Your game opens Play on Lichess and the top game Watch, each through the shell
-//! (`kchess_ui_nav::link`), never naming the page.
-
-// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![warn(unreachable_pub)]
@@ -18,7 +9,6 @@
     )
 )]
 
-// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
@@ -60,21 +50,13 @@ mod timeline;
 
 use kchess_ui_data::event_rows::control;
 
-/// A finished arena's results are shown this many players a page.
 const RESULTS_PAGE: usize = 25;
-/// Lichess sends at most this many results at once (`ResultCount`).
 const MAX_RESULTS: usize = 1000;
 
-/// Standings and games move quickly while a tournament runs.
 const REFRESH_EVERY: Duration = Duration::from_secs(15);
-/// An event that has not started only needs to notice that it has.
 const WAITING_REFRESH_EVERY: Duration = Duration::from_secs(60);
-/// How often the top game's running clock is redrawn between refreshes.
 const CLOCK_TICK: Duration = Duration::from_millis(250);
 
-/// Whether an event of `status`, last read `since` ago, is due a refresh. `since` counts from
-/// the answer, which comes a little after the tick that asked: the slack keeps a running event on
-/// every tick rather than every other one.
 fn refresh_due(status: TournamentStatus, since: Duration) -> bool {
     const SLACK: Duration = Duration::from_secs(2);
     match status {
@@ -84,7 +66,6 @@ fn refresh_due(status: TournamentStatus, since: Duration) -> bool {
     }
 }
 
-/// Playable here, and open to the account (or nothing says it is not).
 fn open_to_join(detail: &TournamentDetail) -> bool {
     detail.summary.playable
         && detail
@@ -94,8 +75,6 @@ fn open_to_join(detail: &TournamentDetail) -> bool {
         && !needs_battle_team(detail)
 }
 
-/// A team battle the account never joined and is in none of its teams: Lichess lets only the
-/// battle's teams play.
 fn needs_battle_team(detail: &TournamentDetail) -> bool {
     detail
         .team_battle
@@ -103,8 +82,6 @@ fn needs_battle_team(detail: &TournamentDetail) -> bool {
         .is_some_and(|battle| battle.join_with.is_empty() && detail.me.is_none())
 }
 
-/// The team a team battle is joined with: the chosen one of the account's battle teams.
-/// Lichess keeps the team of an account that joined before.
 fn battle_team(detail: &TournamentDetail, chosen: usize) -> Option<String> {
     let teams = &detail.team_battle.as_ref()?.join_with;
     teams.get(chosen).or(teams.first()).cloned()
@@ -124,7 +101,6 @@ fn system_about(system: TournamentSystem) -> &'static str {
     }
 }
 
-/// The pairing system Lichess names `name` ("arena", "swiss").
 fn system_named(name: &str) -> TournamentSystem {
     if name == TournamentSystem::Swiss.as_str() {
         TournamentSystem::Swiss
@@ -133,24 +109,19 @@ fn system_named(name: &str) -> TournamentSystem {
     }
 }
 
-/// The tournament open, and what is known of it.
 struct Open {
     system: String,
     id: String,
     detail: Option<TournamentDetail>,
-    /// When `detail` arrived: the top game's clocks are as they were then.
     received: Instant,
     error: Option<SharedString>,
     page: usize,
     epoch: Epoch,
-    /// A finished arena's results, from the best down to the page shown.
     results: Option<Vec<TournamentStanding>>,
     results_error: Option<SharedString>,
     results_reads: Epoch,
-    /// A team battle's teams, best first.
     teams: Option<Vec<TeamStanding>>,
     teams_reads: Epoch,
-    /// Which of the account's battle teams (`TeamBattle::join_with`) a join plays for.
     battle_team: usize,
 }
 
@@ -173,7 +144,6 @@ impl Open {
         }
     }
 
-    /// A finished arena: its results take the standings' place.
     fn shows_results(&self) -> bool {
         self.system == "arena"
             && self
@@ -183,7 +153,6 @@ impl Open {
     }
 }
 
-/// The page's actions, as its buttons offer them.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Action {
     Refresh,
@@ -200,33 +169,23 @@ pub enum Action {
     TeamBattle,
     NextRound,
     End,
-    /// Bulk pairings between the connected accounts: two at least.
     Pairings,
 }
 
 pub struct TournamentsPage {
-    /// Only what KChess can play, or everything.
     playable_only: bool,
     list: Option<TournamentList>,
-    /// The list's request: an answer to an earlier one (another account's) is dropped.
     loading: kchess_ui_app::loading::Loading,
-    /// `JoinedTournament`s the core keeps, read again whenever another window or the core changes
-    /// them; only the latest read is shown (a read asked before a join once came after the one
-    /// the join started, and Join stayed).
     joined: Entity<Live<calls::JoinedTournaments>>,
     open: Option<Open>,
     password: Entity<InputState>,
-    /// A join, leave or cancel while Lichess answers, and whether it asked the account to
-    /// connect again (`needs_reconnect`); a failure is said in a notification.
     acting: kchess_ui_app::loading::Loading,
-    /// The open Swiss event's TRF, while Lichess sends it.
     saving_trf: bool,
     featured_board: Option<Entity<kchess_ui_board::board::ChessBoard>>,
     schedule: ScrollHandle,
     schedule_area: Measured,
     scrolled_to_now: bool,
     focus: FocusHandle,
-    /// Whether the page is on screen: the open event is refreshed only then.
     visible: bool,
     _refresh: Task<()>,
     _clock: Task<()>,
@@ -253,7 +212,6 @@ impl TournamentsPage {
             .clone();
         let joined = Live::new(calls::JoinedTournaments {}, "tournaments", cx);
         let subscriptions = vec![
-            // An event's games, downloaded into a database from here.
             cx.subscribe_in(
                 &databases,
                 window,
@@ -277,9 +235,7 @@ impl TournamentsPage {
             ),
             cx.observe(&databases, |_, _, cx| cx.notify()),
             cx.observe(&accounts, |_, _, cx| cx.notify()),
-            // Another window joined or left a tournament.
             cx.observe(&joined, |_, _, cx| cx.notify()),
-            // Return in the entry code joins, as the Join button beside it does.
             cx.subscribe_in(
                 &password,
                 window,
@@ -322,8 +278,6 @@ impl TournamentsPage {
         page
     }
 
-    /// Between refreshes the top game's side to move keeps losing time: the page is redrawn every
-    /// `CLOCK_TICK` while it runs.
     fn tick_clock(cx: &mut Context<Self>) -> Task<()> {
         kchess_ui_app::timer::every(CLOCK_TICK, cx, |this, cx| {
             let running = this.open.as_ref().is_some_and(|open| {
@@ -348,7 +302,6 @@ impl TournamentsPage {
         kchess_ui_app::accounts::handle(cx).read(cx).active(cx)
     }
 
-    /// The account's argument: its name, or empty for anonymous lookups.
     fn account_arg(cx: &App) -> Result<OptionalAccount, kchess_contracts::CoreError> {
         OptionalAccount::new(Self::account(cx).unwrap_or_default())
     }
@@ -362,7 +315,6 @@ impl TournamentsPage {
         let task = cx.spawn(async move |this, cx| {
             let answer = call.await;
             this.update(cx, |this, cx| {
-                // A later refresh (another account's) owns the list and its spinner now.
                 if !this.loading.answered(turn) {
                     return;
                 }
@@ -384,12 +336,10 @@ impl TournamentsPage {
         self.joined.update(cx, |live, cx| live.refresh(cx));
     }
 
-    /// The tournaments the core keeps as joined, as last read.
     fn joined<'a>(&self, cx: &'a App) -> &'a [kchess_contracts::types::JoinedTournament] {
         self.joined.read(cx).value().map_or(&[], Vec::as_slice)
     }
 
-    /// Joined from KChess by `account` and not over yet.
     fn is_joined(&self, system: &str, id: &str, account: Option<&str>, cx: &App) -> bool {
         let now = kchess_games::now_ms() as f64;
         let Some(account) = account else {
@@ -403,7 +353,6 @@ impl TournamentsPage {
         })
     }
 
-    /// Show one tournament (`?system=arena&id=…`).
     pub(crate) fn show_event(&mut self, system: &str, id: &str, cx: &mut Context<Self>) {
         let same = self
             .open
@@ -416,7 +365,6 @@ impl TournamentsPage {
         cx.notify();
     }
 
-    /// A tournament known only by its id (a game's): Swiss if KChess knows it as one, else arena.
     pub(crate) fn show_known_event(&mut self, id: &str, cx: &mut Context<Self>) {
         let swiss = self
             .joined(cx)
@@ -436,8 +384,6 @@ impl TournamentsPage {
         cx.notify();
     }
 
-    /// Whether the open event is due a refresh: only while the page is shown, often while it
-    /// runs, now and then while it waits to start, never once it has finished.
     fn refresh_due(&self) -> bool {
         self.visible
             && self.open.as_ref().is_some_and(|open| {
@@ -447,12 +393,10 @@ impl TournamentsPage {
             })
     }
 
-    /// The page left the screen: the open event stops refreshing.
     pub(crate) fn hidden(&mut self) {
         self.visible = false;
     }
 
-    /// The page is back: an open event that is due is refreshed at once.
     pub(crate) fn shown(&mut self, cx: &mut Context<Self>) {
         self.visible = true;
         if self.refresh_due() {
@@ -478,8 +422,6 @@ impl TournamentsPage {
         let task = cx.spawn(async move |this, cx| {
             let answer = call.await;
             this.update(cx, |this, cx| {
-                // Every tournament opened counts from 1: a reply is this one's only if it also
-                // names the tournament still open.
                 let Some(open) = this.open.as_mut().filter(|open| {
                     open.epoch.is_current(epoch) && open.system == system && open.id == id
                 }) else {
@@ -489,7 +431,6 @@ impl TournamentsPage {
                 match answer {
                     Ok(detail) => {
                         let running = detail.summary.status != TournamentStatus::Finished;
-                        // A running battle's teams move with its standings.
                         teams = detail.team_battle.is_some() && (running || open.teams.is_none());
                         open.detail = Some(detail);
                         open.received = Instant::now();
@@ -508,7 +449,6 @@ impl TournamentsPage {
                 if teams {
                     this.load_teams(cx);
                 }
-                // The core forgets an arena that is over or that you left.
                 this.reload_joined(cx);
                 cx.notify();
             })
@@ -523,7 +463,6 @@ impl TournamentsPage {
         };
         open.page = page.max(1);
         if open.shows_results() {
-            // The rows read so far may hold the page already; otherwise it loads in their place.
             let wanted = open.page * RESULTS_PAGE;
             let covered = open
                 .results
@@ -539,8 +478,6 @@ impl TournamentsPage {
         }
     }
 
-    /// A finished arena's results down to the page shown: Lichess sends them best first, from the
-    /// top, so a later page asks for every place above it too.
     fn load_results(&mut self, cx: &mut Context<Self>) {
         let Some(open) = &mut self.open else {
             return;
@@ -577,7 +514,6 @@ impl TournamentsPage {
         open.results_reads.hold(task);
     }
 
-    /// A team battle's teams.
     fn load_teams(&mut self, cx: &mut Context<Self>) {
         let Some(open) = &mut self.open else {
             return;
@@ -599,7 +535,6 @@ impl TournamentsPage {
                 };
                 match answer {
                     Ok(teams) => open.teams = Some(teams),
-                    // The teams card says nothing then; the standings still show.
                     Err(cause) => {
                         kchess_ui_app::loading::failure("tournaments", &cause);
                     }
@@ -611,8 +546,6 @@ impl TournamentsPage {
         open.teams_reads.hold(task);
     }
 
-    /// Whether the open event can be joined now: not over, not joined yet, playable here and open
-    /// to the account, with no action under way.
     fn may_join(&self, cx: &App) -> bool {
         let Some(detail) = self.open.as_ref().and_then(|open| open.detail.as_ref()) else {
             return false;
@@ -623,7 +556,6 @@ impl TournamentsPage {
             && open_to_join(detail)
     }
 
-    /// `join`: with the entry code, if any; a login without the permission asks to reconnect.
     fn join(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(detail) = self.open.as_ref().and_then(|open| open.detail.clone()) else {
             return;
@@ -686,7 +618,6 @@ impl TournamentsPage {
         );
     }
 
-    /// Join or leave, then read the tournament again.
     fn act<C: CoreCall<Answer = Reply<bool>> + Send + 'static>(
         &mut self,
         call: C,
@@ -716,10 +647,7 @@ impl TournamentsPage {
                         this.reload_joined(cx);
                         this.load_event(cx);
                     }
-                    // Asked to reconnect: `reconnect_notice` says so.
                     Ok(_) => {}
-                    // Logged by `settle_reply`; the event shows no failure, so a notification
-                    // says it.
                     Err(_) => {
                         if let Some(error) = this.acting.error() {
                             window.push_notice(error.to_string(), cx);
@@ -743,7 +671,6 @@ impl TournamentsPage {
         );
     }
 
-    /// The open event's own actions: join it, or go to your game and leave it.
     fn event_actions(&self, detail: Option<&TournamentDetail>, cx: &App) -> Vec<Action> {
         let Some(detail) = detail else {
             return Vec::new();
@@ -770,7 +697,6 @@ impl TournamentsPage {
         actions
     }
 
-    /// Run an action as its button does, if it is still allowed.
     fn run(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
         if !self.actions(cx).contains(&action) {
             return;
@@ -811,7 +737,6 @@ impl TournamentsPage {
         create::CreateArena::open(account, page, window, cx);
     }
 
-    /// Bulk pairings need two players, each a connected account.
     fn can_pair(cx: &App) -> bool {
         kchess_ui_app::accounts::handle(cx)
             .read(cx)
@@ -828,7 +753,6 @@ impl TournamentsPage {
         pairings::BulkPairings::open(account, window, cx);
     }
 
-    /// An arena or Swiss event was made: show it.
     fn created(
         &mut self,
         created: &TournamentSummary,
@@ -840,7 +764,6 @@ impl TournamentsPage {
         self.show_event(created.system.as_str(), &created.id, cx);
     }
 
-    /// The open event's settings were saved: read it again.
     fn edited(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         window.push_notice("Saved", cx);
         self.load_event(cx);
@@ -863,7 +786,6 @@ impl TournamentsPage {
 }
 
 impl TournamentsPage {
-    /// The page's controls: refresh, the filter and the ways to create or pair.
     fn header_controls(
         &self,
         showing_event: bool,
@@ -883,8 +805,6 @@ impl TournamentsPage {
         h_flex()
             .gap(space::S)
             .items_center()
-            // First of the controls, so the filter and Create arena keep their places
-            // when a list that failed to load offers Try again in its place instead.
             .when(!showing_event && !failed, |row| {
                 row.child(
                     Button::new("tournaments-refresh")
@@ -959,9 +879,6 @@ impl Render for TournamentsPage {
         let header = h_flex()
             .gap(space::S)
             .flex_wrap()
-            // The key keeps room for two of its entries a line; when the controls leave it less,
-            // they wrap below it rather than squeezing it into a column.
-            // The key names the colours of a listed schedule, so it waits for one.
             .child(
                 div()
                     .flex_1()
@@ -970,7 +887,6 @@ impl Render for TournamentsPage {
                         lead.min_w(px(320.)).child(timeline::legend(&palette))
                     }),
             )
-            // The controls wrap as one group.
             .child(self.header_controls(showing_event, failed, cx, &palette));
         let reconnect = self.reconnect_notice(cx);
         let body = if showing_event {
@@ -981,7 +897,6 @@ impl Render for TournamentsPage {
         div()
             .id("tournaments-page")
             .track_focus(&self.focus)
-            // Escape goes back to the list from an event, while no text field has the keys.
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 if this.open.is_some()
                     && kchess_ui_board::board::page_has_keys(&this.focus, window, cx)
@@ -1060,7 +975,6 @@ impl PageView for TournamentsPage {
         TournamentsPage::new(window, cx)
     }
 
-    /// The open tournament refreshes only while Tournaments is shown.
     fn shown(this: &Entity<Self>, again: bool, _window: &mut Window, cx: &mut App) {
         if !again {
             this.update(cx, |tournaments, cx| tournaments.shown(cx));
@@ -1076,8 +990,6 @@ impl PageView for TournamentsPage {
         Some(detail.summary.name.clone().into())
     }
 
-    /// A tournament another page links to (a team's events on Teams, a game's on Play on
-    /// Lichess).
     fn follow(&mut self, link: Link, _window: &mut Window, cx: &mut Context<Self>) {
         match link {
             Link::Tournament { system, id } => self.show_event(system.as_str(), &id, cx),
@@ -1101,7 +1013,6 @@ impl PageView for TournamentsPage {
             }
             return actions;
         };
-        // Create arena stays in the header while an event is open.
         let mut actions = vec![Action::Back];
         actions.extend(self.event_actions(open.detail.as_ref(), cx));
         actions.extend(self.tool_actions(open.detail.as_ref(), cx));
@@ -1117,7 +1028,6 @@ impl PageView for TournamentsPage {
     }
 }
 
-/// A tournament's page, by its id.
 #[cfg(any(test, feature = "test-support"))]
 pub fn open_tournament(id: &str, window: &mut Window, cx: &mut App) {
     let id = id.to_string();
@@ -1126,7 +1036,6 @@ pub fn open_tournament(id: &str, window: &mut Window, cx: &mut App) {
     });
 }
 
-/// A tournament named by its system (`arena` or `swiss`) and id, as a pasted link names it.
 pub fn open_event(system: &'static str, id: &str, window: &mut Window, cx: &mut App) {
     let id = id.to_string();
     kchess_ui_nav::shell::show::<TournamentsPage>(window, cx, move |page, _, cx| {
