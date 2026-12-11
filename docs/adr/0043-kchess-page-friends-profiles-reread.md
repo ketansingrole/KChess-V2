@@ -8,9 +8,12 @@ A followed player's profile tells whether they have games the last sync did not 
 ## Decision
 `load_profiles` takes saved profiles first and asks Lichess only for those older than `PROFILE_FRESH_MS` (an hour), except every `PROFILES_EVERY` (300 s), when it asks for everyone. `cause` records why each read started, for the tests.
 
+A grown play time means new games: `LichessUser::has_games_since` compares Lichess's `played_seconds`, which grows with every finished game, with the play time the last sync saw.
+
 ## Consequences
 Skipping the round of everyone would leave the New badge and Sync all's count stale for up to an hour.
 
 ## Where
 - `crates/kchess-page-friends/src/lib.rs`: `PROFILES_EVERY`
 - `crates/kchess-page-friends/src/lib.rs`: `FriendsPage::load_profiles`
+- `crates/kchess-contracts/src/types/players.rs`: `LichessUser::has_games_since`

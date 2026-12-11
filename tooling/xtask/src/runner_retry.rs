@@ -1,42 +1,7 @@
-//! `cargo xtask runner-retry <run-id> <attempt>`: tries a failed CI run again when its only failures
-//! are jobs GitHub never started because it found no runner for them ("The job was not acquired by
-//! Runner of type hosted even after multiple attempts"). The Runner retry workflow runs it after
-//! each failed CI run.
-//!
-//! Such a job never ran a line of KChess, so trying it again hides nothing. On 2026-12-01 GitHub ran
-//! short of macOS runners from 14:00 to 22:30 UTC: 31 macOS jobs were never started, 22 of them in
-//! the merge queue, each of which dequeued its pull requests until they were queued again by hand.
-//! A run with any other failure (a test, a build, a timeout, a job cancelled after it started) is
-//! left as it is. A job counts as never started only when it has no runner and no step, and GitHub's
-//! annotation says so: a job's own output cannot fake the first two.
-//!
-//! - A pull request's or main's run: its failed jobs run again (`gh run rerun --failed`) for as long
-//!   as GitHub keeps finding no runner, until six hours after the attempt a push or a person started
-//!   (`RUNNERS_FOR`; this command's own attempts do not count, a person's run again a day later
-//!   does). Each
-//!   attempt's end calls this command again: GitHub ends a job it finds no runner for after about
-//!   15 minutes, so that is how often it looks. A run again by the workflow's own token ends in a
-//!   workflow run too (2026-12-07: runs 47795268754 and 47826240024 lacked runners on their second
-//!   attempt as well, and each waited for a person until this was more than once). A pull
-//!   request's run is left once its pull request has a newer commit: running the old one again
-//!   would cancel the new one's run.
-//! - A merge queue run (`mergify/merge-queue/*`, a draft Mergify opened): Mergify has already
-//!   dequeued the pull requests it tested and closed the draft, so running it again would decide
-//!   nothing. Each of them that Mergify dequeued for failed checks during this run is queued again
-//!   (`@mergifyio queue`), at most `REQUEUES` times in six hours for a pull request, and never one
-//!   labelled `hold`. The
-//!   run can end before Mergify has dequeued them (#603 on 2026-12-02: its check still said
-//!   "Running merge queue checks" when this command read it, and "Dequeued — checks failed" 20
-//!   seconds later), so it looks again while Mergify's check is in progress. Then it waits `SETTLE`:
-//!   Mergify ignores `queue` "because it is already running from a previous command" for a while
-//!   after it dequeues one a command queued (#669, #975: ignored 6 to 13 s after, taken 83 s after).
-//! - A run from a fork is left: its `ci.yml` is the fork's own.
-
 use std::time::{Duration, Instant};
 
 use crate::util::{Result, output, repository, say, unix_now, unix_seconds};
 
-/// Asks GitHub through `gh` with these arguments; the tests answer it themselves.
 type Gh<'a> = &'a dyn Fn(&[&str]) -> Result<String>;
 
 struct Clock<'a> {
@@ -44,8 +9,6 @@ struct Clock<'a> {
     wait_unless_past_deadline: &'a dyn Fn(Duration) -> bool,
 }
 
-/// How long the batch's pull requests wait together for Mergify to dequeue them and take them
-/// back. Mergify dequeued #603 20 seconds after its run ended; the workflow's job stops at 25 minutes.
 const PATIENCE: Duration = Duration::from_secs(15 * 60);
 
 const SETTLE: Duration = Duration::from_secs(90);
@@ -54,42 +17,28 @@ const TRIES: usize = 3;
 
 const STILL_RUNNING: &str = "ignored because it is already running";
 
-/// How long to wait before reading Mergify's check again.
 const LOOK_AGAIN: Duration = Duration::from_secs(15);
 
-/// What GitHub writes on a job it found no runner for.
 const NOT_ACQUIRED: &str = "was not acquired by Runner";
 
-/// The job that sums up the run (`ci.yml`): it fails whenever another job did not pass.
 const SUMMARY_JOB: &str = "ci-passed";
 
-/// The branches Mergify tests its merge queue's batches on.
 const QUEUE_BRANCH: &str = "mergify/merge-queue/";
 
-/// Who opens the merge queue's drafts.
 const MERGIFY: &str = "mergify[bot]";
 
-/// Mergify's check on a pull request it dequeued because the queue's checks failed.
 const DEQUEUED_FOR_CHECKS: &str = "Dequeued — checks failed";
 
-/// How long after a run began it is still tried again for runners: an outage longer than this
-/// needs a person (2026-12-01's lasted eight and a half hours).
 const RUNNERS_FOR: i64 = 6 * 60 * 60;
 
-/// How many times a pull request is queued again for runners within `RUNNERS_FOR` at most: about
-/// one a quarter of an hour, as long as GitHub looks for a runner before it gives up on a job.
 const REQUEUES: usize = 24;
 
-/// The comment that queues a pull request again (`.mergify.yml` lets this workflow's bot send it).
 const QUEUE_COMMAND: &str = "@mergifyio queue";
 
-/// The bot a workflow's `GITHUB_TOKEN` comments as.
 const WORKFLOW_BOT: &str = "github-actions[bot]";
 
-/// The run, tab-separated: what `Run` holds, in its order.
 const RUN: &str = r#"[.event, .head_branch, .status, .conclusion, .run_attempt, .head_repository.full_name, .head_sha, .created_at, .updated_at, (.pull_requests[0].number // "")] | @tsv"#;
 
-/// The attempt's jobs, one per line: id, name, conclusion, runner, steps.
 const JOBS: &str = r#".jobs[] | [.id, .name, (.conclusion // ""), (.runner_name // ""), (.steps | length)] | @tsv"#;
 
 pub fn run(args: &[String]) -> Result {
@@ -130,7 +79,6 @@ struct Run {
     repository: String,
     sha: String,
     created: String,
-    /// When its last attempt ended.
     ended: String,
     pull_request: String,
 }
@@ -144,19 +92,13 @@ struct Job {
     steps: usize,
 }
 
-/// What to do with a failed run.
 #[derive(Debug, PartialEq)]
 enum Decision {
-    /// Leave it: the reason.
     Leave(String),
-    /// Run its failed jobs again.
     RunAgain,
-    /// Queue again the pull requests its merge queue batch tested.
     Requeue,
 }
 
-/// Tries run `id`, which ended its `attempt`th attempt, again when only its runners failed it, and
-/// says what it did.
 fn retry(repo: &str, id: &str, attempt: &str, gh: Gh, clock: &Clock) -> Result<String> {
     let answer = gh(&[
         "api",
@@ -186,8 +128,7 @@ fn retry(repo: &str, id: &str, attempt: &str, gh: Gh, clock: &Clock) -> Result<S
         Ok(messages.contains(NOT_ACQUIRED))
     };
     let named = format!("Run {id} ({} on {})", run.event, run.branch);
-    // The start of the last attempt not this workflow's: the push's, or a person's run again.
-    let began = || -> Result<String> {
+    let outside_attempt_began = || -> Result<String> {
         let mut number: u64 = run
             .attempt
             .parse()
@@ -212,11 +153,17 @@ fn retry(repo: &str, id: &str, attempt: &str, gh: Gh, clock: &Clock) -> Result<S
             number -= 1;
         }
     };
-    match decide(repo, attempt, &run, &jobs, &annotated, &began)? {
+    match decide(
+        repo,
+        attempt,
+        &run,
+        &jobs,
+        &annotated,
+        &outside_attempt_began,
+    )? {
         Decision::Leave(reason) => Ok(format!("{named} stays as it is: {reason}")),
         Decision::RunAgain => {
             if run.event == "pull_request" {
-                // GitHub lists no pull request for a run once its pull request is closed.
                 if run.pull_request.is_empty() {
                     return Ok(format!(
                         "{named} stays as it is: it has no open pull request."
@@ -287,16 +234,13 @@ fn parse_jobs(tsv: &str) -> Vec<Job> {
         .collect()
 }
 
-/// Whether `run` of `repo`, whose `attempt`th attempt ended, is tried again, from its jobs, whether
-/// GitHub's annotation on a job says it found no runner for it, and when its tries for runners
-/// `began`.
 fn decide(
     repo: &str,
     attempt: &str,
     run: &Run,
     jobs: &[Job],
     annotated: &dyn Fn(&Job) -> Result<bool>,
-    began: &dyn Fn() -> Result<String>,
+    outside_attempt_began: &dyn Fn() -> Result<String>,
 ) -> Result<Decision> {
     let leave = |reason: &str| Ok(Decision::Leave(reason.into()));
     if run.repository != repo {
@@ -333,7 +277,7 @@ fn decide(
     if run.branch.starts_with(QUEUE_BRANCH) && run.event == "pull_request" {
         return Ok(Decision::Requeue);
     }
-    let began = began()?;
+    let began = outside_attempt_began()?;
     let waited = unix_seconds(&run.ended)
         .zip(unix_seconds(&began))
         .map(|(ended, began)| ended - began);
@@ -350,8 +294,6 @@ fn decide(
     }
 }
 
-/// The pull requests a merge queue draft's body names in its metadata for `mergify ci`:
-/// `pull_requests:` then `- number: <n>` for each.
 fn batch_pull_requests(body: &str) -> Vec<u64> {
     let mut numbers = Vec::new();
     let mut inside = false;
@@ -370,10 +312,8 @@ fn batch_pull_requests(body: &str) -> Vec<u64> {
     numbers
 }
 
-/// Queues again each pull request of the batch that `run` tested.
 fn requeue(repo: &str, named: &str, run: &Run, gh: Gh, clock: &Clock) -> Result<String> {
     let owner = repo.split('/').next().unwrap_or_default();
-    // `-f` on a GET puts the fields in the query, encoded: a branch name may hold `&`.
     let body = gh(&[
         "api",
         "-X",
@@ -399,10 +339,6 @@ fn requeue(repo: &str, named: &str, run: &Run, gh: Gh, clock: &Clock) -> Result<
     Ok(said.join("\n"))
 }
 
-/// Queues pull request `number` again when it is open and unheld, Mergify dequeued it for failed
-/// checks after the queue `run` began, and it was queued again for runners fewer than `REQUEUES`
-/// times in the `RUNNERS_FOR` before the run ended; says what it did. While Mergify's check is in
-/// progress it has not decided yet: it is read again until it completes or the clock gives up.
 fn requeue_one(repo: &str, number: u64, run: &Run, gh: Gh, clock: &Clock) -> Result<String> {
     let since = run.created.as_str();
     let pull = gh(&[
@@ -434,7 +370,6 @@ fn requeue_one(repo: &str, number: u64, run: &Run, gh: Gh, clock: &Clock) -> Res
                 "GitHub described #{number}'s Mergify check as {check:?}."
             ));
         };
-        // `queued` or `in_progress`; no check at all has no status.
         if matches!(status, "" | "completed") {
             break (title.to_string(), completed.to_string());
         }
@@ -444,7 +379,6 @@ fn requeue_one(repo: &str, number: u64, run: &Run, gh: Gh, clock: &Clock) -> Res
             ));
         }
     };
-    // Both are GitHub's UTC times (`2026-12-01T22:07:34Z`), which sort as text.
     if !title.starts_with(DEQUEUED_FOR_CHECKS) || completed.as_str() < since {
         return Ok(format!(
             "#{number} was not dequeued by this run (Mergify: {title:?} at {completed:?})."

@@ -1,6 +1,3 @@
-//! `kchess-cli`: the KChess command line, over the same profile and core as the app.
-
-// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![cfg_attr(
@@ -11,7 +8,6 @@
     )
 )]
 
-// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 
 mod core;
@@ -34,9 +30,6 @@ use std::process::ExitCode;
 use crate::core::{Browser, CoreClient, CoreEvent, Options};
 use crate::wait::{Next, Wait};
 
-/// Declares [`Command`] and [`COMMANDS`] together: each command's name, its other spellings,
-/// and its forms with what each does. The help, the
-/// suggestion for a mistyped command and `run`'s exhaustive match all read them.
 macro_rules! commands {
     ($($variant:ident $name:literal [$($alias:literal),*] {
         $($usage:literal => $about:literal,)+
@@ -134,16 +127,13 @@ commands! {
     }
 }
 
-/// Where a command's description starts in the help.
-const COLUMN: usize = 35;
+const DESCRIPTION_COLUMN: usize = 35;
 
-/// A command's form and what it does: side by side, or the description on a line of its own
-/// when the form reaches its column.
 fn help_line(call: &str, about: &str) -> String {
-    if call.chars().count() < COLUMN {
-        format!("{call:COLUMN$}{about}\n")
+    if call.chars().count() < DESCRIPTION_COLUMN {
+        format!("{call:DESCRIPTION_COLUMN$}{about}\n")
     } else {
-        format!("{call}\n{:COLUMN$}{about}\n", "")
+        format!("{call}\n{:DESCRIPTION_COLUMN$}{about}\n", "")
     }
 }
 
@@ -179,8 +169,7 @@ fn command(word: &str) -> Option<Command> {
         .map(|spec| spec.command)
 }
 
-/// The most argument text `call` reads.
-const MAX_ARGUMENTS: u64 = 2_000_000;
+const MAX_INPUT_BYTES: u64 = 2_000_000;
 
 #[cfg_attr(test, derive(Debug, PartialEq))]
 struct Cli {
@@ -236,15 +225,11 @@ fn parse(argv: &[String]) -> Result<Cli, String> {
     })
 }
 
-/// A result on stdout. `println!` panics when the reader has gone (`kchess-cli … | head -1`):
-/// a closed pipe ends the output quietly instead.
 fn print(value: impl std::fmt::Display) {
     use std::io::Write as _;
     let _ = writeln!(std::io::stdout().lock(), "{value}");
 }
 
-/// A typed result on stdout as one line of JSON: a core answer or one of the command line's own
-/// shapes, printed as it is without first becoming untyped JSON.
 fn print_json(value: &impl serde::Serialize) {
     match serde_json::to_string(value) {
         Ok(line) => print(line),
@@ -252,8 +237,6 @@ fn print_json(value: &impl serde::Serialize) {
     }
 }
 
-/// A step a command takes on its way out, whose failure is told but does not fail the command.
-/// Answers what it told.
 fn told_if_failed<T>(what: &str, result: Result<T, String>) -> Option<String> {
     let told = result
         .err()
@@ -282,7 +265,7 @@ async fn arguments(args: &[String]) -> Result<Vec<serde_json::Value>, String> {
     } else {
         args.first().cloned().unwrap_or_else(|| "[]".into())
     };
-    if text.len() as u64 > MAX_ARGUMENTS {
+    if text.len() as u64 > MAX_INPUT_BYTES {
         return Err("Arguments are too large.".into());
     }
     match serde_json::from_str(&text) {
@@ -292,11 +275,10 @@ async fn arguments(args: &[String]) -> Result<Vec<serde_json::Value>, String> {
     }
 }
 
-/// An unknown command's message, naming the command it was probably meant to be.
 fn unknown_command(command: &str) -> String {
     let nearest = COMMANDS
         .iter()
-        .map(|known| (edit_distance(command, known.name), known.name))
+        .map(|known| (levenshtein_distance(command, known.name), known.name))
         .min()
         .filter(|(distance, known)| *distance <= 2.min(known.len() / 2));
     match nearest {
@@ -305,8 +287,7 @@ fn unknown_command(command: &str) -> String {
     }
 }
 
-/// The Levenshtein distance between `a` and `b`, by characters.
-fn edit_distance(a: &str, b: &str) -> usize {
+fn levenshtein_distance(a: &str, b: &str) -> usize {
     let b: Vec<char> = b.chars().collect();
     let mut row: Vec<usize> = (0..=b.len()).collect();
     for (i, x) in a.chars().enumerate() {
@@ -330,7 +311,6 @@ async fn run(argv: &[String]) -> Result<(), String> {
         engine,
     } = parse(argv)?;
     let word = args.first().map_or("help", String::as_str);
-    // An unknown command is refused before the core opens, which takes a moment.
     let command = command(word).ok_or_else(|| unknown_command(word))?;
     let rest = args.get(1..).unwrap_or_default();
     match command {
@@ -344,7 +324,6 @@ async fn run(argv: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// A command that needs the core, run over the profile's.
 async fn with_core(
     command: Command,
     rest: &[String],
@@ -354,8 +333,6 @@ async fn with_core(
     let (core, mut events) = CoreClient::open(options).await?;
     let result = async {
         if let Some(engine) = engine {
-            // An explicit operator path is trusted and kept without a fingerprint prompt, as the
-            // app's own "your own Stockfish" setting; the core checks it on use.
             core.request(calls::TrustEnginePath {
                 path: engine.clone(),
             })
@@ -372,7 +349,6 @@ async fn with_core(
                 print_json(&Status { data, engine });
             }
             Command::Login => {
-                // The sign-in page is opened (or printed) while the core waits for it.
                 print_json(&core.request(calls::ConnectLichess {}).await?);
             }
             Command::Call => call_method(&core, rest).await?,
@@ -431,7 +407,7 @@ async fn with_core(
             | Command::Version
             | Command::Methods
             | Command::Opening
-            | Command::Position => {} // Answered by `run`.
+            | Command::Position => {}
         }
         Ok(())
     }
@@ -440,7 +416,6 @@ async fn with_core(
     result
 }
 
-/// `call <method> [json args…]`: one `CoreApi` method by name, its answer printed.
 async fn call_method(core: &CoreClient, rest: &[String]) -> Result<(), String> {
     let method = rest.first().map(String::as_str).unwrap_or_default();
     if !method_names().contains(&method) {
@@ -456,7 +431,6 @@ async fn call_method(core: &CoreClient, rest: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// `analyze`: a bounded search, each update printed until its last.
 async fn analyze(
     core: &CoreClient,
     events: &mut tokio::sync::mpsc::UnboundedReceiver<core::ClientEvent>,
@@ -466,8 +440,6 @@ async fn analyze(
     core.request(calls::ResumeOnline {}).await?;
     core.request(calls::StartAnalysis { request }).await?;
     let mut wait = Wait::new(events);
-    // The search is bounded: its last update (`done`) ends the command, which once
-    // waited for Ctrl-C after the engine had finished.
     let failed = loop {
         match wait.next().await {
             Next::Event(CoreEvent::Analysis(update)) => {
@@ -497,7 +469,6 @@ async fn analyze(
     }
 }
 
-/// `watch`: a game, a TV channel or a broadcast round, printed as it goes until it ends.
 async fn watch(
     core: &CoreClient,
     events: &mut tokio::sync::mpsc::UnboundedReceiver<core::ClientEvent>,
@@ -534,8 +505,6 @@ async fn watch(
     watched
 }
 
-/// `pgn <link>`: the PGN of a Lichess game, or of a public study's chapter (its first for a
-/// study's own link).
 async fn linked_pgn(core: &CoreClient, link: &str) -> Result<String, String> {
     use kchess_domain::links::{game_link, study_link};
     if let Some(game) = game_link(link) {
@@ -561,15 +530,12 @@ async fn linked_pgn(core: &CoreClient, link: &str) -> Result<String, String> {
     }
 }
 
-/// What `notifications read` or `notifications clear` changes.
 #[derive(Debug, PartialEq)]
 enum Change {
     Read,
     Clear,
 }
 
-/// What `notifications` was given: nothing to list them, or `read`/`clear` and an optional id
-/// (every notification without one).
 fn notifications_change(
     words: &[String],
 ) -> Result<Option<(Change, Option<NotificationId>)>, String> {
@@ -590,19 +556,13 @@ fn notifications_change(
     }
 }
 
-/// What `watch` follows.
 #[derive(Debug, PartialEq)]
 enum Watched {
-    /// A TV channel or a game.
     Feed(WatchTargetFields),
-    /// A broadcast round, by id.
     Round(String),
-    /// A broadcast tournament, at its live round.
     Tour(String),
 }
 
-/// What `watch` was given: a Lichess TV channel (the best game when none is named), a game by its
-/// link or id, or a broadcast's link.
 fn watch_target(words: &[String]) -> Result<Watched, String> {
     use kchess_domain::links::{BroadcastLink, broadcast_link, game_link};
     use kchess_domain::misc::constants::TV_CHANNELS;
@@ -635,9 +595,6 @@ fn watch_target(words: &[String]) -> Result<Watched, String> {
         })
 }
 
-/// Print each frame of the watched game, or each update of the broadcast round, as a JSON line
-/// until Ctrl-C; an error, the game's end or the round's end ends it. A finished game's feed
-/// reports `Ended` for its `session`: without it a script reading the lines waited for ever.
 async fn watch_frames(
     events: &mut tokio::sync::mpsc::UnboundedReceiver<core::ClientEvent>,
     session: u64,
@@ -673,7 +630,6 @@ async fn watch_frames(
     }
 }
 
-/// The game `review` was given: a Lichess link, a PGN file, or the PGN or moves themselves.
 async fn review_input(core: &CoreClient, words: &[String]) -> Result<String, String> {
     let text = words.join(" ");
     let text = text.trim();
@@ -692,13 +648,12 @@ async fn review_input(core: &CoreClient, words: &[String]) -> Result<String, Str
     Ok(text.to_string())
 }
 
-/// A file of up to `MAX_ARGUMENTS` bytes, refused as `too_large` by its size before it is read.
 async fn small_file(path: &str, too_large: &str) -> Result<String, String> {
     let size = tokio::fs::metadata(path)
         .await
         .map_err(|cause| format!("Cannot read {path}: {cause}"))?
         .len();
-    if size > MAX_ARGUMENTS {
+    if size > MAX_INPUT_BYTES {
         return Err(too_large.into());
     }
     tokio::fs::read_to_string(path)
@@ -706,10 +661,6 @@ async fn small_file(path: &str, too_large: &str) -> Result<String, String> {
         .map_err(|cause| format!("Cannot read {path}: {cause}"))
 }
 
-/// What `analyze` searches: a position, or the one a game's moves (SAN or a PGN) reach, sent
-/// with its history so repetitions count. `--variant crazyhouse` (or a PGN's `Variant` header)
-/// reads them in that variant, which Fairy-Stockfish analyses. `command` names the command in its
-/// errors.
 fn analysis_request(command: &str, words: &[String]) -> Result<AnalysisRequest, String> {
     let request = analysis_fields(command, words)?;
     AnalysisRequest::new(request).map_err(|refused| refused.message)
@@ -740,7 +691,6 @@ fn analysis_fields(command: &str, words: &[String]) -> Result<AnalysisRequestFie
     }
 }
 
-/// A position in another variant, or the one its moves reach, read by that variant's rules.
 fn variant_analysis_request(
     command: &str,
     variant: Variant,
@@ -781,7 +731,6 @@ fn variant_analysis_request(
     })
 }
 
-/// A standard (or Chess960) position, or the one a game's moves reach.
 fn standard_analysis_request(
     command: &str,
     words: &[String],
@@ -806,7 +755,6 @@ fn standard_analysis_request(
     })
 }
 
-/// The best three lines of a position, without its history.
 fn three_lines(fen: String) -> AnalysisRequestFields {
     AnalysisRequestFields {
         fen,
@@ -820,7 +768,6 @@ fn three_lines(fen: String) -> AnalysisRequestFields {
     }
 }
 
-/// The position `analyze` was given: a FEN, quoted or as separate words, or `startpos`.
 fn analysis_fen(words: &[String]) -> Result<String, String> {
     let fen = words.join(" ");
     let fen = match fen.trim() {
@@ -834,8 +781,6 @@ fn analysis_fen(words: &[String]) -> Result<String, String> {
     Ok(fen)
 }
 
-/// `opening`: the named opening a position or line reaches, from the openings the app names, as
-/// Lichess does (the last named position on the way). Offline: no core is needed.
 fn opening_name(words: &[String]) -> Result<OpeningOutput, String> {
     let request = analysis_fields("opening", words)?;
     if request.variant.is_some() {
@@ -853,14 +798,12 @@ fn opening_name(words: &[String]) -> Result<OpeningOutput, String> {
     })
 }
 
-/// What `status` prints: the profile's data and the engine.
 #[derive(serde::Serialize)]
 struct Status {
     data: kchess_contracts::types::AppData,
     engine: kchess_contracts::types::EngineStatus,
 }
 
-/// What `opening` prints.
 #[derive(serde::Serialize, Debug, PartialEq)]
 struct OpeningOutput {
     eco: String,
@@ -868,7 +811,6 @@ struct OpeningOutput {
     fen: String,
 }
 
-/// What `position` prints: each field `null` when the position is not a legal one.
 #[derive(serde::Serialize, Debug, PartialEq)]
 struct PositionOutput {
     fen: Option<String>,
@@ -880,8 +822,6 @@ struct PositionOutput {
     legal: Vec<String>,
 }
 
-/// The position a FEN or line reaches: whose turn, check and how the game stands, and every legal
-/// move in SAN.
 fn position_info(words: &[String]) -> Result<PositionOutput, String> {
     let request = analysis_fields("position", words)?;
     let variant = request.variant.unwrap_or_default();
@@ -902,14 +842,9 @@ fn position_info(words: &[String]) -> Result<PositionOutput, String> {
     })
 }
 
-/// What `explore` looks up: the database named first, else the tablebase when it covers the
-/// position (seven pieces or fewer, no castling rights) and the masters' games when not. A
-/// variant's position (`--variant`, or a PGN's header) is looked up in Lichess's games of it.
-/// `database` is followed by a game database's id (`gameDbStatus`).
 fn explore_request(
     words: &[String],
 ) -> Result<(PositionLookupKind, String, LookupOptionsFields), String> {
-    // A player's games need the player, which `explore` does not take.
     let named = words
         .first()
         .and_then(|word| PositionLookupKind::from_key(word))
@@ -1005,7 +940,6 @@ mod tests {
         let start = super::position_info(&words("startpos")).expect("the start");
         assert_eq!(start.turn, Some("white"));
         assert_eq!(start.legal.len(), 20);
-        // Fool's mate: Black has mated, White has no moves.
         let mated = super::position_info(&words("1. f3 e5 2. g4 Qh4#")).expect("the mate");
         assert_eq!(mated.checkmate, Some(true));
         assert_eq!(mated.turn, Some("white"));
@@ -1013,8 +947,6 @@ mod tests {
         assert!(
             super::position_info(&words("1. e4 e4")).is_err_and(|cause| cause.starts_with("Move "))
         );
-        // A variant's position is read by its rules: a Crazyhouse pocket's pawn drops, and King
-        // of the Hill is won on the centre.
         let zh = super::position_info(&words("--variant crazyhouse 1. e4 d5 2. exd5 Qxd5"))
             .expect("a Crazyhouse position");
         assert!(zh.legal.iter().any(|san| san == "P@e3"), "{zh:?}");
@@ -1031,7 +963,6 @@ mod tests {
 
     #[test]
     fn analyze_reads_a_variant_by_its_own_rules() {
-        // A drop in Crazyhouse, which standard chess cannot read.
         let request = analysis_fields(
             "analyze",
             &strings(&[
@@ -1058,7 +989,6 @@ mod tests {
             request.root_fen.as_deref(),
             Some("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR[] w KQkq - 0 1")
         );
-        // A PGN names its own variant: the Atomic capture explodes.
         let request = analysis_fields(
             "analyze",
             &strings(&["[Variant \"Atomic\"]", "1.", "e4", "d5", "2.", "exd5"]),
@@ -1076,7 +1006,6 @@ mod tests {
         assert!(
             analysis_fields("analyze", &strings(&["--variant", "bughouse", "startpos"])).is_err()
         );
-        // Standard chess and Chess960 stay with Stockfish.
         let request =
             analysis_fields("analyze", &strings(&["--variant", "chess960", "e4"])).unwrap();
         assert_eq!(request.variant, None);
@@ -1103,7 +1032,6 @@ mod tests {
             analysis_fields("analyze", &[]).unwrap_err(),
             "analyze requires a FEN or moves."
         );
-        // A FEN still goes as it is, without a history.
         let start = analysis_fields("analyze", &strings(&["startpos"])).unwrap();
         assert_eq!(start.moves, None);
     }
