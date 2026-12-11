@@ -1,19 +1,11 @@
-//! What the page draws: the mode tabs, the shared board with its panel, and the chess clock's
-//! faces.
-
 use super::*;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
 
-/// The row above the page that holds the mode tabs, and its gap to the board: the board is
-/// sized to leave room for it.
 const MODE_BAR: Pixels = px(48.);
-/// The gap between the two clock faces.
 pub(super) const FACE_GAP: Pixels = px(16.);
 
-/// "Shared board" and "Chess clock", above the page in both modes, so switching moves nothing but
-/// what is in the board's place.
 pub(super) fn mode_tabs(mode: Mode, palette: &Palette, cx: &mut Context<LocalPage>) -> Div {
     let page = cx.entity().downgrade();
     div().h(MODE_BAR).child(widgets::header_pills(
@@ -63,8 +55,6 @@ impl Render for LocalPage {
             .map(kchess_domain::rules::make_fen)
             .unwrap_or_default();
         let (timed, paused) = (self.game.timed(), self.game.paused());
-        // The clock that runs is the live side to move's, whichever move is looked back at: the
-        // faces show the time left now, not at that move.
         let running = faces_active(live && timed && !paused, self.turn());
         // gpui-lints: allow(assign_in_render) a tick redraws only the clock faces, which read this
         self.faces_active = running;
@@ -133,7 +123,6 @@ impl Render for LocalPage {
         let page = self
             .layout
             .render_under("local-page", tabs, board_column, panel, window, cx)
-            // ⌘Z outside the move box takes back, as the button does.
             .on_action(
                 cx.listener(|this, _: &Undo, window, cx| this.act(Action::TakeBack, window, cx)),
             )
@@ -145,7 +134,6 @@ impl Render for LocalPage {
 }
 
 impl LocalPage {
-    /// The voice button beside the move box, and the line of what it heard.
     fn voice_bar(&self, cx: &mut Context<Self>) -> (AnyElement, Option<AnyElement>) {
         crate::voice::moves::board_bar(
             &self.voice,
@@ -166,8 +154,6 @@ impl LocalPage {
         )
     }
 
-    /// The panel beside the board, kept while only a clock face redraws; drawn afresh under
-    /// the board when stacked.
     fn board_panel(
         &mut self,
         board_size: Pixels,
@@ -191,13 +177,10 @@ impl LocalPage {
 }
 
 impl LocalPage {
-    /// The board's side, under the mode tabs.
     pub(super) fn board_size(&self, window: &Window, cx: &App) -> Pixels {
         self.layout.board_size_in(px(0.), MODE_BAR, window, cx)
     }
 
-    /// What the line over the moves says: the result, an earlier position shown, or whose move
-    /// it is when there is a check (`check`) or the clocks are paused.
     fn status_banner(&self, check: bool, cx: &Context<Self>) -> Option<widgets::StatusBanner> {
         let (timed, paused) = (self.game.timed(), self.game.paused());
         match &self.game.result() {
@@ -228,8 +211,6 @@ impl LocalPage {
                     this.show_ply(last, cx)
                 },
             ))),
-            // The board says whose turn it is (the last move, the clocks, and its description
-            // for a screen reader): the line speaks only for a check or a paused clock.
             None => turn_detail(timed && paused && !self.moves().is_empty(), check).map(|detail| {
                 widgets::StatusBanner::turn(
                     if self.turn() == Color::White {
@@ -244,7 +225,6 @@ impl LocalPage {
         }
     }
 
-    /// Take back, Pause, Draw, Resign and New game, as the game allows.
     fn render_actions(&self, narrow: bool, cx: &Context<Self>) -> Div {
         let palette = *cx.global::<Palette>();
         let moves = self.moves();
@@ -316,7 +296,6 @@ impl LocalPage {
             )
     }
 
-    /// The panel's head: the variant and clock, Flip after each move and the view's toggles.
     fn render_panel_head(&self, cx: &Context<Self>) -> Div {
         let palette = *cx.global::<Palette>();
         let auto_flip = self.auto_flip(cx);
@@ -347,7 +326,6 @@ impl LocalPage {
             .child(widgets::view_toggles(cx))
     }
 
-    /// Copy PGN, Export and Analyse, which share a row.
     fn render_panel_actions(&self, narrow: bool, cx: &Context<Self>) -> impl IntoElement + use<> {
         let moves = self.moves();
         widgets::panel_actions(
@@ -388,8 +366,6 @@ impl LocalPage {
         )
     }
 
-    /// The panel beside (or under) the board: the game's setup and status, its moves and the
-    /// actions. Beside the board it is the page's `Part`, kept while only a clock face redraws.
     pub(super) fn render_panel(
         &mut self,
         window: &mut Window,
@@ -433,8 +409,6 @@ impl LocalPage {
             .min_w(PANEL_MIN)
             .max_w(max_width)
             .child(self.render_panel_head(cx))
-            // An empty line where it has nothing to say: Earlier position or a check takes it
-            // without pushing the moves under the pointer down.
             .child(match banner {
                 Some(banner) => banner.into_any_element(),
                 None => div().h(px(24.)).flex_none().into_any_element(),
@@ -473,13 +447,11 @@ impl LocalPage {
             ))
             .child(self.render_actions(narrow, cx))
             .when(!frontend.zen_mode, |panel| {
-                // Copy PGN, Export and Analyse share the row.
                 panel.child(self.render_panel_actions(narrow, cx))
             })
             .into_any_element()
     }
 
-    /// A player's clock beside their name: its own `Part`, which a tick redraws.
     pub(super) fn render_clock_face(&mut self, color: Color, cx: &mut Context<Self>) -> AnyElement {
         let palette = *cx.global::<Palette>();
         let text = clock_face(self.game.remaining(color, self.now()));
@@ -488,13 +460,10 @@ impl LocalPage {
     }
 }
 
-/// Which of White's and Black's clocks run: the one of the side to move, while `running`.
 fn faces_active(running: bool, turn: Color) -> [bool; 2] {
     [Color::White, Color::Black].map(|color| running && turn == color)
 }
 
-/// The game's clock above the moves, "5+3", with Black's minutes when they give odds:
-/// "5+3 (Black 3 min)".
 fn clock_label(clock: LocalClock) -> String {
     let mut label = widgets::time_control(clock.white.minutes, clock.white.increment);
     if clock.black.minutes != clock.white.minutes {
@@ -505,7 +474,6 @@ fn clock_label(clock: LocalClock) -> String {
     label
 }
 
-/// The banner's headline for a game won by `winner`, or drawn.
 fn result_title(winner: Option<Color>) -> &'static str {
     match winner {
         Some(Color::White) => text::local::WHITE_WINS.as_str(),
@@ -514,8 +482,6 @@ fn result_title(winner: Option<Color>) -> &'static str {
     }
 }
 
-/// What the turn line says while a game is on, when it says anything: that the clock is paused
-/// (`paused`, after the first move), else that the side to move is in check.
 fn turn_detail(paused: bool, check: bool) -> Option<&'static str> {
     if paused {
         Some(text::local::CLOCK_PAUSED.as_str())

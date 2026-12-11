@@ -28,6 +28,11 @@ settings without observing them (the board's theme and pieces) would keep its ol
 
 The analysis board draws its side panel as a cached view of its own, as the Over the board page
 does.
+- Beside the board the Over the board page's side panel is its cached `Part`
+  (`LocalPage::board_panel`); stacked under the board it is drawn afresh with the page. The page's
+  render stores which clock faces run (`LocalPage::faces_active`) for the faces to read when a
+  tick redraws only them. The face that runs is the live side to move's, whichever earlier move is
+  being looked at: the faces show the time left now.
 
 The Watch page draws the live game's panel, the channels or players beside it, and White's and
 Black's clock faces as cached views of their own (`Part`): a sliding move redraws the page around
@@ -52,3 +57,4 @@ it is redrawn by the window's refresh. While a screen reader is connected, the c
 - `crates/kchess-page-watch/src/page.rs`: `WatchPage::redraw_faces_if_ticked`
 - `crates/kchess-page-watch/src/live.rs`: `WatchPage::render_live_panel`,
   `WatchPage::render_live_list`, `WatchPage::render_live_face`
+- `crates/kchess-page-local/src/draw.rs`: `LocalPage::board_panel`, `LocalPage::render_clock_face`, `faces_active`

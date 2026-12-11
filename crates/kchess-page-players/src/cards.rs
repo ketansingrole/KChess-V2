@@ -1,6 +1,3 @@
-//! The Players page's cards: the search, the profile, the record against you, a speed's board,
-//! the days played and the recent games.
-
 use super::*;
 use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
@@ -10,8 +7,6 @@ use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::icon_size;
 
 impl PlayersPage {
-    /// The names to pick before one is typed: the players looked up lately, and those followed
-    /// (on Chess.com, the ones synced).
     fn known_names(&self, typed: &str, followed: &[String], cx: &Context<Self>) -> Vec<NameGroup> {
         let site = self.site;
         let clear = Button::new("players-recent-clear")
@@ -25,9 +20,6 @@ impl PlayersPage {
                 player_search::clear_recent(site, cx);
                 cx.notify();
             }));
-        // Before a name is typed, the players looked up lately and the ones followed (on
-        // Chess.com, the ones synced), the player open (already in the field) left out; then the
-        // players the name starts.
         let recent = NameGroup {
             action: Some(clear.into_any_element()),
             ..NameGroup::new(
@@ -36,7 +28,6 @@ impl PlayersPage {
                 player_search::recent(site, cx),
             )
         };
-        // FIDE's lists offer only what the name matches.
         match site {
             _ if self.fide_search => Vec::new(),
             GameSite::Lichess => vec![
@@ -71,11 +62,9 @@ impl PlayersPage {
         }
     }
 
-    /// The sites, then FIDE's rating lists.
     fn site_pills(&self, palette: &Palette, cx: &Context<Self>) -> impl IntoElement {
         let page = cx.entity().downgrade();
         let sites = super::chesscom::SITES;
-        // The sites, then FIDE's rating lists.
         widgets::pills(
             "players-site",
             sites
@@ -129,7 +118,6 @@ impl PlayersPage {
         };
         let typed = self.input.read(cx).value().to_string();
         let known = self.known_names(&typed, followed, cx);
-        // Lichess answers the search: offline there is none. A name on its way spins at the end.
         let field = widgets::search_input(&self.input, field_name)
             .disabled(!online)
             .when(busy, |field| {
@@ -151,8 +139,6 @@ impl PlayersPage {
             palette,
             cx,
         );
-        // The page's search, centred over what it finds as Quick Pick is: a field as wide as a
-        // name needs, the way back to the leaderboard at the left once a player is open.
         let open = self.profile.is_some() || self.fide.is_some();
         let back = (open && online).then(|| {
             Button::new("players-back")
@@ -189,7 +175,6 @@ impl PlayersPage {
             )
     }
 
-    /// Following, challenging, messaging, watching and blocking the player.
     fn profile_actions(&self, username: &str, cx: &Context<Self>) -> Div {
         let accounts = kchess_ui_app::accounts::handle(cx).read(cx);
         let me = accounts.active(cx);
@@ -247,7 +232,6 @@ impl PlayersPage {
                     )
                 })
             })
-            // Lichess finds the game they are playing.
             .when(playing, |row| {
                 row.child(
                     Button::new("players-watch")
@@ -287,7 +271,6 @@ impl PlayersPage {
             }))
     }
 
-    /// Your score against the player, overall and today.
     pub(super) fn score_line(&self, me: Option<&str>, username: &str) -> Option<String> {
         self.record.as_ref().zip(me).and_then(|(record, me)| {
             let games = Some(record.nb_games).filter(|games| *games > 0)?;
@@ -403,8 +386,6 @@ impl PlayersPage {
             .child(self.history.clone())
     }
 
-    /// The Record card with its heading, the rating in the chosen speed (once known, with what
-    /// else is known of it) and the speed's choice.
     pub(super) fn record_frame(
         &self,
         rating: Option<(String, Vec<String>)>,
@@ -517,10 +498,7 @@ impl PlayersPage {
         )
     }
 
-    /// The leaderboard's heading and its title and speed filters; on a narrow window the filters
-    /// drop under the heading.
     fn board_head(&self, palette: &Palette) -> Div {
-        // On a narrow window the filters drop under the heading.
         h_flex()
             .flex_wrap()
             .gap(space::S)
@@ -612,7 +590,6 @@ impl PlayersPage {
         )
     }
 
-    /// Every category's top ten, side by side; a category's name opens its whole leaderboard.
     fn tops_grid(&self, palette: &Palette, cx: &mut Context<Self>) -> AnyElement {
         let Some(tops) = &self.tops else {
             return widgets::loading_rows(
@@ -756,7 +733,6 @@ impl PlayersPage {
     }
 }
 
-/// A player's title, name and any status beside it, over a line about them.
 pub(super) fn player_heading(
     title: Option<&str>,
     username: String,
@@ -778,8 +754,6 @@ pub(super) fn player_heading(
         )
         .child(widgets::hint(line, palette))
 }
-/// The Record card's rows: games, opponents' average, time played, tournaments, highest and
-/// lowest, and streaks.
 fn record_rows(stats: &PerfStats) -> [(text::Message, String); 8] {
     let counts = stats.count.clone().unwrap_or_default();
     let count = |value: Option<i64>| value.unwrap_or_default() as f64;
@@ -823,7 +797,6 @@ fn record_rows(stats: &PerfStats) -> [(text::Message, String); 8] {
     ]
 }
 
-/// A list of opponents with their ratings: the best wins or the worst losses.
 fn opponent_list(
     title: &'static str,
     list: &[PerfResult],
@@ -855,7 +828,6 @@ fn opponent_list(
         }))
 }
 
-/// A right-aligned column of digits.
 fn numeric(width: f32) -> Div {
     div()
         .w(px(width))
@@ -864,13 +836,9 @@ fn numeric(width: f32) -> Div {
         .font_features(widgets::tabular())
 }
 
-/// A leaderboard row: rank, title, name, rating and change, each in its own column, so the
-/// names and the digits line up down the board.
 fn board_row(index: usize, entry: &LeaderboardEntry, palette: &Palette) -> AnyElement {
     let name = entry.username.clone();
     let progress = entry.progress;
-    // Rank, title, name, rating and change, each in its own column, so the
-    // names and the digits line up down the board.
     h_flex()
         .id(("players-board-row", index))
         .test_support()
@@ -909,7 +877,6 @@ fn board_row(index: usize, entry: &LeaderboardEntry, palette: &Palette) -> AnyEl
         .child(
             numeric(40.)
                 .id(("players-board-change", index))
-                // Lichess's progress counts games, not days.
                 .tooltip(|window, cx| {
                     gpui_kit::component::tooltip::Tooltip::new(
                         text::players::RATING_CHANGE_OVER_THE_LAST_12.text(),
@@ -933,7 +900,6 @@ fn board_row(index: usize, entry: &LeaderboardEntry, palette: &Palette) -> AnyEl
         .into_any_element()
 }
 
-/// Labelled values, one a row, each label at the left and its value at the right.
 pub(super) fn detail_rows(
     rows: impl IntoIterator<Item = (text::Message, String)>,
     palette: &Palette,

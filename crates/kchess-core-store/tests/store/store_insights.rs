@@ -1,5 +1,3 @@
-//! Insights output parity and opening-family ordering (`store/insights.rs`).
-
 use crate::support;
 
 use kchess_contracts::types::{InsightsQueryFields, InsightsReport};
@@ -32,8 +30,6 @@ fn insights(store: &Store) -> Value {
         .expect("insights")
 }
 
-/// Variant games stay out of the standard figures, are listed to choose, and each variant reports
-/// its own games.
 #[test]
 fn variant_games_are_counted_apart_from_standard_chess() {
     let store = fresh();
@@ -50,8 +46,11 @@ fn variant_games_are_counted_apart_from_standard_chess() {
     let standard = insights(&store);
     assert_eq!(standard["total"], json!(2));
     assert_eq!(standard["record"]["loss"], json!(1));
-    // In KChess's order, whichever came first.
-    assert_eq!(standard["variants"], json!(["chess960", "crazyhouse"]));
+    assert_eq!(
+        standard["variants"],
+        json!(["chess960", "crazyhouse"]),
+        "in KChess's order, not the order played"
+    );
 
     let only = |variant: &str| {
         store
@@ -74,7 +73,6 @@ fn variant_games_are_counted_apart_from_standard_chess() {
 const NOW: f64 = 1_800_000_000_000.0;
 const DAY: f64 = 86_400_000.0;
 
-/// The typed report for `query`, as of `NOW`.
 fn report(store: &Store, query: Value) -> InsightsReport {
     report_of(store, &insights_query(&query))
 }
@@ -86,8 +84,6 @@ fn report_of(store: &Store, query: &InsightsQueryFields) -> InsightsReport {
         .expect("insights")
 }
 
-/// "The last n days" counts the games since n days before now; none counts them all, and so
-/// does 0, which the store reads as none (the facade's check refuses it).
 #[test]
 fn the_last_days_filter_keeps_the_games_since_that_many_days_ago() {
     let store = fresh();
@@ -107,8 +103,6 @@ fn the_last_days_filter_keeps_the_games_since_that_many_days_ago() {
     }
 }
 
-/// A PGN of 41 moves shuffling the knights from 200 seconds each: White's clock reads `200 - 2k`
-/// after its k-th move, Black's `200 - k`, or every clock reads 200 when `idle`.
 fn clocked_pgn(idle: bool) -> String {
     let shuffle = ["Nf3", "Nf6", "Ng1", "Ng8"];
     let mut pgn = String::from("[TimeControl \"200+0\"]\n\n");
@@ -130,8 +124,6 @@ fn clocked_pgn(idle: bool) -> String {
     pgn
 }
 
-/// Time use averages each phase's seconds per move and each move's clock over the games that
-/// reached it, as a percentage of the start.
 #[test]
 fn time_use_averages_seconds_per_move_and_clocks_over_the_games() {
     let store = fresh();
@@ -168,8 +160,10 @@ fn time_use_averages_seconds_per_move_and_clocks_over_the_games() {
         .collect();
     assert_eq!(clocks, [(20, 2, 80.0, 90.0), (40, 2, 60.0, 80.0)]);
     assert_eq!(time.blunders, None);
+}
 
-    // Moves that took no time at all have no share of it.
+#[test]
+fn moves_that_took_no_time_have_no_share_of_it() {
     let store = fresh();
     save_games(
         &store,
@@ -189,10 +183,6 @@ fn time_use_averages_seconds_per_move_and_clocks_over_the_games() {
     }
 }
 
-/// Endgames by their first position at the player's move the tablebases decide: a won KR vs K
-/// converted once and let go once (its position listed), a drawn K vs KR held once and lost
-/// once. Games that start from a set-up position replay from their PGN's `FEN`; without the
-/// tables nothing is decided, and a variant has no endgames.
 #[test]
 fn endgames_count_the_won_and_drawn_positions_by_their_pieces() {
     use shakmaty::Chess;
@@ -275,15 +265,11 @@ fn endgames_count_the_won_and_drawn_positions_by_their_pieces() {
     );
 }
 
-/// Pawn structures by who had them: the same isolated queen pawn counts as yours in the game
-/// you had it and as theirs in the game your opponent had it; one traded off at once counts in
-/// neither. They need no tablebases, and a variant has none.
 #[test]
 fn structures_count_the_games_each_side_kept_one() {
     const ISOLATED: &str = "r1bq1rk1/pp2bppp/2n1pn2/8/3P4/2NB1N2/PP3PPP/R1BQ1RK1 w - - 0 1";
     const TRADED: &str = "r1bq1rk1/pp2bppp/2n2n2/4p3/3P4/2NB1N2/PP3PPP/R1BQ1RK1 w - - 0 1";
-    // Castling rights only Chess960's rules allow, with the king on f1.
-    const FISCHER: &str = "r1bq1rk1/pp2bppp/2n1pn2/8/3P4/2NB1N2/PP3PPP/1RBQ1K1R w KQ - 0 1";
+    const ISOLATED_960: &str = "r1bq1rk1/pp2bppp/2n1pn2/8/3P4/2NB1N2/PP3PPP/1RBQ1K1R w KQ - 0 1";
     let store = fresh();
     let set_up = |id: &str, fen: &str, color: &str, winner: Value, moves: &str, day: f64| {
         game(
@@ -321,10 +307,9 @@ fn structures_count_the_games_each_side_kept_one() {
                 "Re1 Nb4 Bb1 b6",
                 2.0,
             ),
-            // A game from a Chess960 start once went unreplayed.
             set_up(
                 "Fischer",
-                FISCHER,
+                ISOLATED_960,
                 "white",
                 json!("white"),
                 "h3 Nb4 Bb5 b6",
@@ -369,12 +354,9 @@ fn structures_count_the_games_each_side_kept_one() {
     );
 }
 
-/// A white knight on b5 forks the king and the rook with Nc7+; the start of the reviews below.
 const FORK_FEN: &str = "r3k3/pp3ppp/8/1N6/8/8/PPP2PPP/4K3 w - - 0 1";
 
-/// A finished local review of `game` from `FORK_FEN` where White's first move, a2a3, throws
-/// away Nc7+ (a blunder: from +6 to level), and Black's reply is the engine's.
-fn store_fork_review(store: &Store, game: &str) {
+fn store_review_blundering_the_fork(store: &Store, game: &str) {
     let fork = json!({ "cp": 600, "best": "b5c7", "pv": ["b5c7", "e8d7", "c7a8"], "depth": 20 });
     let data = json!({
         "key": format!("{game}-review"), "fen": FORK_FEN, "moves": ["a2a3", "h7h6"],
@@ -388,9 +370,6 @@ fn store_fork_review(store: &Store, game: &str) {
     ));
 }
 
-/// Tactics count the kind behind each of the player's mistakes and blunders over the reviewed
-/// games, and the results of the games each kind was in; a game the player had Black in names
-/// none of White's.
 #[test]
 fn tactics_count_the_kinds_behind_the_players_mistakes() {
     use kchess_contracts::types::{GameRecord, MissedTactic};
@@ -411,7 +390,7 @@ fn tactics_count_the_kinds_behind_the_players_mistakes() {
         ],
     );
     for game in ["Forked01", "Forked02", "AsBlack1"] {
-        store_fork_review(&store, game);
+        store_review_blundering_the_fork(&store, game);
     }
     let tactics = report(&store, json!({ "account": "Alice" }))
         .tactics
@@ -429,20 +408,17 @@ fn tactics_count_the_kinds_behind_the_players_mistakes() {
             draw: 0
         }
     );
-    // Without a reviewed game there is nothing to count.
     store.exec("DELETE FROM game_reviews");
     assert_eq!(report(&store, json!({ "account": "Alice" })).tactics, None);
 }
 
-/// A drill saved before drills named their tactic learns it when its review is read again,
-/// whether by adding the game's mistakes or by practising that kind.
 #[test]
 fn a_saved_drill_learns_the_tactic_behind_it() {
     use kchess_contracts::types::MissedTactic;
     use kchess_core_store::store::library;
     let store = fresh();
     save_games(&store, vec![game("Forked01", &[("createdAt", json!(NOW))])]);
-    store_fork_review(&store, "Forked01");
+    store_review_blundering_the_fork(&store, "Forked01");
     let add = || {
         store
             .db
@@ -451,10 +427,9 @@ fn a_saved_drill_learns_the_tactic_behind_it() {
     };
     let added = add();
     assert_eq!(added.items[0].tactic, Some(MissedTactic::MissedFork));
-    // As an older release saved it.
-    let mut old = added.items[0].clone();
-    old.tactic = None;
-    let doc = json!({ "version": 1, "items": [old] });
+    let mut saved_by_older_release = added.items[0].clone();
+    saved_by_older_release.tactic = None;
+    let doc = json!({ "version": 1, "items": [saved_by_older_release] });
     store.exec(&format!(
         "UPDATE documents SET body = '{doc}' WHERE key = 'mistakes'"
     ));

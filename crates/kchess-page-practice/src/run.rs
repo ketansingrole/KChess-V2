@@ -1,7 +1,3 @@
-//! What the practice drills share:
-//! the length of a run and its clock, a countdown that ends it or a stopwatch for untimed practice,
-//! and the best scores the core keeps for each drill (`kchess_ui_app::runs::Records`).
-
 use kchess_contracts::types::{RunInputFields, RunKind};
 use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
@@ -22,7 +18,6 @@ use crate::widgets::{self, KeyboardFocus as _, Pill};
 use kchess_ui::icon;
 use kchess_ui::theme::font::TextRole as _;
 
-/// Run lengths in seconds; 0 is untimed practice.
 pub(crate) const LENGTHS: [(u32, kchess_ui::text::Message); 5] = [
     (30, text::practice::N30_S),
     (60, text::practice::N1_MIN),
@@ -31,12 +26,10 @@ pub(crate) const LENGTHS: [(u32, kchess_ui::text::Message); 5] = [
     (0, kchess_ui::text::Message::verbatim("∞")),
 ];
 
-/// The clock of one run: a countdown from its length, or a stopwatch when untimed.
 #[derive(Default)]
 pub(crate) struct RunClock {
     started: Option<Instant>,
     total: Duration,
-    /// Whether the run on screen (or just ended) was untimed, whatever is chosen since.
     pub untimed: bool,
     stopped_at: Option<Duration>,
 }
@@ -63,12 +56,10 @@ impl RunClock {
         self.total.saturating_sub(self.elapsed())
     }
 
-    /// The countdown has reached zero.
     pub(crate) fn expired(&self) -> bool {
         !self.untimed && self.started.is_some() && self.left().is_zero()
     }
 
-    /// What the clock shows: time left, or time spent when untimed.
     pub(crate) fn text(&self) -> String {
         let ms = if self.untimed {
             self.elapsed()
@@ -79,13 +70,11 @@ impl RunClock {
         kchess_domain::training::rush::format_run_clock(ms)
     }
 
-    /// Under ten seconds left.
     pub(crate) fn low(&self) -> bool {
         !self.untimed && self.left() < Duration::from_secs(10)
     }
 }
 
-/// Where a drill is: choosing, in a run, or showing the run that ended.
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
 pub(crate) enum Stage {
     #[default]
@@ -94,14 +83,11 @@ pub(crate) enum Stage {
     Over,
 }
 
-/// A timed drill: its run, and what it does when the run ends.
 pub(crate) trait Drill: Sized + 'static {
     fn run(&mut self) -> &mut DrillRun;
     fn finish(&mut self, cx: &mut Context<Self>);
 }
 
-/// What every timed drill keeps of its run: the stage, the clock and its ticks, and the saved
-/// runs with whether the last one is a best.
 #[derive(Default)]
 pub(crate) struct DrillRun {
     pub stage: Stage,
@@ -116,8 +102,6 @@ impl DrillRun {
         self.stage == Stage::Running
     }
 
-    /// Start a run of `seconds` (0 is untimed): the view redraws each tick and finishes when the
-    /// countdown ends.
     pub(crate) fn begin<V: Drill>(&mut self, seconds: u32, cx: &mut Context<V>) {
         self.stage = Stage::Running;
         self.is_best = false;
@@ -140,7 +124,6 @@ impl DrillRun {
         ));
     }
 
-    /// End the run; false when none was running.
     pub(crate) fn end(&mut self) -> bool {
         if !self.running() {
             return false;
@@ -150,7 +133,6 @@ impl DrillRun {
         true
     }
 
-    /// A drill's run before its first, reading its saved runs of `kind` into its `records`.
     pub(crate) fn loaded<V: Drill>(kind: RunKind, cx: &mut Context<V>) -> Self {
         let mut run = Self::default();
         run.records
@@ -158,7 +140,6 @@ impl DrillRun {
         run
     }
 
-    /// Save a finished run, and keep whether it is a best.
     pub(crate) fn save<V: Drill>(&mut self, run: RunInputFields, cx: &mut Context<V>) {
         self.records.save(
             run,
@@ -171,19 +152,16 @@ impl DrillRun {
         );
     }
 
-    /// The best score of a variant in the saved runs.
     pub(crate) fn best(&self, variant: &str) -> Option<f64> {
         self.records.best(variant)
     }
 
-    /// Whether the clock is ticking.
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn ticking(&self) -> bool {
         self.ticker.is_some()
     }
 }
 
-/// Right answers and mistakes in a run.
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
 pub(crate) struct Tally {
     pub score: u32,
@@ -199,7 +177,6 @@ impl Tally {
         }
     }
 
-    /// Right answers as a percentage of all answers, rounded.
     pub(crate) fn accuracy(&self) -> u32 {
         let total = self.score + self.mistakes;
         if total == 0 {
@@ -210,8 +187,6 @@ impl Tally {
     }
 }
 
-/// How an answer said aloud counts: unclear when the recognizer was unsure of the phrase, invalid
-/// when it names nothing the drill asks for, else right or wrong against what was asked.
 pub(crate) fn judged(missed: bool, parsed: Option<&str>, expected: &str) -> VoiceOutcome {
     match parsed {
         _ if missed => VoiceOutcome::Unclear,
@@ -221,7 +196,6 @@ pub(crate) fn judged(missed: bool, parsed: Option<&str>, expected: &str) -> Voic
     }
 }
 
-/// The label of a length (`30s`, `1 min`, `∞` for untimed).
 pub(crate) fn length_label(seconds: u32) -> String {
     LENGTHS
         .iter()
@@ -229,8 +203,6 @@ pub(crate) fn length_label(seconds: u32) -> String {
         .map_or_else(|| format!("{seconds}s"), |(_, label)| (*label).to_string())
 }
 
-/// The record name for a run of a length (`find`, `find-120s`): the drill's original length keeps
-/// the original name, so earlier bests still count.
 pub(crate) fn record_variant(base: &str, seconds: u32, default_seconds: u32) -> String {
     if seconds == default_seconds {
         base.to_string()
@@ -241,7 +213,6 @@ pub(crate) fn record_variant(base: &str, seconds: u32, default_seconds: u32) -> 
 
 pub(crate) use kchess_ui_app::runs::{best, input};
 
-/// A form field: its label above the control.
 pub(crate) fn field(
     label: &'static str,
     control: impl IntoElement,
@@ -290,7 +261,6 @@ pub(crate) fn length_picker(
     )
 }
 
-/// The clock, and the score with what it counts.
 pub(crate) fn hud(
     clock: &RunClock,
     score: f64,
@@ -324,16 +294,13 @@ pub(crate) fn hud(
         )
 }
 
-/// A row of the training list: an endgame drill or a lesson chapter.
 pub(crate) struct TrainingItem {
     pub id: String,
     pub title: String,
     pub done: bool,
-    /// A short label at the end of the row (a level).
     pub aside: Option<String>,
 }
 
-/// Grouped practice items with a tick for each finished one.
 pub(crate) fn training_list(
     groups: Vec<(Option<&'static str>, Vec<TrainingItem>)>,
     active: &str,
@@ -403,7 +370,6 @@ pub(crate) fn training_list(
         }))
 }
 
-/// Recent scores, oldest first, as a small area with headroom above the best.
 pub(crate) fn sparkline(scores: Vec<f64>, palette: &Palette) -> impl IntoElement {
     let color = palette.primary;
     canvas(
