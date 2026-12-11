@@ -1,7 +1,3 @@
-//! KChess's main database (`kchess.db`), the storage the services share. The Rust core is its
-//! only owner: one connection, opened and migrated on first use. Callers run the storage
-//! functions of the modules below through [`Database::read`] and [`Database::write`].
-
 pub mod ai;
 pub mod chesscom;
 pub(crate) mod decode;
@@ -43,18 +39,6 @@ use kchess_contracts::error::Result;
 use kchess_contracts::types::{GameLibraryOverview, InsightsReport};
 use sql::{Lane, LaneMessages, Sql as _};
 
-/// Reads kept until the tables they were read from change: the synced games' filtered page counts,
-/// overview and storage (a count is a full scan of the filter's index, the storage reads every
-/// game's row), the library snapshot, which decodes every study and replays every played game
-/// (`library_import::cached_library`), and Insights reports, which replay up to 2,000 games.
-///
-/// The connection tells [`StoreCache::watch`] of every row it changes, so a write to the settings
-/// keeps the library, and a played game's move keeps the synced games' totals; it empties a table
-/// row by row too, naming each (`watch`). Any change it is still not told of counts in the
-/// connection's `total_changes`, and makes every kept read stale. Each connection opened
-/// starts a new count, so nothing read on an earlier one is taken for a read on it. A change made
-/// outside this connection (another process writing `kchess.db`) is not seen, as before any read
-/// was kept.
 #[derive(Default)]
 pub struct StoreCache {
     changes: Arc<Changes>,
@@ -63,28 +47,20 @@ pub struct StoreCache {
     insights: Mutex<Vec<KeptInsights>>,
 }
 
-/// An Insights report, with what it was made from: its tables' changes, its filter (and the
-/// tablebases and time zone it was read with), and the time it holds until, when the oldest game
-/// in its period leaves it.
 struct KeptInsights {
     stamp: Stamp,
     key: String,
-    /// The tablebases the report was made with, whose address is in its key: held, if only
-    /// weakly, so tables opened later (after a download) cannot be given the same address.
-    _tables: Option<Weak<Tablebase<Chess>>>,
+    _tablebases_address_held: Option<Weak<Tablebase<Chess>>>,
     made_at: f64,
     until: f64,
     report: InsightsReport,
 }
 
-/// When an Insights report's games and reviews were read (`StoreCache::insights_stamp`).
 #[derive(Clone, Copy)]
 pub struct InsightsStamp(Stamp);
 
-/// The most Insights reports kept: one for each filter recently shown.
 const INSIGHTS_KEPT: usize = 16;
 
-/// What the synced games' reads keep.
 #[derive(Default)]
 struct GameTotals {
     counts: HashMap<String, i64>,
@@ -92,45 +68,38 @@ struct GameTotals {
     storage: Option<Vec<(String, i64, i64)>>,
 }
 
-/// The tables a kept read comes from.
 #[derive(Clone, Copy)]
 enum Area {
-    /// `games` and `accounts`.
     Games,
-    /// `archived_games`, `studies` and every document but the view preferences.
     Library,
-    /// `games`, `accounts`, `reviews` and `game_reviews`.
     Insights,
 }
 
-/// The changes the connection has told of since it opened.
 #[derive(Default)]
 struct Changes {
-    /// The connections watched so far: the one counting now is the last.
-    opened: AtomicU64,
-    /// Every row told of: whatever `total_changes` counts beyond them, nobody was told of.
+    connections_watched: AtomicU64,
     told: AtomicU64,
     games: AtomicU64,
     library: AtomicU64,
     reviews: AtomicU64,
-    /// The documents written since the library last looked: only some are the library's.
-    documents: Mutex<Vec<i64>>,
-    /// The tables changed since the last write ended (`Database::announce`).
-    touched: Mutex<std::collections::BTreeSet<String>>,
+    documents_written_unsettled: Mutex<Vec<i64>>,
+    tables_touched: Mutex<std::collections::BTreeSet<String>>,
 }
 
-/// When a kept read was made: the connection it was read on, its area's changes then, and the
-/// changes nobody was told of.
-type Stamp = (u64, u64, u64);
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Stamp {
+    connection: u64,
+    area_changes: u64,
+    untold_changes: u64,
+}
 
-/// The most written documents remembered before the library counts as changed.
 const DOCUMENTS_KEPT: usize = 64;
 
 impl Changes {
     fn told(&self, action: rusqlite::hooks::Action, table: &str, rowid: i64) {
         self.told.fetch_add(1, Ordering::Relaxed);
         {
-            let mut touched = lock(&self.touched);
+            let mut touched = lock(&self.tables_touched);
             if !touched.contains(table) {
                 touched.insert(table.to_string());
             }
@@ -140,7 +109,7 @@ impl Changes {
                 self.games.fetch_add(1, Ordering::Relaxed);
             }
             "documents" if action != rusqlite::hooks::Action::SQLITE_DELETE => {
-                let mut documents = lock(&self.documents);
+                let mut documents = lock(&self.documents_written_unsettled);
                 if documents.len() < DOCUMENTS_KEPT {
                     documents.push(rowid);
                 } else {
@@ -158,7 +127,7 @@ impl Changes {
     }
 
     fn stamp(&self, db: &Connection, area: Area) -> Stamp {
-        let changes = match area {
+        let area_changes = match area {
             Area::Games => self.games.load(Ordering::Relaxed),
             Area::Library => {
                 self.settle_documents(db);
@@ -169,16 +138,18 @@ impl Changes {
                 .load(Ordering::Relaxed)
                 .wrapping_add(self.reviews.load(Ordering::Relaxed)),
         };
-        let untold = db
+        let untold_changes = db
             .total_changes()
             .wrapping_sub(self.told.load(Ordering::Relaxed));
-        (self.opened.load(Ordering::Relaxed), changes, untold)
+        Stamp {
+            connection: self.connections_watched.load(Ordering::Relaxed),
+            area_changes,
+            untold_changes,
+        }
     }
 
-    /// Counts the library as changed when a document written since is any but the view
-    /// preferences, or can no longer be read.
     fn settle_documents(&self, db: &Connection) {
-        let written = std::mem::take(&mut *lock(&self.documents));
+        let written = std::mem::take(&mut *lock(&self.documents_written_unsettled));
         let library = written.iter().any(|rowid| {
             db.query_row(
                 "SELECT key = ?2 FROM documents WHERE rowid = ?1",
@@ -193,18 +164,15 @@ impl Changes {
 }
 
 impl StoreCache {
-    /// Tells this cache of every row `db` changes from now on.
     pub(crate) fn watch(&self, db: &mut Connection) -> Result<()> {
-        self.changes.opened.fetch_add(1, Ordering::Relaxed);
+        self.changes
+            .connections_watched
+            .fetch_add(1, Ordering::Relaxed);
         let changes = Arc::clone(&self.changes);
         db.update_hook(Some(move |action, _: &str, table: &str, rowid| {
             changes.told(action, table, rowid);
         }))
         .sql()?;
-        // SQLite empties a table by dropping its pages, naming no row to the hook, unless the
-        // delete is answered `Ignore` here; then it deletes row by row, naming each. A `DROP`
-        // asks to delete from SQLite's own table and from the table it drops, and does nothing
-        // when either is ignored: those are allowed.
         let mut dropping = None::<String>;
         db.authorizer(Some(move |context: rusqlite::hooks::AuthContext<'_>| {
             use rusqlite::hooks::{AuthAction, Authorization};
@@ -265,7 +233,6 @@ impl StoreCache {
         self.games(db, |games| games.overview = Some(overview.clone()));
     }
 
-    /// Each account's games and the bytes they take.
     pub(crate) fn storage(&self, db: &Connection) -> Option<Vec<(String, i64, i64)>> {
         self.games(db, |games| games.storage.clone())
     }
@@ -274,7 +241,6 @@ impl StoreCache {
         self.games(db, |games| games.storage = Some(rows.to_vec()));
     }
 
-    /// The library snapshot, if none of its tables changed since it was read.
     pub(crate) fn library(&self, db: &Connection) -> Option<Arc<Library>> {
         let stamp = self.changes.stamp(db, Area::Library);
         let library = lock(&self.library);
@@ -287,8 +253,6 @@ impl StoreCache {
         *lock(&self.library) = Some((stamp, snapshot));
     }
 
-    /// The Insights report for `key` made before `now`, if its tables have not changed since and
-    /// no game in its period has left it.
     pub fn insights(&self, db: &Connection, key: &str, now: f64) -> Option<InsightsReport> {
         let stamp = self.changes.stamp(db, Area::Insights);
         let mut kept = lock(&self.insights);
@@ -298,13 +262,10 @@ impl StoreCache {
             .map(|report| report.report.clone())
     }
 
-    /// What an Insights report read now is made from: given back with it to `remember_insights`,
-    /// so a write made while the report was worked out makes it stale.
     pub fn insights_stamp(&self, db: &Connection) -> InsightsStamp {
         InsightsStamp(self.changes.stamp(db, Area::Insights))
     }
 
-    /// Keeps `report`, read at `stamp` and `now` for `key` with `tables`, until `until`.
     pub fn remember_insights(
         &self,
         stamp: InsightsStamp,
@@ -323,14 +284,13 @@ impl StoreCache {
         kept.push(KeptInsights {
             stamp,
             key,
-            _tables: tables.map(Arc::downgrade),
+            _tablebases_address_held: tables.map(Arc::downgrade),
             made_at: now,
             until,
             report: report.clone(),
         });
     }
 
-    /// Forgets every kept read: a connection opened afresh counts its changes from zero again.
     pub(crate) fn clear(&self) {
         *lock(&self.library) = None;
         *lock(&self.games) = None;
@@ -338,10 +298,6 @@ impl StoreCache {
     }
 }
 
-/// `kchess.db` as the core shares it: one connection on one [`Lane`], so there is never a second
-/// copy of the database. Its caches keep each read until a table it came from changes
-/// ([`StoreCache`]), whichever call changed it. A write that changed the player's own games says so to whoever
-/// follows them (`own_games_changes`).
 pub struct Database {
     lane: Arc<Lane>,
     host: Arc<dyn Host>,
@@ -350,19 +306,13 @@ pub struct Database {
     own_games: tokio::sync::watch::Sender<u64>,
 }
 
-/// Whether a call may change what the caches were computed from.
 #[derive(Clone, Copy)]
 enum Access {
     Read,
-    /// A write; `announce` when no client's call made it (a background job's), so the store
-    /// tells every window what it changed. A client's call reports its own (`#[writes(..)]`).
-    Write {
-        announce: bool,
-    },
+    Write { announce: bool },
 }
 
 impl Access {
-    /// A write made from here: announced unless a client's call runs on this task.
     fn write() -> Access {
         Access::Write {
             announce: crate::connection::current().is_none(),
@@ -370,8 +320,6 @@ impl Access {
     }
 }
 
-/// Where a table's rows show, so a write no call reported is announced to the windows showing it.
-/// Every table is named here (`every_table_says_where_it_shows`): a new one decides.
 pub(crate) fn shown_in(table: &str) -> Shown {
     use kchess_contracts::types::ProfileArea::*;
     Shown::In(match table {
@@ -383,9 +331,7 @@ pub(crate) fn shown_in(table: &str) -> Shown {
         "settings" => DesktopSettings,
         "usage" => Usage,
         "voice_log" => VoiceHistory,
-        // Keyed documents of many areas: their writers report which.
         "documents" => return Shown::ByWriter,
-        // Caches and bookkeeping no window shows.
         "api_cache"
         | "position_lookups"
         | "pending_game_sync"
@@ -396,7 +342,6 @@ pub(crate) fn shown_in(table: &str) -> Shown {
     })
 }
 
-/// Where a table's rows show (`shown_in`).
 #[derive(Debug, PartialEq)]
 pub(crate) enum Shown {
     In(kchess_contracts::types::ProfileArea),
@@ -433,23 +378,18 @@ impl Database {
         }
     }
 
-    /// Counts the writes that changed the player's own games (`own_games`): synced games, or a
-    /// finished game of Game history.
     pub fn own_games_changes(&self) -> tokio::sync::watch::Receiver<u64> {
         self.own_games.subscribe()
     }
 
-    /// Runs a read on this thread. Blocking: never on an async executor thread.
     pub fn read<T>(&self, work: impl FnOnce(&StoreContext) -> Result<T>) -> Result<T> {
         self.here(Access::Read, work)
     }
 
-    /// Runs a write on this thread. Blocking: never on an async executor thread.
     pub fn write<T>(&self, work: impl FnOnce(&StoreContext) -> Result<T>) -> Result<T> {
         self.here(Access::write(), work)
     }
 
-    /// Runs a read on a blocking worker, in turn with every other call.
     #[track_caller]
     pub fn read_async<T, F>(
         self: &Arc<Self>,
@@ -462,7 +402,6 @@ impl Database {
         self.admitted(Access::Read, move || Ok(work))
     }
 
-    /// Runs a write on a blocking worker, in turn with every other call.
     #[track_caller]
     pub fn write_async<T, F>(
         self: &Arc<Self>,
@@ -475,9 +414,6 @@ impl Database {
         self.admitted(Access::write(), move || Ok(work))
     }
 
-    /// Runs the write `prepare` returns once the database admits it. `prepare` runs at admission:
-    /// a write wanted only while its caller is still current (a sync a logout ended) checks that
-    /// there, after waiting its turn, and fails or skips rather than writing.
     #[track_caller]
     pub fn write_admitted<T, W, P>(
         self: &Arc<Self>,
@@ -526,11 +462,11 @@ impl Database {
             cache: &self.cache,
         };
         if matches!(access, Access::Write { .. }) {
-            lock(&self.cache.changes.touched).clear();
+            lock(&self.cache.changes.tables_touched).clear();
         }
         let result = work(&ctx);
         if let Access::Write { announce } = access {
-            let touched = std::mem::take(&mut *lock(&self.cache.changes.touched));
+            let touched = std::mem::take(&mut *lock(&self.cache.changes.tables_touched));
             if announce {
                 self.announce(&touched);
             }
@@ -547,9 +483,6 @@ impl Database {
         result
     }
 
-    /// Tells every window of the profile areas a write no client's call made changed: a call
-    /// reports its own (`#[writes(..)]`), but a background job's write (the usage counters, an
-    /// automatic review) would otherwise leave every live read of them out of date.
     fn announce(&self, touched: &std::collections::BTreeSet<String>) {
         let mut areas = Vec::new();
         for table in touched {
@@ -574,32 +507,25 @@ impl Database {
         }
     }
 
-    /// The caches, for a read that finishes its work off the lane (`StoreCache::insights_stamp`).
     pub fn cache(&self) -> &StoreCache {
         &self.cache
     }
 
-    /// Occupies the async execution lane until the permit drops: a test holds the store busy.
     pub async fn hold_execution(&self) -> Result<tokio::sync::OwnedSemaphorePermit> {
         self.lane.hold().await
     }
 
-    /// Refuses queued/new work, drains accepted operations, then releases the file.
     pub async fn close_async(&self) {
         self.lane.close().await;
         self.cache.clear();
     }
 
-    /// Releases the file; the next call opens it again.
     pub fn close(&self) {
         self.cache.clear();
         self.lane.release();
     }
 }
 
-/// What a storage function may use: the open database, the host (for logs), the core's
-/// configuration (the data directory and an earlier release's database, for the one-time imports)
-/// and the caches.
 pub struct StoreContext<'a> {
     pub db: &'a Connection,
     pub host: &'a dyn Host,
@@ -607,7 +533,6 @@ pub struct StoreContext<'a> {
     pub cache: &'a StoreCache,
 }
 
-/// Tests: runs `work` over a fresh, migrated database in memory. Only this crate's tests use it.
 #[cfg(test)]
 #[allow(
     clippy::expect_used,
@@ -626,8 +551,6 @@ pub(crate) fn in_memory<T>(work: impl FnOnce(&StoreContext) -> T) -> T {
     })
 }
 
-/// Open `kchess.db`: WAL, foreign keys, NORMAL sync, memory temp store, a 20 MB
-/// cache, migrations, then 0600 permissions.
 pub fn open(path: &Path, host: &dyn Host) -> Result<Connection> {
     let db = Connection::open(path).map_err(|e| {
         kchess_contracts::error::CoreError::caused_by("Could not open the database.", e)
@@ -647,8 +570,6 @@ pub fn open(path: &Path, host: &dyn Host) -> Result<Connection> {
     Ok(db)
 }
 
-/// 0600 for a database and its `-wal` and `-shm` files. Opening in WAL mode creates both before
-/// the database is restricted, and SQLite gives them the database's mode as it was then.
 #[cfg(unix)]
 pub fn restrict_database(path: &Path, host: &dyn Host, tag: &str) {
     use crate::host::Level;
@@ -695,9 +616,6 @@ mod tests {
             .len()
     }
 
-    /// A connection opened again counts its changed rows from zero: the library read on the
-    /// one before must not stand for what the file holds now (here, a game another core saved
-    /// while this one had let the file go).
     #[test]
     fn a_reopened_connection_reads_the_library_afresh() {
         let (dir, database) = database();
@@ -726,8 +644,6 @@ mod tests {
         assert_eq!(played_games(&database), 1);
     }
 
-    /// A failed statement names rows it then takes back, and an emptied table names none unless
-    /// told to: counted against each other, the two once left a library with a deleted study.
     #[test]
     fn an_emptied_table_after_a_failed_statement_drops_what_it_kept() {
         let (_dir, database) = database();
@@ -761,7 +677,6 @@ mod tests {
             })
             .expect("write");
         assert_eq!(studies(&database), 0);
-        // Its tables and indexes are still dropped: a drop deletes from SQLite's own table.
         let left: i64 = database
             .write(|ctx| {
                 ctx.db

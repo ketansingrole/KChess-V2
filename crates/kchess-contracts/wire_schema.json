@@ -12409,26 +12409,16 @@
       }
     },
     "MissedTactic": {
-      "oneOf": [
-        {
-          "type": "string",
-          "enum": [
-            "allowedFork",
-            "allowedPin",
-            "allowedMate",
-            "missedFork",
-            "missedPin",
-            "missedMate"
-          ]
-        },
-        {
-          "type": "string",
-          "const": "hanging"
-        },
-        {
-          "type": "string",
-          "const": "missedCapture"
-        }
+      "type": "string",
+      "enum": [
+        "hanging",
+        "allowedFork",
+        "allowedPin",
+        "allowedMate",
+        "missedCapture",
+        "missedFork",
+        "missedPin",
+        "missedMate"
       ]
     },
     "MistakeGame": {

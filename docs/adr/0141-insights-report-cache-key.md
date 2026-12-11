@@ -19,6 +19,11 @@ A change to what a report depends on must enter `report_key`, or a stale report 
 change to replaying must keep it free of the database connection, so it can run off the
 database's thread.
 
+A kept report holds its tablebases weakly (`KeptInsights::_tablebases_address_held`): their
+address is in `report_key`, and the weak reference keeps that allocation from being freed, so
+tables opened later cannot take the same address and pass for the ones the report was made with.
+
 ## Where
 - `crates/kchess-core-store/src/store/insights.rs`: `report_key`, `replay_rows`, `replay`
 - `crates/kchess-core/src/facade/games.rs`: `insights`
+- `crates/kchess-core-store/src/store/mod.rs`: `KeptInsights`, `StoreCache::remember_insights`

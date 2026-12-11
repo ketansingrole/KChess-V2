@@ -1,8 +1,3 @@
-//! Alerts for the player, when Settings allow
-//! them: inside the window while KChess is in front (macOS shows no banner for the app in front),
-//! a system notification in the background. An alert about the board being looked at is dropped.
-//! Every alert shown is kept in the notification centre (`centre`, the bell in the top bar).
-
 pub(crate) mod centre;
 mod move_reply;
 #[cfg(all(windows, not(test)))]
@@ -18,30 +13,19 @@ use kchess_ui_app::notifications::Announcement;
 
 use crate::pages::Page;
 
-/// Toasts rise from the bottom right: the top right holds each page's tabs and menus, which a
-/// toast there would cover for as long as it shows.
 pub(crate) fn init(cx: &mut App) {
     gpui_kit::component::Theme::global_mut(cx)
         .notification
         .placement = gpui_kit::Anchor::BottomRight;
-    // The crates' alerts (a broadcast round starting) are shown and kept as the app's are.
     kchess_ui_app::notifications::set_announcer(announce, cx);
     if through_gpui() {
         identify(cx);
-        // Not from a test run, which would change the shortcuts of whoever runs it.
         #[cfg(all(windows, not(test)))]
         windows_shortcuts::stamp(APP_ID);
     }
 }
 
-/// Whether system notifications go through GPUI, which names KChess as their sender and tells it
-/// when one is clicked: on Windows (where the notification library sent them as PowerShell, whose
-/// clicks went nowhere), Linux, and macOS from an app bundle. GPUI's macOS notifications need the
-/// bundle (`UNUserNotificationCenter` aborts a bare binary), so a bare `cargo run` binary keeps
-/// the library, sending as the development app (`sender`).
 fn through_gpui() -> bool {
-    // Tests post to GPUI's test platform, which keeps them: never to the desktop, where a test
-    // run left "Game started" banners from a Terminal icon.
     if cfg!(test) {
         return true;
     }
@@ -55,8 +39,6 @@ fn through_gpui() -> bool {
     }
 }
 
-/// Whether KChess runs from an app bundle, read once before the notification library can
-/// replace what `bundleIdentifier` answers.
 #[cfg(target_os = "macos")]
 fn bundled() -> bool {
     static BUNDLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -67,13 +49,8 @@ fn bundled() -> bool {
     })
 }
 
-/// KChess's identity: on Windows its AppUserModelID, so its notifications are its own and a click
-/// on one comes back to it. The installer's shortcuts carry it too (`windows_shortcuts`), so the
-/// taskbar keeps one KChess button. On Linux GPUI names the sender from it; macOS names it from
-/// the bundle.
 pub(crate) const APP_ID: &str = "com.kchess.app";
 
-/// Send notifications as KChess, and bring KChess forward on the game a clicked one is about.
 pub(crate) fn identify(cx: &mut App) {
     cx.set_app_identity(APP_ID, "KChess");
     cx.on_system_notification_response(|response, cx| {
@@ -81,7 +58,6 @@ pub(crate) fn identify(cx: &mut App) {
     });
 }
 
-/// A notification tagged `tag` was clicked (`action` the button, or none for its body).
 fn open_from(tag: &str, action: Option<&str>, cx: &mut App) {
     if let Some(id) = tag.strip_prefix(CHALLENGE_TAG) {
         return answer_challenge(id, action, cx);
@@ -104,17 +80,12 @@ fn open_from(tag: &str, action: Option<&str>, cx: &mut App) {
     show_page(NotificationKind::from_key(tag).and_then(game_page), cx);
 }
 
-/// KChess comes forward, on `page` when there is one, opening its window when it was running
-/// in the background without one.
 fn show_page(page: Option<Page>, cx: &mut App) {
     crate::background::show_window(page, cx);
 }
 
-/// A broadcast round's notification's tag: this, then `tour/round`.
 const BROADCAST_TAG: &str = "broadcast:";
 
-/// Alert the player when a broadcast round they asked to be alerted to starts (the core tells
-/// each round once), for as long as KChess runs, with or without a window.
 pub(crate) fn alert_on_broadcasts(cx: &mut App) {
     let events = cx.global::<crate::core::AppCore>().events.clone();
     cx.subscribe(&events, |_, event: &crate::core::ClientEvent, cx| {
@@ -128,7 +99,6 @@ pub(crate) fn alert_on_broadcasts(cx: &mut App) {
     .detach();
 }
 
-/// Alert the player that `started`'s round is live; clicking it opens the round on Watch.
 pub(crate) fn broadcast_round(
     started: &kchess_contracts::types::BroadcastRoundStarted,
     cx: &mut App,
@@ -147,8 +117,6 @@ pub(crate) fn broadcast_round(
     alert(announcement, Some((tag, Vec::new())), cx)
 }
 
-/// KChess comes forward on Watch at the broadcast round `place` (`tour/round`) names, opening a
-/// window when it had none (in the background, in the tray or menu bar).
 fn open_broadcast_round(place: &str, cx: &mut App) {
     let Some((_, round)) = place.split_once('/') else {
         return show_page(Some(Page::Watch), cx);
@@ -163,11 +131,8 @@ fn open_broadcast_round(place: &str, cx: &mut App) {
     });
 }
 
-/// A Following alert's tag: this, then the game's id.
 const FOLLOWING_TAG: &str = "following:";
 
-/// Alert the player when someone on the Following list starts a game (the core tells each game
-/// once), for as long as KChess runs, with or without a window.
 pub(crate) fn alert_on_following(cx: &mut App) {
     let events = cx.global::<crate::core::AppCore>().events.clone();
     cx.subscribe(&events, |_, event: &crate::core::ClientEvent, cx| {
@@ -181,8 +146,6 @@ pub(crate) fn alert_on_following(cx: &mut App) {
     .detach();
 }
 
-/// Alert the player that `started`'s player is playing; Watch, or a click, opens the game on
-/// Watch.
 pub(crate) fn followed_game(
     started: &kchess_contracts::types::FollowedGameStarted,
     cx: &mut App,
@@ -204,11 +167,8 @@ pub(crate) fn followed_game(
     )
 }
 
-/// A challenge notification's tag: this, then the challenge's id.
 const CHALLENGE_TAG: &str = "challenge:";
 
-/// Accept or decline a challenge from its notification: Accept brings KChess forward on Play on
-/// Lichess, where the game starts; Decline answers it without; the body opens the challenges.
 pub(crate) fn answer_challenge(id: &str, action: Option<&str>, cx: &mut App) {
     let online = crate::online::handle(cx);
     let challenge = online
@@ -231,20 +191,14 @@ pub(crate) fn answer_challenge(id: &str, action: Option<&str>, cx: &mut App) {
             show_page(Some(Page::Online), cx);
             online.update(cx, |online, cx| online.accept(&challenge, cx).detach());
         }
-        // Answered or withdrawn meanwhile, or the body: the challenges as they are now.
         _ => show_page(Some(Page::Online), cx),
     }
 }
 
-/// A correspondence game's "your move" notification's tag: this, then `account/id`.
 const MOVE_TAG: &str = "move:";
-/// The tag of the notification confirming a move typed into it, for the same game.
 const CONFIRM_TAG: &str = "confirm:";
-/// The text box of a "your move" notification: its button, a tab, its placeholder (the GPUI
-/// patch's `input:` actions, `vendor/gpui-pre-windows/KCHESS-PATCH.md`).
 const MOVE_INPUT: &str = "input:move";
 
-/// A "your move" notification's buttons: a box to type the move, and Go to board.
 fn move_actions() -> Vec<gpui_kit::SystemNotificationAction> {
     vec![
         button(MOVE_INPUT, "Play\tYour move, such as Nf3"),
@@ -252,8 +206,6 @@ fn move_actions() -> Vec<gpui_kit::SystemNotificationAction> {
     ]
 }
 
-/// Alert the player that it is their move in correspondence `game`, which they can answer from
-/// the notification where the system takes typed text (Windows, macOS).
 pub(crate) fn your_move(game: &kchess_contracts::types::OngoingGame, cx: &mut App) -> Outcome {
     let account = &game.account;
     let id = &game.game_id;
@@ -275,7 +227,6 @@ pub(crate) fn your_move(game: &kchess_contracts::types::OngoingGame, cx: &mut Ap
     )
 }
 
-/// Open correspondence game `account/id` on the board, KChess in front.
 pub(crate) fn open_game(game: &str, cx: &mut App) {
     show_page(Some(Page::Online), cx);
     if let Some((account, id)) = game.split_once('/') {
@@ -284,9 +235,6 @@ pub(crate) fn open_game(game: &str, cx: &mut App) {
     }
 }
 
-/// A "your move" notification answered: a typed move is offered back to confirm (or, not
-/// legal there, asked for again), all without bringing KChess forward; Go to board or the body
-/// open the game.
 fn answer_move(game: &str, action: Option<&str>, cx: &mut App) {
     let typed = action
         .and_then(|action| action.strip_prefix(MOVE_INPUT))
@@ -334,8 +282,6 @@ fn answer_move(game: &str, action: Option<&str>, cx: &mut App) {
     }
 }
 
-/// A typed move offered back to confirm (Play or Cancel) for the game's turn `turn`, or, once the
-/// game has moved on, the reason it cannot be.
 fn confirm_reply(
     game: &str,
     mut reply: move_reply::Reply,
@@ -373,8 +319,6 @@ fn confirm_reply(
     );
 }
 
-/// The confirmation of a typed move answered: Play sends it once, then says whether it was
-/// played; Cancel drops it; the body opens the game.
 fn confirm_move(tag: &str, game: &str, action: Option<&str>, cx: &mut App) {
     match action {
         Some("play") => {
@@ -421,8 +365,6 @@ fn confirm_move(tag: &str, game: &str, action: Option<&str>, cx: &mut App) {
     }
 }
 
-/// A system notification through GPUI, tagged `tag` (its kind, or a challenge's), with `actions`
-/// as its buttons.
 fn post_tagged(
     tag: String,
     title: &str,
@@ -437,7 +379,6 @@ fn post_tagged(
         body: body.to_string().into(),
         actions,
     });
-    // Windows shows it silently; the setting's sound is KChess's own.
     if sound {
         crate::sound::play(crate::sound::Sound::GenericNotify, cx);
     }
@@ -450,7 +391,6 @@ fn button(id: &str, label: &str) -> gpui_kit::SystemNotificationAction {
     }
 }
 
-/// A system notification about `kind`, tagged with it; a game's offers Go to board.
 pub(crate) fn post(kind: NotificationKind, title: &str, body: &str, sound: bool, cx: &mut App) {
     let actions = game_page(kind)
         .map(|_| button("open", "Go to board"))
@@ -459,8 +399,6 @@ pub(crate) fn post(kind: NotificationKind, title: &str, body: &str, sound: bool,
     post_tagged(kind.as_str().to_string(), title, body, actions, sound, cx);
 }
 
-/// Alert the player to a challenge `id` they received, with Accept and Decline where the system
-/// shows buttons.
 pub(crate) fn challenge(id: &str, title: &str, body: &str, cx: &mut App) -> Outcome {
     let tag = format!("{CHALLENGE_TAG}{id}");
     let actions = vec![button("accept", "Accept"), button("decline", "Decline")];
@@ -474,11 +412,9 @@ pub(crate) fn challenge(id: &str, title: &str, body: &str, cx: &mut App) -> Outc
     alert(announcement, Some((tag, actions)), cx)
 }
 
-// Why an alert was not shown, or how it was, as the crates' alerts say too.
 pub(crate) use kchess_ui_app::notifications::Outcome;
 
-/// The Settings switch for each kind; a test follows only the master switch.
-fn category(settings: &Settings, kind: NotificationKind) -> bool {
+fn kind_switched_on(settings: &Settings, kind: NotificationKind) -> bool {
     let core = &settings.frontend;
     match kind {
         NotificationKind::OpponentMove => core.notify_opponent_move,
@@ -487,12 +423,10 @@ fn category(settings: &Settings, kind: NotificationKind) -> bool {
         NotificationKind::ComputerMove => core.notify_computer_move,
         NotificationKind::Challenge => core.notify_challenges,
         NotificationKind::Following => core.notify_following,
-        // The player turned the broadcast's bell on for this.
         NotificationKind::Broadcast | NotificationKind::Test => true,
     }
 }
 
-/// Where an alert about `kind` leads: the page with its game.
 fn link_of(kind: NotificationKind) -> NotificationLink {
     match game_page(kind) {
         Some(Page::Online) => NotificationLink::LiveGame,
@@ -501,7 +435,6 @@ fn link_of(kind: NotificationKind) -> NotificationLink {
     }
 }
 
-/// The page that shows the game an alert is about.
 fn game_page(kind: NotificationKind) -> Option<Page> {
     match kind {
         NotificationKind::OpponentMove
@@ -515,7 +448,6 @@ fn game_page(kind: NotificationKind) -> Option<Page> {
     }
 }
 
-/// Whether to alert, and how: `away` is KChess in the background, `page` the page shown.
 pub(crate) fn decide(
     settings: &Settings,
     kind: NotificationKind,
@@ -527,7 +459,7 @@ pub(crate) fn decide(
         return Outcome::Disabled;
     }
     if kind != NotificationKind::Test {
-        if !category(settings, kind) {
+        if !kind_switched_on(settings, kind) {
             return Outcome::CategoryOff;
         }
         if !(if away {
@@ -537,7 +469,6 @@ pub(crate) fn decide(
         }) {
             return Outcome::WindowState;
         }
-        // A game alert repeats what the board shows while the player is looking at it.
         if !away && game_page(kind) == Some(page) {
             return Outcome::Redundant;
         }
@@ -549,11 +480,6 @@ pub(crate) fn decide(
     }
 }
 
-/// Who sends a notification on macOS: a packaged app's own bundle, or for a bare `cargo run`
-/// binary (no bundle) the branded development app. Without one the
-/// notification library asks macOS for an app named "use_default", which opens a Choose
-/// Application dialog. Read once, before that library replaces what `bundleIdentifier` answers
-/// for the whole process.
 #[cfg(target_os = "macos")]
 fn sender() -> String {
     static SENDER: std::sync::OnceLock<String> = std::sync::OnceLock::new();
@@ -567,12 +493,9 @@ fn sender() -> String {
         .clone()
 }
 
-/// `.dev/KChess.app`'s bundle identifier.
 #[cfg(target_os = "macos")]
 const DEV_SENDER: &str = "com.kchess.app.dev";
 
-/// Tell the person, as a system notification while notifications are on, that KChess still runs
-/// with its window closed; whether it was told.
 pub(crate) fn still_running(title: &str, body: &str, cx: &mut App) -> bool {
     let Some(frontend) = cx
         .try_global::<crate::settings::SettingsHandle>()
@@ -591,10 +514,8 @@ pub(crate) fn still_running(title: &str, body: &str, cx: &mut App) -> bool {
     true
 }
 
-/// The tag of the notification saying KChess still runs; a click opens it.
 const RUNNING_TAG: &str = "running";
 
-/// Alert the player about `kind`, leading to its game's page.
 pub(crate) fn desktop(kind: NotificationKind, title: &str, body: &str, cx: &mut App) -> Outcome {
     announce(
         Announcement {
@@ -608,13 +529,10 @@ pub(crate) fn desktop(kind: NotificationKind, title: &str, body: &str, cx: &mut 
     )
 }
 
-/// Alert the player as Settings allow, and keep what was shown in the notification centre: the
-/// one way to alert, which the crates reach through `kchess_ui_app::notifications::announce`.
 pub(crate) fn announce(announcement: Announcement, cx: &mut App) -> Outcome {
     alert(announcement, None, cx)
 }
 
-/// `announce`, with a system notification's own tag and buttons in place of its kind's.
 fn alert(
     announcement: Announcement,
     tagged: Option<(String, Vec<gpui_kit::SystemNotificationAction>)>,
@@ -630,7 +548,6 @@ fn alert(
     };
     let away = cx.active_window().is_none();
     let page = crate::shell::current_page(cx).unwrap_or(Page::Dashboard);
-    // Another KChess window on this profile raises the alert (`docs/shared-core.md`).
     if !crate::core::alerts_here(cx) {
         return Outcome::WindowState;
     }
@@ -653,7 +570,6 @@ fn alert(
     outcome
 }
 
-/// An alert inside the window: a game being played offers Watch.
 fn in_app(link: &NotificationLink, title: &str, body: &str, cx: &mut App) {
     let text = if body.is_empty() {
         title.to_string()
@@ -676,14 +592,10 @@ fn in_app(link: &NotificationLink, title: &str, body: &str, cx: &mut App) {
         .ok();
 }
 
-/// The Watch button of an alert inside the window.
 pub(crate) const WATCH: &str = "notification-watch";
 
-/// A system notification through the notification library, for a binary GPUI cannot send as
-/// (`through_gpui`).
 fn post_library(title: &str, body: &str, sound: bool) {
     let (title, body) = (title.to_string(), body.to_string());
-    // The system call can wait on the notification centre; it stays off the UI thread.
     std::thread::spawn(move || {
         #[cfg(target_os = "macos")]
         {
@@ -707,10 +619,6 @@ fn post_library(title: &str, body: &str, sound: bool) {
     });
 }
 
-/// Whether the notification centre keeps an alert, and as read: one shown inside the window in
-/// front was seen; one shown by the system, or held back only because KChess was in the
-/// background, was missed. One the board in front already showed, one Settings turned off, and
-/// a test are not kept.
 fn kept_read(kind: NotificationKind, outcome: Outcome, away: bool) -> Option<bool> {
     if kind == NotificationKind::Test {
         return None;
