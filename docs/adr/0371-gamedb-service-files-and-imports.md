@@ -43,6 +43,13 @@ in the middle of one long SQLite statement. A system can fail to give random byt
 - **Tests.** A held `Reporter` blocks on cancellation inside `reading`, which runs on the
   import's own blocking thread, so waiting holds only the import.
 
+A file opened to add games to (`schema::open_write`) is migrated, its position index built
+first, and its journal WAL so searches go on meanwhile; `schema::open_read` opens read-only so a
+search can never change a file, and refuses one a newer release wrote. `schema::upgrade` reopens
+a file for writing only when it is behind (an older schema or no position index); a file already
+current is only read. A file that could not be upgraded may lack `meta.player`; `info` reads it
+as NULL there (`player_column`).
+
 ## Consequences
 A change to the read path must keep searches off the writer's connection. A new kind of
 leftover file needs its prefix in `Inner::sweep`. Raising `TREE_ROWS` costs memory on every
@@ -54,3 +61,4 @@ in practice, never unguessable.
 - `crates/kchess-core-gamedb/src/gamedb/mod.rs`: `Inner::reader`, `Inner::release`, `Inner::sweep`, `Importing`, `Reporter`, `REPORT_EVERY`, `TREE_ROWS`, `FEW_ROWS`, `COPY_PREFIX`, `StopOnDrop`, `open_references`, `open_stoppable`, `new_id`
 - `crates/kchess-core-gamedb/src/gamedb/references.rs`
 - `crates/kchess-core-gamedb/src/gamedb/editing.rs`
+- `crates/kchess-core-gamedb/src/gamedb/schema.rs`: `open_read`, `open_write`, `upgrade`, `player_column`

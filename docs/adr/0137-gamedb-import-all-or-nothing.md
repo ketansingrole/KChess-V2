@@ -12,6 +12,10 @@ An import can run for minutes over millions of games, and KChess can be stopped,
 - An import that never finished leaves games no search sees. The next import or edit of that database deletes them before it begins (`begin_import`), because the next import to finish would otherwise make them visible. A failed undo is reported beside the import's own error (`undone`) and cleaned up next time.
 - An import reads only a regular file outside the profile (`Source::chosen`), so a chosen path can never import the profile's own files.
 
+A new file needs no journal because nothing reads it until it is renamed into place and a
+failure throws it away; `finish` builds its indexes, runs `ANALYZE` and turns its journal to WAL,
+as every reader expects.
+
 ## Consequences
 A change to the import must keep every write before `finish_import` invisible, and the tree and position index written only in that final transaction. Leftover unfinished imports cost a delete at the start of the next import.
 

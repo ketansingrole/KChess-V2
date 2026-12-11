@@ -22,6 +22,11 @@ saves, so a save queued before it keeps the base it was made on and is refused a
 overwriting another window's moves. A library refresh leaves the bases alone; a successful save
 makes its written moves the new base, and a removal forgets them.
 
+When a library study the board shows is replaced (a cloud copy downloaded, `study_changed`), the
+board reopens it only when it holds no unsaved edits to it. Edits made while the copy downloaded
+are not replaced by it: the board saves them (`flush_study`), and that save, based on the chapter
+the board read and refused against the new copy, keeps them as an unsaved copy.
+
 ## Consequences
 A save is not retried after the refusal; reopening the study adopts the newer moves. A new
 command that changes a chapter's moves must name its study and chapter so this check can find
@@ -33,3 +38,4 @@ them.
 - `crates/kchess-ui-app/src/studies.rs`: `Bases`, `Write::Track`, `StudyLibrary::track`,
   `is_stale`, test `a_reopened_chapter_takes_its_base_after_the_saves_queued_before`
 - `docs/shared-core.md`
+- `crates/kchess-page-analysis/src/load.rs`: `study_changed`

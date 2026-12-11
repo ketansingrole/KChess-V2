@@ -405,3 +405,15 @@ the old one's status `Superseded by NNNN`.
 | [0400](0400-one-scripted-loopback-server.md) | Tests serve HTTP through one scripted loopback server, faults included |
 | [0401](0401-owner-pull-requests-kept-in-the-merge-queue.md) | The owner's pull requests are kept in the merge queue: main merged into them where only generated or append-only files conflict, and queued again once after a batch's failure |
 | [0402](0402-a-reqwest-client-is-never-made-by-default.md) | A reqwest client is never made by `Default`, which takes no TLS provider; a source check refuses it |
+| [0432](0432-accounts-reads-latest-answer-and-login-checks.md) | The accounts show only their latest reads, ask Lichess about logins at start and on connect, and count syncs apart from actions |
+| [0433](0433-coordinates-best-per-mode-length-and-voice.md) | A coordinates run keeps a best per mode, length and voice, and only when timed over the whole board |
+| [0434](0434-coordinates-prompt-over-the-board.md) | Coordinates shows the square to find over the board, its run first, and answers keys once |
+| [0435](0435-opening-drill-replies.md) | An opening drill expects the most played move and answers with the popular replies |
+| [0436](0436-opening-lookup-placement-filter.md) | An opening lookup writes a FEN only for a position placed as a named one |
+| [0437](0437-opening-names-follow-lichess.md) | Opening names, the openings tree, Wikibooks titles and puzzle keys follow Lichess |
+| [0438](0438-editor-position-follows-the-javascript-editor.md) | The board editor's position is edited as the JavaScript editor edited it and written with X-FEN castling |
+| [0439](0439-gamedb-file-schema.md) | A game database file names its players and events by id, indexes their words, and stores a game as one byte a move |
+| [0440](0440-board-surfaces-painted-on-device-pixels.md) | A flat board is painted in one pass on whole device pixels, a textured board is a stretched image |
+| [0441](0441-looks-catalogue-compiled-in.md) | The board looks and piece sets are a catalogue compiled into the app |
+| [0442](0442-piece-images-rasterized-at-shown-size.md) | Pieces are rasterized at the size they are shown, off the main thread, and their textures released |
+| [0443](0443-lichess-plain-link-may-be-a-challenge.md) | A plain Lichess link with no game behind it opens as the challenge it may name |

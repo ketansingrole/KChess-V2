@@ -5,6 +5,9 @@ Status: Accepted. Recorded from code comments, 2026-12-10.
 ## Context
 A filtered lookup replays every game its filters keep, which on a large database can be most of a million games. Reading a game one by one through an index costs far more than reading the file in order: on 1.3 million games, 0.57 µs a game by the rating index against 0.03 µs a game read in order across the cores. Years have no index of their own, so a year filter reads the whole file anyway. The replay needs only a tenth of a game's row: its moves and what a filter checks.
 
+The replay index is about a tenth of the games' rows, and reading every game's moves through it
+takes a third of the time reading the table does.
+
 ## Decision
 Games are read through the replay index (`games_replay` in `schema`), which holds those columns, whenever the file has it.
 
