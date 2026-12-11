@@ -1,9 +1,3 @@
-//! Home → Your Lichess activity: the account's games and ratings, its rating history by mode and range, and
-//! its latest synced games. What was saved last time shows at once; Lichess's answer follows.
-//!
-//! A Chess.com player's card is the same, built from the games synced here: Chess.com keeps no
-//! profile KChess asks for.
-
 use crate::loading::{Loading, failure};
 use crate::widgets::KeyboardFocus as _;
 use gpui_kit::component::button::Button;
@@ -31,23 +25,18 @@ use kchess_ui::theme::font::TextRole as _;
 use kchess_ui_board::game_rows::{RowDetail, game_row};
 use kchess_ui_nav::link::Link;
 
-/// Synced games shown.
-const RECENT: u64 = 6;
+const RECENT_GAMES: u64 = 6;
 
-/// Under a chart drawn from games, as each source has them.
 const LICHESS_HINT: Message = text::LICHESS_GAMES_HINT;
 const CHESSCOM_HINT: Message = text::CHESSCOM_GAMES_HINT;
 
-/// Where the account's games come from.
 #[derive(Clone, Debug, PartialEq)]
 enum Source {
     Lichess,
-    /// A Chess.com player, by name: the ratings are the synced games'.
     Chesscom(String),
 }
 
 impl Source {
-    /// The source of a game account (`name@chess.com` is a Chess.com player's).
     fn of(account: &str) -> Source {
         match kchess_domain::chesscom::username_of(account) {
             Some(name) => Source::Chesscom(name.to_string()),
@@ -69,7 +58,6 @@ impl Source {
         }
     }
 
-    /// Download the account's new games.
     fn sync(&self, account: &str, window: &mut Window, cx: &mut App) {
         let (source, account) = (self.clone(), account.to_string());
         crate::accounts::handle(cx).update(cx, |accounts, cx| match source {
@@ -84,13 +72,9 @@ pub struct LichessActivity {
     source: Source,
     profile: LichessUser,
     history: Entity<RatingHistory>,
-    /// `gameLibraryOverview`: wins, losses and draws by account.
     overview: Option<GameLibraryOverview>,
     recent: Vec<LichessGame>,
-    /// The read of what is kept here: an empty list means none only once it has answered, and
-    /// its failure shows in place of the games. The profile's answer counts while it is current.
     games: Loading,
-    /// A sync ran when the accounts last changed: its end brings the new games.
     syncing: bool,
     _accounts: Subscription,
 }
@@ -120,7 +104,6 @@ impl LichessActivity {
         }
     }
 
-    /// "No synced games yet": only once the saved games are known to be none, not while they load.
     pub(crate) fn shows_empty(&self) -> bool {
         !self.account.is_empty()
             && !self.games.busy()
@@ -128,7 +111,6 @@ impl LichessActivity {
             && self.recent.is_empty()
     }
 
-    /// Forget the account shown before `account`: its profile, ratings and recent games.
     fn switch_account(&mut self, account: &str, cx: &mut Context<Self>) {
         self.account = account.to_string();
         self.source = Source::of(account);
@@ -141,7 +123,6 @@ impl LichessActivity {
         self.recent.clear();
     }
 
-    /// Show `account`, or read its profile and game history again.
     pub(crate) fn load(&mut self, account: &str, cx: &mut Context<Self>) {
         if self.account != account {
             self.switch_account(account, cx);
@@ -154,7 +135,7 @@ impl LichessActivity {
                 query: GamePageQuery::new(GamePageQueryFields {
                     account: Some(account.to_string()),
                     offset: 0,
-                    limit: RECENT,
+                    limit: RECENT_GAMES,
                     ..GamePageQueryFields::default()
                 })?,
             })
@@ -165,7 +146,6 @@ impl LichessActivity {
             })
         }));
         if let Source::Chesscom(_) = self.source {
-            // No profile to ask for: each speed's games come from the synced games' report.
             let speeds = core.lookup(calls::build(|| {
                 Ok(calls::Insights {
                     query: InsightsQuery::new(InsightsQueryFields {
@@ -205,7 +185,6 @@ impl LichessActivity {
         let profile = core.lookup(name.clone().map(|username| calls::Profile { username }));
         let history = core.lookup(name.map(|username| calls::RatingHistory { username }));
         let task = cx.spawn(async move |this, cx| {
-            // What was saved last time paints first.
             let saved = saved.await;
             let local = (overview.await, recent.await, fallback.await);
             let current = |this: &mut Self| this.games.is_current(turn);
@@ -240,9 +219,6 @@ impl LichessActivity {
         self.games.hold(task);
     }
 
-    /// What Lichess answered of the account: its profile and its rating history, each shown on
-    /// its own. A failure of one is logged and leaves what was saved last time of it; it once
-    /// threw away the other's answer too.
     fn show_lichess(
         &mut self,
         profile: Result<LichessUser, CoreError>,
@@ -270,8 +246,6 @@ impl LichessActivity {
         cx.notify();
     }
 
-    /// What is kept here, read for `turn`: the record by account, the latest games and the history
-    /// from games. A failed read of the games shows in their place; each failure is logged.
     fn show_local(
         &mut self,
         turn: crate::loading::Turn,
@@ -303,8 +277,6 @@ impl LichessActivity {
     }
 }
 
-/// A profile from the games synced here (a Chess.com player's): each speed's latest rating
-/// from `gameRatingHistory`, and its games from the `insights` report's `bySpeed`.
 fn local_profile(
     history: &[RatingSeries],
     report: Option<&kchess_contracts::types::InsightsReport>,
@@ -338,7 +310,6 @@ fn local_profile(
     }
 }
 
-/// The speeds a rating card can show, in Lichess's order.
 const PERFS: [(&str, Message); 6] = [
     ("bullet", text::SPEED_BULLET),
     ("blitz", text::SPEED_BLITZ),
@@ -347,22 +318,18 @@ const PERFS: [(&str, Message); 6] = [
     ("correspondence", text::SPEED_CORRESPONDENCE),
     ("puzzle", text::SPEED_PUZZLES),
 ];
-/// Rating cards shown: the speeds played most.
-const CARDS: usize = 4;
+const MOST_RATING_CARDS: usize = 4;
 
-/// The speeds to show a card for: those played, most games first; Blitz and Rapid until the
-/// profile is known.
 fn shown_perfs(profile: &LichessUser) -> Vec<(&'static str, Message)> {
     let mut played = profile.played(PERFS);
     if played.is_empty() {
         return vec![PERFS[1], PERFS[2]];
     }
-    played.truncate(CARDS);
+    played.truncate(MOST_RATING_CARDS);
     played
 }
 
 impl LichessActivity {
-    /// The games, wins, losses and draws: Lichess's lifetime counts, else the synced games'.
     fn counts(&self) -> [f64; 4] {
         if let Some(count) = &self.profile.count
             && let Some(all) = count.all
@@ -378,7 +345,6 @@ impl LichessActivity {
             })
     }
 
-    /// The name shown: a Chess.com player's without the account's suffix.
     fn handle(&self) -> &str {
         match &self.source {
             Source::Lichess => &self.account,
@@ -386,7 +352,6 @@ impl LichessActivity {
         }
     }
 
-    /// The heading, the name shown and the games counted.
     #[cfg(any(test, feature = "test-support"))]
     pub fn summary(&self) -> (SharedString, String, f64) {
         (
@@ -398,7 +363,6 @@ impl LichessActivity {
 }
 
 impl LichessActivity {
-    /// The account's heading, its handle and record, and Sync games.
     fn render_header(&self, busy: bool, online: bool, palette: &Palette) -> Div {
         let tally = |value: f64, letter: Message, color: Hsla| {
             h_flex()
@@ -455,7 +419,6 @@ impl LichessActivity {
             )
     }
 
-    /// A speed's card: its rating and progress, its games, and a press shows its chart.
     fn perf_card(
         &self,
         key: &'static str,
@@ -471,7 +434,6 @@ impl LichessActivity {
         v_flex()
             .id(SharedString::from(format!("home-perf-{key}")))
             .test_support()
-            // The cards choose the chart's speed, as tabs would.
             .role(Role::Tab)
             .aria_selected(chosen)
             .aria_label(match rating {
@@ -541,8 +503,6 @@ impl LichessActivity {
             ))
     }
 
-    /// The account's recent games, with a way to all of them, its failure, or Sync games when
-    /// there are none.
     fn render_recent(&self, busy: bool, online: bool, palette: &Palette) -> Div {
         let (source, account_name) = (self.source.clone(), self.account.clone());
         let all_source = source.clone();

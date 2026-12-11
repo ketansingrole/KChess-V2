@@ -1,8 +1,3 @@
-//! Practice → Repertoire → Check against databases: each move the repertoire plays, looked up in
-//! the game databases (Your games aside), and the ones to look at listed: a move no game played,
-//! one few games played, and one that scored well below the move most played instead. A listed
-//! move opens on the analysis board.
-
 use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::space;
 use kchess_ui::text;
@@ -34,32 +29,21 @@ use crate::theme::{Palette, radii};
 use crate::widgets::{self, KeyboardFocus as _, Pressable as _};
 use kchess_domain::tree::numbered_line;
 
-/// Moves from a tree's start, each its ply, SAN and UCI.
 type Line = Vec<(u32, String, String)>;
 
-/// A position where the repertoire's side is to move: the moves that reach it from its tree's
-/// start, and the repertoire's moves there.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Step {
-    /// The tree's start.
     pub start: String,
     pub fen: String,
-    /// Its half-moves since the game's start.
     pub ply: u32,
-    /// The moves from the start.
     pub line: Line,
-    /// The repertoire's moves: UCI, SAN and the position after.
     pub moves: Vec<(String, String, String)>,
 }
 
-/// Every position of `roots` where `color` is to move and the repertoire plays on, the first way
-/// each is reached (a transposition adds its moves to it), in the trees' order: at most
-/// `MOST_STEPS`.
 pub(crate) fn steps(roots: &[TreeNode], color: Color) -> Vec<Step> {
     collect(roots, |node| super::to_play(node, color))
 }
 
-/// Every position of `roots` where the repertoire goes on, either side to move, as `steps`.
 pub(crate) fn every_step(roots: &[TreeNode]) -> Vec<Step> {
     collect(roots, |node| !node.children.is_empty())
 }
@@ -124,7 +108,6 @@ fn percent(part: u64, whole: u64) -> u64 {
     }
 }
 
-/// Why `played`, one of the repertoire's moves in `check`, is listed; `None` when it is not.
 pub(crate) fn reason(
     check: &GameDbRepertoireCheck,
     played: &GameDbRepertoireMove,
@@ -166,7 +149,6 @@ pub(crate) fn reason(
     }
 }
 
-/// Checks `steps` against the game databases in a dialog.
 pub(crate) fn open(steps: Vec<Step>, target: Target, window: &mut Window, cx: &mut App) {
     let view = cx.new(|cx| RepertoireCheck::new(steps, target, cx));
     widgets::open_dialog(window, cx, move |dialog, _, _| {
@@ -178,7 +160,6 @@ pub(crate) fn open(steps: Vec<Step>, target: Target, window: &mut Window, cx: &m
 }
 
 pub(crate) struct RepertoireCheck {
-    /// The scroll of the list inside it, kept to the list (`widgets::nested_scroll`).
     list_scroll: widgets::NestedScroll,
     steps: Vec<Step>,
     target: Target,
@@ -186,7 +167,6 @@ pub(crate) struct RepertoireCheck {
     loading: Loading,
 }
 
-/// A move to look at: its step, the move, why, and the move most played instead (UCI and SAN).
 struct Listed {
     step: usize,
     uci: String,
@@ -262,17 +242,15 @@ impl RepertoireCheck {
             cx.listener(move |_, _, window, cx| open_line(&step, &uci, window, cx))
         })
         .test_support();
-        // The move most played instead can join the repertoire.
-        let add = listed.instead.clone().map(|(uci, san)| {
+        let add_most_played = listed.instead.clone().map(|(uci, san)| {
             let target = self.target.clone();
             add_button(("repertoire-check-add", index), &san)
                 .on_click(move |_, window, cx| add_to_repertoire(&target, &step, &uci, window, cx))
         });
-        with_add(row, add)
+        with_add(row, add_most_played)
     }
 }
 
-/// Where the moves a check finds are added: the repertoire's study and the chapters drilled.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Target {
     pub study: String,
@@ -280,8 +258,6 @@ pub(crate) struct Target {
 }
 
 impl Target {
-    /// Of the chapters that start at `start`, the one that follows `moves` the furthest (the
-    /// first of those that follow it as far).
     pub(crate) fn chapter_for(&self, start: &str, moves: &[String]) -> Option<String> {
         let mut best: Option<(usize, &str)> = None;
         for chapter in &self.chapters {
@@ -306,8 +282,6 @@ impl Target {
     }
 }
 
-/// `uci` after `step`'s line added to `target`'s study, on the analysis board in the chapter that
-/// has the most of that line, where the next move can be added to it too.
 pub(crate) fn add_to_repertoire(
     target: &Target,
     step: &Step,
@@ -332,7 +306,6 @@ pub(crate) fn add_to_repertoire(
     );
 }
 
-/// The button beside a listed move that adds `san` to the repertoire.
 pub(crate) fn add_button(id: (&'static str, usize), san: &str) -> Button {
     let label = text::practice::add_to_the_repertoire(san);
     Button::new(id)
@@ -344,7 +317,6 @@ pub(crate) fn add_button(id: (&'static str, usize), san: &str) -> Button {
         .accessibility_label(label)
 }
 
-/// The steps as a check sends them: each position and the repertoire's moves there.
 pub(crate) fn sent(steps: &[Step]) -> Result<RepertoireSteps, kchess_contracts::CoreError> {
     RepertoireSteps::new(
         steps
@@ -357,7 +329,6 @@ pub(crate) fn sent(steps: &[Step]) -> Result<RepertoireSteps, kchess_contracts::
     )
 }
 
-/// A listed move's row, with the button that adds a move to the repertoire after it, if any.
 pub(crate) fn with_add(row: impl IntoElement + Styled, add: Option<Button>) -> Div {
     h_flex()
         .gap(space::XS)
@@ -365,7 +336,6 @@ pub(crate) fn with_add(row: impl IntoElement + Styled, add: Option<Button>) -> D
         .children(add)
 }
 
-/// A check's body while it has no answer: its failure, or `waiting` while it works.
 pub(crate) fn pending(loading: &Loading, waiting: SharedString, palette: &Palette) -> Div {
     let body = match loading.error() {
         Some(error) => div()
@@ -377,7 +347,6 @@ pub(crate) fn pending(loading: &Loading, waiting: SharedString, palette: &Palett
     v_flex().gap(space::M).child(body)
 }
 
-/// A check's answer: `summary` above the listed moves, `rows`, each under its id.
 pub(crate) fn answered(
     (summary_id, moves_id): (&'static str, &'static str),
     summary: String,
@@ -405,8 +374,6 @@ pub(crate) fn answered(
         )
 }
 
-/// `step`'s line and then `uci` on the analysis board: from the start, or from the position after
-/// it when the tree starts elsewhere.
 pub(crate) fn open_line(step: &Step, uci: &str, window: &mut Window, cx: &mut App) {
     let open = if step.start == STANDARD_FEN {
         let mut moves: Vec<String> = step.line.iter().map(|(.., uci)| uci.clone()).collect();
@@ -419,7 +386,6 @@ pub(crate) fn open_line(step: &Step, uci: &str, window: &mut Window, cx: &mut Ap
     analysis::open(open, window, cx);
 }
 
-/// The position after `uci` from `fen`.
 fn after(fen: &str, uci: &str) -> Option<String> {
     use kchess_domain::rules;
     let mut pos = rules::standard_from_fen(fen)?;
@@ -428,7 +394,6 @@ fn after(fen: &str, uci: &str) -> Option<String> {
     Some(rules::make_fen(&pos))
 }
 
-/// A move of `step` to look at, `san`: its line with the move standing out, and why, `reason`.
 pub(crate) fn line_row(
     id: (&'static str, usize),
     step: &Step,
@@ -443,7 +408,6 @@ pub(crate) fn line_row(
         .collect();
     let whole: Vec<(u32, &str)> = before.iter().copied().chain([(step.ply, san)]).collect();
     let line = numbered_line(whole.iter().copied());
-    // The move stands out from the moves that lead to it.
     let lead = numbered_line(before.iter().copied());
     let played = line
         .strip_prefix(lead.as_str())
@@ -535,8 +499,6 @@ mod tests {
 
     #[test]
     fn steps_are_the_positions_the_repertoire_answers_once_each() {
-        // As White: 1. e4 or 1. d4; after 1...e5 both 2. Nf3 and 2. Nc3; after 1...c5 2. Nf3;
-        // after 1...d5 2. c4.
         let root = root("1. e4 (1. d4 d5 2. c4) e5 (1... c5 2. Nf3) 2. Nf3 (2. Nc3) *");
         let steps = steps(std::slice::from_ref(&root), Color::White);
         let read: Vec<(String, Vec<String>)> = steps
@@ -560,7 +522,6 @@ mod tests {
                 ("1. d4 d5".to_string(), vec!["c4".to_string()]),
             ]
         );
-        // As Black: the positions after White's moves.
         let black = steps_for_black(&root);
         assert_eq!(black, ["1. e4", "1. d4"]);
     }
@@ -591,7 +552,6 @@ mod tests {
                 .as_deref(),
             Some("sicilian")
         );
-        // Both have 1. e4: the first.
         assert_eq!(
             target.chapter_for(&start, &line("e2e4 c7c6")).as_deref(),
             Some("open")

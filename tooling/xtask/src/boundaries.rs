@@ -1,21 +1,3 @@
-//! The architecture boundaries of the frontends' shipped code, checked as a test (CI runs it in
-//! `check` and in every `gpui` job; `cargo nextest run -p xtask boundaries` runs it alone).
-//!
-//! The app and the CLI talk to the core by `CoreApi` method name, and read its errors and log
-//! levels from `kchess-contracts`. The command line can embed a core through `kchess-service`, and
-//! the app's tests and benchmark (`embedded-core`) can, and the compiler alone cannot keep the
-//! rest of their code from reaching into it. This test does: no frontend names `kchess_core`
-//! outside its tests, only the files that start the core name `kchess_service`, the shipped app
-//! builds no core crate at all, and only the updater and the picture loader make HTTP requests
-//! of their own (`reqwest`). Tests (the app's `e2e`, `tests.rs` files and inline test modules)
-//! may name anything.
-//!
-//! It also holds the app's rules of look that span every page (spinners, named selects, corners,
-//! steady clocks), which no test of one page can see.
-//!
-//! And it keeps the documents true to the tree: every path they name exists, and
-//! ARCHITECTURE.md's map lists every crate.
-
 mod apart;
 mod beside_board;
 mod core_crates;
@@ -37,18 +19,12 @@ use std::path::Path;
 use crate::members::APP_SOURCES;
 use crate::util::{Result, root, sources_under};
 
-/// What only some files of the frontends may name.
 struct Rule {
-    /// The text that marks a use.
     needle: &'static str,
-    /// Why, as the failure says it.
     why: &'static str,
-    /// The files, from the repository root, that may name it.
     allowed: &'static [&'static str],
 }
 
-/// The frontends' sources, searched from the repository root: the app's, its updater's (a crate
-/// of its own, `kchess-updater`) and the CLI's.
 const FRONTENDS: [&str; 14] = [
     APP_SOURCES[0],
     APP_SOURCES[1],
@@ -72,8 +48,6 @@ const RULES: [Rule; 3] = [
         why: "frontends call the core by `CoreApi` method name and read `CoreError` and `Level` from \
           `kchess_contracts`; only the files that start, configure or host the core name \
           `kchess_core` (tooling/xtask/src/boundaries.rs)",
-        // The app starts its core through `kchess-client` (and, for its tests and benchmark,
-        // `kchess_service::embed`); the command line through `kchess-service`. Neither names it.
         allowed: &[],
     },
     Rule {
@@ -82,9 +56,7 @@ const RULES: [Rule; 3] = [
           tests and its build with `embedded-core` (the benchmark), so a use elsewhere compiles \
           in them and breaks the app as it ships (tooling/xtask/src/boundaries.rs)",
         allowed: &[
-            // The app's core in its own process, behind `embedded-core` (`embed`).
             "apps/gpui/src/core.rs",
-            // The command line serves or embeds the core through it.
             "apps/cli/src/core.rs",
             "apps/cli/src/main.rs",
         ],
@@ -94,23 +66,16 @@ const RULES: [Rule; 3] = [
         why: "the core owns networking: a frontend asks it by `CoreApi` method, and only the \
           updater and Lichess's pictures make their own requests (tooling/xtask/src/boundaries.rs)",
         allowed: &[
-            // The update feed and installers: the app replaces itself, which a core it may be
-            // sharing with other windows cannot do for it. No login is sent.
             "crates/kchess-updater/src/download.rs",
-            // Pictures Lichess serves (broadcast covers), from its image hosts only, drawn by the
-            // app straight from the bytes. No login is sent.
             "crates/kchess-page-watch/src/remote_image.rs",
         ],
     },
 ];
 
-/// Whether `path` holds only tests, which may name anything.
 pub(crate) fn is_test_file(path: &str) -> bool {
     path.contains("/e2e/") || path.contains("/tests/") || path.ends_with("/tests.rs")
 }
 
-/// The shipped part of a source file: what comes before its inline test module, which is last
-/// (`every_test_module_comes_after_the_code`). A Windows checkout ends its lines with CRLF.
 pub(crate) fn shipped(text: &str) -> &str {
     [
         "#[cfg(test)]\nmod tests",
@@ -124,7 +89,6 @@ pub(crate) fn shipped(text: &str) -> &str {
     .map_or(text, |at| &text[..at])
 }
 
-/// Each use of a rule's needle outside its allowed files, as `path:line: why`.
 fn offences(rule: &Rule, files: &[(String, String)]) -> Vec<String> {
     let mut found = Vec::new();
     for (path, text) in files {
@@ -145,7 +109,6 @@ fn offences(rule: &Rule, files: &[(String, String)]) -> Vec<String> {
     found
 }
 
-/// Every rule's offences in `repo`'s frontends.
 fn check_in(repo: &Path) -> Result {
     let mut files = Vec::new();
     for dir in FRONTENDS {
@@ -177,9 +140,6 @@ fn the_frontends_keep_their_boundaries() {
     }
 }
 
-/// 2026-12-03: the app builds `kchess-service` only in its tests and with `embedded-core`, which
-/// clippy's run turns on (`bench`), so a use outside `core.rs` compiles there and breaks only the
-/// app as it ships.
 #[test]
 fn the_app_names_the_service_only_where_it_starts_the_core() {
     let rule = &RULES[1];
