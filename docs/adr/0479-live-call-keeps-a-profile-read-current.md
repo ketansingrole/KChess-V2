@@ -39,3 +39,6 @@ reads.
 ## Where
 - `crates/kchess-ui-app/src/live.rs`: `Live`, `Live::new`, `Live::refresh`, `Live::settle`, `Live::edit`, `Live::adopt`, `Live::write`, `Live::send`
 - `crates/kchess-ui-app/src/core.rs`: `profile_changes`, `Reads`
+- `crates/kchess-page-watch/src/broadcasts.rs`: `Broadcasts::alerts` (the round alerts the player
+  set; an alert set here makes reads asked before it out of date: such a read, answered after the
+  bell was pressed, once turned the alert back off)
