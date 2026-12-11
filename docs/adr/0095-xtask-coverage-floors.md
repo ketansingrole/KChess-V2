@@ -40,3 +40,4 @@ explains the drop. A new UI crate names its floor (`every_ui_crate_has_a_floor_o
 - `tooling/xtask/src/check.rs`: `COVERAGE_TOOLS`
 - `tooling/xtask/src/check.rs`: `coverage_commands`
 - `tooling/xtask/src/check.rs`: `coverage_args`
+- `tooling/xtask/src/members.rs`: `uncovered`

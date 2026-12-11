@@ -1,8 +1,3 @@
-//! The offline puzzle database (`puzzles.db`), which this service alone owns.
-//! Lichess publishes every rated puzzle as one
-//! CC0 file; the service streams it once, keeps a sample (`kchess_domain::puzzle::Sampler`) and
-//! stores it, so Storm, Streak, Rush and offline practice work without the original.
-
 pub(crate) mod attempts;
 pub mod queries;
 
@@ -27,24 +22,17 @@ use kchess_contracts::types::{
 };
 use kchess_domain::puzzle::{Random, Sampler};
 
-/// How long the puzzle database download may go without a byte before it fails.
 const DOWNLOAD_SILENCE: std::time::Duration = std::time::Duration::from_secs(60);
-/// The most the download may bring: the compressed database is some 300 MB (2026).
 const MAX_DOWNLOAD: u64 = 2 * 1024 * 1024 * 1024;
+const PROGRESS_REPORT_GAP: Duration = Duration::from_millis(250);
 
-/// One running download: cancelled through the token.
 struct Download {
     cancel: CancellationToken,
 }
 
-/// The running download: cancelled, and no longer running, when dropped. Dropped before it
-/// reported its end (`ended`), as when its caller went away mid-download, it reports it
-/// cancelled: the other windows once kept showing it downloading, with a Cancel that did nothing.
 struct Installing<'a> {
     inner: &'a Inner,
     download: Arc<Download>,
-    /// How the download ended, reported as its slot is freed; a cancellation when it never got
-    /// that far (its caller was dropped).
     end: Option<PuzzleDbProgress>,
 }
 
@@ -81,10 +69,6 @@ struct Inner {
     meter: Arc<dyn Meter>,
     lane: Arc<Lane>,
     running: Mutex<Option<Arc<Download>>>,
-    /// Held while a download's slot is freed and its end reported, and by the next download as
-    /// it claims the slot: the end of one always reaches the windows before the next one's first
-    /// progress. Reported after the slot was freed, an end could land after a download another
-    /// window started meanwhile, and hide its progress and Cancel.
     ending: Mutex<()>,
 }
 
@@ -92,8 +76,6 @@ pub(crate) struct PuzzleService {
     inner: Arc<Inner>,
 }
 
-/// Write `rows` as the downloaded puzzle database in `data_dir`, as a finished download leaves it:
-/// for test profiles and fixtures, which cannot reach Lichess's database.
 pub fn write_database(data_dir: &Path, rows: &[queries::DbPuzzle]) -> Result<usize> {
     let db = Connection::open(data_dir.join("puzzles.db")).map_err(|e| {
         CoreError::caused_by(
@@ -109,7 +91,6 @@ pub fn write_database(data_dir: &Path, rows: &[queries::DbPuzzle]) -> Result<usi
     Ok(count)
 }
 
-/// The schema, permissions and one-time import from the old main database.
 fn open(config: &Config, host: &dyn Host) -> Result<Connection> {
     let path = config.data_dir.join("puzzles.db");
     let db = Connection::open(&path).map_err(|e| {
@@ -125,8 +106,6 @@ fn open(config: &Config, host: &dyn Host) -> Result<Connection> {
     let migrated = db
         .query_row("SELECT id FROM worker_meta WHERE id = 1", [], |_| Ok(()))
         .is_ok();
-    // Earlier releases kept the puzzles in `kchess.db`, the main database. It stays an intact
-    // fallback; all later puzzle writes have one owner.
     let legacy = config.data_dir.join("kchess.db");
     let mut deferred = false;
     if !migrated && legacy.exists() {
@@ -135,8 +114,6 @@ fn open(config: &Config, host: &dyn Host) -> Result<Connection> {
             [legacy.to_string_lossy().as_ref()],
         )
         .sql()?;
-        // A main database the store has not migrated yet has no puzzle tables to read; leave the
-        // import for a later open rather than marking it done.
         let has_tables: bool = db
             .query_row(
                 "SELECT COUNT(*) = 2 FROM legacy.sqlite_master
@@ -170,7 +147,6 @@ fn restrict(path: &Path, host: &dyn Host) {
     crate::store::restrict_database(path, host, "puzzles");
 }
 
-/// A random sampler seed.
 fn seed() -> u32 {
     use std::hash::{BuildHasher, Hasher};
     let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
@@ -182,14 +158,12 @@ fn seed() -> u32 {
     hasher.finish() as u32
 }
 
-/// Uniform numbers in [0, 1) for the queries' shuffles.
 fn random() -> impl FnMut() -> f64 {
     let mut generator = Random::new(seed());
     move || generator.next_f64()
 }
 
 impl Inner {
-    /// Runs `work` on the database off the async threads, opening it on first use.
     async fn with_db<T: Send + 'static>(
         &self,
         work: impl FnOnce(&Connection) -> Result<T> + Send + 'static,
@@ -197,8 +171,6 @@ impl Inner {
         self.lane.run(work).await
     }
 
-    /// The download in progress. A download whose task panicked holding the lock is still the
-    /// one running: reporting none would let `delete` clear the database under its writes.
     fn running(&self) -> Option<Arc<Download>> {
         lock(&self.running).clone()
     }
@@ -260,7 +232,6 @@ impl PuzzleService {
         self.logged("ladder", result)
     }
 
-    /// Keep a training attempt; the progress it leaves, as of the attempt's own day.
     pub(crate) async fn record_attempt(
         &self,
         attempt: PuzzleAttemptInput,
@@ -287,8 +258,6 @@ impl PuzzleService {
         self.logged("progress", result)
     }
 
-    /// The puzzles missed in the training log, each with when it comes back, the one due
-    /// soonest first.
     pub(crate) async fn schedule(&self) -> Result<Vec<PuzzleCard>> {
         let result = self.inner.with_db(attempts::schedule).await;
         self.logged("schedule", result)
@@ -308,7 +277,6 @@ impl PuzzleService {
                 })
                 .await
                 .map(|(status, compacted)| {
-                    // The puzzles are gone either way: a compaction that failed is only logged.
                     if let Err(error) = &compacted {
                         self.inner.failed("delete (compacting)", error);
                     }
@@ -318,7 +286,6 @@ impl PuzzleService {
         self.logged("delete", result)
     }
 
-    /// Stop a running download; it resolves with the current status.
     pub(crate) fn cancel(&self) {
         if let Some(download) = self.inner.running() {
             download.cancel.cancel();
@@ -330,9 +297,6 @@ impl PuzzleService {
         self.inner.lane.close().await;
     }
 
-    /// Download, sample and store the puzzle database, reporting `puzzledb:progress`.
-    /// Cancellation resolves with the current status: callers distinguish cancel from
-    /// completion via the `puzzledb:progress` `cancelled`/`done` phase, not the result.
     pub(crate) async fn install(&self, url: String) -> Result<PuzzleDbStatus> {
         let download = {
             let _ending = lock(&self.inner.ending);
@@ -350,7 +314,6 @@ impl PuzzleService {
             *running = Some(Arc::clone(&download));
             download
         };
-        // Ends this download however `install` ends, including when its caller is dropped.
         let mut installing = Installing {
             inner: &self.inner,
             download: Arc::clone(&download),
@@ -364,9 +327,6 @@ impl PuzzleService {
         };
         let result = self.download(&url, &download, &mut progress).await;
         let aborted = download.cancel.is_cancelled();
-        // No longer running before its end is reported: a window that read the status on hearing
-        // a failure once found it still running, and nothing told it otherwise afterwards. Both
-        // happen under `ending` (`Installing::drop`).
         let (end, outcome) = match result {
             Ok(kept) => (progress.event(Phase::Done, kept, None), Ok(())),
             Err(error) => {
@@ -399,8 +359,6 @@ impl PuzzleService {
         progress: &mut Progress,
     ) -> Result<usize> {
         let cancelled = || CoreError::aborted(crate::download::ABORTED);
-        // A server that stops sending ends the download instead of holding the puzzle database's
-        // "downloading" state until the user cancels.
         let client = crate::download::client(&*self.inner.host, Some(DOWNLOAD_SILENCE))?;
         let limits = crate::download::Limits {
             max_bytes: MAX_DOWNLOAD,
@@ -420,13 +378,11 @@ impl PuzzleService {
         )
         .await?;
         progress.total = body.total();
-        // Decompression and sampling run on a blocking thread, fed chunk by chunk.
         let (send, receive) = tokio::sync::mpsc::channel::<Vec<u8>>(16);
         let counted = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let count = Arc::clone(&counted);
         let sampling =
             tokio::task::spawn_blocking(move || -> Result<(Vec<queries::DbPuzzle>, usize)> {
-                // The decompressed CSV goes straight into the sampler.
                 let mut sampler = Sampler::new(Random::new(seed()));
                 crate::zst::decode(crate::zst::ChannelReader::new(receive), |chunk| {
                     sampler.push(chunk).map_err(|e| {
@@ -463,7 +419,6 @@ impl PuzzleService {
                 progress.received = body.received();
                 progress.report(Phase::Downloading, counted.load(Ordering::Relaxed), false);
                 if send.send(chunk.to_vec()).await.is_err() {
-                    // The sampler stopped; its error is reported below.
                     return Ok(());
                 }
             }
@@ -489,7 +444,6 @@ impl PuzzleService {
     }
 }
 
-/// How the database download words its failures.
 static WORDING: crate::download::Wording = crate::download::Wording {
     what: kchess_contracts::said::THE_PUZZLE_DATABASE,
     from: kchess_contracts::said::LICHESS,
@@ -503,13 +457,8 @@ struct Progress {
 }
 
 impl Progress {
-    /// At most four reports a second unless forced.
     fn report(&mut self, phase: Phase, kept: usize, force: bool) {
-        if !force
-            && self
-                .last
-                .is_some_and(|t| t.elapsed() < Duration::from_millis(250))
-        {
+        if !force && self.last.is_some_and(|t| t.elapsed() < PROGRESS_REPORT_GAP) {
             return;
         }
         self.last = Some(Instant::now());
@@ -562,14 +511,12 @@ mod tests {
         )
     }
 
-    /// Answers every request with `status` and `body`.
     async fn serve(status: u16, body: Vec<u8>) -> String {
         let fixture =
             loopback::serve(move |_| Reply::Bytes(status, Vec::new(), body.clone())).await;
         format!("{}/puzzles.csv.zst", fixture.base)
     }
 
-    /// The service, its host and the usage it counts.
     fn service(dir: &Path) -> (PuzzleService, Arc<TestHost>, Arc<crate::usage::UsageLog>) {
         let host = TestHost::new();
         let usage = Arc::new(crate::usage::UsageLog::default());
@@ -585,7 +532,6 @@ mod tests {
         )
     }
 
-    /// The phases the progress events reported, in order.
     fn phases(host: &TestHost) -> Vec<String> {
         host.named("puzzledb:progress")
             .iter()
@@ -618,7 +564,6 @@ mod tests {
         let done = host.named("puzzledb:progress").pop().unwrap();
         assert_eq!(done["kept"], json!(3));
         assert!(done["total"].as_u64().is_some_and(|total| total > 0));
-        // One request and the bytes it brought.
         let usage = usage.counted();
         assert_eq!(usage.len(), 1);
         assert_eq!(usage[0]["requests"], json!(1));
@@ -661,9 +606,6 @@ mod tests {
         assert_eq!(closed.message, "Puzzle service closed.");
     }
 
-    /// 2026-11-24: a download's end was reported after its slot was freed, so a download another
-    /// window started in between could report its first progress before it, and the late end hid
-    /// the new download's progress and Cancel. The end now always comes first.
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn a_downloads_end_is_reported_before_the_next_one_starts() {
         struct Slow {
@@ -678,7 +620,6 @@ mod tests {
                 if let CoreEvent::PuzzleDbProgress(progress) = &event
                     && progress.phase == Phase::Failed
                 {
-                    // The worker pauses on its way to report the end; the next download starts.
                     self.ending.notify_one();
                     std::thread::sleep(Duration::from_millis(300));
                 }
@@ -695,7 +636,6 @@ mod tests {
             Arc::clone(&slow) as Arc<dyn Host>,
             Arc::new(crate::usage::UsageLog::default()) as Arc<dyn Meter>,
         ));
-        // The next download reports its first bytes, then waits.
         let hanging = loopback::serve(|_| {
             let mut first = kchess_testkit::sized_head(200, &[], 100_000).into_bytes();
             first.extend_from_slice(&[0u8; 1000]);
@@ -726,8 +666,6 @@ mod tests {
         puzzles.close().await;
     }
 
-    /// A task that panicked holding the running download's lock poisoned it, and the poisoned
-    /// lock read as no download: `delete` then cleared the database under the download's writes.
     #[tokio::test]
     async fn a_download_whose_lock_was_poisoned_still_counts_as_running() {
         let dir = tempfile::tempdir().unwrap();
@@ -774,7 +712,6 @@ mod tests {
         assert_eq!((status.count, status.imported_at), (1, Some(5)));
         puzzles.delete().await.unwrap();
         puzzles.close().await;
-        // Deleted puzzles are not taken over again from the untouched main database.
         let (puzzles, ..) = service(dir.path());
         assert!(!puzzles.status().await.unwrap().installed);
         puzzles.close().await;
