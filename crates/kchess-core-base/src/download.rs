@@ -402,7 +402,7 @@ mod tests {
             let rest = &body[from..];
             let head = kchess_testkit::sized_head(status, &headers, rest.len());
             let mut answer = head.into_bytes();
-            if serve == Serve::Drop {
+            if serve == Serve::HalfThenDrop {
                 answer.extend_from_slice(&rest[..rest.len() / 2]);
                 Reply::Script(vec![Step::Send(answer), Step::Close])
             } else {
