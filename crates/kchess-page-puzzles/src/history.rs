@@ -1,7 +1,3 @@
-//! Puzzles → History: every attempt, the ones kept
-//! on this computer (with partial credit) and the ones Lichess recorded (only the result), in one
-//! list, each to try again or study on the analysis board; with today's and all-time totals.
-
 use crate::loading::Loading;
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -43,18 +39,15 @@ const FILTERS: [(PuzzleHistoryFilter, &str); 5] = [
     (PuzzleHistoryFilter::Rated, "Rated"),
     (PuzzleHistoryFilter::Lichess, "Lichess"),
 ];
-/// The width every column of a row takes, with room for its themes.
 const COLUMNS_WIDTH: f32 = 96. + 120. + 130. + 56. + 110. + 120. + 6. * 12. + 24. + 160.;
-/// Whether a list card this wide (padding included; zero before it is laid out) puts each row
-/// on two lines rather than in columns.
+const CARD_PADDING: f32 = 40.;
 fn compact(card: Pixels) -> bool {
-    card > px(0.) && card - px(40.) < px(COLUMNS_WIDTH)
+    let laid_out = card > px(0.);
+    laid_out && card - px(CARD_PADDING) < px(COLUMNS_WIDTH)
 }
 
-/// Lichess's record of an attempt also kept here is the same attempt within this window.
 const SAME_ATTEMPT_MS: f64 = 15. * 60_000.;
 
-/// What the page does for a row.
 pub(crate) enum HistoryEvent {
     Retry(Puzzle),
     Analyse(Puzzle, Vec<PuzzleWrongMove>),
@@ -64,17 +57,13 @@ pub(crate) enum HistoryEvent {
 
 impl EventEmitter<HistoryEvent> for PuzzleHistory {}
 
-/// One row: an attempt kept here, or one Lichess recorded.
 struct Row {
     at: f64,
-    /// The outcome's label and look.
     badge: (&'static str, Look),
-    /// Solved, with or without a hint.
     solved: bool,
     moves: Option<String>,
     puzzle: Puzzle,
     wrong: Vec<PuzzleWrongMove>,
-    /// The mode shown, and the one the filter matches.
     mode: &'static str,
     played_in: &'static str,
 }
@@ -89,7 +78,6 @@ fn badge_of(outcome: &str) -> (&'static str, Look) {
     }
 }
 
-/// A mode's label, icon and tip.
 fn mode_look(mode: &str) -> (&'static str, Icon, &'static str) {
     match mode {
         "offline" => (
@@ -112,7 +100,6 @@ fn mode_look(mode: &str) -> (&'static str, Icon, &'static str) {
     }
 }
 
-/// Local attempts and Lichess activity, newest first, each attempt once.
 fn rows_of(local: &[PuzzleAttempt], lichess: &[PuzzleActivityEntry]) -> Vec<Row> {
     let mut rows: Vec<Row> = local
         .iter()
@@ -170,7 +157,6 @@ fn rows_of(local: &[PuzzleAttempt], lichess: &[PuzzleActivityEntry]) -> Vec<Row>
     rows
 }
 
-/// The time today, "Yesterday" and the time, else the date.
 fn played_text(at: f64, now: &jiff::ZonedDateTime) -> String {
     let Some(played) = crate::dates::local(at) else {
         return String::new();
@@ -189,24 +175,15 @@ fn played_text(at: f64, now: &jiff::ZonedDateTime) -> String {
 }
 
 pub(crate) struct PuzzleHistory {
-    /// `puzzleProgress`: today's and all-time totals and the attempts kept here.
     progress: PuzzleProgress,
-    /// The core has answered for the progress once. Until then the page is its loading line:
-    /// drawn before it, the list said "No puzzles yet" and the totals pushed it down on arrival.
     pub(crate) progress_known: bool,
-    /// The reads of `progress`, one each time the tab shows: the core answers them in any order,
-    /// so only the latest counts. A read from before a puzzle was played, arriving last, left it
-    /// out of the history.
     progress_reads: crate::loading::Epoch,
-    /// `puzzleActivity`: what Lichess recorded for the account.
     activity: Vec<PuzzleActivityEntry>,
     pub(crate) account: String,
-    /// `puzzleActivity`'s load.
     pub(crate) loading: Loading,
     loaded: String,
     themes: Vec<Theme>,
     filter: Entity<SelectState<Vec<Choice>>>,
-    /// The list's card, to fit the rows' columns to it.
     area: Measured,
     _subscriptions: Vec<Subscription>,
 }
@@ -266,7 +243,6 @@ impl PuzzleHistory {
         }
     }
 
-    /// The tab was shown for `account` (the rated account; empty without one).
     pub(crate) fn shown(&mut self, account: String, cx: &mut Context<Self>) {
         let today = crate::dates::today_iso();
         let read = self.progress_reads.start();
@@ -276,7 +252,6 @@ impl PuzzleHistory {
             })
         }));
         let task = cx.spawn(async move |this, cx| {
-            // A failure leaves the totals as they were, logged, and the page shown.
             let progress = progress.await.warn_on_err();
             this.update(cx, |this, cx| {
                 if !this.progress_reads.is_current(read) {
@@ -299,11 +274,9 @@ impl PuzzleHistory {
         self.load_activity(false, cx);
     }
 
-    /// What Lichess recorded (`force` asks again).
     fn load_activity(&mut self, force: bool, cx: &mut Context<Self>) {
         let who = self.account.clone();
         if who.is_empty() {
-            // Activity still on its way for the previous account must not land once there is none.
             self.loading.stop();
             return;
         }
@@ -499,7 +472,6 @@ impl Render for PuzzleHistory {
 }
 
 impl PuzzleHistory {
-    /// The mode and result filters, and Refresh with an account.
     fn render_header(
         &self,
         pills: Option<impl IntoElement>,
@@ -531,12 +503,9 @@ impl PuzzleHistory {
             })
     }
 
-    /// The puzzles played, newest first, under their column titles in a wide card.
     fn render_table(&self, rows: Vec<Row>, palette: &Palette, cx: &Context<Self>) -> AnyElement {
         let now = jiff::ZonedDateTime::now();
         let muted = palette.text_muted;
-        // Every column fits only in a wide card; a narrower one puts the themes first and the
-        // rest on a line under them, so nothing is squeezed out or cut off.
         let compact = compact(self.area.size().width);
         let head = (!compact).then(|| {
             h_flex()
@@ -561,7 +530,6 @@ impl PuzzleHistory {
         v_flex().children(head).children(list).into_any_element()
     }
 
-    /// One puzzle played: its result, mode, themes, moves, rating and when, and its actions.
     fn render_row(
         &self,
         index: usize,
@@ -651,7 +619,6 @@ impl PuzzleHistory {
         }
     }
 
-    /// Reconnect when Lichess needs permission, else the last load's failure.
     fn render_notes(
         &self,
         has_account: bool,
@@ -697,7 +664,6 @@ impl PuzzleHistory {
     }
 }
 
-/// Try again and the analysis board, for one puzzle played.
 fn row_actions(index: usize, row: &Row, cx: &Context<PuzzleHistory>) -> Div {
     let (retry, analysed, wrong) = (row.puzzle.clone(), row.puzzle.clone(), row.wrong.clone());
     h_flex()
@@ -727,13 +693,13 @@ fn row_actions(index: usize, row: &Row, cx: &Context<PuzzleHistory>) -> Div {
         )
 }
 
-/// All puzzles or the unsolved ones, each with its count.
 fn result_pills(
     shown_count: usize,
     unsolved: usize,
     unsolved_only: bool,
     palette: &Palette,
 ) -> impl IntoElement {
+    let empty_and_not_chosen = unsolved == 0 && !unsolved_only;
     widgets::pills(
         "puzzle-history-result",
         vec![
@@ -747,8 +713,7 @@ fn result_pills(
                 icon: None,
                 label: "Not solved".into(),
                 badge: Some(unsolved.to_string().into()),
-                // An empty filter cannot lead anywhere; the chosen one stays reachable.
-                disabled: unsolved == 0 && !unsolved_only,
+                disabled: empty_and_not_chosen,
             },
         ],
         usize::from(unsolved_only),
@@ -760,8 +725,6 @@ fn result_pills(
     )
 }
 
-/// The loading line stands in for the rows only while a load runs and there is nothing to show;
-/// a refresh over rows already shown keeps them.
 fn shows_loading(busy: bool, no_rows: bool) -> bool {
     busy && no_rows
 }
