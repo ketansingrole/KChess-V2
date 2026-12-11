@@ -463,3 +463,11 @@ the old one's status `Superseded by NNNN`.
 | [0458](0458-people-of-a-rating.md) | Playing like people of a rating copies their opening moves, then draws among engine lines by the review curve |
 | [0459](0459-broadcast-archive-download.md) | Broadcast games are fetched month by month by file name from Lichess's archive, checked, bounded and recorded by the file each import read |
 | [0460](0460-electron-installations-step-through-a-frozen-release.md) | Electron installations update through one frozen stepping-stone release |
+| [0481](0481-visualise-questions-answered-by-the-rules.md) | A Visualise round's moves come from a real game, and its question has one answer by the rules |
+| [0482](0482-gamedb-position-index-by-structure.md) | A game database finds positions past the opening tree through their pawn structure, one row a bucket |
+| [0483](0483-gamedb-opening-tree-sorted-runs-and-lone-rows.md) | An import builds the opening tree in bounded memory from sorted runs, and stores a move one game played as that game's id |
+| [0484](0484-battery-reading-never-waits.md) | The battery reading never makes an engine lease wait |
+| [0485](0485-computer-opponent-from-standard-start.md) | The computer plays as people or a player only from the standard start, and Stockfish's strength follows whom it plays as |
+| [0486](0486-analysis-review-latest-answer-only.md) | The review panel takes only the latest answer to a review request and to a practice list read or write |
+| [0487](0487-analysis-review-memo.md) | The analysis page works out a review's analysis and marks once per review and main line, keyed by the review's identity |
+| [0488](0488-xtask-check-fast-slow-runs-as-a-ci-runner.md) | `check-fast --slow` runs the tests as on a CI runner, on a share of this machine |
