@@ -405,3 +405,14 @@ the old one's status `Superseded by NNNN`.
 | [0400](0400-one-scripted-loopback-server.md) | Tests serve HTTP through one scripted loopback server, faults included |
 | [0401](0401-owner-pull-requests-kept-in-the-merge-queue.md) | The owner's pull requests are kept in the merge queue: main merged into them where only generated or append-only files conflict, and queued again once after a batch's failure |
 | [0402](0402-a-reqwest-client-is-never-made-by-default.md) | A reqwest client is never made by `Default`, which takes no TLS provider; a source check refuses it |
+| [0403](0403-analysis-board-holds-still.md) | The analysis board holds still as the opening name, the engine and won material come and go |
+| [0404](0404-lichess-engine-provider-serving.md) | Serving a Lichess-registered engine yields to the person and always ends its answer |
+| [0405](0405-release-patches-from-recent-releases.md) | Release CI patches each package from the three newest earlier releases, and publishes a patch only up to three quarters of the package |
+| [0406](0406-windows-installer-read-by-installing.md) | A Windows installer's files are read by installing it silently into a folder of its own |
+| [0407](0407-move-list-scrolls-the-shown-move-into-view.md) | A move list scrolls the shown move into view the least, once per move, and asks for the next frame |
+| [0408](0408-side-panel-narrow-by-its-content-box.md) | A side panel is narrow when its content box is at most 400 px, and then puts two actions per row |
+| [0409](0409-app-quit-saves-then-closes-then-installs.md) | Quitting saves every open surface before the core closes, and runs installers only after both |
+| [0410](0410-windows-bluetooth-playing-signal.md) | On Windows, KChess tells a Bluetooth speaker it is playing before a sound |
+| [0411](0411-engine-line-preview-board.md) | An engine line's move previews its position in a board that stays under the lines |
+| [0412](0412-engine-panel-holds-still.md) | The engine panel holds still while the search updates it |
+| [0413](0413-eval-bar-stripes-clear-of-rounded-ends.md) | The evaluation bar's waiting stripes stop short of its rounded ends |
