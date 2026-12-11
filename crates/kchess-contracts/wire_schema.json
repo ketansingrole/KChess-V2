@@ -10848,41 +10848,22 @@
       }
     },
     "GameStatus": {
-      "oneOf": [
-        {
-          "type": "string",
-          "enum": [
-            "started",
-            "aborted",
-            "mate",
-            "resign",
-            "stalemate",
-            "draw",
-            "cheat",
-            "unknownFinish",
-            "insufficientMaterialClaim"
-          ]
-        },
-        {
-          "type": "string",
-          "const": "created"
-        },
-        {
-          "type": "string",
-          "const": "timeout"
-        },
-        {
-          "type": "string",
-          "const": "outoftime"
-        },
-        {
-          "type": "string",
-          "const": "noStart"
-        },
-        {
-          "type": "string",
-          "const": "variantEnd"
-        }
+      "type": "string",
+      "enum": [
+        "created",
+        "started",
+        "aborted",
+        "mate",
+        "resign",
+        "stalemate",
+        "timeout",
+        "draw",
+        "outoftime",
+        "cheat",
+        "noStart",
+        "unknownFinish",
+        "insufficientMaterialClaim",
+        "variantEnd"
       ]
     },
     "GamesUpdate": {

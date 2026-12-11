@@ -26,6 +26,11 @@ The status banner sits above a game's move list, and the player clicks moves und
   motion reduced.
 - `StatusBanner::announce` puts the title in a live region, for results and feedback, not for the
   turn line.
+- On the Over the board page the board says whose turn it is (the last move, the clocks, and its
+  description for a screen reader), so the turn line speaks only for a check or a paused clock
+  (`turn_detail`). With nothing to say, an empty 24 px line holds its place, so an earlier
+  position or a check takes it without pushing the moves under the pointer down
+  (`LocalPage::render_panel`).
 
 ## Consequences
 A change to the banner must keep the plain line's height independent of its text and its button,
@@ -35,3 +40,4 @@ announce, or a screen reader says the turn twice.
 ## Where
 - `crates/kchess-ui/src/widgets/status.rs`: `StatusBanner`, `StatusBanner::turn`,
   `StatusBanner::reviewing`, `StatusBanner::enter`, `StatusBanner::announce`, `BANNER_ENTER`
+- `crates/kchess-page-local/src/draw.rs`: `LocalPage::status_banner`, `LocalPage::render_panel`, `turn_detail`

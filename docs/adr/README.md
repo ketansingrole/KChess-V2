@@ -533,9 +533,21 @@ the old one's status `Superseded by NNNN`.
 | [0528](0528-rating-history-card-holds-still.md) | The rating history card keeps its height whether or not it has points |
 | [0529](0529-lichess-rating-points-utc-days.md) | A Lichess rating history point is a UTC day whose month counts from 0 |
 | [0530](0530-rating-speeds-chart-colours-ranges-and-height.md) | The rating speeds chart colours each speed by a fixed slot, offers ranges by rating source, and keeps its height in every state |
+| [0531](0531-practice-record-names-keep-the-original-length.md) | A practice run at its drill's original length keeps the drill's original record name |
+| [0532](0532-engine-slot-open-checks-cancel-under-lock.md) | An engine slot asks whether its work is cancelled under its lock, and closes when dropped |
+| [0533](0533-puzzle-stats-dashboard-first-and-holds-still.md) | Puzzle stats answer with the dashboard, fill in the rest beside it, and hold still while they load |
+| [0534](0534-local-mode-tabs-above-both-modes.md) | The Over the board page's mode tabs sit above the page in both modes |
+| [0535](0535-lichess-game-status-meanings.md) | Lichess's game status is read by its own names and meanings, keeping one KChess does not know |
+| [0536](0536-setup-draw-counts-replayed-moves-as-given.md) | A setup's repetition and fifty-move count reads its replayed moves as given |
+| [0537](0537-validator-patterns-hand-written.md) | The validators' patterns are hand-written matchers, with generated Unicode tables |
 | [0538](0538-contracts-wire-conventions.md) | The contracts' types follow one set of wire conventions, and the domain owns the unions it reads |
 | [0539](0539-account-call-reply-or-needs-reconnect.md) | A call made as a Lichess account answers its result, or `{ needsReconnect: true }` |
 | [0540](0540-clock-speed-from-lichess-estimate.md) | Every clock's speed comes from Lichess's estimate and bounds in one domain module |
 | [0541](0541-core-connections-current-alert-owner-and-routing.md) | A call carries its connection in a task-local; one window owns alerts and host requests go to a client that declared the capability |
 | [0542](0542-windows-installer-upgrades-in-place.md) | The Windows installer upgrades any earlier KChess installation in place, under the Electron app's names |
 | [0543](0543-recognise-picture-decoding.md) | A board picture is decoded by each named format's own decoder, within limits, and scaled to 1,600 pixels |
+| [0544](0544-theme-presets-and-derived-colours.md) | Theme presets are OpenChamber's palettes reduced to KChess's colours, and a palette's missing colours are mixed from its background, text and primary |
+| [0545](0545-nested-scroll-swipe-decided-once.md) | A scroll area inside a scrolling page decides each swipe once, as it begins |
+| [0546](0546-services-write-through-one-ordered-writer.md) | Each service writes to the core through one ordered writer off the UI thread, whose quit flush retries refused writes and whose read flush does not |
+| [0547](0547-lichess-pages-sharing-a-link-shape.md) | A Lichess page whose address has a link's shape is named and read as no link |
+| [0548](0548-bulk-simulation-finds-pairing-fixes.md) | The bulk pairing simulation schedules as the app's page does and finds each pairing fix within its first hundred seeds |

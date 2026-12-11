@@ -39,6 +39,23 @@ would be held.
   finished; `Held` (`Core::own_hold_for_tests`) holds passes once they hold the import slot.
 
 When an import ends, dropping `Importing` wakes a rebuild of "Your games" waiting for it (`own.idle.notify_waiters`).
+- **Counted by the connection.** The count lives in a temporary table (`own_games_changes`)
+  that temporary triggers on `games` and `archived_games` keep, created per connection by
+  `watch`, so every store function's write is counted without calling anything. Nothing of it
+  is stored: the table and triggers live with the connection. `take_changes` reads and resets
+  the count.
+- **Only finished played games.** A game of Game history still being played changes with every
+  move, so it is neither counted nor read until it ends (`FINISHED`). A body that is not JSON
+  counts as unfinished rather than failing the write that stores it.
+- **What the fingerprint covers.** It is a cheap read, not of the games' text: each synced
+  game's account, id, last move time, status and the lengths of its PGN and moves, and each
+  finished played game's id and save sequence, hashed after `FORMAT`. It changes when any of
+  them does, and it carries the number of games.
+- **Format version.** `FORMAT` changes the fingerprint whatever the games hold: it is raised
+  when the PGN the own games are written as changes, so every database is written again.
+- **One text, oldest first.** The synced games are read oldest first and the finished played
+  games after them, oldest first too. A synced game stored without its PGN is written from its
+  columns (players, result, date, ratings, moves).
 
 ## Consequences
 A new writer of the own games needs nothing more: the count makes the keeper follow. A new
@@ -49,3 +66,4 @@ must refuse `OWN_ID`. Raising `TREE_ROWS` costs memory on every rebuild for litt
 - `crates/kchess-core-gamedb/src/gamedb/own.rs`: `keep`, `pass`, `claim`, `build`, `fingerprint`, `refuse`, `TREE_ROWS`, `QUIET`
 - `crates/kchess-core-store/src/store/mod.rs`: `Database::own_games_changes`
 - `crates/kchess-core-gamedb/src/gamedb/mod.rs`: `Importing`, `GameDbService::keep_own`, `GameDbService::stop`, `GameDbService::close`
+- `crates/kchess-core-store/src/store/own_games.rs`: `watch`, `take_changes`, `FINISHED`, `FORMAT`, `fingerprint`, `own_games`, `pgn_from_columns`

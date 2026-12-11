@@ -1,12 +1,3 @@
-//! App themes, shared by every frontend: the preset palettes (`data/themes.json`) and the colors
-//! a palette resolves to. The presets come from OpenChamber's built-in themes (MIT,
-//! <https://github.com/openchamber/openchamber>), reduced to the colors KChess uses, with alpha
-//! colors flattened over the theme's own background; names and palettes belong to their
-//! original authors (see `THIRD_PARTY_NOTICES.md`).
-//!
-//! `colors` is what the GPUI app paints with, so a theme looks the same in every frontend. Colors a palette leaves out are mixed from
-//! `bg`, `text` and `primary` as CSS `color-mix(in srgb, a p%, b)` would mix them.
-
 use serde::Deserialize;
 use serde_json::{Map, Value};
 use std::sync::LazyLock;
@@ -17,17 +8,14 @@ const THEMES_JSON: &str = include_str!("../data/themes.json");
 
 static PRESETS: LazyLock<Value> = LazyLock::new(|| crate::embedded::parse("themes", THEMES_JSON));
 
-/// The preset themes, in the order the picker lists them.
 pub fn presets() -> &'static Value {
     &PRESETS
 }
 
-/// An sRGB color, each channel 0..=255.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rgb(pub f64, pub f64, pub f64);
 
 impl Rgb {
-    /// `#rgb` or `#rrggbb`.
     pub(crate) fn parse(text: &str) -> Option<Rgb> {
         let hex = text.trim().strip_prefix('#')?;
         let digit = |i: usize, width: usize| -> Option<f64> {
@@ -42,7 +30,6 @@ impl Rgb {
         }
     }
 
-    /// `color-mix(in srgb, self share%, other)`.
     pub(crate) fn mix(self, share: f64, other: Rgb) -> Rgb {
         let p = share / 100.0;
         let blend = |a: f64, b: f64| a * p + b * (1.0 - p);
@@ -53,8 +40,7 @@ impl Rgb {
         )
     }
 
-    /// WCAG relative luminance, of the color as `hex` writes it.
-    fn luminance(self) -> f64 {
+    fn wcag_relative_luminance(self) -> f64 {
         let linear = |value: f64| {
             let value = value.round().clamp(0.0, 255.0) / 255.0;
             if value <= 0.039_28 {
@@ -66,14 +52,14 @@ impl Rgb {
         0.2126 * linear(self.0) + 0.7152 * linear(self.1) + 0.0722 * linear(self.2)
     }
 
-    /// WCAG contrast ratio with `other`, 1 to 21.
     pub fn contrast(self, other: Rgb) -> f64 {
-        let (a, b) = (self.luminance(), other.luminance());
+        let (a, b) = (
+            self.wcag_relative_luminance(),
+            other.wcag_relative_luminance(),
+        );
         (a.max(b) + 0.05) / (a.min(b) + 0.05)
     }
 
-    /// This color, or the least mix of it toward `toward` that reaches `ratio` against `against`
-    /// (`toward` itself when nothing short of it does).
     pub(crate) fn at_least(self, ratio: f64, toward: Rgb, against: Rgb) -> Rgb {
         (0..=100)
             .map(|share| toward.mix(f64::from(share), self))
@@ -81,7 +67,6 @@ impl Rgb {
             .unwrap_or(toward)
     }
 
-    /// `#rrggbb`, each channel rounded to the nearest step.
     pub(crate) fn hex(self) -> String {
         let channel = |value: f64| value.round().clamp(0.0, 255.0) as u8;
         format!(
@@ -93,9 +78,7 @@ impl Rgb {
     }
 }
 
-/// The least contrast with the background muted text (`--ui-text-muted`) has.
 pub(crate) const MUTED_CONTRAST: f64 = 7.0;
-/// The least contrast with the background dimmed text (`--ui-text-dimmed`) has: WCAG AA.
 pub(crate) const DIMMED_CONTRAST: f64 = 4.5;
 
 pub(crate) const CONTROL_CONTRAST: f64 = 3.0;
@@ -134,7 +117,6 @@ fn legible(mut colors: Map<String, Value>) -> Map<String, Value> {
     colors
 }
 
-/// The color names `colors` resolves, as the CSS variables they set.
 pub const NAMES: &[&str] = &[
     "--ui-bg",
     "--ui-bg-muted",
@@ -160,7 +142,6 @@ pub const NAMES: &[&str] = &[
     "--ui-loss",
 ];
 
-/// A palette's colors as given: each one a text when it is one, and missing otherwise.
 #[derive(Deserialize, Default)]
 #[serde(default, rename_all = "camelCase")]
 struct Palette {
@@ -178,15 +159,12 @@ struct Palette {
     info: Loose<String>,
 }
 
-/// Every color a palette resolves to, by CSS variable name; `None` when `bg`, `text` or
-/// `primary` is missing or a color is not `#rgb`/`#rrggbb`.
 pub fn colors(palette: &Value, dark: bool) -> Option<Map<String, Value>> {
     let palette: Palette = object(palette)?;
     let color = |text: &str| Rgb::parse(text).map(Rgb::hex);
     let bg = Rgb::parse(palette.bg.0.as_deref()?)?;
     let text = Rgb::parse(palette.text.0.as_deref()?)?;
-    // A given color is kept (written as `#rrggbb`); a missing one is mixed.
-    let or_mix = |given: &Loose<String>, derived: Rgb| -> Option<String> {
+    let given_or_mixed = |given: &Loose<String>, derived: Rgb| -> Option<String> {
         match &given.0 {
             Some(value) => color(value),
             None => Some(derived.hex()),
@@ -200,17 +178,12 @@ pub fn colors(palette: &Value, dark: bool) -> Option<Map<String, Value>> {
                 .unwrap_or(if dark { night } else { light }),
         )
     };
-    let muted = or_mix(&palette.muted, bg.mix(95.0, text))?;
-    let elevated = or_mix(&palette.elevated, bg.mix(91.0, text))?;
-    let accented = or_mix(&palette.accented, bg.mix(84.0, text))?;
-    let border = or_mix(&palette.border, bg.mix(82.0, text))?;
-    // Secondary text stays legible whatever a palette gives: thin grey labels under these
-    // ratios read as blurred on a 1x display.
-    let text_muted_rgb = Rgb::parse(&or_mix(&palette.text_muted, text.mix(62.0, bg))?)?.at_least(
-        MUTED_CONTRAST,
-        text,
-        bg,
-    );
+    let muted = given_or_mixed(&palette.muted, bg.mix(95.0, text))?;
+    let elevated = given_or_mixed(&palette.elevated, bg.mix(91.0, text))?;
+    let accented = given_or_mixed(&palette.accented, bg.mix(84.0, text))?;
+    let border = given_or_mixed(&palette.border, bg.mix(82.0, text))?;
+    let text_muted_given = given_or_mixed(&palette.text_muted, text.mix(62.0, bg))?;
+    let text_muted_rgb = Rgb::parse(&text_muted_given)?.at_least(MUTED_CONTRAST, text, bg);
     let text_muted = text_muted_rgb.hex();
     let border_rgb = Rgb::parse(&border)?;
     let success = or_default(&palette.success, "#246b37", "#62b57a")?;
@@ -251,9 +224,6 @@ pub fn colors(palette: &Value, dark: bool) -> Option<Map<String, Value>> {
     ))
 }
 
-/// The colors KChess ships with (the default theme, which has no palette): a graphite ramp warmed
-/// a touch toward the board's wood, and the moss accent, as `#rrggbb`. The GPUI app paints with
-/// these.
 pub fn default_colors(dark: bool) -> Map<String, Value> {
     let values: [&str; 22] = if dark {
         [
@@ -327,8 +297,4 @@ mod tests {
         assert_ne!(mono_light["--ui-primary"], "#ff8800");
         assert_ne!(mono_light["--ui-warning"], "#ffdd00");
     }
-
-    /// The reader the record replaced, picking each color from the `Value`: the oracle that
-    /// the record reads every palette as it did.
-    mod by_value {}
 }

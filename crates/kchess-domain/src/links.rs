@@ -1,8 +1,3 @@
-//! Lichess links pasted into a frontend: which game, study, broadcast, puzzle, player or FIDE
-//! player a lichess.org address names. The app's import, Quick Pick and the command line share them.
-
-/// A Lichess game link pasted in place of a PGN: the game's id, the side the link looks from
-/// (`/black`), and the move it points at (`#23`).
 #[derive(Debug, PartialEq)]
 pub struct GameLink {
     pub id: String,
@@ -10,7 +5,6 @@ pub struct GameLink {
     pub ply: Option<usize>,
 }
 
-/// What follows `lichess.org/` in a link, with or without its scheme and `www.`.
 pub(crate) fn lichess_path(text: &str) -> Option<&str> {
     let text = text.trim();
     let rest = text
@@ -22,7 +16,6 @@ pub(crate) fn lichess_path(text: &str) -> Option<&str> {
         .strip_prefix("lichess.org/")
 }
 
-/// What Lichess accepts as a name.
 pub fn is_username(name: &str) -> bool {
     (2..=30).contains(&name.len())
         && name
@@ -30,16 +23,12 @@ pub fn is_username(name: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
 }
 
-/// The player a lichess.org profile link names (`lichess.org/@/DrNykterstein`, with `/all`,
-/// `/perf/blitz` and the like after it).
 pub fn profile_link(text: &str) -> Option<String> {
     let path = lichess_path(text)?.strip_prefix("@/")?;
     let name = path.split(['/', '?', '#']).next().unwrap_or_default();
     is_username(name).then(|| name.to_string())
 }
 
-/// The FIDE id a lichess.org FIDE player link names (`lichess.org/fide/35009192`, with the
-/// player's name after it: `/Erigaisi_Arjun`).
 pub(crate) fn fide_link(text: &str) -> Option<u64> {
     let path = lichess_path(text)?.strip_prefix("fide/")?;
     let id = path.split(['/', '?', '#']).next().unwrap_or_default();
@@ -49,8 +38,6 @@ pub(crate) fn fide_link(text: &str) -> Option<u64> {
         .filter(|id| *id > 0)
 }
 
-/// A Lichess study link (`lichess.org/study/STUDYID`, with `/CHAPTERID` after it): the study's
-/// id and the chapter's, empty for its first.
 pub fn study_link(text: &str) -> Option<(String, String)> {
     let id = |part: &str| part.len() == 8 && part.bytes().all(|byte| byte.is_ascii_alphanumeric());
     let path = lichess_path(text)?.strip_prefix("study/")?;
@@ -65,7 +52,6 @@ pub fn study_link(text: &str) -> Option<(String, String)> {
     }
 }
 
-/// The side a Lichess export says to show (`[Orientation "black"]`).
 pub fn pgn_orientation(pgn: &str) -> Option<shakmaty::Color> {
     match pgn
         .lines()
@@ -77,8 +63,6 @@ pub fn pgn_orientation(pgn: &str) -> Option<shakmaty::Color> {
     }
 }
 
-/// A Lichess broadcast link: a tournament's (`broadcast/slug/TOURID`), or a round's
-/// (`broadcast/slug/round-slug/ROUNDID`, with a board's game id after it).
 #[derive(Debug, PartialEq)]
 pub enum BroadcastLink {
     Tour(String),
@@ -91,7 +75,6 @@ pub fn broadcast_link(text: &str) -> Option<BroadcastLink> {
     let path = path.split(['?', '#']).next().unwrap_or_default();
     let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
     match parts.as_slice() {
-        // `broadcast/by/someone` lists a user's broadcasts.
         ["by", ..] => None,
         [_, tour] if id(tour) => Some(BroadcastLink::Tour((*tour).to_string())),
         [_, _, round] if id(round) => Some(BroadcastLink::Round {
@@ -106,8 +89,6 @@ pub fn broadcast_link(text: &str) -> Option<BroadcastLink> {
     }
 }
 
-/// The puzzle a lichess.org/training link names (five letters and digits); the daily puzzle's
-/// and the themes' pages share the shape (`training/short`) and name none.
 pub fn training_link(text: &str) -> Option<String> {
     let path = lichess_path(text)?.strip_prefix("training/")?;
     let id = path.split(['?', '#']).next().unwrap_or_default();
@@ -118,7 +99,6 @@ pub fn training_link(text: &str) -> Option<String> {
     .then(|| id.to_string())
 }
 
-/// The puzzle race a lichess.org/racer link names; `racer` alone, Lichess's lobby, names none.
 pub(crate) fn racer_link(text: &str) -> Option<String> {
     let path = lichess_path(text)?.strip_prefix("racer/")?;
     let id = path.split(['?', '#']).next().unwrap_or_default();
@@ -126,8 +106,8 @@ pub(crate) fn racer_link(text: &str) -> Option<String> {
     crate::misc::patterns::racer_id(id).then(|| id.to_string())
 }
 
-/// A Lichess tournament link: an arena's (`tournament/ID`) or a Swiss event's (`swiss/ID`), as
-/// the system (`arena` or `swiss`) and the id.
+const TOURNAMENT_LIST_PAGES: [&str; 2] = ["calendar", "featured"];
+
 pub(crate) fn tournament_link(text: &str) -> Option<(&'static str, String)> {
     let path = lichess_path(text)?;
     let (system, rest) = if let Some(rest) = path.strip_prefix("tournament/") {
@@ -137,14 +117,12 @@ pub(crate) fn tournament_link(text: &str) -> Option<(&'static str, String)> {
     };
     let id = rest.split(['?', '#']).next().unwrap_or_default();
     let id = id.strip_suffix('/').unwrap_or(id);
-    // Lists share the shape: `tournament/calendar`, `tournament/featured`.
     (id.len() == 8
         && id.bytes().all(|byte| byte.is_ascii_alphanumeric())
-        && !["calendar", "featured"].contains(&id))
+        && !TOURNAMENT_LIST_PAGES.contains(&id))
     .then(|| (system, id.to_string()))
 }
 
-/// The TV channel a lichess.org/tv link shows: `tv` alone is the top-rated channel (`best`).
 pub(crate) fn tv_link(text: &str) -> Option<String> {
     let path = lichess_path(text)?;
     let path = path.split(['?', '#']).next().unwrap_or_default();
@@ -160,8 +138,6 @@ pub(crate) fn tv_link(text: &str) -> Option<String> {
         .map(|(channel, _)| (*channel).to_string())
 }
 
-/// Reads `lichess.org/abcdefgh`, `https://lichess.org/abcdefgh1234/black#12` and the like; `None`
-/// for anything else, a study or a puzzle included.
 pub fn game_link(text: &str) -> Option<GameLink> {
     const NOT_GAMES: [&str; 9] = [
         "analysis", "training", "practice", "insights", "streamer", "learning", "tutorial",
@@ -192,9 +168,6 @@ pub fn game_link(text: &str) -> Option<GameLink> {
     })
 }
 
-/// The challenge a Lichess colour link names (`lichess.org/abcdefgh?color=white`, as a game link's
-/// makes them). A plain `lichess.org/abcdefgh` names a game or a challenge alike, and is read as a
-/// game (`game_link`) that is shown as a challenge when Lichess has no game for it.
 pub(crate) fn challenge_link(text: &str) -> Option<String> {
     let rest = lichess_path(text)?;
     let (path, query) = rest.split_once('?').unwrap_or((rest, ""));
@@ -217,7 +190,6 @@ mod link_tests {
         for (text, id) in [
             ("https://lichess.org/Bm9vM8bj?color=white", Some("Bm9vM8bj")),
             ("lichess.org/Bm9vM8bj?color=black", Some("Bm9vM8bj")),
-            // A game's link, or a colour that is not one.
             ("https://lichess.org/Bm9vM8bj", None),
             ("https://lichess.org/Bm9vM8bj/black", None),
             ("https://lichess.org/Bm9vM8bj?color=red", None),
@@ -317,7 +289,6 @@ mod link_tests {
             racer_link("lichess.org/racer/nkEw7/?a#b").as_deref(),
             Some("nkEw7")
         );
-        // The lobby, and anything that is not a race's id.
         assert_eq!(racer_link("https://lichess.org/racer"), None);
         assert_eq!(racer_link("https://lichess.org/racer/"), None);
         assert_eq!(racer_link("https://lichess.org/racer/a/b"), None);
