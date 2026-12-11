@@ -1,8 +1,3 @@
-//! Words around the facts of `tactics.rs`: the one-line reason shown free of charge, and what a
-//! language model is asked, and may answer, when someone wants more. The model only phrases: its
-//! answer is checked against the positions and lines it was given, and one that names a move
-//! or a tactic from outside them is thrown away.
-
 use std::collections::HashSet;
 
 use serde::Serialize;
@@ -13,7 +8,6 @@ use crate::records::review::StoredReview;
 use crate::rules;
 use crate::tactics::{self, LineFacts, MoveFacts, Tactic};
 
-/// The instructions every request carries.
 const INSTRUCTIONS: &str = "You are a chess coach explaining a position to a club player. Use \
 only the facts given: never mention a move, piece or tactic they do not contain, and never \
 calculate variations of your own. Name moves exactly as written in the facts. Answer in two to \
@@ -21,20 +15,16 @@ four plain sentences, with no heading, list or markdown.";
 const NUDGE_INSTRUCTIONS: &str = "You are a chess coach giving a hint for a puzzle. Point at the \
 idea in one plain sentence. Never name a move, a square or the piece to move.";
 
-/// What a model may say about a position.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Allowed {
-    /// Moves and pieces, as `Nf3`, `exd5` or `Ke8`, without check marks.
     pub moves: HashSet<String>,
     pub squares: HashSet<String>,
-    /// Squares and moves that must stay unsaid: a puzzle's answer.
     pub secret: HashSet<String>,
     pub fork: bool,
     pub pin: bool,
     pub mate: bool,
 }
 
-/// A request for a language model.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Brief {
     pub instructions: &'static str,
@@ -50,7 +40,6 @@ fn is_square(token: &str) -> bool {
     matches!(token.as_bytes(), [b'a'..=b'h', b'1'..=b'8'])
 }
 
-/// A token written like a move or a piece on a square: `Nf3`, `Rxe8`, `exd5`, `e8=Q`, `O-O`.
 fn is_move_like(token: &str) -> bool {
     if token == "O-O" || token == "O-O-O" {
         return true;
@@ -107,8 +96,6 @@ fn credit(line: &LineFacts, allowed: &mut Allowed) {
     }
 }
 
-/// Whether `reply` keeps to `allowed`. Words that claim a tactic need that tactic in the facts;
-/// skewers and discovered attacks are not detected, so they are never in them.
 pub fn check_reply(reply: &str, allowed: &Allowed) -> bool {
     if reply.trim().is_empty() {
         return false;
@@ -138,8 +125,6 @@ pub fn check_reply(reply: &str, allowed: &Allowed) -> bool {
     true
 }
 
-/// A move an explanation names: where it is written in the reply, the move (UCI) and the
-/// position after it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NamedMove {
     pub range: std::ops::Range<usize>,
@@ -147,8 +132,6 @@ pub struct NamedMove {
     pub fen: String,
 }
 
-/// One move of a line given to the model: its SAN without check marks, the move and the
-/// position after it.
 struct Ply {
     san: String,
     uci: String,
@@ -174,11 +157,6 @@ fn plies<S: AsRef<str>>(start: &VariantPosition, line: &[S]) -> Vec<Ply> {
     plies
 }
 
-/// The moves `reply` names from `lines`, each a line of UCI moves from `fen`, in the order they
-/// are written. A move named in more than one line is read as the next move of the line the
-/// one before it came from, when it is; else as the earliest of that line still to come; else
-/// as the earliest in the first line that has it. Words that name no move of the lines, a
-/// square among them, are left alone.
 pub fn named_moves<S: AsRef<str>>(reply: &str, fen: &str, lines: &[Vec<S>]) -> Vec<NamedMove> {
     let Some(start) = rules::standard_from_fen(fen) else {
         return Vec::new();
@@ -258,7 +236,6 @@ fn points(material: i32) -> String {
     format!("{material} point{plural} of material")
 }
 
-/// What was wrong with a move, in one line, when the facts say; nothing otherwise.
 pub(crate) fn reason(facts: &MoveFacts) -> Option<String> {
     if let Some(moves) = facts.mated_in {
         return Some(format!("Allows mate in {moves}."));
@@ -288,7 +265,6 @@ pub(crate) fn reason(facts: &MoveFacts) -> Option<String> {
     (line.material > 0).then(|| format!("Missed {first}, winning {}.", points(line.material)))
 }
 
-/// A puzzle's idea, named without giving its moves away.
 pub(crate) fn clue(line: &LineFacts) -> &'static str {
     match line.tactics.first() {
         Some(Tactic::Fork { .. }) => "Look for a fork.",
@@ -317,7 +293,6 @@ fn line_text(title: &str, line: &LineFacts) -> String {
     format!("{title}: {}. {outcome} {tactics}\n", line.san.join(" "))
 }
 
-/// The brief for explaining what `played` did in `fen`.
 pub fn move_brief<S: AsRef<str>, T: AsRef<str>>(
     fen: &str,
     played: &str,
@@ -361,32 +336,26 @@ pub fn move_brief<S: AsRef<str>, T: AsRef<str>>(
     ))
 }
 
-/// A reviewed move: its free reason, and the request that explains it.
 #[derive(Serialize, Debug, Clone, PartialEq)]
 pub struct ReviewMoment {
     pub reason: Option<String>,
     pub request: MoveRequest,
 }
 
-/// The request that explains a reviewed move (`aiExplain`'s `move`): where it was played, the
-/// move, the engine's line instead and its reply to the move.
 #[derive(Serialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct MoveRequest {
-    /// Always `move`.
     pub kind: &'static str,
     pub fen: String,
     pub played: String,
     pub best: Vec<String>,
     pub refutation: Vec<String>,
-    /// A score without a mate leaves the field out: the request's contract has no null.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mate_before: Option<i32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mate_after: Option<i32>,
 }
 
-/// The move `index` of a stored review: its free reason, and the request that explains it.
 pub fn review_moment(review: &StoredReview, index: usize) -> Option<ReviewMoment> {
     let mut start = rules::standard_from_fen(&review.fen)?;
     for played in review.moves.get(..index)? {
@@ -415,8 +384,6 @@ pub fn review_moment(review: &StoredReview, index: usize) -> Option<ReviewMoment
     })
 }
 
-/// The brief for a hint. The model gets the idea, never the moves, and the first move and its
-/// squares may not appear in what it says.
 pub fn nudge_brief<S: AsRef<str>>(fen: &str, solution: &[S]) -> Option<Brief> {
     let line = tactics::puzzle_facts(fen, solution)?;
     let start = rules::standard_from_fen(fen)?;
@@ -442,7 +409,6 @@ pub fn nudge_brief<S: AsRef<str>>(fen: &str, solution: &[S]) -> Option<Brief> {
     })
 }
 
-/// The brief for why a puzzle's solution works.
 pub fn solution_brief<S: AsRef<str>>(fen: &str, solution: &[S]) -> Option<Brief> {
     let line = tactics::puzzle_facts(fen, solution)?;
     let start = rules::standard_from_fen(fen)?;
@@ -460,7 +426,6 @@ pub fn solution_brief<S: AsRef<str>>(fen: &str, solution: &[S]) -> Option<Brief>
     })
 }
 
-/// The brief for why `played` fails in a puzzle: the solver's move, and the engine's answer.
 pub fn wrong_brief<S: AsRef<str>, T: AsRef<str>>(
     fen: &str,
     solution: &[S],
@@ -485,26 +450,22 @@ pub fn wrong_brief<S: AsRef<str>, T: AsRef<str>>(
             clue(&better),
         );
     }
-    // A reply that achieves nothing is no reason, and the model would have to invent one.
-    let quiet = facts
+    let reply_achieves_nothing = facts
         .refutation
         .as_ref()
         .is_none_or(|line| line.material <= 0 && line.tactics.is_empty() && !line.ends_in_mate());
-    // The input must not hand the model the answer it may not say.
     brief.input = brief
         .input
         .lines()
         .filter(|line| {
             !line.starts_with("The better line")
-                && !(quiet && line.starts_with("The opponent's best reply line"))
+                && !(reply_achieves_nothing && line.starts_with("The opponent's best reply line"))
         })
         .collect::<Vec<_>>()
         .join("\n");
     Some(brief)
 }
 
-/// The hint for a puzzle: the first tactic its solution plays, or none when the solution cannot
-/// be read from `fen`.
 pub fn puzzle_clue<S: AsRef<str>>(fen: &str, solution: &[S]) -> Option<&'static str> {
     crate::tactics::puzzle_facts(fen, solution).map(|line| clue(&line))
 }
@@ -518,8 +479,7 @@ mod tests {
 
     const FORK: &str = "r3k3/pp3ppp/8/1N6/8/8/PPP2PPP/4K3 w - - 0 1";
 
-    fn fork_brief() -> Brief {
-        // White plays a quiet king move, and the best line was the fork.
+    fn king_move_that_missed_the_fork() -> Brief {
         move_brief(
             FORK,
             "e1e2",
@@ -536,7 +496,6 @@ mod tests {
         const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
         let first = vec!["d2d4", "d7d5"];
         let second = vec!["e2e4", "d7d5", "d2d4"];
-        // After e4, d4 is read from e4's line even with words between.
         let reply = "Here e4 and then d4.";
         let named = named_moves(reply, START, &[first, second]);
         assert_eq!(named[1].uci, "d2d4");
@@ -544,7 +503,6 @@ mod tests {
             named[1].fen,
             "rnbqkbnr/ppp1pppp/8/3p4/3PP3/8/PPP2PPP/RNBQKBNR b KQkq - 0 2"
         );
-        // A move named again after its own line's is read from the first line that has it.
         let best = vec!["g1f3"];
         let played = vec!["e2e4", "e7e5", "g1f3"];
         let again = named_moves("e4 e5 Nf3, and Nf3 at once.", START, &[best, played]);
@@ -556,7 +514,6 @@ mod tests {
             again[2].fen,
             "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2"
         );
-        // Hyphens around a move are not part of it, wherever it stands in the reply.
         let dashed = "So --e4- it is.";
         let named = named_moves(dashed, START, &[vec!["e2e4"]]);
         assert_eq!(named[0].range, 5..7);
@@ -567,7 +524,7 @@ mod tests {
 
     #[test]
     fn invented_moves_squares_and_tactics_are_rejected() {
-        let allowed = fork_brief().allowed;
+        let allowed = king_move_that_missed_the_fork().allowed;
         for reply in [
             "Bxf7+ was the winning move.",
             "The knight belonged on d4.",
@@ -615,27 +572,24 @@ mod tests {
         assert!(review_moment(&review, 3).is_none());
     }
 
-    /// The Lichess daily puzzle fWQJU, which the first real run of puzzle help got wrong: a mate
-    /// in 3 that takes a pawn on the way.
-    const MATE: &str = "5R2/5Bp1/5b1k/4p2p/5p2/6P1/P2rrP1P/5RK1 w - - 0 1";
-    const MATE_LINE: [&str; 5] = ["f8h8", "h6g5", "h8h5", "g5g4", "f2f3"];
+    const FWQJU: &str = "5R2/5Bp1/5b1k/4p2p/5p2/6P1/P2rrP1P/5RK1 w - - 0 1";
+    const FWQJU_LINE: [&str; 5] = ["f8h8", "h6g5", "h8h5", "g5g4", "f2f3"];
 
     #[test]
     fn a_line_that_mates_is_about_the_mate() {
-        // Two moves in, the next move takes that pawn.
-        let near = "7R/5Bp1/5b2/4p1kp/5p2/6P1/P2rrP1P/5RK1 w - - 2 2";
-        let line = tactics::puzzle_facts(near, &MATE_LINE[2..]).unwrap();
+        let before_the_pawn_capture = "7R/5Bp1/5b2/4p1kp/5p2/6P1/P2rrP1P/5RK1 w - - 2 2";
+        let line = tactics::puzzle_facts(before_the_pawn_capture, &FWQJU_LINE[2..]).unwrap();
         assert_eq!(clue(&line), "There is a forced mate.");
         assert_eq!(line.material, 0);
 
-        let input = solution_brief(MATE, &MATE_LINE).unwrap().input;
+        let input = solution_brief(FWQJU, &FWQJU_LINE).unwrap().input;
         assert!(input.contains("It ends in checkmate."), "{input}");
         assert!(!input.contains("Material"), "{input}");
     }
 
     #[test]
     fn a_wrong_move_is_told_it_gave_up_the_mate() {
-        let brief = wrong_brief(MATE, &MATE_LINE, "g3f4", &["g7g6"]).unwrap();
+        let brief = wrong_brief(FWQJU, &FWQJU_LINE, "g3f4", &["g7g6"]).unwrap();
         assert!(brief.input.contains("forced mate"), "{}", brief.input);
         assert!(!brief.input.contains("Material"), "{}", brief.input);
         assert!(!brief.input.contains("Rh8"), "{}", brief.input);
@@ -659,7 +613,6 @@ mod tests {
 
     #[test]
     fn a_forced_mate_in_the_facts_allows_the_word_mate() {
-        // Black is mated in 2 after Kd8, and nothing in the lines is a mate.
         let (facts, brief) = move_brief(
             "4k3/8/8/8/8/8/8/4K2R b - - 0 1",
             "e8d8",
@@ -673,7 +626,6 @@ mod tests {
         .unwrap();
         assert_eq!(facts.mated_in, Some(2));
         assert!(brief.allowed.mate);
-        // White's own mate, given up by Ke2.
         let (facts, brief) = move_brief(
             "4k3/8/8/8/8/8/8/4K2R w - - 0 1",
             "e1e2",
@@ -687,7 +639,6 @@ mod tests {
         .unwrap();
         assert_eq!(facts.missed_mate, Some(4));
         assert!(brief.allowed.mate);
-        // No mate, no word for it.
         let (_, brief) = move_brief(
             "4k3/8/8/8/8/8/8/4K2R w - - 0 1",
             "e1e2",

@@ -375,7 +375,6 @@ crates/kchess-delta/src/version.rs 8
 crates/kchess-domain/src/between.rs 25
 crates/kchess-domain/src/calendar.rs 18
 crates/kchess-domain/src/chesscom.rs 17
-crates/kchess-domain/src/coach.rs 48
 crates/kchess-domain/src/color.rs 6
 crates/kchess-domain/src/decode.rs 29
 crates/kchess-domain/src/editor.rs 47
@@ -403,7 +402,6 @@ crates/kchess-domain/src/pasted.rs 17
 crates/kchess-domain/src/perf.rs 11
 crates/kchess-domain/src/records.rs 9
 crates/kchess-domain/src/records/accounts.rs 4
-crates/kchess-domain/src/records/challenge.rs 48
 crates/kchess-domain/src/records/context.rs 3
 crates/kchess-domain/src/records/games.rs 33
 crates/kchess-domain/src/records/ratings.rs 22
@@ -428,7 +426,6 @@ crates/kchess-domain/src/training/engine_levels.rs 10
 crates/kchess-domain/src/training/openings.rs 47
 crates/kchess-domain/src/training/repertoire_check.rs 17
 crates/kchess-domain/src/training/repertoire_lines.rs 10
-crates/kchess-domain/src/training/repetition.rs 48
 crates/kchess-domain/src/training/rush.rs 20
 crates/kchess-domain/src/training/today.rs 17
 crates/kchess-domain/src/training/uci_info.rs 23
@@ -599,7 +596,6 @@ crates/kchess-page-settings/src/engine.rs 25
 crates/kchess-page-settings/src/host.rs 20
 crates/kchess-page-settings/src/lichess_engines.rs 6
 crates/kchess-page-settings/src/lichess_prefs.rs 13
-crates/kchess-page-settings/src/rows.rs 48
 crates/kchess-page-settings/src/speech_model.rs 7
 crates/kchess-page-settings/src/storage.rs 40
 crates/kchess-page-settings/src/tablebases.rs 10
@@ -689,7 +685,6 @@ crates/kchess-ui-app/src/live.rs 40
 crates/kchess-ui-app/src/log.rs 19
 crates/kchess-ui-app/src/notifications.rs 27
 crates/kchess-ui-app/src/played.rs 37
-crates/kchess-ui-app/src/prefs.rs 47
 crates/kchess-ui-app/src/reviews.rs 24
 crates/kchess-ui-app/src/runs.rs 24
 crates/kchess-ui-app/src/scripted.rs 41
@@ -699,7 +694,6 @@ crates/kchess-ui-app/src/tests.rs 25
 crates/kchess-ui-app/src/timer.rs 6
 crates/kchess-ui-app/src/writer.rs 30
 crates/kchess-ui-audio/src/lib.rs 13
-crates/kchess-ui-audio/src/microphone.rs 48
 crates/kchess-ui-audio/src/sound.rs 37
 crates/kchess-ui-audio/src/sound/synth.rs 16
 crates/kchess-ui-audio/src/voice/bar.rs 24
@@ -786,7 +780,6 @@ crates/kchess-ui/src/widgets/panel.rs 42
 crates/kchess-ui/src/widgets/pills.rs 39
 crates/kchess-ui/src/widgets/scroll.rs 30
 crates/kchess-ui/src/widgets/tests.rs 1
-crates/kchess-updater/src/lib.rs 47
 crates/kchess-updater/src/log.rs 15
 crates/kchess-updater/src/patch.rs 22
 crates/kchess-updater/src/signing.rs 28
