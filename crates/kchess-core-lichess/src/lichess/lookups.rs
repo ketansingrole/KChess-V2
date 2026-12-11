@@ -1,10 +1,3 @@
-//! Lichess's cloud evaluation and the explicit position lookups
-//! of the opening explorer, masters, player and tablebase databases.
-//!
-//! The saved lookups live behind `LookupCache` (the `store::lookups` table in production). Legal
-//! moves and SAN come from `kchess_domain::replay`, and every remote answer is validated before it
-//! is trusted: a move that is not legal from its position fails the lookup.
-
 use kchess_domain::variant::Variant;
 use std::sync::Arc;
 use std::time::Duration;
@@ -38,21 +31,14 @@ const PENDING_MAX: usize = 16;
 const DEFAULT_OPENING: &str = r#"{"speeds":["blitz","rapid","classical"]}"#;
 const MAX_CACHED_GAMES: usize = 30;
 const MAX_MOVES: usize = 256;
-/// How long a lookup's answer may take by default (the player database's stream excepted).
 #[doc(hidden)]
 pub const LOOKUP_TIMEOUT: Duration = Duration::from_secs(15);
-/// How long the player database may take to finish its stream of ever more complete results.
 const PLAYER_TIMEOUT: Duration = Duration::from_secs(60);
-/// A lookup ended by the core closing.
 const CANCELLED: kchess_contracts::said::Said =
     kchess_contracts::said::POSITION_LOOKUP_WAS_CANCELLED;
 const CONNECT_EXPLORER: kchess_contracts::said::Said =
     kchess_contracts::said::CONNECT_A_LICHESS_ACCOUNT_IN_SETTINGS_ACCOUNTS;
 
-/* ── Cloud evaluation ── */
-
-/// The cloud evaluation cache: ten minutes per entry, the 500 most recently used kept. A position
-/// Lichess has no evaluation for is remembered as `None`, so it is not asked again soon.
 pub struct CloudCache(TtlCache<Option<CloudEval>>);
 
 impl Default for CloudCache {
@@ -70,7 +56,6 @@ impl CloudCache {
         self.0.insert(key, value);
     }
 
-    /// Forgets every cached evaluation (`lichess.reset`, when the core closes).
     pub(crate) fn clear(&self) {
         self.0.clear();
     }
@@ -79,9 +64,6 @@ impl CloudCache {
 use crate::tasks::{Busy, SingleFlight};
 use kchess_core_base::cache::TtlCache;
 
-/// Lichess's cloud evaluation, for positions someone analysed deeply on
-/// Lichess before. Lines are kept only as far as they are legal from the position; unknown
-/// positions give None.
 pub async fn cloud_eval(
     lichess: &super::accounts::Lichess,
     cache: &CloudCache,
@@ -111,7 +93,6 @@ pub async fn cloud_eval(
     for (index, pv) in data.pvs.iter().enumerate() {
         let trimmed = js::trim(&pv.moves);
         let moves: Vec<&str> = split_whitespace(trimmed).into_iter().take(30).collect();
-        // Keep the legal prefix; an illegal first move drops the line.
         let legal = replay::replay_positions(fen, &moves)
             .len()
             .saturating_sub(1);
@@ -121,7 +102,6 @@ pub async fn cloud_eval(
         result_lines.push(CloudLine {
             rank: index as u32 + 1,
             depth: data.depth,
-            // `cp` wins when both are sent.
             cp: pv.cp.0,
             mate: pv.cp.0.is_none().then_some(pv.mate.0).flatten(),
             pv: moves[..legal].iter().map(|m| m.to_string()).collect(),
@@ -153,8 +133,6 @@ struct CloudData {
     pvs: Vec<CloudPv>,
 }
 
-/// The cloud evaluation's shape: whole non-negative depth and nodes, at most five lines, each
-/// with a whole score (`cp` or `mate`) and at most 2000 characters of moves.
 fn decode_cloud(raw: &Value) -> CoreResult<CloudData> {
     read::<CloudData>(raw)
         .filter(|data| {
@@ -169,17 +147,12 @@ fn decode_cloud(raw: &Value) -> CoreResult<CloudData> {
         })
 }
 
-/* ── Position lookups ── */
-
-/// The stored saved-lookup cache: the newest entries, as the store keeps them.
 #[doc(hidden)]
 pub trait LookupCache: Send + Sync {
-    /// The saved JSON for `key`, if any (a missing or unreadable entry is None).
     fn read<'a>(
         &'a self,
         key: &'a str,
     ) -> futures_util::future::BoxFuture<'a, CoreResult<Option<Value>>>;
-    /// Saves `value` under `key`.
     fn write<'a>(
         &'a self,
         key: &'a str,
@@ -187,13 +160,11 @@ pub trait LookupCache: Send + Sync {
     ) -> futures_util::future::BoxFuture<'a, CoreResult<()>>;
 }
 
-/// How long a saved lookup is fresh: master games change rarely, a player's games often.
 fn fresh_ms(kind: Kind) -> i64 {
     match kind {
         Kind::Opening => 86_400_000,
         Kind::Masters | Kind::Tablebase => 30 * 86_400_000,
         Kind::Player => 3_600_000,
-        // Never fetched or kept (`normalize_options` refuses it).
         Kind::Database => 0,
     }
 }
@@ -205,22 +176,15 @@ fn max_bytes(kind: Kind) -> usize {
     }
 }
 
-/// The origins the lookups are sent to. Production uses the Lichess explorer and tablebase.
 #[derive(Clone, Debug)]
 #[doc(hidden)]
 pub struct Endpoints {
-    /// The opening explorer: `/lichess`, `/masters`, `/player`, `/masters/pgn/{id}` and
-    /// `/lichess/history` under it.
     pub explorer: String,
-    /// The tablebase: `/standard` under it.
     pub tablebase: String,
-    /// The Wikibooks API, for opening descriptions.
     pub wikibooks: String,
 }
 
 impl Endpoints {
-    /// The endpoints under a test origin (`KCHESS_TEST_LICHESS_BASE`), with the same paths as
-    /// production.
     pub(crate) fn at(origin: &str) -> Endpoints {
         Endpoints {
             explorer: format!("{origin}/explorer"),
@@ -240,40 +204,25 @@ impl Default for Endpoints {
     }
 }
 
-/// The position explorer: deduplicated and bounded lookups with validated legal moves, stale
-/// recovery when a refresh fails, and the master game PGNs.
 pub struct PositionLookups {
-    /// Wikibooks' client, which carries no Lichess login.
     http: crate::net::Http,
     wikibooks: String,
-    /// The explorer and the tablebase, each with its own policy: a 429 from one pauses only it.
     explorer: LichessClient,
     tablebase: LichessClient,
     cache: Arc<dyn LookupCache>,
     now: Clock,
     pending: SingleFlight<CoreResult<PositionLookup>>,
-    /// The login the explorer is asked with; None sends no login (tests).
     login: Option<Arc<dyn ExplorerLogin>>,
-    /// The core's: closing stops login, HTTP, cache waits and deduplicated callers.
     lifetime: CancellationToken,
-    /// How long a lookup's answer may take (the player database's stream excepted).
     timeout: Duration,
 }
 
-/// The login the opening explorer and master games are asked with: the account the explorer is set
-/// to use, and its token. Tablebase lookups never carry it.
 #[doc(hidden)]
 pub trait ExplorerLogin: Send + Sync {
-    /// The token of the explorer's account, or None when no account is set or it has no login.
     fn token(&self) -> BoxFuture<'_, CoreResult<Option<String>>>;
 }
 
 impl PositionLookups {
-    /// `now` is the wall clock in ms since the epoch, which stamps the saved lookups and tells
-    /// whether one is still fresh. The origins' 429 cooldowns are timed on Tokio's clock instead
-    /// (`Policy::for_lookups`).
-    /// `lifetime` is the core's, and `timeout` how long a lookup's answer may take
-    /// (`LOOKUP_TIMEOUT`).
     pub fn new(
         host: Arc<dyn Host>,
         http: impl Into<crate::net::Http>,
@@ -303,15 +252,12 @@ impl PositionLookups {
         }
     }
 
-    /// Asks the explorer and master games with `login`'s token. Without a token the explorer is
-    /// not asked at all: it requires a Lichess login.
     #[doc(hidden)]
     pub fn with_login(mut self, login: Arc<dyn ExplorerLogin>) -> PositionLookups {
         self.login = Some(login);
         self
     }
 
-    /// `work`, ended by the core closing.
     async fn until_closed<T>(&self, work: impl Future<Output = CoreResult<T>>) -> CoreResult<T> {
         tokio::select! {
             biased;
@@ -320,12 +266,10 @@ impl PositionLookups {
         }
     }
 
-    /// A request to the explorer at `path`, asked as its account.
     async fn explorer_get(&self, path: &str) -> CoreResult<Request<'_>> {
         Ok(self.explorer.get(path, &self.explorer_auth().await?))
     }
 
-    /// Who the explorer (not the tablebase) is asked as: the explorer's login when one is set.
     async fn explorer_auth(&self) -> CoreResult<Auth> {
         let auth = self.explorer.anonymous(UsageKind::Analysis);
         let Some(login) = &self.login else {
@@ -338,8 +282,6 @@ impl PositionLookups {
         Ok(auth.with_token(token))
     }
 
-    /// The position `fen` looked up in `kind`'s database with `options` (checked as the
-    /// method's arguments are).
     pub async fn lookup(
         &self,
         kind: Kind,
@@ -373,17 +315,7 @@ impl PositionLookups {
                 ));
             }
         }
-        let filters = filters_json(kind, &options);
-        // The original keys stay readable for lookups saved before filters existed.
-        // A variant's tablebase answers differently for the same position: its own key.
-        let tablebase = tablebase_path(variant);
-        let key = if kind == Kind::Tablebase && tablebase != "/standard" {
-            format!("{}{tablebase}:{fen}", kind.as_str())
-        } else if kind == Kind::Tablebase || (kind == Kind::Opening && filters == DEFAULT_OPENING) {
-            format!("{}:{fen}", kind.as_str())
-        } else {
-            format!("{}:{filters}:{fen}", kind.as_str())
-        };
+        let key = lookup_key(kind, variant, &filters_json(kind, &options), fen);
         let candidate = decode_cached(self.cache.read(&key).await?.as_ref());
         let saved = candidate.filter(|candidate| {
             candidate.fen == fen
@@ -425,12 +357,7 @@ impl PositionLookups {
         let attempt = async {
             let text = self.fetch(kind, fen, options).await?;
             let body = if kind == Kind::Player {
-                // The player database answers with a stream of ever more complete results.
-                text.split('\n')
-                    .map(js::trim)
-                    .rfind(|line| !line.is_empty())
-                    .unwrap_or("{}")
-                    .to_string()
+                last_streamed_result(&text).to_string()
             } else {
                 text
             };
@@ -482,14 +409,12 @@ impl PositionLookups {
         }
     }
 
-    /// The query of a lookup, with the filters the database understands.
     fn query(kind: Kind, fen: &str, options: &LookupOptionsFields) -> Vec<(&'static str, String)> {
         let mut query = Pairs::default();
         {
             query.append_pair("fen", fen);
             if kind != Kind::Tablebase {
                 query.append_pair("moves", "12");
-                // Once per URL: Lichess reads the first of repeated parameters.
                 let recent = if kind == Kind::Player { "8" } else { "0" };
                 query.append_pair("recentGames", recent);
             }
@@ -538,7 +463,6 @@ impl PositionLookups {
         query.0
     }
 
-    /// Requests a lookup and reads its body, bounded by the kind's size limit.
     async fn fetch(
         &self,
         kind: Kind,
@@ -564,7 +488,6 @@ impl PositionLookups {
         if kind != Kind::Player {
             return request.read_text(None).await.map_err(failed);
         }
-        // The player database streams its answer, so only the whole of it is bounded.
         let read = request.lane(Lane::Feed).read_text(None);
         match tokio::time::timeout(PLAYER_TIMEOUT, read).await {
             Ok(text) => text.map_err(failed),
@@ -572,7 +495,6 @@ impl PositionLookups {
         }
     }
 
-    /// A master game's PGN; master games never change.
     pub async fn masters_game(&self, id: &str) -> CoreResult<String> {
         self.until_closed(self.masters_game_inner(id)).await
     }
@@ -596,9 +518,6 @@ impl PositionLookups {
     }
 }
 
-/// What a person is told when a master game cannot be loaded: a rate limit, a timeout or a
-/// cancellation as it is, a refused login asks to connect an account, anything else says what
-/// failed (never Lichess's status).
 fn master_game_error(cause: CoreError) -> CoreError {
     match cause.kind {
         Some(ErrorKind::RateLimited | ErrorKind::TimedOut) => cause,
@@ -611,8 +530,6 @@ fn master_game_error(cause: CoreError) -> CoreError {
     }
 }
 
-/// What a person is told when a lookup fails: never Lichess's status, and a refused login asks to
-/// connect an account only for the explorer, which needs one.
 fn lookup_error(cause: CoreError, kind: Kind, options: &LookupOptionsFields) -> CoreError {
     const OFFLINE: kchess_contracts::said::Said =
         kchess_contracts::said::POSITION_LOOKUP_FAILED_CHECK_YOUR_CONNECTION_AND;
@@ -630,8 +547,6 @@ fn lookup_error(cause: CoreError, kind: Kind, options: &LookupOptionsFields) -> 
     }
 }
 
-/// What a person is told when the explorer refuses: a refused login asks to connect an account,
-/// and an unreachable explorer says `offline`; anything else is the cause as it was.
 fn explorer_error(cause: CoreError, offline: kchess_contracts::said::Said) -> CoreError {
     match cause.kind {
         Some(ErrorKind::Login) => CoreError::new(CONNECT_EXPLORER).with_kind(ErrorKind::Login),
@@ -640,7 +555,6 @@ fn explorer_error(cause: CoreError, offline: kchess_contracts::said::Said) -> Co
     }
 }
 
-/// Query pairs in the order they are added.
 #[derive(Default)]
 struct Pairs(Vec<(&'static str, String)>);
 
@@ -650,13 +564,11 @@ impl Pairs {
     }
 }
 
-/// The speeds as a query lists them.
 fn speeds(speeds: &[Speed]) -> String {
     let names: Vec<&str> = speeds.iter().map(|speed| speed.as_str()).collect();
     names.join(",")
 }
 
-/// `speeds` in the order the contract lists them, each once.
 fn in_order(speeds: &[Speed]) -> Vec<Speed> {
     Speed::ALL
         .iter()
@@ -665,13 +577,10 @@ fn in_order(speeds: &[Speed]) -> Vec<Speed> {
         .collect()
 }
 
-/// A game database answers from this computer (`GameDbService::lookup`), never from Lichess.
 fn not_lichess() -> CoreError {
     CoreError::new(kchess_contracts::said::A_GAME_DATABASE_IS_NOT_ON_LICHESS)
 }
 
-/// The variants Lichess keeps a tablebase of besides standard chess (Chess960 positions without
-/// castling rights are standard ones).
 pub(crate) fn has_tablebase(variant: Variant) -> bool {
     matches!(
         variant,
@@ -679,7 +588,6 @@ pub(crate) fn has_tablebase(variant: Variant) -> bool {
     )
 }
 
-/// The tablebase's path for `variant`: Chess960 endgames are standard chess.
 fn tablebase_path(variant: Variant) -> &'static str {
     match variant {
         Variant::Atomic => "/atomic",
@@ -688,7 +596,6 @@ fn tablebase_path(variant: Variant) -> &'static str {
     }
 }
 
-/// The filters each database understands, in a fixed order; standard chess has no variant.
 fn normalize_options(kind: Kind, options: &LookupOptionsFields) -> CoreResult<LookupOptionsFields> {
     let variant = options
         .variant
@@ -766,7 +673,6 @@ fn normalize_options(kind: Kind, options: &LookupOptionsFields) -> CoreResult<Lo
     }
 }
 
-/// The normalized filters as JSON, with keys in the order the cache keys were written.
 fn filters_json(kind: Kind, options: &LookupOptionsFields) -> String {
     let mut fields: Vec<String> = Vec::new();
     let text = |key: &str, value: Value| format!("{}:{}", json!(key), value);
@@ -812,10 +718,27 @@ fn filters_json(kind: Kind, options: &LookupOptionsFields) -> String {
     format!("{{{}}}", fields.join(","))
 }
 
-/// The rating groups, comma-separated.
 fn join_numbers(values: &[u32]) -> String {
     let listed: Vec<String> = values.iter().map(u32::to_string).collect();
     listed.join(",")
+}
+
+fn lookup_key(kind: Kind, variant: Variant, filters: &str, fen: &str) -> String {
+    let tablebase = tablebase_path(variant);
+    if kind == Kind::Tablebase && tablebase != "/standard" {
+        format!("{}{tablebase}:{fen}", kind.as_str())
+    } else if kind == Kind::Tablebase || (kind == Kind::Opening && filters == DEFAULT_OPENING) {
+        format!("{}:{fen}", kind.as_str())
+    } else {
+        format!("{}:{filters}:{fen}", kind.as_str())
+    }
+}
+
+fn last_streamed_result(text: &str) -> &str {
+    text.split('\n')
+        .map(js::trim)
+        .rfind(|line| !line.is_empty())
+        .unwrap_or("{}")
 }
 
 fn is_legal_position(variant: Variant, fen: &str) -> bool {
@@ -826,7 +749,6 @@ fn is_legal_position(variant: Variant, fen: &str) -> bool {
     }
 }
 
-/// The SAN of a legal move from `fen`, or None when it is not legal there.
 fn legal_san(variant: Variant, fen: &str, uci: &str) -> Option<String> {
     let replay = replay::replay_setup(variant, fen, &[uci])?;
     replay.played.first().map(|played| played.san.clone())
@@ -848,7 +770,6 @@ struct RawTablebase {
     moves: Vec<RawTablebaseMove>,
 }
 
-/// The position's and each move's totals: absent or null is no count.
 #[derive(Deserialize)]
 struct RawExplorerMove {
     uci: Text<5>,
@@ -875,7 +796,6 @@ struct RawExplorer {
     #[serde(default)]
     opening: Option<RawOpening>,
     moves: Vec<RawExplorerMove>,
-    // Only the games kept are read (`explorer_game`); one past them may be malformed.
     #[serde(default)]
     top_games: Loose<Vec<Value>>,
     #[serde(default)]
@@ -904,7 +824,6 @@ struct RawExplorerGame {
     month: Loose<String>,
 }
 
-/// Counts as the cache keeps them.
 fn count(n: u64) -> i64 {
     i64::try_from(n).unwrap_or(i64::MAX)
 }
@@ -1008,7 +927,6 @@ fn explorer_result(
     })
 }
 
-/// A game the explorer lists, or None when it is not readable.
 fn explorer_game(game: &Value, variant: Variant, fen: &str) -> Option<ExplorerGame> {
     let game: RawExplorerGame = read(game)?;
     let id_ok = super::is_lichess_id(&game.id);
@@ -1025,7 +943,6 @@ fn explorer_game(game: &Value, variant: Variant, fen: &str) -> Option<ExplorerGa
         white_rating: game.white.rating.0,
         black_rating: game.black.rating.0,
         winner: game.winner.0.as_deref().and_then(color::from_name),
-        // The move a listed game played from this position, as SAN, when it is legal there.
         san: game
             .uci
             .0
@@ -1036,7 +953,6 @@ fn explorer_game(game: &Value, variant: Variant, fen: &str) -> Option<ExplorerGa
     })
 }
 
-/// A saved lookup with the shape this module writes, or None.
 fn decode_cached(raw: Option<&Value>) -> Option<Cached> {
     let cached: Cached = read(raw?)?;
     let fits = cached.fen.len() <= 100

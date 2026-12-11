@@ -1,6 +1,3 @@
-//! The PGN parser: headers, comments, NAGs, variations and game boundaries.
-// PGN is outside input: read it without indexing that can panic. Node ids are the one
-// exception, and only through `Game::node`.
 #![cfg_attr(not(test), deny(clippy::indexing_slicing))]
 
 use std::fmt::Write as _;
@@ -29,8 +26,6 @@ pub mod tag {
 pub const HISTORY_COMPUTER_EVENT: &str = "KChess computer game";
 pub const HISTORY_OTB_EVENT: &str = "KChess over-the-board game";
 
-/// A move's text. Lexed tokens are at most ten bytes and stay inline, so parsing allocates
-/// nothing per move; text supplied whole (a SAN list to write out) may be longer.
 #[derive(Clone)]
 pub enum San {
     Inline([u8; 15], u8),
@@ -72,8 +67,6 @@ impl std::fmt::Debug for San {
     }
 }
 
-/// One move of the game tree. Children are linked first-child/next-sibling, in the order
-/// they were written (the first is the main line).
 #[derive(Debug, Default, Clone)]
 pub struct PgnNode {
     pub san: San,
@@ -87,15 +80,12 @@ pub struct PgnNode {
 
 #[derive(Debug, Clone)]
 pub struct Game {
-    /// Insertion-ordered.
     pub headers: Vec<(String, String)>,
     pub comments: Option<Vec<String>>,
-    /// Arena of move nodes; index 0 is the root (no move).
     pub nodes: Vec<PgnNode>,
 }
 
 impl PgnNode {
-    /// A move with its annotations, not yet linked into a game.
     pub fn with(
         san: &str,
         comments: Option<Vec<String>>,
@@ -132,12 +122,10 @@ impl Game {
         }
     }
 
-    /// A game with the default headers and no moves.
     pub fn empty() -> Game {
         Game::new()
     }
 
-    /// Add a move after `parent` (0 is the start) and return its index.
     pub fn add_move(&mut self, parent: usize, node: PgnNode) -> usize {
         let index = self.nodes.len();
         self.nodes.push(node);
@@ -145,8 +133,6 @@ impl Game {
         index
     }
 
-    /// A node by id. Ids come only from this game (0 is the start, `add_move` returns the rest),
-    /// and nodes are never removed, so an id always indexes `nodes`.
     #[allow(clippy::indexing_slicing)]
     pub(crate) fn node(&self, id: usize) -> &PgnNode {
         &self.nodes[id]
@@ -157,19 +143,16 @@ impl Game {
         &mut self.nodes[id]
     }
 
-    /// The moves played from `node`, main line first.
     pub(crate) fn children(&self, node: usize) -> impl Iterator<Item = usize> + '_ {
         std::iter::successors(self.node(node).first_child, |&child| {
             self.node(child).next_sibling
         })
     }
 
-    /// The main line's nodes from the start, first move first.
     pub fn main_line(&self) -> impl Iterator<Item = usize> + '_ {
         std::iter::successors(self.children(0).next(), |&node| self.children(node).next())
     }
 
-    /// The main line's moves, in SAN.
     pub fn main_line_sans(&self) -> Vec<String> {
         self.main_line()
             .map(|node| self.node(node).san.as_str().to_string())
@@ -191,7 +174,6 @@ impl Game {
             .map(|(_, v)| v.as_str())
     }
 
-    /// An existing header keeps its place.
     pub fn put_header(&mut self, name: &str, value: String) {
         match self.headers.iter_mut().find(|(k, _)| k == name) {
             Some(entry) => entry.1 = value,
@@ -203,7 +185,6 @@ impl Game {
         self.headers.retain(|(k, _)| k != name);
     }
 
-    /// A parsed header: `Result` is normalized.
     pub(crate) fn set_header(&mut self, name: &str, value: String) {
         let value = if name == "Result" {
             GameResult::parse(&value).as_str().to_string()
@@ -225,7 +206,6 @@ struct Frame {
 }
 
 impl Frame {
-    /// The game's root frame: always present, never popped.
     fn root() -> Frame {
         Frame {
             parent: 0,
@@ -236,9 +216,6 @@ impl Frame {
     }
 }
 
-/// The root frame plus the open variation stack above it. Kept apart so that "there is always a
-/// current frame" is a fact of the type: `current`/`current_mut` are total and `pop` cannot remove
-/// the root, so no caller needs an `expect`.
 struct Frames {
     root: Frame,
     rest: Vec<Frame>,
@@ -257,7 +234,6 @@ impl Frames {
         self.rest.clear();
     }
 
-    /// The frame the current token applies to.
     fn current(&self) -> &Frame {
         self.rest.last().unwrap_or(&self.root)
     }
@@ -266,7 +242,6 @@ impl Frames {
         self.rest.last_mut().unwrap_or(&mut self.root)
     }
 
-    /// True while no variation is open.
     fn at_root(&self) -> bool {
         self.rest.is_empty()
     }
@@ -275,7 +250,6 @@ impl Frames {
         self.rest.push(frame)
     }
 
-    /// Closes the innermost variation. The root is not in `rest`, so there is nothing to guard.
     fn pop(&mut self) {
         let _ = self.rest.pop();
     }
@@ -290,12 +264,6 @@ enum State {
     Comment,
 }
 
-/* ── Lexing: hand-written equivalents of the two PGN regexes (checked against the
-regexes themselves in the tests below) ── */
-
-/// The header pattern, matched at the start of `line`:
-/// `^\s*\[([A-Za-z0-9][A-Za-z0-9_+#=:-]*)\s+"((?:[^"\\]|\\"|\\\\)*)"\]`.
-/// Returns the name, the raw (still escaped) value and the rest of the line after the match.
 fn match_header(line: &str) -> Option<(&str, &str, &str)> {
     let start = line.len() - line.trim_start_matches(js::is_space).len();
     let b = line.as_bytes();
@@ -321,7 +289,6 @@ fn match_header(line: &str) -> Option<(&str, &str, &str)> {
     let value_len = loop {
         match bytes.next()? {
             (at, b'"') => break at,
-            // A backslash escapes only a quote or a backslash, which it takes with it.
             (_, b'\\') if !matches!(bytes.next()?, (_, b'"' | b'\\')) => return None,
             _ => {}
         }
@@ -342,7 +309,6 @@ fn byte_in(b: &[u8], i: usize, set: &[u8]) -> bool {
     b.get(i).is_some_and(|c| set.contains(c))
 }
 
-/// Length of `[-–—]` at `i`.
 fn dash_at(b: &[u8], i: usize) -> Option<usize> {
     match b.get(i..) {
         Some([b'-', ..]) => Some(1),
@@ -351,13 +317,10 @@ fn dash_at(b: &[u8], i: usize) -> Option<usize> {
     }
 }
 
-/// `[+#]?` after a move.
 fn check_suffix(b: &[u8], i: usize) -> usize {
     if byte_in(b, i, b"+#") { i + 1 } else { i }
 }
 
-/// `[NBKRQ]?[a-h]?[1-8]?[-x]?[a-h][1-8](?:=?[nbrqkNBRQK])?[+#]?`, trying optional parts in the
-/// regex's backtracking order.
 fn match_san(b: &[u8], p: usize) -> Option<usize> {
     const PROMOTION: &[u8] = b"nbrqkNBRQK";
     let choices = |present: bool| {
@@ -391,12 +354,10 @@ fn match_san(b: &[u8], p: usize) -> Option<usize> {
     None
 }
 
-/// The move-text tokens of `line`, as `(start, end)` byte ranges in order.
 fn tokens(line: &str) -> impl Iterator<Item = (usize, usize)> + '_ {
     let mut pos = 0;
     std::iter::from_fn(move || {
         let (start, end) = next_token(line, pos)?;
-        // Every token ends past where its search began: stop rather than find one again.
         (end > pos).then(|| {
             pos = end;
             (start, end)
@@ -404,7 +365,6 @@ fn tokens(line: &str) -> impl Iterator<Item = (usize, usize)> + '_ {
     })
 }
 
-/// The next move-text token at or after `pos`, as the token pattern finds it.
 fn next_token(line: &str, pos: usize) -> Option<(usize, usize)> {
     let b = line.as_bytes();
     let castle_letter = |i: usize| byte_in(b, i, b"O0o");
@@ -415,7 +375,6 @@ fn next_token(line: &str, pos: usize) -> Option<(usize, usize)> {
         if let Some(end) = match_san(b, p) {
             return Some((p, end));
         }
-        // [pnbrqkPNBRQK]?@[a-h][1-8][+#]?
         let at = if byte_in(b, p, b"pnbrqkPNBRQK") && b.get(p + 1) == Some(&b'@') {
             Some(p + 2)
         } else if c == b'@' {
@@ -426,7 +385,6 @@ fn next_token(line: &str, pos: usize) -> Option<(usize, usize)> {
         if let Some(i) = at.filter(|&i| file_at(b, i) && rank_at(b, i + 1)) {
             return Some((p, check_suffix(b, i + 2)));
         }
-        // [O0o][-–—][O0o](?:[-–—][O0o])?[+#]?
         if castle_letter(p)
             && let Some(d) = dash_at(b, p + 1)
             && castle_letter(p + 1 + d)
@@ -463,7 +421,6 @@ fn next_token(line: &str, pos: usize) -> Option<(usize, usize)> {
         if b"()*".contains(&c) {
             return Some((p, p + 1));
         }
-        // 1[-–—]0 | 0[-–—]1 | 1/2[-–—]1/2
         if let Some(d) = dash_at(b, p + 1)
             && ((c == b'1' && b.get(p + 1 + d) == Some(&b'0'))
                 || (c == b'0' && b.get(p + 1 + d) == Some(&b'1')))
@@ -511,10 +468,8 @@ impl Parser {
 
     fn handle_line(&mut self, line: &str) {
         let mut fresh_line = true;
-        // Every rewrite below keeps a suffix of the line, so it never needs copying.
         let mut line = line;
         loop {
-            // One state a pass: each either ends the line or moves to the next state.
             match self.state {
                 State::Bom => {
                     if let Some(rest) = line.strip_prefix('\u{FEFF}') {
@@ -533,7 +488,6 @@ impl Parser {
                     if line.starts_with('%') {
                         return;
                     }
-                    // Each header takes part of the line: stop rather than read one again.
                     while let Some((name, raw, rest)) =
                         match_header(line).filter(|header| header.2.len() < line.len())
                     {
@@ -556,7 +510,7 @@ impl Parser {
                             return self.emit();
                         }
                     }
-                    let Some(comment) = self.read_moves(line) else {
+                    let Some(comment) = self.read_moves_until_comment(line) else {
                         return;
                     };
                     line = comment;
@@ -585,14 +539,10 @@ impl Parser {
         }
     }
 
-    /// Reads the move text of a line: moves, NAGs, results, variations and a `;` comment.
-    /// Answers the rest of the line after a `{` that opens a comment, or `None` at its end.
-    fn read_moves<'a>(&mut self, line: &'a str) -> Option<&'a str> {
+    fn read_moves_until_comment<'a>(&mut self, line: &'a str) -> Option<&'a str> {
         for (start, end) in tokens(line) {
             let token = &line[start..end];
             match token {
-                // The rest of the line is a comment (PGN's `;`): kept as a brace
-                // comment is, so a study edit no longer drops it (2026-11-24).
                 ";" => {
                     let rest = &line[end..];
                     let text = rest.strip_prefix(' ').unwrap_or(rest).trim_end();
@@ -643,7 +593,6 @@ impl Parser {
         None
     }
 
-    /// Adds a move after the current one, in the current variation.
     fn handle_move(&mut self, token: &str) {
         let san = if token.starts_with(['O', '0', 'o']) {
             San::new(&token.replace(['0', 'o'], "O").replace(['–', '—'], "-"))
@@ -713,9 +662,6 @@ impl Parser {
     }
 }
 
-/* ── Writing (`makePgn`) ── */
-
-/// Move text built token by token, joined by single spaces as `tokens.join(' ')` would.
 struct Tokens {
     text: String,
     first: bool,
@@ -730,7 +676,6 @@ impl Tokens {
         self.text.push_str(token);
     }
 
-    /// `{`, the comment without `}`, `}` as three tokens.
     fn comment(&mut self, comment: &str) {
         self.push("{");
         self.push("");
@@ -749,12 +694,10 @@ struct WriteFrame {
     step: Step,
     ply: u32,
     node: usize,
-    /// The next sideline to write (a later sibling of `node`).
-    sidelines: Option<usize>,
+    next_sideline: Option<usize>,
     in_variation: bool,
 }
 
-/// The headers as PGN writes them, each value's quotes and backslashes escaped, then a blank line.
 fn write_headers(out: &mut String, game: &Game) {
     if game.headers.is_empty() {
         return;
@@ -774,8 +717,6 @@ fn write_headers(out: &mut String, game: &Game) {
     out.push('\n');
 }
 
-/// One move with the comments before it, its number when it needs one, its NAGs and its
-/// comments. Answers whether the next move needs its number.
 fn write_move(tokens: &mut Tokens, data: &PgnNode, ply: u32, mut force_number: bool) -> bool {
     for comment in data.starting_comments.iter().flatten() {
         tokens.comment(comment);
@@ -800,7 +741,6 @@ fn write_move(tokens: &mut Tokens, data: &PgnNode, ply: u32, mut force_number: b
     force_number
 }
 
-/// Headers, comments, NAGs and variations exactly as PGN is written.
 pub fn make_pgn(game: &Game) -> String {
     let mut out = String::with_capacity(64 + game.nodes.len() * 8);
     write_headers(&mut out, game);
@@ -822,7 +762,7 @@ pub fn make_pgn(game: &Game) -> String {
             step: Step::Pre,
             ply: initial_ply,
             node: first,
-            sidelines: game.node(first).next_sibling,
+            next_sideline: game.node(first).next_sibling,
             in_variation: false,
         });
     }
@@ -838,7 +778,7 @@ pub fn make_pgn(game: &Game) -> String {
             frame.step = Step::Sidelines;
         }
         match frame.step {
-            Step::Sidelines => match frame.sidelines {
+            Step::Sidelines => match frame.next_sideline {
                 None => {
                     frame.step = Step::End;
                     let (node, ply) = (frame.node, frame.ply);
@@ -847,13 +787,13 @@ pub fn make_pgn(game: &Game) -> String {
                             step: Step::Pre,
                             ply: ply + 1,
                             node: first,
-                            sidelines: game.node(first).next_sibling,
+                            next_sideline: game.node(first).next_sibling,
                             in_variation: false,
                         });
                     }
                 }
                 Some(child) => {
-                    frame.sidelines = game.node(child).next_sibling;
+                    frame.next_sideline = game.node(child).next_sibling;
                     tokens.push("(");
                     force_number = true;
                     frame.in_variation = true;
@@ -862,7 +802,7 @@ pub fn make_pgn(game: &Game) -> String {
                         step: Step::Pre,
                         ply,
                         node: child,
-                        sidelines: None,
+                        next_sideline: None,
                         in_variation: false,
                     });
                 }
@@ -879,7 +819,6 @@ pub fn make_pgn(game: &Game) -> String {
     out
 }
 
-/// Every chapter as one PGN named by a `ChapterName` header, or None when a chapter holds no game.
 pub fn study_document_pgn<S: AsRef<str>>(chapters: &[(S, S)]) -> Option<String> {
     let mut parts = Vec::with_capacity(chapters.len());
     for (name, pgn) in chapters {
@@ -890,13 +829,10 @@ pub fn study_document_pgn<S: AsRef<str>>(chapters: &[(S, S)]) -> Option<String> 
     Some(parts.join("\n\n"))
 }
 
-/// Whether a study still matches the copy downloaded from Lichess. None when a chapter holds no
-/// game.
 pub fn study_matches<S: AsRef<str>>(chapters: &[(S, S)], downloaded: &str) -> Option<bool> {
     Some(study_content(&study_document_pgn(chapters)?) == study_content(downloaded))
 }
 
-/// The moves and annotations, without headers Lichess adds or rewrites.
 pub(crate) fn study_content(pgn: &str) -> String {
     parse_pgn(pgn)
         .into_iter()
@@ -913,7 +849,6 @@ pub fn parse_pgn(pgn: &str) -> Vec<Game> {
     let mut parser = Parser::new();
     let mut lines = pgn.split('\n').peekable();
     while let Some(line) = lines.next() {
-        // Every line but the last ended at a newline, and loses a `\r` before it.
         let line = match lines.peek() {
             Some(_) => line.strip_suffix('\r').unwrap_or(line),
             None => line,
@@ -924,31 +859,21 @@ pub fn parse_pgn(pgn: &str) -> Vec<Game> {
     parser.games
 }
 
-/// The most text one game may take; a longer one is skipped whole (`PgnItem::TooLarge`), so a
-/// damaged or hostile file cannot make the reader hold more than this.
 pub(crate) const MAX_GAME_BYTES: usize = 4 * 1024 * 1024;
 
-/// What `PgnReader` reads next.
 #[derive(Debug)]
 pub enum PgnItem {
     Game(Game),
-    /// A game longer than `MAX_GAME_BYTES`, skipped up to the next game's headers.
     TooLarge,
 }
 
-/// The games of a PGN stream of any size, one at a time, as `parse_pgn` reads them. Only the
-/// game being read is held; text that is not UTF-8 is read as Latin-1, as older PGN files are.
 pub struct PgnReader<R> {
     input: R,
     parser: Parser,
     line: Vec<u8>,
-    /// Bytes read so far, for progress.
-    read: u64,
-    /// Bytes of the game being read.
+    bytes_read: u64,
     game_bytes: usize,
-    /// Skipping a game too large to keep, up to the next one's headers.
     skipping: bool,
-    /// The last line read was blank, so a `[` starts the next game.
     after_blank: bool,
     ended: bool,
 }
@@ -959,7 +884,7 @@ impl<R: std::io::BufRead> PgnReader<R> {
             input,
             parser: Parser::new(),
             line: Vec::new(),
-            read: 0,
+            bytes_read: 0,
             game_bytes: 0,
             skipping: false,
             after_blank: false,
@@ -967,8 +892,6 @@ impl<R: std::io::BufRead> PgnReader<R> {
         }
     }
 
-    /// The next line into `self.line` without its line ending, at most `MAX_GAME_BYTES` of it
-    /// (the rest is dropped and the game skipped). False at the end of the input.
     fn read_line(&mut self) -> std::io::Result<bool> {
         self.line.clear();
         let mut any = false;
@@ -994,7 +917,7 @@ impl<R: std::io::BufRead> PgnReader<R> {
                 self.skipping = true;
             }
             self.input.consume(taken);
-            self.read += taken as u64;
+            self.bytes_read += taken as u64;
             if ended {
                 if self.line.last() == Some(&b'\n') {
                     self.line.pop();
@@ -1007,7 +930,6 @@ impl<R: std::io::BufRead> PgnReader<R> {
         }
     }
 
-    /// The line just read as text: UTF-8, or else Latin-1.
     fn text(line: &[u8]) -> std::borrow::Cow<'_, str> {
         match std::str::from_utf8(line) {
             Ok(text) => std::borrow::Cow::Borrowed(text),
@@ -1077,7 +999,6 @@ impl<R: std::io::BufRead> Iterator for PgnReader<R> {
     }
 }
 
-/// SAN of UCI moves from the standard start, as far as they are legal.
 pub fn san_history<S: AsRef<str>>(moves: &[S]) -> Vec<String> {
     let start = shakmaty::variant::VariantPosition::Chess(shakmaty::Chess::default());
     crate::replay::replay_from(start, moves)
@@ -1087,7 +1008,6 @@ pub fn san_history<S: AsRef<str>>(moves: &[S]) -> Vec<String> {
         .collect()
 }
 
-/// SAN moves, not validated, as a PGN with the default headers.
 pub fn pgn_from_san<S: AsRef<str>>(sans: &[S]) -> String {
     let mut game = Game::empty();
     let mut parent = 0;
@@ -1097,14 +1017,10 @@ pub fn pgn_from_san<S: AsRef<str>>(sans: &[S]) -> String {
     make_pgn(&game)
 }
 
-/// UCI moves from the standard start, as far as they are legal, as a PGN.
 pub fn pgn_from_uci<S: AsRef<str>>(moves: &[S]) -> String {
     pgn_from_san(&san_history(moves))
 }
 
-/// UCI moves from a setup, as far as they are legal, with the headers another program needs to
-/// replay them after `headers`. A setup that is not a legal position is refused
-/// (`games::ILLEGAL_SETUP`).
 pub fn setup_pgn<S: AsRef<str>>(
     variant: crate::variant::Variant,
     fen: &str,
@@ -1118,7 +1034,6 @@ pub fn setup_pgn<S: AsRef<str>>(
         game.put_header(key, (*value).to_string());
     }
     if !variant.is_standard() {
-        // The PGN `Variant` header takes the names other PGN readers know, not the Lichess keys.
         game.put_header("Variant", variant.label().to_string());
     }
     if fen != rules::INITIAL_FEN || variant == crate::variant::Variant::Chess960 {
@@ -1134,9 +1049,6 @@ pub fn setup_pgn<S: AsRef<str>>(
 
 #[cfg(test)]
 mod tests {
-    /// 2026-11-24: a `;` comment was dropped as it was read, so editing another move of a study
-    /// and saving it lost the comment. It is the move's comment now, written back in braces, and
-    /// the next line's moves still follow.
     #[test]
     fn a_semicolon_comment_is_kept_as_the_moves_comment() {
         let pgn = "1. e4 e5 ; The open game 2. Nf3\r\n2. Nc3 ;\n2... Nc6 *";
@@ -1183,7 +1095,6 @@ mod tests {
         );
     }
 
-    /// The headers come first, then what replaying the moves needs.
     #[test]
     fn setup_pgns_carry_their_headers_and_start() {
         let pgn = setup_pgn(
@@ -1208,7 +1119,6 @@ mod tests {
     use super::*;
     use regex::Regex;
 
-    /// A Result header is read in any dash and written as the PGN standard spells it.
     #[test]
     fn result_headers_are_normalized() {
         for (written, read) in [
@@ -1225,7 +1135,6 @@ mod tests {
         }
     }
 
-    /// A header value escapes only `"` and `\\`; any other backslash breaks the header.
     #[test]
     fn a_header_value_escapes_only_quotes_and_backslashes() {
         let line = r#"[Event "a \"b\" \\c"]"#;
@@ -1234,19 +1143,16 @@ mod tests {
         assert!(!header_regex().is_match(r#"[Event "a\x"]"#));
     }
 
-    /// Only a result outside every variation is the game's.
     #[test]
     fn a_result_inside_a_variation_is_not_the_games() {
         let game = &parse_pgn("1. e4 (1. d4 0-1) e5")[0];
         assert_ne!(game.header("Result"), Some("0-1"));
         let game = &parse_pgn("1. e4 (1. d4) e5 0-1")[0];
         assert_eq!(game.header("Result"), Some("0-1"));
-        // A movetext ending in `*` leaves the header's result alone.
         let game = &parse_pgn("[Result \"1-0\"]\n\n1. e4 *")[0];
         assert_eq!(game.header("Result"), Some("1-0"));
     }
 
-    /// Lichess adds a Site and names each chapter: a study still matches its download.
     #[test]
     fn a_study_matches_its_download_without_the_headers_lichess_adds() {
         let chapters = [("Main line", "[Event \"Study\"]\n\n1. e4 e5 *")];
@@ -1258,7 +1164,6 @@ mod tests {
 
     const SPACE: &str = r"[\t\n\x0B\x0C\r \x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]";
 
-    /// The reference patterns: the hand-written lexer must agree with them everywhere.
     fn header_regex() -> Regex {
         Regex::new(&format!(
             r#"^{SPACE}*\[([A-Za-z0-9][A-Za-z0-9_+#=:-]*){SPACE}+"((?:[^"\\]|\\"|\\\\)*)"\]"#
@@ -1346,7 +1251,6 @@ mod tests {
     use kchess_testkit::random::{self, Rng};
     use std::io::{BufReader, Read};
 
-    /// Reads a few bytes a call, so lines and games split anywhere.
     struct Trickle<'a> {
         text: &'a [u8],
         rng: Rng,

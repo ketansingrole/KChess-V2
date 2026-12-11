@@ -180,20 +180,29 @@ the old one's status `Superseded by NNNN`.
 | [0187](0187-sidebar-rail-and-narrow-window.md) | The sidebar collapses to a rail on the icons' column, and a narrow window opens it only for the moment |
 | [0188](0188-window-title-bar.md) | The window's title bar answers each press once, and leaves room for each platform's own controls |
 | [0200](0200-one-component-per-role-keys-in-tooltips-and-help-in-place.md) | Each role has one component, keys show where their control is, every page has help, and a problem is reported from the app |
-| [0201](0201-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
-| [0202](0202-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
-| [0203](0203-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |
-| [0204](0204-pages-relabel-themselves-when-the-language-changes.md) | Pages relabel themselves when the language changes |
-| [0205](0205-core-messages-carry-ids.md) | Core messages carry ids the app words |
-| [0206](0206-domain-sentences-and-kept-failures-are-said.md) | kchess-domain's sentences and the pages' kept failures are `Said` |
-| [0207](0207-argument-check-refusals-are-said.md) | The contracts' argument-check refusals are `Said` |
+| [0201](0201-lichess-cloud-eval-cache.md) | A cloud evaluation is cached for ten minutes, a missing one too, and keeps only its legal moves |
+| [0202](0202-lichess-position-lookups.md) | Position lookups are validated, saved under stable keys, shared while in flight and shown stale when a refresh fails |
+| [0203](0203-managed-stockfish-guards-outlive-dropped-call.md) | Replacing or removing the downloaded Stockfish holds its lock, the engines' suspension and the core's tracker until the files are done |
+| [0204](0204-managed-stockfish-verified-replacement.md) | The downloaded Stockfish comes only from the official release, is verified and probed before it replaces the working one |
+| [0205](0205-stockfish-universal-builds.md) | The downloaded Stockfish is the official universal build for the platform |
+| [0206](0206-page-hooks-on-the-entity.md) | Page hooks that may reach other views run on the entity, outside any update |
+| [0207](0207-quick-pick-ids-kept.md) | A page action's id and a tab place's id are stored names, kept fixed |
+| [0208](0208-tab-place-kept-before-shown.md) | A tab chosen in Quick Pick is kept before its page is shown |
+| [0209](0209-watch-remembers-page.md) | A watch restart reopens the page it was on, on a best effort |
 | [0210](0210-linux-window-keeps-its-smallest-size.md) | Linux's window keeps the smallest size too, through a vendored Linux backend |
+| [0210](0210-pgn-reading-follows-chessops-and-never-panics.md) | PGN is read as chessops reads it, by a hand-written lexer that cannot panic and holds one bounded game at a time |
 | [0211](0211-delete-all-data-erases-before-quitting.md) | Delete all data erases the profile before KChess quits |
+| [0211](0211-pgn-writing-follows-chessops.md) | PGN is written as chessops writes it, with variant names other PGN readers know |
 | [0212](0212-f1-opens-help.md) | F1 and ⌘? open KChess Help |
+| [0212](0212-sqlite-close-without-checkpoint.md) | Closing a SQLite file leaves its write-ahead log for the next open |
 | [0213](0213-auto-interface-size-follows-system-text-size.md) | Auto interface size follows the system's text size on Windows and Linux |
+| [0213](0213-sqlite-lane.md) | Each SQLite file of the core is used through one lane: one connection, one call at a time |
 | [0214](0214-menu-access-keys.md) | Menus have access keys on Windows and Linux: Alt and a letter, and Alt alone on Windows |
+| [0214](0214-sqlite-migrations-user-version.md) | A SQLite file's migrations are counted by its user_version, each in its own transaction |
 | [0215](0215-sidebar-more.md) | Five rarely used pages fold under More in the sidebar; every page stays in the Go menu and Quick Pick |
+| [0215](0215-study-change-time-is-lichess-last-modified.md) | A study's change time is Lichess's own `Last-Modified`, never this computer's clock |
 | [0216](0216-performance-budgets-and-the-real-window.md) | Launch, move and page-switch budgets held on every CI runner; a real window at 200% keeps its smallest size under Xvfb |
+| [0216](0216-study-upload-checks-baseline-and-resumes.md) | A study upload takes turns per study, writes only over the baseline, and resumes where an earlier one stopped |
 | [0217](0217-system-notifications-through-gpui.md) | System notifications go through GPUI as KChess, except from a bare macOS binary |
 | [0218](0218-when-kchess-alerts.md) | KChess alerts inside the window while in front, by the system while away, and never about the board in view |
 | [0219](0219-recognise-sprites-read-together.md) | Squares that show one drawing are read as one sprite, and the sprites together within what a position allows |
@@ -242,3 +251,19 @@ the old one's status `Superseded by NNNN`.
 | [0273](0273-spawned-panics-end-as-failures.md) | Spawned work that panics ends the way failed work does |
 | [0274](0274-started-keeps-call-order.md) | Work that must keep its caller's order starts before it is spawned |
 | [0275](0275-xtask-sweep-other-worktrees.md) | Every sweep also deletes the idle build folders of the repository's other worktrees |
+| [0297](0297-guess-engine-looks-while-you-think.md) | Guess the move asks the engine while you think, and a guess waits for the engine's answer |
+| [0298](0298-online-find-a-game-form.md) | The find-a-game form asks Lichess AI games as a direct challenge, and keeps Start in view |
+| [0299](0299-online-held-and-queued-moves.md) | A correspondence move waits for Confirm, and a premove is allowed on the player's own turn |
+| [0300](0300-online-game-link-opens-on-open-page.md) | A link to a live Lichess game acts on the page the shell has already opened |
+| [0301](0301-local-resumes-from-its-sessions.md) | Over the board resumes from its sessions alone, and takes no move or new game before they are read |
+| [0302](0302-local-turned-faces-release-textures.md) | The chess clock's turned faces release their textures when replaced, unturned or let go with the page |
+| [0303](0303-voice-phrases-read-strictly.md) | Spoken phrases are read as the JavaScript reader read them, correcting only known mishearings, never by fuzzy matching |
+| [0304](0304-voice-board-settles-choices-before-the-board-changes.md) | A voice board records what was heard and the move then meant, and settles a waiting choice before the board changes |
+| [0305](0305-voice-board-tests-use-a-scripted-core.md) | The voice board's tests run against a scripted core |
+| [0320](0320-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
+| [0321](0321-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
+| [0322](0322-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |
+| [0323](0323-pages-relabel-themselves-when-the-language-changes.md) | Pages relabel themselves when the language changes |
+| [0324](0324-core-messages-carry-ids.md) | Core messages carry ids the app words |
+| [0325](0325-domain-sentences-and-kept-failures-are-said.md) | kchess-domain's sentences and the pages' kept failures are `Said` |
+| [0326](0326-argument-check-refusals-are-said.md) | The contracts' argument-check refusals are `Said` |

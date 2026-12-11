@@ -1,8 +1,3 @@
-//! The Over the board page: two people at one
-//! board, any variant, with or without a clock; or a chess clock for a real board. Both keep their
-//! place in Game history, and the board game resumes in either app.
-
-// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![warn(unreachable_pub)]
@@ -14,8 +9,6 @@
     )
 )]
 
-// The app's services, the design system and the board, under the names this page's modules use.
-// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::notice::PushNotice as _;
@@ -37,14 +30,12 @@ mod new_game;
 use draw::*;
 use new_game::*;
 
-/// What the chess clock's keys do.
 #[derive(Clone, Copy)]
 pub enum ClockKey {
     Press,
     Pause,
 }
 
-/// The chess clock's keys, which the shortcuts list shows.
 pub const CLOCK_KEYS: &[PageKey<ClockKey>] = &[
     PageKey {
         action: ClockKey::Press,
@@ -98,7 +89,6 @@ use kchess_contracts::types::{ClockLayout, LocalMode as Mode};
 
 use kchess_domain::variant::{Setup, Variant};
 
-/// What the panel's buttons do, for Quick Pick to offer the same.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Action {
     TakeBack,
@@ -113,7 +103,6 @@ pub enum Action {
     Analyse,
 }
 
-/// The clock's layout, as the page was left.
 fn clock_layout(cx: &App) -> ClockLayout {
     crate::prefs::get(cx)
         .clock_layout
@@ -121,22 +110,16 @@ fn clock_layout(cx: &App) -> ClockLayout {
 }
 
 pub struct LocalPage {
-    /// Either player's spoken moves.
     voice: crate::voice::moves::VoiceMoves,
-    /// Turned clock faces as pictures, by side, with what they show. A face replaced or no
-    /// longer turned releases its texture (`App::drop_image`).
     turned: std::collections::HashMap<usize, (String, std::sync::Arc<RenderImage>)>,
     game: LocalGame,
-    /// The game's end, sounded as it happens.
     end_sound: sound::EndSound,
     board: Entity<ChessBoard>,
     exporter: Entity<Exporter>,
     moves: MoveBox,
     started: Instant,
-    /// The move shown while looking back; `None` at the latest.
     shown: Option<usize>,
     fixed_orientation: Color,
-    /// The board game's session: read to resume it, saved as it changes.
     saver: SessionSaver<LocalPage>,
     history: Option<HistoryPlace>,
     clock: OtbClock,
@@ -144,22 +127,15 @@ pub struct LocalPage {
     clock_inputs: [Entity<InputState>; 3],
     clock_layout: Entity<SelectState<Vec<SharedString>>>,
     ticker: Option<Task<()>>,
-    /// Each player's low-time warning.
     low_time: crate::game::low_time::LowTime,
     clock_ticker: Option<Task<()>>,
-    /// What the chess clock's faces showed at the last tick.
     clock_faces: Faces<[String; 2]>,
     layout: PlayLayout,
-    /// The side panel beside the board, a cached view of its own (`render_panel`).
     panel: Entity<Part<LocalPage>>,
-    /// White's and Black's clock faces (`render_clock_face`): a tick redraws only these.
     faces: [Entity<Part<LocalPage>>; 2],
-    /// Whether each clock is running, as the page last drew it.
     faces_active: [bool; 2],
-    /// What the game's clock faces showed at the last tick.
     game_faces: Faces<[String; 2]>,
     focus: FocusHandle,
-    /// The mouse wheel over the board, which steps through the moves.
     wheel: view::Wheel,
     _subscriptions: Vec<Subscription>,
 }
@@ -171,7 +147,6 @@ impl Focusable for LocalPage {
 }
 
 impl Steps for LocalPage {
-    /// The chess clock has no moves to step through.
     fn steps(&self, cx: &App) -> Option<(usize, usize)> {
         (self.mode(cx) == Mode::Board).then(|| (self.shown_ply(), self.moves().len()))
     }
@@ -194,8 +169,6 @@ impl Resumes for LocalPage {
         SessionDocument::Local(self.game.session(self.now()))
     }
 
-    /// The board game and its history places resume from their sessions alone: reading the
-    /// whole library replays every played game.
     fn resume(&mut self, saved: Option<Sessions>, _: &mut Window, cx: &mut Context<Self>) {
         if let Some(mut saved) = saved {
             if let Some(game) = saved.local.take() {
@@ -235,8 +208,6 @@ impl Resumes for LocalPage {
 }
 
 impl LocalPage {
-    /// The pages are made afresh after a sign-out: the faces shown last release their textures
-    /// with this one, deferred as the window being drawn is out of the app's list.
     fn release_faces_with_page(cx: &mut Context<Self>) {
         cx.on_release(|this: &mut LocalPage, cx| {
             let faces: Vec<_> = this.turned.drain().map(|(_, (_, image))| image).collect();
@@ -249,8 +220,6 @@ impl LocalPage {
         .detach();
     }
 
-    /// The clock's settings, as `clock` has them: each player's minutes and the increment, and
-    /// the faces' layout as last chosen.
     fn clock_settings(
         clock: &OtbClock,
         window: &mut Window,
@@ -290,7 +259,6 @@ impl LocalPage {
         (clock_inputs, clock_layout)
     }
 
-    /// The clocks' layout, kept for the next time, and their settings, which set up the clock.
     fn subscribe_clock(
         clock_layout: &Entity<SelectState<Vec<SharedString>>>,
         clock_inputs: &[Entity<InputState>; 3],
@@ -360,7 +328,6 @@ impl LocalPage {
                 },
             ),
             cx.observe(&voice, |_, _, cx| cx.notify()),
-            // A save that failed is said on the page until one succeeds.
             cx.observe(&cx.global::<PlayedHandle>().0.clone(), |_, _, cx| {
                 cx.notify()
             }),
@@ -381,7 +348,6 @@ impl LocalPage {
             window,
             cx,
         );
-        // The chess clock's session ends with the app: it is saved to history as it stands.
         let page = cx.entity().downgrade();
         crate::quit::on_quit(cx, move |cx| {
             let page = page.upgrade()?;
@@ -422,7 +388,6 @@ impl LocalPage {
         }
     }
 
-    /// The turned faces' pictures as drawn now, by player.
     #[cfg(any(test, feature = "test-support"))]
     pub fn turned_faces(&self) -> Vec<std::sync::Arc<RenderImage>> {
         let mut faces: Vec<_> = self.turned.iter().collect();
@@ -433,7 +398,6 @@ impl LocalPage {
             .collect()
     }
 
-    /// The saved game has been read.
     #[cfg(any(test, feature = "test-support"))]
     pub fn resumed(&self) -> bool {
         self.saver.loaded()
@@ -471,12 +435,10 @@ impl LocalPage {
         crate::prefs::get(cx).local_autoflip.unwrap_or(false)
     }
 
-    /// Who is to move at the latest position.
     fn turn(&self) -> Color {
         view::turn(view::position_at(self.setup(), &self.moves(), self.moves().len()).as_ref())
     }
 
-    /// The board faces whoever is to move while automatic turning is on.
     pub(crate) fn orientation(&self, cx: &App) -> Color {
         if self.auto_flip(cx) && !self.game.over() {
             self.turn()
@@ -491,8 +453,6 @@ impl LocalPage {
         }
     }
 
-    /// Moves are taken at the latest position of a game on, and not before the saved game is
-    /// restored, which would replace the move (and nothing is saved before then).
     fn interactive(&self) -> bool {
         self.saver.loaded() && !self.game.over() && self.at_live()
     }
@@ -511,12 +471,10 @@ impl LocalPage {
         self.changed(cx);
     }
 
-    /// Spoken moves are taken while the game is on, at its last move.
     fn voice_taking(&self) -> bool {
         self.interactive()
     }
 
-    /// The live position as the rules read a spoken move in it.
     fn voice_setup(&self) -> Setup {
         let moves = self.moves();
         view::position_at(self.setup(), &moves, moves.len()).map_or_else(
@@ -572,9 +530,7 @@ impl LocalPage {
         }
     }
 
-    /// The game changed: show it, keep the clock running, save it shortly, keep its history place.
     fn changed(&mut self, cx: &mut Context<Self>) {
-        // Both players are at this board: a decisive end sounds as a win.
         self.end_sound.changed(self.game.outcome(), None, cx);
         self.after_change(cx);
         SessionSaver::changed(self, cx);
@@ -584,7 +540,6 @@ impl LocalPage {
         }
     }
 
-    /// The app quits: the chess clock stops and its session is saved to history as it ended.
     fn end_clock(&mut self, cx: &mut Context<Self>) -> crate::quit::BoxedSave {
         let now = self.now();
         self.clock.pause(now);
@@ -595,8 +550,6 @@ impl LocalPage {
         cx.global::<PlayedHandle>().0.read(cx).flushed()
     }
 
-    /// The game's clocks tick: a flag falls, a clock runs low, and a face redraws only when it
-    /// shows something else.
     fn tick(&mut self, cx: &mut Context<Self>) -> bool {
         let now = self.now();
         let flagged = self.game.expire(now);
@@ -659,7 +612,6 @@ impl LocalPage {
         self.after_change(cx);
     }
 
-    /// Flipping by hand turns the board, and stops the automatic turning.
     fn flip(&mut self, cx: &mut Context<Self>) {
         let shown = self.orientation(cx);
         crate::prefs::set(cx, ViewPreference::LocalAutoflip(Some(false)));
@@ -668,7 +620,6 @@ impl LocalPage {
     }
 
     fn set_auto_flip(&mut self, on: bool, cx: &mut Context<Self>) {
-        // Turning it off leaves the board facing the way it is now.
         if !on && self.auto_flip(cx) && !self.game.over() {
             self.fixed_orientation = self.turn();
         }
@@ -676,8 +627,6 @@ impl LocalPage {
         self.after_change(cx);
     }
 
-    /// A new game starts: the one before keeps its place in history and this one gets its own.
-    /// After a saved game that could not be read, this one is the players' to keep.
     fn start(&mut self, setup: Setup, clock: Option<LocalClock>, cx: &mut Context<Self>) {
         self.saver.open();
         let (source, has_play) = (self.game.archive_snapshot(), self.has_play());
@@ -774,14 +723,11 @@ impl LocalPage {
         });
     }
 
-    /// A game over the board from a position (the board editor's, the analysis board's), untimed.
     pub(crate) fn start_from(&mut self, setup: Setup, window: &mut Window, cx: &mut Context<Self>) {
         crate::prefs::set(cx, ViewPreference::LocalMode(Some(Mode::Board)));
         self.replace_game(setup, None, window, cx);
     }
 
-    /// Start a game, asking first when one on the board is still being played: once the saved
-    /// game is read, so that it is the one asked about.
     pub fn replace_game(
         &mut self,
         setup: Setup,
@@ -824,8 +770,6 @@ impl LocalPage {
         );
     }
 
-    /// The game as its Export saves it and the analysis board opens it, between "White" and
-    /// "Black".
     fn played_game(&self, cx: &App) -> PlayedGame {
         PlayedGame {
             result: self.game.outcome(),
@@ -839,7 +783,6 @@ impl LocalPage {
         }
     }
 
-    /// Analyse the game on the analysis board at the position shown (standard and Chess960).
     fn analyse(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let game = PlayedGame {
             ply: Some(self.shown_ply()),
@@ -875,7 +818,6 @@ impl LocalPage {
 }
 
 impl LocalPage {
-    /// Run an action as its button does, if it is still allowed.
     pub(crate) fn act(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
         if !self.actions(cx).contains(&action) {
             return;
@@ -893,32 +835,26 @@ impl LocalPage {
         }
     }
 
-    /// A clock ran out: taking back cannot refill it, so the game stays lost on time.
     fn timed_out(&self) -> bool {
         timed_out(&self.game)
     }
 }
 
-/// A clock of `game` ran out.
 fn timed_out(game: &LocalGame) -> bool {
     game.state()
         .times
         .is_some_and(|times| times.white == 0. || times.black == 0.)
 }
 
-/// The move shown of `count`: the one looked back at (`shown`), else the latest.
 fn shown_ply(shown: Option<usize>, count: usize) -> usize {
     shown.unwrap_or(count).min(count)
 }
 
-/// What to keep as the move looked back at after stepping to `ply` of `count`: `None` at the
-/// latest, and past it.
 fn looking_back(ply: usize, count: usize) -> Option<usize> {
     let clamped = ply.min(count);
     (clamped != count).then_some(clamped)
 }
 
-/// The board game's actions as its panel's buttons allow them.
 fn board_actions(game: &LocalGame) -> Vec<Action> {
     let over = game.over();
     let played = !game.moves().is_empty();
@@ -947,12 +883,10 @@ fn board_actions(game: &LocalGame) -> Vec<Action> {
     actions
 }
 
-/// White's or Black's place in `LocalPage::faces`.
 fn face(color: Color) -> usize {
     usize::from(color == Color::Black)
 }
 
-/// A clock face's text, as the page shows it.
 fn clock_face(millis: f64) -> String {
     format_clock(millis)
 }
@@ -1015,7 +949,6 @@ impl PageView for LocalPage {
     }
 
     fn follow(&mut self, link: Link, window: &mut Window, cx: &mut Context<Self>) {
-        // A position that cannot be played only opens the page.
         if let Link::PlayFriendFrom(setup) = link
             && crate::game::playable(&setup)
         {
@@ -1027,7 +960,6 @@ impl PageView for LocalPage {
         true
     }
 
-    /// The chess clock alone keeps its keys for the clock.
     fn zen_key(&self, cx: &App) -> bool {
         self.mode(cx) != Mode::Clock
     }
@@ -1054,7 +986,6 @@ mod tests {
     use kchess_ui_nav::page::PageView as _;
     use shakmaty::Color;
 
-    /// The page over the scripted core, with no saved game, once it has read that there is none.
     pub(crate) fn page(
         cx: &mut gpui_kit::TestAppContext,
     ) -> (
@@ -1074,8 +1005,6 @@ mod tests {
         (app, script, page)
     }
 
-    /// A game over the board: moves are taken at the latest position alone, looking back stops
-    /// them, a takeback undoes the last, and a draw ends the game, after which no move is taken.
     #[gpui_kit::test]
     fn moves_are_played_looked_back_at_and_taken_back(cx: &mut gpui_kit::TestAppContext) {
         let (mut app, _script, page) = page(cx);

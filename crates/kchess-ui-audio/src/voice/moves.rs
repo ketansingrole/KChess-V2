@@ -1,9 +1,3 @@
-//! Spoken moves on a board: a clear move is played (unless Settings ask to
-//! confirm moves), an unsure or ambiguous one waits for “confirm”, its number, or the move said
-//! again. A page's own commands (“take back”, “back”) are tried first. Each phrase goes to the
-//! voice history with what came of it, and once a move is made where it was said, the move that was
-//! meant: that pairing of “heard” and “meant” shows where recognition goes wrong.
-
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::*;
@@ -16,43 +10,33 @@ use kchess_contracts::types::{VoiceOutcome, VoiceSource, VoiceUpdateFields};
 use kchess_domain::voice::{PuzzleCommand, SpokenMove};
 use kchess_ui::icon;
 
-/// What a page made of a phrase it took as a command.
 pub struct Reply {
     pub said: String,
     pub feedback: String,
-    /// False when it was a command but not one that applies now.
     pub understood: bool,
 }
 
-/// A move the phrase could mean.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Choice {
     pub uci: String,
     pub san: String,
 }
 
-/// When the board takes a move: `taking` is the player's turn at the live position, `idle` says
-/// why not otherwise, and `immediate` plays a lone match at once (trying a move there costs
-/// nothing).
 pub struct Turn<'a> {
     pub taking: bool,
     pub idle: Option<&'a str>,
     pub immediate: bool,
 }
 
-/// What the page should do with a phrase.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Action {
     Nothing,
     Play(String),
 }
 
-/// A training board command a page has a button for, and what voice answers to it.
 pub struct Offer {
     pub command: PuzzleCommand,
-    /// Its button would do something now.
     pub now: bool,
-    /// What voice answers when it is done, and when its button would do nothing.
     pub done: &'static str,
     pub not_now: &'static str,
 }
@@ -73,45 +57,32 @@ impl Offer {
     }
 }
 
-/// What a training page should do with a phrase.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Said {
     Nothing,
     Play(String),
-    /// Run what the command's button runs.
     Command(PuzzleCommand),
 }
 
-/// Moves and the phrases of the commands a page offers: what its board listens for.
 pub fn offered_grammar(offers: &[Offer]) -> Vec<String> {
     let commands: Vec<PuzzleCommand> = offers.iter().map(|offer| offer.command).collect();
     kchess_domain::voice::commands_grammar(&commands)
 }
 
-/// Where the choices' element ids start in the bar (`voice_bar` numbers its own from 0).
-const CHOICE_IDS: usize = 10;
+const FIRST_CHOICE_ID_PAST_BAR_BUTTONS: usize = 10;
 
-/// A board's voice input: on or off, the choice waiting, and what was last said.
 pub struct VoiceMoves {
     pub source: VoiceSource,
-    /// On or off, and the answer to the last phrase.
     pub control: Control,
     pub choices: Vec<Choice>,
-    /// The position the choices belong to.
     context: String,
-    /// The moves (SAN) that led to the position, when the page tells them.
     line: Option<Vec<String>>,
-    /// The phrase that offered the choices waiting.
     pending: Option<Entry>,
-    /// The last phrase that came to nothing, which the next one retries.
     last_miss: Option<Entry>,
-    /// Phrases said in this position, and the line when the first was.
     position_entries: Vec<Entry>,
     position_line: Vec<String>,
 }
 
-/// Every legal move the words could be in a setup: a move with its choices, confirm, cancel, or
-/// nothing; nothing too when the setup is not a legal position.
 pub fn spoken_move(text: &str, setup: &Setup) -> SpokenMove {
     match setup.position() {
         Some(pos) => kchess_domain::voice::spoken_move(text, &pos),
@@ -126,7 +97,6 @@ pub fn spoken_move(text: &str, setup: &Setup) -> SpokenMove {
     }
 }
 
-/// The move played after `before`, when `line` is `before` and one move more.
 fn meant<'a>(before: &[String], line: &'a [String]) -> Option<&'a str> {
     (line.len() == before.len() + 1 && line.starts_with(before))
         .then(|| line[before.len()].as_str())
@@ -147,16 +117,12 @@ impl VoiceMoves {
         }
     }
 
-    /// Voice on or off for this board.
     pub(crate) fn toggle(&mut self, on: bool, grammar: Vec<String>, active: bool, cx: &mut App) {
         self.settle(VoiceOutcome::Abandoned, None, cx);
         self.choices.clear();
         self.control.toggle(on, grammar, active, cx);
     }
 
-    /// The board changed (a move, the turn, the position shown): a choice waiting is dropped,
-    /// the phrases said before learn which move followed (`line`, the moves that lead to the
-    /// position now), and the recognizer starts a fresh phrase.
     pub fn sync(
         &mut self,
         context: &str,
@@ -178,13 +144,10 @@ impl VoiceMoves {
         self.control.sync(grammar, active, cx);
     }
 
-    /// Voice is on here: switched on, and still this board's (leaving the page turns it off).
     pub(crate) fn is_on(&self, cx: &App) -> bool {
         self.control.is_on(cx)
     }
 
-    /// Record a phrase in the voice history, when Settings keep one. `track`: the
-    /// phrase was about this position's move, so it learns which move was then played.
     fn record(
         &mut self,
         heard: &Heard,
@@ -218,7 +181,6 @@ impl VoiceMoves {
         Some(entry)
     }
 
-    /// Close the choice waiting with how it ended.
     fn settle(&mut self, outcome: VoiceOutcome, expected: Option<&str>, cx: &App) {
         let Some(attempt) = self.pending.take() else {
             return;
@@ -236,8 +198,6 @@ impl VoiceMoves {
         super::amend(attempt, update, cx);
     }
 
-    /// The position moved on: its phrases learn which move was played there, when the line
-    /// grew by one move from where they were said.
     fn learn(&mut self, line: Option<&[String]>, cx: &App) {
         let entries = std::mem::take(&mut self.position_entries);
         let before = std::mem::take(&mut self.position_line);
@@ -254,9 +214,6 @@ impl VoiceMoves {
         }
     }
 
-    /// The phrase `event` brings this board to act on: none when the event is another page's, or
-    /// when the phrase was too unsure (or only noise), which is recorded at `fen`; `taking` as for
-    /// `hear`.
     fn heard(
         &mut self,
         event: &VoiceEvent,
@@ -282,8 +239,6 @@ impl VoiceMoves {
         }
     }
 
-    /// A voice event on this board, as `phrase` takes its phrase: `None` when it is another page's,
-    /// or too unsure (or only noise), which is recorded at `setup` and asks nothing of the page.
     pub fn hear(
         &mut self,
         event: &VoiceEvent,
@@ -296,8 +251,6 @@ impl VoiceMoves {
         Some(self.phrase(&heard, setup, turn, command, cx))
     }
 
-    /// A phrase on this board: the page's command, a choice's number, confirm or cancel, or a
-    /// move.
     fn phrase(
         &mut self,
         heard: &Heard,
@@ -323,7 +276,6 @@ impl VoiceMoves {
                 VoiceOutcome::Invalid
             };
             self.record(heard, outcome, Some(&reply.said), &fen, false, cx);
-            // Drop a pending move now, so that the command's own answer stays on screen.
             if !self.choices.is_empty() {
                 self.settle(VoiceOutcome::Abandoned, None, cx);
             }
@@ -372,8 +324,6 @@ impl VoiceMoves {
         self.hear_move(heard, setup, immediate, &fen, cx)
     }
 
-    /// A phrase that is neither the page's command nor a choice's number: cancel, confirm or a
-    /// move.
     fn hear_move(
         &mut self,
         heard: &Heard,
@@ -438,8 +388,6 @@ impl VoiceMoves {
         }
     }
 
-    /// A voice event on a training board: one of the commands `offers` (as its button, when it
-    /// does something now), else as `hear` takes it; `None` as for `hear`.
     pub fn hear_offered(
         &mut self,
         event: &VoiceEvent,
@@ -479,7 +427,6 @@ impl VoiceMoves {
             .map(|choice| choice.san.as_str())
             .collect::<Vec<_>>()
             .join("|");
-        // Saying the move waiting again confirms it.
         if let ([only], [pending]) = (offered.as_slice(), self.choices.as_slice())
             && only.uci == pending.uci
         {
@@ -519,14 +466,12 @@ impl VoiceMoves {
     }
 
     fn choose(&mut self, choice: Choice, outcome: VoiceOutcome, cx: &App) -> Action {
-        // Settled before the move: the board's change abandons any choice still waiting.
         self.settle(outcome, Some(&choice.san), cx);
         self.choices.clear();
         self.control.feedback = Some(text::audio::played(&choice.san).into());
         Action::Play(choice.uci)
     }
 
-    /// The numbered choices, and Cancel; `pick` plays the one clicked.
     pub(crate) fn choice_buttons(
         &self,
         id: &'static str,
@@ -540,8 +485,7 @@ impl VoiceMoves {
             .map(|(index, choice)| {
                 let pick = pick.clone();
                 let uci = choice.uci.clone();
-                // The bar's own buttons take the low numbers.
-                Button::new((id, CHOICE_IDS + index))
+                Button::new((id, FIRST_CHOICE_ID_PAST_BAR_BUTTONS + index))
                     .small()
                     .outline()
                     .label(format!("{} · {}", index + 1, choice.san))
@@ -564,7 +508,6 @@ impl VoiceMoves {
         buttons
     }
 
-    /// A choice was clicked (`picked`).
     pub(crate) fn picked(&mut self, uci: &str, cx: &App) -> Action {
         match self
             .choices
@@ -584,21 +527,16 @@ impl VoiceMoves {
     }
 }
 
-/// What a board page passes to its voice bar.
 pub struct BoardBar {
     pub id: &'static str,
     pub hint: &'static str,
-    /// The page takes moves now.
     pub active: bool,
-    /// The recognizer listens now (moves, or the page's commands).
     pub listening: bool,
     pub grammar: Vec<String>,
 }
 
-/// How a page reaches its voice state to change it.
 pub struct Access<V> {
     pub write: fn(&mut V) -> &mut VoiceMoves,
-    /// Plays a move the player chose.
     pub play: fn(&mut V, &str, &mut Window, &mut Context<V>),
 }
 
@@ -610,8 +548,6 @@ impl<V> Clone for Access<V> {
 
 impl<V> Copy for Access<V> {}
 
-/// A board page's voice bar: its toggle, the numbered choices and Cancel.
-/// `state` is the page's voice state, read here as the page renders.
 pub fn board_bar<V: 'static>(
     state: &VoiceMoves,
     page: WeakEntity<V>,
@@ -679,12 +615,8 @@ mod tests {
     use kchess_contracts::types::VoiceSource;
     use kchess_domain::voice::PuzzleCommand;
 
-    /// A board acts on a phrase only when it is its own and clear enough; a move then waits for
-    /// the player's turn, and a command the page offers comes before any move.
     #[gpui_kit::test]
     fn a_board_acts_only_on_its_own_clear_phrases(cx: &mut gpui_kit::TestAppContext) {
-        // A scripted core answers on the test's executor: a real core's thread would still hold
-        // the history's saves, which run on the main thread, when the test ends.
         let script = cx.update(|cx| {
             gpui_kit::init(cx);
             let script = kchess_ui_app::scripted::start(cx);
@@ -740,7 +672,6 @@ mod tests {
             );
         });
         cx.run_until_parked();
-        // What this board heard was saved to the voice history.
         assert!(script.count::<kchess_contracts::calls::SaveVoiceAttempt>() >= 1);
     }
 
@@ -755,7 +686,6 @@ mod tests {
         assert_eq!(first("e four").san, "e4");
         assert_eq!(first("knight f three").uci, "g1f3");
         assert_eq!(spoken_move("confirm", &start), SpokenMove::Confirm);
-        // An illegal setup hears no move.
         let empty = Setup::standard_at("8/8/8/8/8/8/8/8 w - - 0 1");
         assert_eq!(spoken_move("e four", &empty), SpokenMove::Invalid);
     }

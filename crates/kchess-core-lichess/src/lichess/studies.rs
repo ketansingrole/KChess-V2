@@ -1,10 +1,3 @@
-//! Lichess studies: the study list of an account, the chapters of
-//! a study, export of a game into a study, and the explicit cloud sync that refuses to overwrite
-//! concurrent cloud edits.
-//!
-//! Every cloud call runs through `Lichess::as_account`, so a missing or refused login answers
-//! `Reply::NeedsReconnect` instead of failing. A failed mutation is never retried.
-
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 use serde_json::Value;
@@ -20,18 +13,13 @@ use kchess_contracts::types::{
 };
 use kchess_domain::{js, position};
 
-/// The most of a study export that is read, in UTF-16 units.
 const STUDY_PGN_LIMIT: TextLimit<'static> = TextLimit {
     utf16_units: 4_000_000,
     message: &kchess_contracts::said::THAT_STUDY_IS_TOO_LARGE_TO_IMPORT,
 };
-/// Most chapters a study sync or import handles.
 const MAX_CHAPTERS: usize = 64;
-/// Most studies listed for an account.
 const MAX_STUDIES: usize = 300;
 
-/// The studies the account owns or belongs to (private ones too, with
-/// `study:read`), most recently updated first.
 pub async fn lichess_studies(
     lichess: &Lichess,
     account: &str,
@@ -39,7 +27,6 @@ pub async fn lichess_studies(
     lichess
         .as_account(account, UsageKind::Study, |auth| async move {
             let path = format!("/api/study/by/{}", path_segment(account));
-            // Each record is read as it arrives: a malformed one ends the listing at once.
             let mut studies = lichess
                 .client()
                 .get(&path, &auth)
@@ -51,20 +38,17 @@ pub async fn lichess_studies(
         .await
 }
 
-/// One line of `GET /api/study/by/{username}`: a study's metadata.
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 struct StudyLine {
     id: Loose<String>,
     name: Loose<String>,
-    /// Absent is no time; present, it must be a whole number (null is not).
     #[serde(deserialize_with = "present")]
     created_at: Option<Loose<Whole>>,
     #[serde(deserialize_with = "present")]
     updated_at: Option<Loose<Whole>>,
 }
 
-/// A whole number, sent as an integer or as a number with no fraction.
 struct Whole(i64);
 
 impl<'de> Deserialize<'de> for Whole {
@@ -83,11 +67,9 @@ impl<'de> Deserialize<'de> for Whole {
     }
 }
 
-/// A study's metadata line, when it has a valid id and name (`metadata` of the schema).
 fn study_metadata(raw: &Value) -> Option<LichessStudy> {
     let raw: StudyLine = object(raw)?;
-    // Absent: no time; present but not a whole number: not a study.
-    let optional_number = |time: Option<Loose<Whole>>| -> Option<Option<i64>> {
+    let absent_or_whole = |time: Option<Loose<Whole>>| -> Option<Option<i64>> {
         match time {
             None => Some(None),
             Some(Loose(whole)) => whole.map(|Whole(n)| Some(n)),
@@ -98,8 +80,8 @@ fn study_metadata(raw: &Value) -> Option<LichessStudy> {
     };
     let valid = super::is_lichess_id(&id) && js::utf16_len(&name) <= 200;
     let (Some(created), Some(updated)) = (
-        optional_number(raw.created_at),
-        optional_number(raw.updated_at),
+        absent_or_whole(raw.created_at),
+        absent_or_whole(raw.updated_at),
     ) else {
         return None;
     };
@@ -113,16 +95,9 @@ fn study_metadata(raw: &Value) -> Option<LichessStudy> {
     })
 }
 
-// How a downloaded study's PGN becomes its chapters is the store's (`store::studies`), which
-// keeps them; the sync here reads it the same way.
 use crate::store::studies::tag_value;
 pub use crate::store::studies::{chapter_name, split_pgn, study_name};
 
-/// Every chapter of a study, with variations, comments and
-/// NAGs, ready for the analysis board, and the download's `Last-Modified`: Lichess's own time for
-/// the study as sent, which a later check of the study (`study_modified`) is compared with. This
-/// computer's clock is not: it may run ahead of Lichess's, and an edit may land between Lichess
-/// writing the PGN and KChess keeping it.
 pub async fn lichess_study_chapters(
     lichess: &Lichess,
     account: &str,
@@ -161,15 +136,11 @@ pub async fn lichess_study_chapters(
         .await
 }
 
-/// The most of every study of an account that is read at once, in UTF-16 units.
 const ALL_STUDIES_LIMIT: TextLimit<'static> = TextLimit {
     utf16_units: 40_000_000,
     message: &kchess_contracts::said::YOUR_STUDIES_ARE_TOO_LARGE_TO_DOWNLOAD,
 };
 
-/// Every study `account` can read of `owner`'s, with its chapters, in one request
-/// (`/api/study/by/{owner}/export.pgn`): each chapter names its study in its `Site` and
-/// `StudyName`. Studies come in the order Lichess sends them; at most `MAX_STUDIES`.
 pub async fn export_all_studies(
     lichess: &Lichess,
     account: &str,
@@ -192,7 +163,6 @@ pub async fn export_all_studies(
                 .lane(Lane::Export)
                 .read_text_and_header(Some(ALL_STUDIES_LIMIT), "last-modified")
                 .await?;
-            // The export's time stands for each study in it: none changed after it was written.
             let modified = modified.as_deref().and_then(http_date_ms);
             Ok(group_studies(&text)
                 .into_iter()
@@ -202,8 +172,6 @@ pub async fn export_all_studies(
         .await
 }
 
-/// An account's export of every study, as studies: chapters grouped by the study their `Site`
-/// names, in the order each study first appears. A chapter naming no study is left out.
 fn group_studies(text: &str) -> Vec<LichessStudyCopy> {
     let mut studies: Vec<LichessStudyCopy> = Vec::new();
     for pgn in split_pgn(text) {
@@ -234,8 +202,6 @@ fn group_studies(text: &str) -> Vec<LichessStudyCopy> {
     studies
 }
 
-/// When the study `id` last changed on Lichess, in milliseconds: the `Last-Modified` of its PGN,
-/// asked with `HEAD`, so nothing is downloaded. `None` when Lichess does not say.
 pub async fn study_modified(
     lichess: &Lichess,
     account: &str,
@@ -254,7 +220,6 @@ pub async fn study_modified(
         .await
 }
 
-/// An HTTP date (`Tue, 01 Dec 2026 19:58:03 GMT`, the only form Lichess sends) in milliseconds.
 fn http_date_ms(text: &str) -> Option<f64> {
     let mut parts = text.split_whitespace().skip(1);
     let day: i64 = parts.next()?.parse().ok()?;
@@ -275,7 +240,11 @@ fn http_date_ms(text: &str) -> Option<f64> {
     {
         return None;
     }
-    // Days from 1970-01-01 to the date (the proleptic Gregorian calendar).
+    let days = proleptic_gregorian_days_since_1970(year, month, day);
+    Some(((days * 86_400 + hour * 3_600 + minute * 60 + second) * 1_000) as f64)
+}
+
+fn proleptic_gregorian_days_since_1970(year: i64, month: i64, day: i64) -> i64 {
     let (y, m) = if month <= 2 {
         (year - 1, month + 9)
     } else {
@@ -285,12 +254,9 @@ fn http_date_ms(text: &str) -> Option<f64> {
     let of_era = y - era * 400;
     let of_year = (153 * m + 2) / 5 + day - 1;
     let of_cycle = of_era * 365 + of_era / 4 - of_era / 100 + of_year;
-    let days = era * 146_097 + of_cycle - 719_468;
-    Some(((days * 86_400 + hour * 3_600 + minute * 60 + second) * 1_000) as f64)
+    era * 146_097 + of_cycle - 719_468
 }
 
-/// Deletes chapter `chapter` of the Lichess study `study`. Lichess refuses to delete a study's
-/// only chapter.
 pub async fn delete_chapter(
     lichess: &Lichess,
     account: &str,
@@ -309,9 +275,6 @@ pub async fn delete_chapter(
         .await
 }
 
-/// The cloud chapter that a linked study's chapter `index` is, read from the study as it was
-/// downloaded (`baseline`, `chapters` long while the study keeps its structure): the chapter's
-/// id on Lichess, and the baseline without it.
 pub fn baseline_chapter(
     baseline: &str,
     study: &str,
@@ -331,8 +294,6 @@ pub fn baseline_chapter(
     Some((chapter, games.join("\n\n")))
 }
 
-/// One chapter of a public study, as a study link names it
-/// (its first when `chapter` is empty), with variations, comments and NAGs; no login needed.
 pub async fn public_study_chapter(
     lichess: &Lichess,
     id: &str,
@@ -370,9 +331,6 @@ pub async fn public_study_chapter(
     })
 }
 
-/// Adds a game to a Lichess study as new
-/// chapters, or to a new private study when `study_id` is empty. Returns the study id once
-/// Lichess reports a chapter for every game: a full study answers success yet adds none.
 pub async fn export_to_lichess_study(
     lichess: &Lichess,
     account: &str,
@@ -419,22 +377,18 @@ pub async fn export_to_lichess_study(
         .await
 }
 
-/// `POST /api/study`'s answer: the new study's id.
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct CreatedStudy {
     id: Loose<String>,
 }
 
-/// `POST /api/study/{id}/import-pgn`'s answer: the chapters it added (only counted).
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct Imported {
     chapters: Loose<Vec<IgnoredAny>>,
 }
 
-/// Lichess reported a chapter for each of `games` it was sent: a full study answers success yet
-/// adds none.
 fn imported_all(imported: &Object<Imported>, games: usize) -> CoreResult<()> {
     let added = imported
         .0
@@ -460,25 +414,17 @@ fn imported_all(imported: &Object<Imported>, games: usize) -> CoreResult<()> {
     Ok(())
 }
 
-/// The lock one study's uploads take turns on, whichever account uploads; kept while one is
-/// held. Keyed by account too, two collaborators' uploads of one study both found the baseline,
-/// and the later replaced the first's edit while both said they succeeded.
 fn upload_turn(study: &str) -> std::sync::Arc<tokio::sync::Mutex<()>> {
     static TURNS: crate::tasks::KeyedLocks<String> = crate::tasks::KeyedLocks::new();
     TURNS.of(study.to_string())
 }
 
-/// What is left to upload of each chapter of the baseline (`before`), given the cloud copy
-/// (`remote`) and the edit (`after`). An earlier upload may have stopped partway: chapters it
-/// already wrote (and chapters it already appended) match the local edit rather than the
-/// baseline, and a chapter whose moves were written before its tags were not holds the edit's
-/// moves with the baseline's tags. Anything else changed on Lichess, and is never overwritten.
 fn pending_chapters(
     remote: &[Chapter],
     before: &[Chapter],
     after: &[Chapter],
 ) -> CoreResult<Vec<Pending>> {
-    let mut pending = vec![Pending::Chapter; before.len()];
+    let mut pending = vec![Pending::MovesAndTags; before.len()];
     let mut changed_remotely = remote.len() < before.len() || remote.len() > after.len();
     if !changed_remotely {
         for (index, game) in remote.iter().enumerate() {
@@ -501,7 +447,6 @@ fn pending_chapters(
     Ok(pending)
 }
 
-/// The Lichess chapter id of each chapter, from its `Site`, which must name `study_id`.
 fn chapter_ids(chapters: &[Chapter], study_id: &str) -> CoreResult<Vec<String>> {
     let mut ids = Vec::with_capacity(chapters.len());
     for game in chapters {
@@ -518,14 +463,10 @@ fn chapter_ids(chapters: &[Chapter], study_id: &str) -> CoreResult<Vec<String>> 
     Ok(ids)
 }
 
-/// An edited chapter's tags as Lichess takes them: its `Site` the baseline's (`expected`), and
-/// each tag it no longer has emptied.
 fn tags_pgn(game: &Chapter, expected: &Chapter) -> String {
     let mut tags = game.headers.clone();
-    // Chapter identity belongs to Lichess, rather than an edited local PGN.
     let site = map_get(&expected.headers, "Site").unwrap_or("").to_string();
     map_set(&mut tags, "Site", &site);
-    // Removing a local PGN tag must also remove it from the cloud chapter.
     for (key, _) in &expected.headers {
         if map_get(&tags, key).is_none() {
             map_set(&mut tags, key, "");
@@ -540,18 +481,10 @@ fn tags_pgn(game: &Chapter, expected: &Chapter) -> String {
         .join("\n")
 }
 
-/// Uploads edits to a linked study. The cloud copy must still match
-/// the baseline the user downloaded; otherwise nothing is written and the user is told so. Only
-/// changed chapters are updated, and new chapters are appended. Returns the study's chapters
-/// after the upload, once Lichess holds every chapter of the edit; an upload Lichess accepted
-/// only partly fails, and uploading again resumes it.
 pub async fn sync_lichess_study(
     lichess: &Lichess,
     request: &StudySyncRequest,
 ) -> CoreResult<Reply<Vec<ChapterInput>>> {
-    // One upload of a study at a time, from its check of the cloud copy to the copy it answers:
-    // two windows' uploads both found the copy they started from and the later one replaced the
-    // first, which also said it succeeded.
     let turn = upload_turn(&request.study_id);
     let _turn = turn.lock().await;
     let before = valid_chapters(&request.baseline)?;
@@ -583,8 +516,7 @@ pub async fn sync_lichess_study(
                     path_segment(&request.study_id),
                     path_segment(&ids[index])
                 );
-                // Moves already written are never sent again.
-                if pending[index] == Pending::Chapter {
+                if pending[index] == Pending::MovesAndTags {
                     let _: Value = lichess
                         .client()
                         .post(&format!("{base}/moves"), &auth)
@@ -633,7 +565,6 @@ pub async fn sync_lichess_study(
     Ok(Reply::Done(chapters))
 }
 
-/// The movetext of a chapter's PGN: everything after its tag pairs.
 fn movetext(pgn: &str) -> &str {
     let mut rest = pgn.trim_start();
     while rest.starts_with('[') {
@@ -645,18 +576,13 @@ fn movetext(pgn: &str) -> &str {
     rest.trim_end()
 }
 
-/// What an upload still has to write to one existing chapter.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Pending {
-    /// Its moves, then its tags.
-    Chapter,
-    /// Its tags: the moves were written before the upload stopped.
+    MovesAndTags,
     Tags,
     Nothing,
 }
 
-/// Lichess holds `tags` of `chapter` (the chapter identity in `[Site]` stays Lichess's), and
-/// none of the `removed` ones.
 fn has_tags(remote: &Chapter, chapter: &Chapter, removed: &[&str]) -> bool {
     chapter
         .headers
@@ -668,14 +594,10 @@ fn has_tags(remote: &Chapter, chapter: &Chapter, removed: &[&str]) -> bool {
             .all(|key| map_get(&remote.headers, key).is_none_or(str::is_empty))
 }
 
-/// Lichess already holds the local `chapter`: the same moves, every tag the upload sets, and
-/// none it removes.
 fn uploaded(remote: &Chapter, chapter: &Chapter, removed: &[&str]) -> bool {
     movetext(&remote.pgn) == movetext(&chapter.pgn) && has_tags(remote, chapter, removed)
 }
 
-/// A chapter an earlier upload of `edit` over `baseline` stopped partway through: what is left
-/// to write, or `None` when Lichess holds something this upload never wrote.
 fn interrupted(remote: &Chapter, baseline: &Chapter, edit: &Chapter) -> Option<Pending> {
     let removed: Vec<&str> = baseline
         .headers
@@ -692,7 +614,6 @@ fn interrupted(remote: &Chapter, baseline: &Chapter, edit: &Chapter) -> Option<P
     }
 }
 
-/// `[Site]` of a cloud chapter: `…/study/{study}/{chapter}`, optionally followed by `?` or `#`.
 fn study_chapter_id(site: &str) -> Option<(String, String)> {
     let mut from = 0;
     while let Some(at) = site[from..].find("/study/") {
@@ -717,14 +638,12 @@ fn study_chapter_id(site: &str) -> Option<(String, String)> {
     None
 }
 
-/// A chapter with its headers (first key order, last value).
 #[derive(Clone, Debug, PartialEq)]
 struct Chapter {
     headers: Vec<(String, String)>,
     pgn: String,
 }
 
-/// The games of a PGN, each replayable from its start and with legal moves.
 fn valid_chapters(pgn: &str) -> CoreResult<Vec<Chapter>> {
     let games = position::pgn_games(pgn);
     if games.is_empty() || games.len() > MAX_CHAPTERS {
@@ -759,14 +678,12 @@ fn valid_chapters(pgn: &str) -> CoreResult<Vec<Chapter>> {
     Ok(chapters)
 }
 
-/// `Map.prototype.get`.
 fn map_get<'a>(map: &'a [(String, String)], key: &str) -> Option<&'a str> {
     map.iter()
         .find(|(name, _)| name == key)
         .map(|(_, value)| value.as_str())
 }
 
-/// `Map.prototype.set`: replaces the value in place, or appends a new key.
 fn map_set(map: &mut Vec<(String, String)>, key: &str, value: &str) {
     match map.iter_mut().find(|(name, _)| name == key) {
         Some(entry) => entry.1 = value.to_string(),
@@ -778,7 +695,6 @@ fn map_set(map: &mut Vec<(String, String)>, key: &str, value: &str) {
 mod tests {
     use super::*;
 
-    /// Every study's chapters export as one PGN: they are grouped by the study each names.
     #[test]
     fn an_export_of_every_study_is_grouped_by_study() {
         let text = [
@@ -805,8 +721,6 @@ mod tests {
         );
     }
 
-    /// A linked study's chapter is found on Lichess by the baseline's `Site`, never the local
-    /// chapter's, which the person may have edited; a baseline of another shape finds nothing.
     #[test]
     fn a_linked_chapter_is_found_in_the_baseline() {
         let chapter =
@@ -829,8 +743,6 @@ mod tests {
         assert_eq!(baseline_chapter(&baseline, "aaaaaaaa", 3, 3), None);
     }
 
-    /// A comment holding a blank line and then a tag-like line was split into chapters, so an
-    /// export counted one chapter as two and reported a partial failure.
     #[test]
     fn a_comment_or_tag_value_never_starts_a_chapter() {
         let pgn = "[Event \"Test {Open\"]\n\n1. e4 { A plan:\n\n[Event \"inner\"] } e5 *";
@@ -846,13 +758,10 @@ mod tests {
     #[test]
     fn a_backslash_escapes_only_inside_a_tag_value() {
         let next = "\n\n[Event \"Next\"]\n\n1. d4 *";
-        // An escaped quote keeps the value open, so its `{` opens no comment.
-        let escaped = format!("[Event \"x\\\" {{\"]\n\n1. e4 *{next}");
-        // A `{` in a value opens no comment either.
-        let brace = format!("[Event \"a {{\"]\n\n1. e4 *{next}");
-        // In a comment a backslash is text: `}` still closes it.
-        let comment = format!("[Event \"c\"]\n\n1. e4 {{ a\\}} e5 *{next}");
-        for text in [escaped, brace, comment] {
+        let escaped_quote = format!("[Event \"x\\\" {{\"]\n\n1. e4 *{next}");
+        let brace_in_value = format!("[Event \"a {{\"]\n\n1. e4 *{next}");
+        let backslash_in_comment = format!("[Event \"c\"]\n\n1. e4 {{ a\\}} e5 *{next}");
+        for text in [escaped_quote, brace_in_value, backslash_in_comment] {
             let games = split_pgn(&text);
             assert_eq!(games.len(), 2, "{text}: {games:#?}");
             assert!(games[0].ends_with('*'), "{}", games[0]);
@@ -865,8 +774,6 @@ mod tests {
 mod tag_tests {
     use super::{chapter_name, study_name};
 
-    /// A title with a quote in it comes escaped: the reader once stopped at the first quote and
-    /// found no title, so a study renamed here was taken for unchanged and its name replaced.
     #[test]
     fn titles_with_quotes_are_read_whole() {
         let pgn = "[Event \"Open \\\"A\\\"\"]\n[StudyName \"My \\\"Best\\\" Lines\"]\n\
