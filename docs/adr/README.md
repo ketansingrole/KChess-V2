@@ -360,6 +360,16 @@ the old one's status `Superseded by NNNN`.
 | [0350](0350-core-requests-through-http-and-transport.md) | Every request of the core goes through an Http, which sends through its host's transport when there is one |
 | [0351](0351-retry-after-read-once.md) | Every Retry-After the core reads is read by one function, as seconds that may hold a fraction |
 | [0352](0352-settings-wire-meanings.md) | The settings' wire types carry meanings their names do not show |
+| [0353](0353-crate-roots-warn-unreachable-pub.md) | Every library root the app or a program is built from warns of an unreachable `pub` |
+| [0354](0354-workspace-member-roles.md) | Each workspace member's role is named in one table, and a member it does not name is a headless library |
+| [0355](0355-hack-follows-dependabot.md) | Dependabot holds the hack-only packages, and `cargo xtask hack` rewrites everything the hack's check reads |
+| [0356](0356-hack-leaves-app-out.md) | The hack leaves the app's own dependencies out, and the check holds the app to the workspace's feature sets |
+| [0357](0357-core-simulation-plays-as-a-player.md) | The core's seeded simulations play as a person would, on what the core reports |
+| [0358](0358-puzzle-database-download-one-at-a-time.md) | One puzzle database download runs at a time, and its end reaches the windows before the next one starts |
+| [0359](0359-puzzle-database-own-file-sampled-from-lichess.md) | The offline puzzles are a sample of Lichess's puzzle file, kept in `puzzles.db`, which the puzzle service alone writes |
+| [0360](0360-chatgpt-plan-requests.md) | ChatGPT plan requests run only when asked, never retry, and count only a completed stream |
+| [0361](0361-chatgpt-sign-in-and-renewal.md) | ChatGPT sign-in follows OpenAI's agent registration, and a token renewal always ends with its save |
+| [0362](0362-recognise-board-grid-from-square-edges.md) | A board's grid is found from edges that both rise and fall along their length, seven evenly spaced |
 | [0363](0363-xtask-app-scratch-profile-stopped-by-pid.md) | `cargo xtask app` runs the app only on a checked scratch profile, and stops it by its process ID |
 | [0364](0364-xtask-app-watch-keeps-the-running-app.md) | `cargo xtask app --watch` restarts the app after a settled save, and a failed build leaves it running |
 | [0365](0365-practice-rates-moves-beside-the-computer-game.md) | Practice is the computer game at full strength, with a look at each of the player's positions rating their moves |
@@ -383,6 +393,15 @@ the old one's status `Superseded by NNNN`.
 | [0383](0383-analysis-engine-lines-played-from-panel.md) | An engine line played from the panel sounds once, a threat is never played, and the cloud's play is its best move alone |
 | [0384](0384-guess-scored-against-the-engine.md) | Guess the move scores a guess against the engine, not only against the move played |
 | [0385](0385-release-notes-items-one-file-each.md) | The next release's notes are one file per item, in three groups, each item a short line |
+| [0386](0386-package-identity-never-changes.md) | Every package installs as the identity every KChess installation updates through |
+| [0387](0387-package-linux-strips-debug-info-only.md) | Linux packages drop only the debug info and keep the symbol table |
+| [0388](0388-package-one-build-checked-before-release.md) | `cargo xtask package` builds once, adds the Snap and the App Store's package beside, and refuses a development build or a missing package |
+| [0389](0389-mistakes-learned-streak-follows-schedule.md) | A mistake drill counts as learned after three right answers in a row, when its next wait reaches four days |
+| [0390](0390-mistakes-newest-drill-read-wins.md) | The mistakes trainer shows only its newest read or answer of the drills, and a tactic's first drill waits for the read that holds it |
+| [0391](0391-gamedb-repertoire-check-and-build.md) | A repertoire is checked by position lookups across databases, and against Your games by replaying each game once |
+| [0392](0392-puzzle-shape-and-solving.md) | A puzzle starts on the player's move, its solution alternates from there, and any mate solves it |
+| [0393](0393-accounts-wire-meanings.md) | The accounts' wire types carry meanings, units and Lichess's numbering their names do not show |
+| [0394](0394-analysis-board-opens-latest-game-asked.md) | A game fetched to open on the analysis board opens only while it is the latest asked for |
 | [0400](0400-one-scripted-loopback-server.md) | Tests serve HTTP through one scripted loopback server, faults included |
 | [0401](0401-owner-pull-requests-kept-in-the-merge-queue.md) | The owner's pull requests are kept in the merge queue: main merged into them where only generated or append-only files conflict, and queued again once after a batch's failure |
 | [0402](0402-a-reqwest-client-is-never-made-by-default.md) | A reqwest client is never made by `Default`, which takes no TLS provider; a source check refuses it |

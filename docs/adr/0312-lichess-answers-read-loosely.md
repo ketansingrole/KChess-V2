@@ -20,4 +20,5 @@ leaving the entry out). A changed field shows as missing data, not as an error.
 - `crates/kchess-domain/src/decode.rs`: `Loose`
 - `crates/kchess-core-lichess/src/lichess/decode.rs`: `List`, `each`
 - `crates/kchess-core-lichess/src/lichess/social.rs`
+- `crates/kchess-domain/src/training/puzzle.rs`: `ApiAnswer`, `ApiPuzzle`, `ApiGame`
 - `crates/kchess-core-lichess/src/lichess/teams.rs`: `RawTeam`, `RawLightUser`, `RawLightTeam`, `RawPager`
