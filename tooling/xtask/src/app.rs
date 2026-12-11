@@ -146,13 +146,29 @@ fn stop_outdated_service(profile: &Path, binary: &Path) -> Result {
         return Ok(());
     }
     terminate(pid)?;
-    for _ in 0..100 {
-        if !alive(pid, "kchess-service") {
-            return Ok(());
-        }
-        std::thread::sleep(Duration::from_millis(50));
+    free_within(profile, SERVICE_STOPS_WITHIN)
+        .map_err(|cause| format!("The core service (pid {pid}) did not stop: {cause}"))
+}
+
+const SERVICE_STOPS_WITHIN: Duration = Duration::from_secs(5);
+
+fn free_within(profile: &Path, within: Duration) -> Result {
+    let (freed, waited) = std::sync::mpsc::channel();
+    let profile = profile.to_path_buf();
+    std::thread::spawn(move || {
+        freed
+            .send(kchess_host::config::wait_until_profile_free(&profile))
+            .ok()
+    });
+    match waited.recv_timeout(within) {
+        Ok(Ok(())) => Ok(()),
+        Ok(Err(cause)) => Err(format!("its profile's lock could not be read: {cause}")),
+        Err(RecvTimeoutError::Timeout) => Err(format!(
+            "it still held its profile after {} s",
+            within.as_secs_f32()
+        )),
+        Err(RecvTimeoutError::Disconnected) => Err("waiting for its profile failed".into()),
     }
-    Err(format!("The core service (pid {pid}) did not stop."))
 }
 
 fn check_startable(profile: &Path) -> Result<PathBuf> {
@@ -551,6 +567,43 @@ pub fn run(args: &[String]) -> Result {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn held_profile() -> (tempfile::TempDir, std::fs::File) {
+        let profile = tempfile::tempdir().unwrap();
+        let lock =
+            std::fs::File::create(profile.path().join(kchess_host::config::PROFILE_LOCK)).unwrap();
+        lock.lock().unwrap();
+        (profile, lock)
+    }
+
+    #[test]
+    fn a_stopped_service_frees_its_profile_as_its_lock_goes() {
+        let (profile, lock) = held_profile();
+        let released = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(200));
+            let released = std::time::Instant::now();
+            drop(lock);
+            released
+        });
+        free_within(profile.path(), Duration::from_secs(30)).unwrap();
+        let freed = std::time::Instant::now();
+        let released = released.join().unwrap();
+        assert!(freed >= released);
+        assert!(freed - released < Duration::from_secs(1));
+    }
+
+    #[test]
+    fn a_service_that_keeps_its_profile_is_reported() {
+        let (profile, _lock) = held_profile();
+        let cause = free_within(profile.path(), Duration::from_millis(100)).unwrap_err();
+        assert!(cause.contains("still held its profile"), "{cause}");
+    }
+
+    #[test]
+    fn a_profile_no_service_opened_is_free() {
+        let profile = tempfile::tempdir().unwrap();
+        free_within(profile.path(), Duration::from_secs(30)).unwrap();
+    }
 
     #[test]
     fn a_build_reads_the_sources_and_not_their_outputs() {

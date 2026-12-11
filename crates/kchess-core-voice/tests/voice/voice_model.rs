@@ -7,101 +7,13 @@ use std::fs;
 use std::io::{Cursor, Write};
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
-use kchess_core_base::loopback::close_after_client;
 use kchess_core_base::test_host::TestHost;
 use kchess_core_voice::voice::{Archive, Status, VoiceModel, VoiceModelCache};
+use kchess_testkit::loopback::{Reply, serve};
 use sha2::{Digest, Sha256};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpStream};
 
 const NAME: &str = "test-model";
-
-/// One scripted answer to a request.
-#[derive(Clone)]
-enum Reply {
-    /// A complete response with this status and body.
-    Body(u16, Vec<u8>),
-}
-
-struct Server {
-    base: String,
-    requests: Arc<AtomicUsize>,
-}
-
-impl Server {
-    fn requests(&self) -> usize {
-        self.requests.load(Ordering::SeqCst)
-    }
-}
-
-/// Serve `handler(n)` as the reply to the n-th request (counting from zero).
-async fn serve(handler: impl Fn(usize) -> Reply + Send + Sync + 'static) -> Server {
-    serve_shared(Arc::new(handler)).await
-}
-
-/// `serve`, not generic: its tasks are compiled once, not once per test's handler.
-async fn serve_shared(handler: Arc<dyn Fn(usize) -> Reply + Send + Sync>) -> Server {
-    let listener = TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("bind fixture");
-    let base = format!("http://{}", listener.local_addr().expect("address"));
-    let requests = Arc::new(AtomicUsize::new(0));
-    let counter = Arc::clone(&requests);
-    tokio::spawn(async move {
-        loop {
-            let Ok((mut socket, _)) = listener.accept().await else {
-                return;
-            };
-            let index = counter.fetch_add(1, Ordering::SeqCst);
-            let reply = handler(index);
-            tokio::spawn(async move {
-                let _ = answer(&mut socket, reply).await;
-            });
-        }
-    });
-    Server { base, requests }
-}
-
-async fn answer(socket: &mut TcpStream, reply: Reply) -> std::io::Result<()> {
-    read_head(socket).await?;
-    match reply {
-        Reply::Body(status, body) => {
-            socket
-                .write_all(head(status, body.len() as u64).as_bytes())
-                .await?;
-            socket.write_all(&body).await?;
-        }
-    }
-    // A complete response: the client hangs up first.
-    close_after_client(socket).await;
-    Ok(())
-}
-
-fn head(status: u16, length: u64) -> String {
-    let reason = match status {
-        200 => "OK",
-        503 => "Service Unavailable",
-        _ => "Status",
-    };
-    format!("HTTP/1.1 {status} {reason}\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n")
-}
-
-async fn read_head(socket: &mut TcpStream) -> std::io::Result<()> {
-    let mut buffer = Vec::new();
-    let mut chunk = [0_u8; 1024];
-    loop {
-        let read = socket.read(&mut chunk).await?;
-        if read == 0 || buffer.len() > 64 * 1024 {
-            return Ok(());
-        }
-        buffer.extend_from_slice(&chunk[..read]);
-        if buffer.windows(4).any(|window| window == b"\r\n\r\n") {
-            return Ok(());
-        }
-    }
-}
 
 /// A zip with the given members, deflated unless `stored` (large fixtures are stored, so the
 /// test measures the preparation rather than the compression).
@@ -181,20 +93,20 @@ fn idle(installed: bool, bytes: u64) -> Status {
 async fn checks_installation_without_downloading_and_rejects_a_damaged_cache() {
     let zip = model_zip();
     let body = zip.clone();
-    let server = serve(move |_| Reply::Body(200, body.clone())).await;
+    let server = serve(move |_| Reply::Bytes(200, Vec::new(), body.clone())).await;
     let directory = tempfile::tempdir().expect("directory");
     let (cache, _) = cache_in(directory.path(), &server.base, &zip);
 
     assert_eq!(cache.status().await, idle(false, 0));
-    assert_eq!(server.requests(), 0);
+    assert_eq!(server.requests().len(), 0);
     cache.ensure().await.expect("ensure");
     assert_eq!(cache.status().await, idle(true, model_bytes()));
-    assert_eq!(server.requests(), 1);
+    assert_eq!(server.requests().len(), 1);
 
     let file = cache.path().join("am/final.mdl");
     let mut damaged = fs::read(&file).expect("model file");
     *damaged.last_mut().expect("byte") ^= 1;
     fs::write(&file, &damaged).expect("damage");
     assert_eq!(cache.status().await, idle(false, 0));
-    assert_eq!(server.requests(), 1);
+    assert_eq!(server.requests().len(), 1);
 }

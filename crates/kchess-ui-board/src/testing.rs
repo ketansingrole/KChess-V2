@@ -197,7 +197,7 @@ impl Started {
         });
         let username = username.to_string();
         self.with_window(|_, cx| {
-            let settings = kchess_contracts::defaults::default_settings().core;
+            let settings = kchess_contracts::defaults::default_settings().core();
             kchess_ui_app::accounts::handle(cx).update(cx, |accounts, cx| {
                 accounts.data = Some(kchess_contracts::types::AppData {
                     settings,

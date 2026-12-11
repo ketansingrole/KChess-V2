@@ -27,9 +27,16 @@ newtype over `XFields`, which keeps the public fields (or variants), the serde a
   `Deref`.
 - A type nested inside a checked one stays plain (`LichessEngineChoice`, `BroadcastInfo`,
   `BulkPair`): it is checked as part of its parent.
-- `Settings` and `CoreSettings` stay plain. They are the app's edited model, changed field by
-  field through `AppSettings::update`, and a stored or sent value that fails its check is read as
-  its default rather than refused.
+- `Settings` and `CoreSettings` are checked newtypes too, over `SettingsFields` (whose `core` is
+  the plain `CoreSettingsFields`) and `CoreSettingsFields`. The app edits `SettingsFields`, field
+  by field through `AppSettings::update`, and Undo, Restore defaults and the merge of a save
+  (`SettingKey`) work on it; it is checked only where a save is sent. The core merges a save the
+  same way and checks the result before it stores it, so the store writes only a checked
+  `Settings`. Reading what an earlier release stored stays tolerant where it was: the settings
+  row and a backup are read key by key (`settings_from_stored`), a key that is missing, of the
+  wrong kind or no longer passes keeps its default, and the whole is then read through the check.
+  `Settings::core` gives the checked `CoreSettings` inside a checked `Settings`, whose check
+  includes the core settings' own.
 
 ## Consequences
 A frontend cannot send an argument with fields that its check refuses: it gets the refusal

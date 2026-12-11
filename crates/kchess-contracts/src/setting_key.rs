@@ -4,7 +4,7 @@
 
 use crate::types::{
     Appearance, CloseAction, CoordinateMode, EngineLevel, PieceAnimation, PromotionMode,
-    ReviewAuto, Settings,
+    ReviewAuto, SettingsFields,
 };
 
 /// A setting's value read as a yes/no switch: `Some` only for a switch.
@@ -30,10 +30,10 @@ impl AsSwitch for PieceAnimation {}
 impl AsSwitch for PromotionMode {}
 impl AsSwitch for ReviewAuto {}
 
-/// Declares [`SettingKey`]: each setting, its stored name and its field in [`Settings`].
+/// Declares [`SettingKey`]: each setting, its stored name and its field in [`SettingsFields`].
 macro_rules! setting_keys {
     ($($variant:ident = $stored:literal => $part:ident . $field:ident,)+) => {
-        /// A setting, by its field in [`Settings`].
+        /// A setting, by its field in [`SettingsFields`].
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
         pub enum SettingKey {
             $($variant,)+
@@ -59,21 +59,21 @@ macro_rules! setting_keys {
             }
 
             /// Whether `a` and `b` hold this setting alike.
-            pub fn same(self, a: &Settings, b: &Settings) -> bool {
+            pub fn same(self, a: &SettingsFields, b: &SettingsFields) -> bool {
                 match self {
                     $(SettingKey::$variant => a.$part.$field == b.$part.$field,)+
                 }
             }
 
             /// `to` with this setting as `from` holds it.
-            pub fn copy(self, from: &Settings, to: &mut Settings) {
+            pub fn copy(self, from: &SettingsFields, to: &mut SettingsFields) {
                 match self {
                     $(SettingKey::$variant => to.$part.$field = from.$part.$field.clone(),)+
                 }
             }
 
             /// Whether this yes/no setting is on in `settings`; `None` for any other setting.
-            pub fn switch(self, settings: &Settings) -> Option<bool> {
+            pub fn switch(self, settings: &SettingsFields) -> Option<bool> {
                 match self {
                     $(SettingKey::$variant => settings.$part.$field.as_switch(),)+
                 }
@@ -138,7 +138,10 @@ setting_keys! {
 }
 
 /// Each setting `after` holds differently from `before`, in stored order.
-pub fn changed(before: &Settings, after: &Settings) -> impl Iterator<Item = SettingKey> {
+pub fn changed(
+    before: &SettingsFields,
+    after: &SettingsFields,
+) -> impl Iterator<Item = SettingKey> {
     SettingKey::ALL
         .iter()
         .copied()
@@ -179,7 +182,7 @@ mod tests {
     /// Copying a setting changes that one alone.
     #[test]
     fn a_copied_setting_changes_alone() {
-        let defaults = crate::defaults::default_settings();
+        let defaults = crate::defaults::default_settings().into_inner();
         let mut other = defaults.clone();
         other.frontend.sound_volume = 0.25;
         other.frontend.zen_mode = !defaults.frontend.zen_mode;

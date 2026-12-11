@@ -131,7 +131,7 @@ fn fide_player() -> FidePlayer {
 /// The accounts the page reads: alice, connected to Lichess, in kid mode when `kid` says.
 fn app_data() -> AppData {
     AppData {
-        settings: kchess_contracts::defaults::default_settings().core,
+        settings: kchess_contracts::defaults::default_settings().core(),
         accounts: vec![Account {
             username: ACCOUNT.into(),
             connected: true,
