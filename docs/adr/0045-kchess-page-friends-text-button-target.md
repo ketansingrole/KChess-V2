@@ -13,3 +13,4 @@ A change to text buttons must keep the 24 px minimum.
 
 ## Where
 - `crates/kchess-page-friends/src/tests.rs`: `a_failed_timeline_can_be_tried_again`
+- `crates/kchess-ui-board/src/engine_view.rs`: `TARGET`

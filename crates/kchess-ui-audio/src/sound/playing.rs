@@ -1,18 +1,3 @@
-//! Windows' "playing" signal, for the Bluetooth speakers that stay silent without it.
-//!
-//! Some Bluetooth speakers play what the PC sends only while Windows tells them media is playing
-//! (the play/pause state it passes them, as a browser playing a video does). Measured 2026-11-21 on
-//! an Echo Show 5: Windows' meter showed a move sound and a 10-second tone reaching the speaker at
-//! full level and nothing came out, yet both were heard at once while a muted video played, and
-//! while a script only reported "playing" to Windows. So while the default output is a Bluetooth
-//! one and no other app is playing media, a sound turns the signal on: KChess shows in Windows'
-//! media controls until a few minutes pass without a sound.
-//!
-//! Windows passes the speaker the state of its current session only, and lists no session whose
-//! buttons are all off: with none on, a paused browser tab stayed current and the Echo stayed
-//! silent. So Pause is on, and pressing it (keyboard, flyout or speaker) makes KChess step aside,
-//! giving the media keys back to the app that had them.
-
 use kchess_ui::text;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -28,18 +13,12 @@ use windows::Media::Playback::MediaPlayer;
 use windows::Media::{MediaPlaybackStatus, MediaPlaybackType, SystemMediaTransportControls};
 use windows::core::{HSTRING, Result};
 
-/// How long the signal stays on after the last sound: long enough for the moves of a game, so
-/// only the first sound after a pause waits for the speaker.
 const IDLE: Duration = Duration::from_secs(180);
 
-/// How long the first sound waits once the signal comes on, so the speaker has started to play.
-/// The Echo Show played a click sent as the signal came on, in both of two tries; this is margin.
 const OPENING: Duration = Duration::from_millis(100);
 
-/// What the signal does next. Pure, so the tests drive it without Windows' media controls.
 #[derive(Debug, Default)]
 struct Signal {
-    /// The last sound while the signal is on; `None` while it is off.
     last_sound: Option<Instant>,
 }
 
@@ -51,9 +30,6 @@ enum Step {
 }
 
 impl Signal {
-    /// A sound is about to play. `bluetooth`: the default output is a Bluetooth one.
-    /// `others_playing` is asked only when the signal would come on: another app playing media has
-    /// already told the speaker, and keeps Windows' media keys.
     fn sound(
         &mut self,
         now: Instant,
@@ -65,7 +41,6 @@ impl Signal {
                 self.last_sound = Some(now);
                 Step::Keep
             }
-            // The output moved off Bluetooth (headphones plugged in): the signal has nothing to do.
             (true, false) => {
                 self.last_sound = None;
                 Step::TurnOff
@@ -78,8 +53,6 @@ impl Signal {
         }
     }
 
-    /// Pause was pressed while KChess was Windows' current session: whoever pressed it meant
-    /// other media, so the signal goes off and the keys reach that app again.
     fn pressed(&mut self) -> Step {
         if self.last_sound.take().is_some() {
             Step::TurnOff
@@ -88,12 +61,10 @@ impl Signal {
         }
     }
 
-    /// When the signal goes off if no sound comes first.
     fn deadline(&self) -> Option<Instant> {
         self.last_sound.map(|last| last + IDLE)
     }
 
-    /// Time passed: off once [`IDLE`] has gone by without a sound.
     fn tick(&mut self, now: Instant) -> Step {
         if self.deadline().is_some_and(|deadline| now >= deadline) {
             self.last_sound = None;
@@ -103,16 +74,12 @@ impl Signal {
     }
 }
 
-/// The key under Windows' audio endpoints for an output's endpoint id (`{0.0.0.00000000}.{guid}`,
-/// as cpal's `DeviceId::id` gives it): its last braced part.
 fn endpoint_key(endpoint: &str) -> Option<&str> {
     let start = endpoint.rfind('{')?;
     let key = &endpoint[start..];
     (key.len() > 2 && key.ends_with('}')).then_some(key)
 }
 
-/// Whether Windows' default output is a Bluetooth one: its endpoint's enumerator, as Windows
-/// records it, is `BTHENUM` (a wired or HDMI output's is `HDAUDIO` or `USB`).
 pub(super) fn default_is_bluetooth() -> bool {
     const ENUMERATOR: &str = "{a45c254e-df1c-4efd-8020-67d146a850e0},24";
     let Some(device) = cpal::default_host().default_output_device() else {
@@ -133,17 +100,13 @@ pub(super) fn default_is_bluetooth() -> bool {
 }
 
 enum Message {
-    /// A sound is about to play; the answer is how long it waits.
     Sound {
         bluetooth: bool,
         reply: mpsc::Sender<Duration>,
     },
-    /// Pause was pressed in Windows' media controls.
     Pressed,
 }
 
-/// The thread that owns KChess's media session, away from the COM apartment cpal sets up on the
-/// sound thread; the sound thread asks it before each sound.
 pub(super) struct Playing(mpsc::Sender<Message>);
 
 impl Playing {
@@ -156,8 +119,6 @@ impl Playing {
         Ok(Self(sender))
     }
 
-    /// A sound is about to play: how long it waits for the speaker (only when the signal has
-    /// just come on). Never longer than [`OPENING`], whatever the thread does.
     pub(super) fn before_sound(&self, bluetooth: bool) -> Duration {
         let (reply, answer) = mpsc::channel();
         if self.0.send(Message::Sound { bluetooth, reply }).is_err() {
@@ -190,7 +151,6 @@ fn run(queue: &mpsc::Receiver<Message>, presses: mpsc::Sender<Message>) {
                 } else {
                     Duration::ZERO
                 };
-                // The sound thread stopped waiting: the sound plays without the pause.
                 reply.send(wait).ok();
             }
             Ok(Message::Pressed) => {
@@ -206,14 +166,10 @@ fn run(queue: &mpsc::Receiver<Message>, presses: mpsc::Sender<Message>) {
     }
 }
 
-/// KChess's entry in Windows' media controls: made at the first time it is needed, so nobody
-/// whose output is not Bluetooth ever gets one.
 struct Session {
     controls: Option<(MediaPlayer, SystemMediaTransportControls)>,
-    /// Where a press of Pause goes: the thread's own queue.
     presses: mpsc::Sender<Message>,
-    /// A failure since the last success; said once.
-    failed: bool,
+    failure_logged: bool,
 }
 
 impl Session {
@@ -221,11 +177,10 @@ impl Session {
         Self {
             controls: None,
             presses,
-            failed: false,
+            failure_logged: false,
         }
     }
 
-    /// Carries out a step; `true` when the signal is as the step wants it.
     fn apply(&mut self, step: &Step) -> bool {
         let done = match step {
             Step::Keep => return true,
@@ -251,7 +206,6 @@ impl Session {
             return Ok(controls.clone());
         }
         let player = MediaPlayer::new()?;
-        // KChess plays nothing through the player: its own commands would answer the buttons.
         player.CommandManager()?.SetIsEnabled(false)?;
         let controls = player.SystemMediaTransportControls()?;
         for enable in [
@@ -262,12 +216,9 @@ impl Session {
         ] {
             enable(&controls, false)?;
         }
-        // Windows lists no session without a button, and a session it does not list never tells
-        // the speaker it is playing.
         controls.SetIsPauseEnabled(true)?;
         let presses = self.presses.clone();
         controls.ButtonPressed(&TypedEventHandler::new(move |_, _| {
-            // The thread ended with the app: nothing left to step aside.
             presses.send(Message::Pressed).ok();
             Ok(())
         }))?;
@@ -281,8 +232,6 @@ impl Session {
         Ok(controls)
     }
 
-    /// Whether another app is playing media now. Unknown counts as no: the signal then comes
-    /// on beside it, which only costs KChess an entry in the media controls.
     fn others_playing(&mut self) -> bool {
         let playing = Sessions::RequestAsync()
             .and_then(|request| request.join())
@@ -307,12 +256,12 @@ impl Session {
     fn said(&mut self, done: Result<()>, what: &str) -> bool {
         match done {
             Ok(()) => {
-                self.failed = false;
+                self.failure_logged = false;
                 true
             }
             Err(cause) => {
-                if !self.failed {
-                    self.failed = true;
+                if !self.failure_logged {
+                    self.failure_logged = true;
                     crate::log::write(Level::Warn, "sound", &format!("{what}: {cause}"));
                 }
                 false

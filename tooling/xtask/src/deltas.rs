@@ -1,13 +1,3 @@
-//! `deltas [dir]`: the update patches from the latest published releases to this one (release CI,
-//! after `package`). For each of this machine's packages in `dir` and each of the `PREVIOUS`
-//! newest published releases that shipped the same kind, it compares the files the old package
-//! installs with the new one's, file by file (`crates/kchess-delta`), and writes
-//! `<package stem>.from-<old version>.delta` beside the package. Nothing here knows which files
-//! change: whatever differs is carried, so a release with a new engine has a larger patch.
-//!
-//! A patch that would save too little is left out; installations without a patch for their
-//! version, or whose files do not match it, download the whole package as before.
-
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -16,21 +6,15 @@ use kchess_delta::{APPIMAGE, Arch, Asset, Node, Tree, Version, WINDOWS_INSTALLER
 
 use crate::util::{Result, output, root, run_with, say, version};
 
-/// How many earlier releases each package gets a patch from: an app that missed a few releases
-/// still updates by patch.
 const PREVIOUS: usize = 3;
-/// A patch is published only while it is at most this share of the whole package.
-const WORTH: f64 = 0.75;
+const LARGEST_PUBLISHED_SHARE: f64 = 0.75;
 
 type Extras = Vec<(String, Vec<u8>)>;
 
-/// A package installations update from, by its name: its kind, version and architecture.
 fn package(name: &str) -> Option<(Asset, &str, Arch)> {
     Asset::parse(name).filter(|(kind, ..)| kind.patched())
 }
 
-/// The `count` newest published releases before `current`, newest first, from GitHub's release
-/// list (`gh api …/releases`): `(version, asset names)`.
 fn previous(
     current: &str,
     releases: &serde_json::Value,
@@ -64,8 +48,7 @@ fn previous(
         .collect()
 }
 
-/// The bundle a macOS zip holds, its paths from inside `KChess.app`.
-fn zip_tree(bytes: &[u8]) -> Result<Tree> {
+fn mac_bundle_tree(bytes: &[u8]) -> Result<Tree> {
     let mut archive =
         zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|cause| cause.to_string())?;
     let mut tree = Tree::new();
@@ -76,7 +59,6 @@ fn zip_tree(bytes: &[u8]) -> Result<Tree> {
             .map_err(|cause| cause.to_string())?
             .trim_end_matches('/')
             .to_string();
-        // Resource forks `ditto` sequestered: the rebuilt bundle is checked by its signature.
         if path.starts_with("__MACOSX") || file.is_dir() {
             continue;
         }
@@ -102,7 +84,6 @@ fn zip_tree(bytes: &[u8]) -> Result<Tree> {
     Ok(bundle)
 }
 
-/// The AppImage as its one file.
 fn appimage_tree(bytes: Vec<u8>) -> Tree {
     let mut tree = Tree::new();
     tree.insert(
@@ -115,21 +96,14 @@ fn appimage_tree(bytes: Vec<u8>) -> Tree {
     tree
 }
 
-/// Where a Windows installer read in `work` is installed.
 fn installed_folder(work: &Path) -> PathBuf {
-    // In the system's own separators: `root()` joins `target/package/…` with `/`, which a
-    // Windows installer does not take in `/D=`, so it installed somewhere else.
     work.join("installed").components().collect()
 }
 
-/// The files the Windows installer at `installer` installs: it is run silently into a folder
-/// of its own, so they are exactly what an installation holds. Its uninstaller, which every
-/// installer writes for itself, is not one of them.
 fn installed_tree(installer: &Path, work: &Path) -> Result<Tree> {
     let folder = installed_folder(work);
     let _ = std::fs::remove_dir_all(&folder);
     forget_installation()?;
-    // `/D=` is the last argument, unquoted, as NSIS reads it.
     run_with(
         Command::new(installer)
             .arg("/S")
@@ -154,12 +128,6 @@ fn installed_tree(installer: &Path, work: &Path) -> Result<Tree> {
     Ok(tree)
 }
 
-/// Forget the installation an earlier installer recorded (`Software\<GUID>`, per user), so the
-/// next one installs where `/D=` says: an installer upgrades a recorded installation in place,
-/// as it should on a person's machine, and NSIS takes `/D=` off the command line it reads. Only
-/// the machines that make patches run installers (the Windows package job, a disposable runner).
-/// A key already absent is forgotten; one `reg` could not delete is refused, since the
-/// installer would then upgrade the recorded installation instead.
 fn forget_installation() -> Result {
     if !cfg!(windows) {
         return Ok(());
@@ -173,11 +141,9 @@ fn forget_installation() -> Result {
             .status()
             .is_ok_and(|status| status.success())
     };
-    // Queried only when the delete failed.
     forgotten(&key, reg(&["delete", &key, "/f"]), || reg(&["query", &key]))
 }
 
-/// Whether the installation `key` is forgotten: deleted, or not there to delete.
 fn forgotten(key: &str, deleted: bool, present: impl FnOnce() -> bool) -> Result {
     if deleted || !present() {
         Ok(())
@@ -188,7 +154,6 @@ fn forgotten(key: &str, deleted: bool, present: impl FnOnce() -> bool) -> Result
     }
 }
 
-/// A package's files, and what its patches carry beside them, read from `path`.
 fn files(kind: Asset, path: &Path, work: &Path) -> Result<(Tree, Extras)> {
     let read = || std::fs::read(path).map_err(|cause| format!("{}: {cause}", path.display()));
     match kind {
@@ -197,13 +162,12 @@ fn files(kind: Asset, path: &Path, work: &Path) -> Result<(Tree, Extras)> {
             Ok((tree, vec![control]))
         }
         Asset::AppImage => Ok((appimage_tree(read()?), Vec::new())),
-        Asset::MacZip => Ok((zip_tree(&read()?)?, Vec::new())),
+        Asset::MacZip => Ok((mac_bundle_tree(&read()?)?, Vec::new())),
         Asset::WindowsInstaller => Ok((installed_tree(path, work)?, Vec::new())),
         other => Err(format!("No installation updates from a {other:?}.")),
     }
 }
 
-/// What a Windows patch carries beside the files: the update installer packaging made.
 fn windows_extras(version: &str) -> Result<Extras> {
     let identity = crate::package::Identity::new(version.to_string());
     let path = crate::package::windows::update_installer(&identity);
@@ -229,8 +193,6 @@ fn report(name: &str, stats: &kchess_delta::Stats, package_size: u64, worth: boo
     )
 }
 
-/// Write the patch from `old` (release `from`) to `new` (`to`) as `delta`: only if it is worth
-/// publishing, unless `only_worth` is false; whether it is worth it.
 fn write(
     (from, to): (&str, &str),
     (old, new): (&Tree, &Tree),
@@ -246,7 +208,7 @@ fn write(
         .file_name()
         .map(|name| name.to_string_lossy().to_string())
         .unwrap_or_default();
-    let worth = (stats.delta_size as f64) <= WORTH * package_size as f64;
+    let worth = (stats.delta_size as f64) <= LARGEST_PUBLISHED_SHARE * package_size as f64;
     say(&report(&name, &stats, package_size, worth));
     if worth || !only_worth {
         std::fs::write(delta, &out).map_err(|cause| cause.to_string())?;
@@ -254,10 +216,6 @@ fn write(
     Ok(worth)
 }
 
-/// `deltas --from <old package> <new package> [--stage <out>]`: one patch between two packages
-/// on disk, written beside the new one (trying a patch by hand; Windows installers are installed
-/// to read them). `--stage` then stages a Windows patch over the old installer's files as `apply`
-/// does (the Windows upgrade test).
 fn between(old_path: &Path, new_path: &Path, stage: Option<&Path>) -> Result {
     let name = |path: &Path| {
         path.file_name()
@@ -294,9 +252,6 @@ fn between(old_path: &Path, new_path: &Path, stage: Option<&Path>) -> Result {
     }
 }
 
-/// `deltas --apply <patch> <installed folder> <out>`: what the Windows updater stages from a
-/// patch, with its own code (`kchess_delta::stage_windows`), so the Windows upgrade test runs
-/// the update installer as an installed KChess does.
 fn apply(delta: &Path, installed: &Path, out: &Path) -> Result {
     let text = |cause: kchess_delta::Error| cause.0;
     let mut patch = kchess_delta::Delta::open(delta).map_err(text)?;
@@ -311,12 +266,8 @@ fn apply(delta: &Path, installed: &Path, out: &Path) -> Result {
     Ok(())
 }
 
-/// Fetches release `from`'s asset `name` into `folder` (`gh release download`).
 type Download<'a> = &'a (dyn Fn(&str, &str, &Path) -> Result + Sync);
 
-/// Write the patches to release `current`'s packages in `dir` from the newest of `releases`
-/// (GitHub's release list) that shipped each, fetching their packages into `work` with
-/// `download` unless they are already there; how many were worth writing.
 fn patches(
     dir: &Path,
     current: &str,
@@ -376,9 +327,6 @@ fn patches(
         }
         Ok(written)
     };
-    // The Linux release makes both formats. Their package names, downloaded files and
-    // patches are distinct, and neither unpacks to disk or touches the Windows registry.
-    // Keeping the bases serial within each format bounds memory use to two active patches.
     if let [first, second] = packages.as_slice()
         && matches!(
             (first.0, second.0),

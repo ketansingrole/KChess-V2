@@ -1,12 +1,3 @@
-//! Serving engines registered on Lichess from this computer: while on, a task waits on Lichess's
-//! engine host for analysis requests to the engines registered with this profile's provider
-//! secret, runs each on this computer's engine and streams the engine's output back as it searches.
-//!
-//! A search runs under the engine budget at the lowest priority (`Priority::Review`), so the
-//! person's own analysis, games and reviews take the engine first; it is released on every path.
-//! A live game of the person's stops the search at once (`interrupt`) and no request is taken
-//! until it ends.
-
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -23,34 +14,24 @@ use crate::host::Level;
 use crate::tasks::lock;
 use kchess_contracts::error::{CoreError, Result};
 
-/// How long a provider waits before asking again while the person plays a live game.
 const BLOCKED_WAIT: Duration = Duration::from_secs(5);
-/// The shortest wait between two polls that found nothing: a host that answers at once is not
-/// asked in a busy loop.
 const MIN_POLL: Duration = Duration::from_secs(2);
-/// How long it waits after the engine host failed, before asking again.
 const RETRY_WAIT: Duration = Duration::from_secs(15);
-/// The most hash a request may take, in MiB, whatever it asks for.
 pub const MAX_HASH: u32 = 1024;
-/// How long an engine stays open after its last request.
-const IDLE: Duration = Duration::from_secs(120);
-/// The variants an engine registered from here plays, by Lichess's UCI names: standard chess
-/// and Chess960 with Stockfish, the rest with the bundled Fairy-Stockfish.
+const IDLE_BEFORE_CLOSE: Duration = Duration::from_secs(120);
+
 pub fn variants() -> Vec<String> {
     std::iter::once("chess".to_string())
         .chain(fairy_names().map(str::to_string))
         .collect()
 }
 
-/// Fairy-Stockfish's names of the variants KChess plays with it.
 fn fairy_names() -> impl Iterator<Item = &'static str> {
     kchess_domain::variant::VARIANTS
         .iter()
         .filter_map(|key| kchess_domain::variant::Variant::from_key(key)?.fairy_name())
 }
 
-/// The rules a request's variant needs: `None` for chess (Chess960 mode, as Lichess asks of every
-/// engine), Fairy-Stockfish's name otherwise. An unknown variant is refused.
 fn rules(variant: &str) -> Result<Option<&'static str>> {
     if variant.is_empty() || variant == "chess" {
         return Ok(None);
@@ -65,26 +46,19 @@ fn rules(variant: &str) -> Result<Option<&'static str>> {
         })
 }
 
-/// The engine path the settings name now, read before each request.
 pub(crate) type Configured =
     Arc<dyn Fn() -> futures_util::future::BoxFuture<'static, Result<String>> + Send + Sync>;
 
-/// What a provider needs from the core.
 #[derive(Clone)]
 pub struct ProviderParts {
-    /// Lichess's engine host, which the requests come from and the searches go up to.
     pub host: Arc<dyn ExternalEngineHost>,
     pub configured: Configured,
-    /// Whether the person is in a live game, when no engine may help.
     pub blocked: Arc<dyn Fn() -> bool + Send + Sync>,
 }
 
 struct Running {
-    /// Which start this is, so a loop that ended never clears a later one.
     generation: u64,
-    /// Ends the serving loop.
     serving: CancellationToken,
-    /// Ends the search in progress only.
     job: Option<CancellationToken>,
 }
 
@@ -95,7 +69,6 @@ struct Inner {
     generations: std::sync::atomic::AtomicU64,
 }
 
-/// The provider of one core. Cloning shares it.
 #[derive(Clone)]
 pub struct Provider {
     inner: Arc<Inner>,
@@ -105,7 +78,7 @@ impl Provider {
     pub fn new(ctx: EngineContext) -> Provider {
         Provider {
             inner: Arc::new(Inner {
-                engine: EngineSlot::new(ctx.clone(), IDLE),
+                engine: EngineSlot::new(ctx.clone(), IDLE_BEFORE_CLOSE),
                 ctx,
                 running: Mutex::new(None),
                 generations: std::sync::atomic::AtomicU64::new(0),
@@ -117,7 +90,6 @@ impl Provider {
         lock(&self.inner.running).is_some()
     }
 
-    /// Serves the engines registered with `secret`, replacing any serving before.
     pub fn start(&self, secret: String, parts: ProviderParts) {
         let serving = CancellationToken::new();
         let generation = 1 + self
@@ -147,7 +119,6 @@ impl Provider {
         });
     }
 
-    /// Stops serving; the search in progress ends and its engine closes.
     pub fn stop(&self) {
         if let Some(running) = lock(&self.inner.running).take() {
             running.serving.cancel();
@@ -158,14 +129,11 @@ impl Provider {
         self.inner.engine.close();
     }
 
-    /// The engine changed in Settings: the search in progress ends and its engine closes; the
-    /// next request opens the new one.
     pub fn restart_engine(&self) {
         self.interrupt();
         self.inner.engine.close();
     }
 
-    /// A live game began: the search in progress ends; serving waits for the game to end.
     pub fn interrupt(&self) {
         if let Some(job) = lock(&self.inner.running)
             .as_ref()
@@ -181,7 +149,6 @@ impl Inner {
         self.ctx.host.log(level, "engine-provider", message);
     }
 
-    /// The token of a new search of start `generation`, kept so `interrupt` can end it.
     fn begin_job(&self, generation: u64) -> Option<CancellationToken> {
         let mut running = lock(&self.running);
         let current = running
@@ -210,7 +177,6 @@ async fn wait(duration: Duration, cancel: &CancellationToken) {
     }
 }
 
-/// The serving loop: one request at a time, until `serving` is cancelled.
 async fn serve(
     inner: &Arc<Inner>,
     secret: &str,
@@ -234,16 +200,12 @@ async fn serve(
                 let Some(job) = inner.begin_job(generation) else {
                     return;
                 };
-                // A live game that began during the poll found no search to interrupt: asked
-                // again now that the job can be interrupted, it refuses the request.
                 if (parts.blocked)() {
                     inner.log(
                         Level::Debug,
                         &format!("Request {} left during a live game", acquired.id),
                     );
                     inner.end_job(generation);
-                    // `begin_job` stopped the engine's idle countdown: it starts again, or a
-                    // warm engine stayed open for good.
                     inner.engine.release();
                     continue;
                 }
@@ -257,8 +219,6 @@ async fn serve(
                     inner.log(level, &format!("Request {id} ended: {}", cause.message));
                 }
                 inner.end_job(generation);
-                // On every way out, a failed start included, the engine counts down to closing
-                // again: one that failed before its search stayed open for good.
                 inner.engine.release();
             }
             Err(cause) => {
@@ -275,9 +235,6 @@ async fn serve(
     }
 }
 
-/// Runs one request's search and streams it up. Lichess closing the upload (the asker went
-/// away) stops the search; the search ending ends the upload with its `bestmove`, and an
-/// interrupted job (`job`) ends it without one. Only the end of `serving` aborts the upload.
 async fn answer(
     inner: &Arc<Inner>,
     parts: &ProviderParts,
@@ -291,9 +248,6 @@ async fn answer(
     let located = inner.engine.locate(&configured, fairy.is_some()).await?;
     let target = inner.engine.open(&located, || job.is_cancelled())?.uci;
     let (lines, received) = mpsc::unbounded_channel::<String>();
-    // An ended job ends the body, never the request: a request cancelled before its head was
-    // written is dropped unsent, so the asker never heard the search had ended (CI, 2026-12-02:
-    // `job2`'s upload lost on a loaded runner). Only the end of serving aborts it.
     let body = reqwest::Body::wrap_stream(futures_util::stream::unfold(
         (received, job.clone()),
         |(mut received, job)| async move {
@@ -312,7 +266,6 @@ async fn answer(
     let upload = parts.host.submit(&id, body, serving);
     let search = async {
         let outcome = search(inner, &target, &work, fairy, job, lines.clone()).await;
-        // The body ends with the search, which ends the upload.
         drop(lines);
         outcome
     };
@@ -320,15 +273,12 @@ async fn answer(
     tokio::pin!(search);
     tokio::select! {
         uploaded = &mut upload => {
-            // Lichess closed the request first: nobody waits for this search any more.
             job.cancel();
             let _ = search.await;
             inner.engine.release();
             uploaded
         }
         searched = &mut search => {
-            // An interrupted job's upload still waits for its turn and Lichess's answer, but not
-            // for ever: serving goes on without it once the request deadline passes.
             let uploaded = if job.is_cancelled() {
                 tokio::time::timeout(parts.host.request_timeout(), upload)
                     .await
@@ -342,7 +292,6 @@ async fn answer(
     }
 }
 
-/// The search of `work`, its `info` lines and final `bestmove` sent to `lines`.
 async fn search(
     inner: &Arc<Inner>,
     target: &super::uci::UciController,
@@ -390,7 +339,6 @@ async fn search(
         .await
 }
 
-/// The `go` command of a request's limit; a request with none searches for a second.
 fn go_command(work: &Work) -> String {
     if let Some(movetime) = work.movetime {
         format!("go movetime {}", movetime.max(1))
