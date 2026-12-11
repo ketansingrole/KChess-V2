@@ -1,34 +1,13 @@
-//! Finding the board: its squares' edges, as long straight steps in brightness that change
-//! direction every square, since they pass light squares and dark ones in turn.
-//!
-//! Each boundary between two pixel columns gets a strength: down it, every row where a short flat
-//! stretch of colour on its left meets a flat stretch of another on its right adds that step,
-//! rising or falling; the strength is the smaller of the two sums. A square's edge rises past half
-//! its length and falls past the other half, so it scores high; a piece's outline is no flat
-//! stretch on its inner side, and the edge of the board against the page only rises or only
-//! falls, so neither does. The board's seven inner edges are the seven evenly spaced boundaries
-//! that score highest together; the rows are found the same way across the columns that spans,
-//! then the columns again across those rows.
-
 use std::ops::Range;
 
 use crate::picture::{Picture, distance, median_colour};
 
-/// The flat stretch, in pixels, each side of an edge: the pixel either side of the boundary is
-/// left out, since a scaled or compressed picture blurs it.
 const SPAN: usize = 3;
-/// How much brightness may vary along a stretch that is still flat.
-const FLAT: f32 = 18.;
-/// The least step in brightness across a square's edge.
-const STEP: f32 = 8.;
-/// The smallest square looked for, in pixels.
+const FLAT_RANGE: f32 = 18.;
+const LEAST_STEP: f32 = 8.;
 pub(crate) const MIN_SQUARE: f32 = 7.;
-/// How far past the picture's edge, as a part of a square, a board looked for again may reach:
-/// a screenshot cut a little into it leaves its outer squares narrower than the rest.
 pub(crate) const CUT: f32 = 0.2;
 
-/// Evenly spaced lines along one axis: the board's edge at `start`, then a square's edge every
-/// `step`; `score` is how strongly its seven inner edges show.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Lines {
     pub start: f32,
@@ -36,8 +15,6 @@ pub(crate) struct Lines {
     pub score: f32,
 }
 
-/// Where the board lies: its top left corner and its squares' width and height, in the picture's
-/// pixels (pixel `x` covers `x` to `x + 1`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Grid {
     pub x: f32,
@@ -45,13 +22,9 @@ pub(crate) struct Grid {
     pub width: f32,
     pub height: f32,
     pub score: f32,
-    /// How wide the lines drawn between the squares are, if any: what of each square's width
-    /// is line, half at either side.
     pub gap: f32,
 }
 
-/// How strongly a square's edge runs down each boundary between columns (`0..=width`), within
-/// `rows`.
 pub(crate) fn edges(luma: &[f32], width: usize, rows: Range<usize>, skip: usize) -> Vec<f32> {
     let mut rise = vec![0f32; width + 1];
     let mut fall = vec![0f32; width + 1];
@@ -64,10 +37,8 @@ pub(crate) fn edges(luma: &[f32], width: usize, rows: Range<usize>, skip: usize)
             .fold((f32::MAX, f32::MIN), |(low, high), &v| {
                 (low.min(v), high.max(v))
             });
-        (high - low <= FLAT).then(|| stretch.iter().sum::<f32>() / stretch.len() as f32)
+        (high - low <= FLAT_RANGE).then(|| stretch.iter().sum::<f32>() / stretch.len() as f32)
     };
-    // Each stretch of a row, by where it starts, read once: it is one boundary's left and
-    // another's right.
     let mut flats = Vec::with_capacity(width);
     for y in rows {
         let Some(row) = luma.get(y * width..(y + 1) * width) else {
@@ -81,9 +52,9 @@ pub(crate) fn edges(luma: &[f32], width: usize, rows: Range<usize>, skip: usize)
                 continue;
             };
             let step = right - left;
-            if step >= STEP {
+            if step >= LEAST_STEP {
                 rise[boundary] += step;
-            } else if step <= -STEP {
+            } else if step <= -LEAST_STEP {
                 fall[boundary] -= step;
             }
         }
@@ -91,7 +62,6 @@ pub(crate) fn edges(luma: &[f32], width: usize, rows: Range<usize>, skip: usize)
     rise.iter().zip(&fall).map(|(r, f)| r.min(*f)).collect()
 }
 
-/// `luma` (`width` × `height`) turned so its rows are the picture's columns.
 pub(crate) fn transpose(luma: &[f32], width: usize, height: usize) -> Vec<f32> {
     let mut turned = vec![0.; luma.len()];
     for y in 0..height {
@@ -102,9 +72,6 @@ pub(crate) fn transpose(luma: &[f32], width: usize, height: usize) -> Vec<f32> {
     turned
 }
 
-/// Evenly spaced lines along `edges` with a step in `steps` (tried every `increment` pixels), the
-/// `keep` strongest that differ; reaching a pixel past either end of `edges`, or `cut` of a
-/// square.
 pub(crate) fn search(
     edges: &[f32],
     steps: (f32, f32),
@@ -113,8 +80,6 @@ pub(crate) fn search(
     cut: f32,
 ) -> Vec<Lines> {
     let len = edges.len().saturating_sub(1) as f32;
-    // Each boundary's strength, as the strongest within a pixel of it (an edge blurred over two
-    // pixels shows on either), square-rooted so seven fair edges beat three strong ones.
     let near: Vec<f32> = (0..edges.len())
         .map(|at| {
             edges[at.saturating_sub(1)..(at + 2).min(edges.len())]
@@ -133,7 +98,6 @@ pub(crate) fn search(
             step,
             score: 0.,
         };
-        // Whole pixels, as within the picture.
         let mut start = -reach.ceil();
         while start + 8. * step <= len + reach {
             let score: f32 = (1..8).map(|k| strength(start + k as f32 * step)).sum();
@@ -164,10 +128,6 @@ pub(crate) fn search(
     kept
 }
 
-/// `lines` placed to a fraction of a pixel: each inner edge at the middle of its strongest
-/// response near where `lines` put it (the nearer the better: a piece's flat base beside a
-/// square's edge may step as strongly), and the line through them, each weighed by its strength;
-/// an edge far off that line, a piece's after all, is left out and the line drawn again.
 pub(crate) fn refine(edges: &[f32], lines: Lines) -> Lines {
     let mut points = Vec::new();
     let radius = (lines.step * 0.15).max(2.);
@@ -199,7 +159,7 @@ pub(crate) fn refine(edges: &[f32], lines: Lines) -> Lines {
         }
         points.push((k as f32, sum / weight, peak.sqrt()));
     }
-    let Some((start, step)) = fit(&points) else {
+    let Some((start, step)) = least_squares_line(&points) else {
         return lines;
     };
     let tolerance = (lines.step * 0.03).max(1.5);
@@ -209,7 +169,7 @@ pub(crate) fn refine(edges: &[f32], lines: Lines) -> Lines {
         .filter(|&(k, x, _)| (x - start - k * step).abs() <= tolerance)
         .collect();
     let (start, step) = if close.len() < points.len() {
-        match fit(&close) {
+        match least_squares_line(&close) {
             Some(fitted) => fitted,
             None => return lines,
         }
@@ -226,9 +186,7 @@ pub(crate) fn refine(edges: &[f32], lines: Lines) -> Lines {
     }
 }
 
-/// The weighted least-squares line `x = start + k × step` through `points` (`k`, `x`, weight),
-/// from four points or more.
-fn fit(points: &[(f32, f32, f32)]) -> Option<(f32, f32)> {
+fn least_squares_line(points: &[(f32, f32, f32)]) -> Option<(f32, f32)> {
     if points.len() < 4 {
         return None;
     }
@@ -248,14 +206,12 @@ fn fit(points: &[(f32, f32, f32)]) -> Option<(f32, f32)> {
     Some(((sx - step * sk) / w, step))
 }
 
-/// The pixels `lines`' board spans, within `len`.
 fn span(lines: Lines, len: usize) -> Range<usize> {
     let start = lines.start.max(0.) as usize;
     let end = ((lines.start + 8. * lines.step).ceil().max(0.) as usize).min(len);
     start.min(end)..end
 }
 
-/// One way of reading the picture: `along` its rows (`width` wide), `across` it turned.
 struct Axes<'a> {
     along: &'a [f32],
     across: &'a [f32],
@@ -265,8 +221,6 @@ struct Axes<'a> {
     cut: f32,
 }
 
-/// From lines found along one axis, the board: the lines across it within the columns they span,
-/// then along again within those rows.
 fn follow(axes: &Axes, first: Lines) -> Vec<(Lines, Lines)> {
     let mut found = Vec::new();
     let across = edges(axes.across, axes.height, span(first, axes.width), axes.skip);
@@ -301,8 +255,6 @@ fn follow(axes: &Axes, first: Lines) -> Vec<(Lines, Lines)> {
     found
 }
 
-/// Where the board may be, most likely first: from the columns' edges first, and from the rows'.
-/// Boards reaching `cut` of a square past the picture's edges are looked for too.
 pub(crate) fn candidates(picture: &Picture, skip: usize, cut: f32) -> Vec<Grid> {
     let (width, height) = (picture.width, picture.height);
     let luma = picture.luma();
@@ -369,7 +321,6 @@ pub(crate) fn candidates(picture: &Picture, skip: usize, cut: f32) -> Vec<Grid> 
                 && (grid.y - other.y).abs() < 0.25 * other.height
                 && (grid.width - other.width).abs() < 0.05 * other.width
         };
-        // A board is square, give or take a picture stretched a little.
         let square = (grid.width / grid.height - 1.).abs() < 0.08;
         if square && !distinct.iter().any(same) {
             distinct.push(grid);
@@ -378,14 +329,9 @@ pub(crate) fn candidates(picture: &Picture, skip: usize, cut: f32) -> Vec<Grid> 
     distinct
 }
 
-/// How wide the lines drawn between `grid`'s squares are, in pixels: across each square's edge,
-/// the run of columns (and rows) that are one colour all down the board, where a column through
-/// squares alternates between their two `colours`. A column one blend of the two all down (an
-/// edge between pixels, in a scaled picture) is no line: a line is a colour of its own.
 pub(crate) fn gap(picture: &Picture, grid: &Grid, colours: [[f32; 3]; 2]) -> f32 {
     let (width, height) = (picture.width, picture.height);
-    // Whether the line through the board at `at` across it is one colour of its own.
-    let line = |at: f32, down: bool| -> bool {
+    let is_drawn_line = |at: f32, down: bool| -> bool {
         let (start, step, len, across_len) = if down {
             (grid.y, grid.height, height, width)
         } else {
@@ -413,7 +359,7 @@ pub(crate) fn gap(picture: &Picture, grid: &Grid, colours: [[f32; 3]; 2]) -> f32
             .iter()
             .filter(|&&p| distance(p, colour) <= 20.)
             .count();
-        alike * 10 >= pixels.len() * 8 && off_between(colour, colours) > 24.
+        alike * 10 >= pixels.len() * 8 && distance_from_blends(colour, colours) > 24.
     };
     let mut widths = Vec::new();
     for down in [true, false] {
@@ -426,11 +372,10 @@ pub(crate) fn gap(picture: &Picture, grid: &Grid, colours: [[f32; 3]; 2]) -> f32
         for k in 1..8 {
             let edge = start + k as f32 * step;
             let lined: Vec<bool> = (-reach..=reach)
-                .map(|offset| line((edge + offset as f32).floor(), down))
+                .map(|offset| is_drawn_line((edge + offset as f32).floor(), down))
                 .collect();
-            // The run of line columns through the edge, or beside it.
-            let middle = reach as usize;
-            let Some(centre) = [middle, middle - 1, middle + 1]
+            let at_edge = reach as usize;
+            let Some(centre) = [at_edge, at_edge - 1, at_edge + 1]
                 .into_iter()
                 .find(|&at| lined.get(at) == Some(&true))
             else {
@@ -443,12 +388,10 @@ pub(crate) fn gap(picture: &Picture, grid: &Grid, colours: [[f32; 3]; 2]) -> f32
         }
     }
     widths.sort_by(f32::total_cmp);
-    // Most edges show it; a piece standing across an edge's whole length cannot.
     widths[widths.len() / 2]
 }
 
-/// How far `colour` is from every blend of `colours`.
-fn off_between(colour: [f32; 3], [a, b]: [[f32; 3]; 2]) -> f32 {
+fn distance_from_blends(colour: [f32; 3], [a, b]: [[f32; 3]; 2]) -> f32 {
     let along = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
     let length = along.iter().map(|c| c * c).sum::<f32>();
     let share = if length > 0. {
@@ -463,9 +406,6 @@ fn off_between(colour: [f32; 3], [a, b]: [[f32; 3]; 2]) -> f32 {
 mod tests {
     use super::*;
 
-    /// A piece's flat base a little off a square's edge, stepping more strongly than the edge
-    /// beside it, does not pull the board's lines off the squares (pixel-art pieces at 640 pixels
-    /// put the bottom rank 8 pixels off).
     #[test]
     fn a_stronger_step_beside_an_edge_does_not_move_the_lines() {
         let mut edges = vec![0.; 700];
