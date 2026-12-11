@@ -6,10 +6,20 @@ Status: Accepted. Recorded from code comments, 2026-12-10.
 A file must know which of its migrations it has had, and a file that a newer release migrated must
 not be changed by an older one. SQLite's `PRAGMA` statements take no bound parameters.
 
+A profile migrated past an older release's list has columns that release would
+drop or reset on its next save, so it is refused even when it is the only one open
+(`docs/shared-core.md`). A profile that ran a migration never runs it again, so an edit to a
+shipped migration reaches nobody who has it.
+
 ## Decision
 `migrate` applies each migration the file has not had in one transaction together with its new
 `user_version`, written into the `PRAGMA` text from the loop index (never from user input). A
 file whose `user_version` is past the list is refused with the caller's `newer` message.
+
+The test `shipped_migrations_are_never_edited` holds each shipped migration's
+fingerprint in `SHIPPED`; a new migration appends its fingerprint there. The fingerprint is
+FNV-1a over the migration's text, stable across Rust releases (unlike `DefaultHasher`), with
+carriage returns left out because a Windows checkout may add them.
 
 ## Consequences
 Migrations are only ever appended: their position is their version. Anything formatted into a
@@ -18,3 +28,4 @@ Migrations are only ever appended: their position is their version. Anything for
 ## Where
 - `crates/kchess-core-store/src/store/sql.rs`: `migrate`, `schema_version`
 - `crates/kchess-core-store/src/store/migrations.rs`
+- `crates/kchess-core-store/src/store/migrations.rs`: `migrate`, test `shipped_migrations_are_never_edited`, test `a_profile_migrated_by_a_newer_release_is_refused`
