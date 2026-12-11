@@ -1,4 +1,4 @@
-# 0399. A move list scrolls the shown move into view the least, once per move, and asks for the next frame
+# 0407. A move list scrolls the shown move into view the least, once per move, and asks for the next frame
 
 Status: Accepted. Recorded from code comments, 2026-12-11.
 

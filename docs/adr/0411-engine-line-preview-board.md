@@ -1,4 +1,4 @@
-# 0403. An engine line's move previews its position in a board that stays under the lines
+# 0411. An engine line's move previews its position in a board that stays under the lines
 
 Status: Accepted. Recorded from code comments, 2026-12-11.
 

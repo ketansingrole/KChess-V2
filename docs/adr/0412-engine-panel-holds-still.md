@@ -1,4 +1,4 @@
-# 0404. The engine panel holds still while the search updates it
+# 0412. The engine panel holds still while the search updates it
 
 Status: Accepted. Recorded from code comments, 2026-12-11.
 

@@ -1,4 +1,4 @@
-# 0398. A Windows installer's files are read by installing it silently into a folder of its own
+# 0406. A Windows installer's files are read by installing it silently into a folder of its own
 
 Status: Accepted. Recorded from code comments, 2026-12-11.
 

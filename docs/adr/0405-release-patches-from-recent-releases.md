@@ -1,4 +1,4 @@
-# 0397. Release CI patches each package from the three newest earlier releases, and publishes a patch only up to three quarters of the package
+# 0405. Release CI patches each package from the three newest earlier releases, and publishes a patch only up to three quarters of the package
 
 Status: Accepted. Recorded from code comments, 2026-12-11.
 

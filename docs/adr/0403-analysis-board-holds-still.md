@@ -1,4 +1,4 @@
-# 0395. The analysis board holds still as the opening name, the engine and won material come and go
+# 0403. The analysis board holds still as the opening name, the engine and won material come and go
 
 Status: Accepted. Recorded from code comments, 2026-12-11.
 

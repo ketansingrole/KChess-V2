@@ -1,4 +1,4 @@
-# 0402. On Windows, KChess tells a Bluetooth speaker it is playing before a sound
+# 0410. On Windows, KChess tells a Bluetooth speaker it is playing before a sound
 
 Status: Accepted. Recorded from code comments, 2026-12-11.
 

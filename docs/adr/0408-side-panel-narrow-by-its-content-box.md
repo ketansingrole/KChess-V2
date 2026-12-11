@@ -1,4 +1,4 @@
-# 0400. A side panel is narrow when its content box is at most 400 px, and then puts two actions per row
+# 0408. A side panel is narrow when its content box is at most 400 px, and then puts two actions per row
 
 Status: Accepted. Recorded from code comments, 2026-12-11.
 

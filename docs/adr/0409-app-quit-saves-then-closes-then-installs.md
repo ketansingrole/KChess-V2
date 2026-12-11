@@ -1,4 +1,4 @@
-# 0401. Quitting saves every open surface before the core closes, and runs installers only after both
+# 0409. Quitting saves every open surface before the core closes, and runs installers only after both
 
 Status: Accepted. Recorded from code comments, 2026-12-11.
 

@@ -1,4 +1,4 @@
-# 0396. Serving a Lichess-registered engine yields to the person and always ends its answer
+# 0404. Serving a Lichess-registered engine yields to the person and always ends its answer
 
 Status: Accepted. Recorded from code comments, 2026-12-11.
 

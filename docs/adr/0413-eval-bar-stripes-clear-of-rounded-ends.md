@@ -1,4 +1,4 @@
-# 0405. The evaluation bar's waiting stripes stop short of its rounded ends
+# 0413. The evaluation bar's waiting stripes stop short of its rounded ends
 
 Status: Accepted. Recorded from code comments, 2026-12-11.
 
