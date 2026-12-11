@@ -25,6 +25,10 @@ premove queue is on, in which case premoves play first to first and one that can
 played drops itself and all after it (`ChessBoard::play_queued`); `ChessBoard::ctrl` forces the
 promotion picker. A premove's promotion picker stays while its premove waits.
 
+`ChessBoard::pointer_style` shows the pointing hand on a board the player can move or premove on,
+as Chessground does for a `manipulable` board, the closed hand while dragging and the arrow
+otherwise.
+
 ## Consequences
 A change to pressing, dragging, selection, premoves or the own-move preview must be checked
 against Chessground's and lila's behaviour, not designed afresh. The board carries extra state
@@ -34,3 +38,4 @@ against Chessground's and lila's behaviour, not designed afresh. The board carri
 - `crates/kchess-ui-board/src/board/mod.rs`: `DRAG_THRESHOLD`, `Drag`, `apply_move`, `ChessBoard::set_state`, `ChessBoard::queue`, `ChessBoard::play_queued`
 - `crates/kchess-ui-board/src/board/input/pointer.rs`
 - `crates/kchess-ui-board/src/board/input/moves.rs`
+- `crates/kchess-ui-board/src/board/view.rs`: `ChessBoard::pointer_style`

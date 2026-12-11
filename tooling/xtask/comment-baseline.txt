@@ -79,9 +79,7 @@ apps/gpui/src/updates/view.rs 35
 apps/gpui/src/whats_new.rs 55
 apps/gpui/src/window_state.rs 20
 crates/kchess-client/build.rs 2
-crates/kchess-client/src/client.rs 66
 crates/kchess-client/src/discovery.rs 37
-crates/kchess-client/src/handle.rs 66
 crates/kchess-client/src/layout.rs 45
 crates/kchess-client/src/lib.rs 14
 crates/kchess-client/src/protocol.rs 62
@@ -142,7 +140,6 @@ crates/kchess-core-base/src/capabilities.rs 37
 crates/kchess-core-base/src/connection.rs 32
 crates/kchess-core-base/src/decode.rs 3
 crates/kchess-core-base/src/disk.rs 7
-crates/kchess-core-base/src/download.rs 65
 crates/kchess-core-base/src/external_engine.rs 21
 crates/kchess-core-base/src/host.rs 15
 crates/kchess-core-base/src/ids.rs 3
@@ -223,7 +220,6 @@ crates/kchess-core-lichess/src/lichess/account.rs 9
 crates/kchess-core-lichess/src/lichess/accounts/sync.rs 37
 crates/kchess-core-lichess/src/lichess/adapters.rs 19
 crates/kchess-core-lichess/src/lichess/bulk_pairing.rs 25
-crates/kchess-core-lichess/src/lichess/challenges.rs 65
 crates/kchess-core-lichess/src/lichess/client.rs 75
 crates/kchess-core-lichess/src/lichess/decode.rs 10
 crates/kchess-core-lichess/src/lichess/external_engine.rs 23
@@ -560,7 +556,6 @@ crates/kchess-page-database/src/search.rs 28
 crates/kchess-page-database/src/tests.rs 24
 crates/kchess-page-database/src/tidy.rs 11
 crates/kchess-page-history/src/account_games.rs 21
-crates/kchess-page-history/src/lib.rs 65
 crates/kchess-page-history/src/lichess.rs 31
 crates/kchess-page-history/src/list.rs 21
 crates/kchess-page-history/src/replay.rs 14
@@ -624,7 +619,6 @@ crates/kchess-page-practice/src/under_board.rs 16
 crates/kchess-page-practice/src/visualise.rs 38
 crates/kchess-page-puzzles/src/daily.rs 20
 crates/kchess-page-puzzles/src/history.rs 39
-crates/kchess-page-puzzles/src/lib.rs 65
 crates/kchess-page-puzzles/src/panel.rs 16
 crates/kchess-page-puzzles/src/race.rs 9
 crates/kchess-page-puzzles/src/rush.rs 38
@@ -775,7 +769,6 @@ crates/kchess-ui-board/src/board/premove.rs 21
 crates/kchess-ui-board/src/board/previews.rs 8
 crates/kchess-ui-board/src/board/size.rs 15
 crates/kchess-ui-board/src/board/state.rs 53
-crates/kchess-ui-board/src/board/view.rs 65
 crates/kchess-ui-board/src/broadcast_push.rs 10
 crates/kchess-ui-board/src/engine_view.rs 49
 crates/kchess-ui-board/src/export.rs 39

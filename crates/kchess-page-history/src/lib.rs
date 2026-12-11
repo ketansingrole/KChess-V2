@@ -1,9 +1,3 @@
-//! The History page: the games played against the
-//! computer and over the board, filtered by result and searched by opponent or opening, twenty to a
-//! page, each opened to go through
-//! move by move, exported as PGN or deleted.
-
-// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![warn(unreachable_pub)]
@@ -15,8 +9,6 @@
     )
 )]
 
-// The app's services, the design system and the board, under the names this page's modules use.
-// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_domain::pgn::tag;
 use kchess_domain::pgn::{HISTORY_COMPUTER_EVENT, HISTORY_OTB_EVENT};
 use kchess_hack as _;
@@ -144,12 +136,10 @@ impl FilterExt for Filter {
             .find(|filter| *filter == kept)
     }
 
-    /// Whether a game of `outcome` is listed under the filter.
     fn shows(self, outcome: &str) -> bool {
         self == Filter::All || filter_of(outcome) == Some(self)
     }
 
-    /// How many of the games of `outcomes` are listed under the filter.
     fn count(self, outcomes: &[String]) -> usize {
         outcomes
             .iter()
@@ -158,8 +148,6 @@ impl FilterExt for Filter {
     }
 }
 
-/// The filters a source's list offers, with their labels: yours against the computer, by
-/// colour over the board.
 fn filters(source: Source) -> Vec<(Filter, &'static str)> {
     if source == Source::Computer {
         vec![
@@ -180,13 +168,10 @@ fn filters(source: Source) -> Vec<(Filter, &'static str)> {
     }
 }
 
-/// The pages a list of `games` takes; one when it is empty.
 fn page_count(games: usize) -> usize {
     games.div_ceil(PAGE_SIZE).max(1)
 }
 
-/// The place in `listed` of the game `step` rows from `open` (-1 the one above, newer; 1 below),
-/// skipping clock sessions, which have no moves to go through.
 fn neighbour_at(listed: &[&PlayedGame], open: &str, step: isize) -> Option<usize> {
     let at = listed.iter().position(|game| game.id == open)?;
     let mut index = at as isize;
@@ -199,7 +184,6 @@ fn neighbour_at(listed: &[&PlayedGame], open: &str, step: isize) -> Option<usize
     }
 }
 
-/// The filter a game falls under; clock-only sessions show only under All.
 fn filter_of(outcome: &str) -> Option<Filter> {
     Some(match outcome {
         "win" => Filter::Win,
@@ -222,7 +206,6 @@ fn played_game(id: &str, cx: &App) -> Option<PlayedGame> {
         .cloned()
 }
 
-/// "300+3" as "5+3", each side of a split clock; "-" (no clock) as "∞".
 fn time_label(control: &str) -> String {
     if control == "-" {
         return "∞".into();
@@ -244,7 +227,6 @@ fn time_label(control: &str) -> String {
         .join(" / ")
 }
 
-/// The line under the opponent: why the game ended, or the clock's summary.
 fn details(game: &PlayedGame) -> String {
     let reason = || text::said(&kchess_domain::records::games::recorded(&game.reason));
     if game.source == HistoryKind::Clock {
@@ -257,7 +239,6 @@ fn details(game: &PlayedGame) -> String {
     }
 }
 
-/// The game as PGN, with the headers the app writes.
 fn pgn(game: &PlayedGame) -> Option<String> {
     let clocks: Vec<&str> = game.time_control.as_str().split(" / ").collect();
     let split = clocks.len() > 1 && clocks[0] != clocks[1];
@@ -292,18 +273,15 @@ fn pgn(game: &PlayedGame) -> Option<String> {
     crate::game::setup_pgn(&game.setup, &game.moves, &headers)
 }
 
-/// PGN's `Date`: the UTC day the game started, "2026.10.22".
 fn date_header(millis: f64) -> String {
     crate::dates::utc_pgn_date(millis).unwrap_or_else(|| "????.??.??".into())
 }
 
-/// The game the last swipe back closed, to open again going forward while nothing changed since.
 enum Redo {
     Played(Box<PlayedGame>),
     Lichess(Box<LichessGame>),
 }
 
-/// The page's actions, as its buttons offer them.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Action {
     AllGames,
@@ -314,7 +292,6 @@ pub enum Action {
     ClearFilters,
 }
 
-/// Open the saved game on the analysis board.
 fn analyse(game: &PlayedGame, window: &mut Window, cx: &mut App) {
     let Some(pgn) = pgn(game) else { return };
     kchess_ui_board::analysis::open(
@@ -333,28 +310,17 @@ pub struct HistoryPage {
     filter: Filter,
     period: Period,
     oldest_first: bool,
-    /// The page of the list shown, from 0.
     page: usize,
-    /// The game being gone through, and its board.
     open: Option<(PlayedGame, Entity<GameReplay>)>,
     message: Option<SharedString>,
     redo: Option<Redo>,
-    /// Part of an opponent's or an opening's name the computer and board games are searched
-    /// for; blank is none.
     search: String,
     search_input: Entity<InputState>,
-    /// Each game's opening, by its id and length, worked out once.
     openings: std::cell::RefCell<std::collections::HashMap<(String, usize), Option<String>>>,
-    /// Each played game's outcome by id, as of a revision of the played games: the list, its
-    /// filters' counts and the pages ask for every game's outcome on every frame.
     outcomes: std::cell::RefCell<(u64, std::collections::HashMap<String, String>)>,
-    /// The Lichess tab: synced games, their filters and the game open.
     lichess: lichess::LichessTab,
-    /// The Bookmarks tab: the games, once read, or why they are not.
     bookmarks: account_games::AccountGames<LichessGame>,
-    /// The games whose bookmark is being set or removed.
     bookmarking: std::collections::HashSet<String>,
-    /// The Imported tab.
     imported: account_games::AccountGames<kchess_contracts::types::UploadedGame>,
     area: Measured,
     focus: FocusHandle,
@@ -390,11 +356,9 @@ impl HistoryPage {
                 }
             }),
         );
-        // Rows name their openings only while opening names are shown.
         let settings = cx.global::<crate::settings::SettingsHandle>().0.clone();
         subscriptions.push(cx.observe(&settings, |_, _, cx| cx.notify()));
         subscriptions.push(cx.observe(&played, |this, _, cx| {
-            // A deleted game closes; the pages left shrink with the list.
             if let Some((game, _)) = &this.open
                 && !this.all_games(cx).iter().any(|entry| entry.id == game.id)
             {
@@ -402,8 +366,6 @@ impl HistoryPage {
             }
             cx.notify();
         }));
-        // The account filter offers the accounts there are; bookmarks and imported games belong
-        // to a connected account, and signing out leaves the synced games.
         subscriptions.push(cx.observe_in(
             &crate::accounts::handle(cx),
             window,
@@ -452,8 +414,6 @@ impl HistoryPage {
         page
     }
 
-    /// A game's opening, as `C40 King's Knight Opening`, in standard chess; worked out once.
-    /// A played game's outcome (`outcome`), kept until the played games change.
     fn outcome_of(&self, game: &PlayedGame, cx: &App) -> String {
         let revision = cx.global::<PlayedHandle>().0.read(cx).revision();
         let mut kept = self.outcomes.borrow_mut();
@@ -476,7 +436,6 @@ impl HistoryPage {
             .clone()
     }
 
-    /// Whether a game's opponent (or players) or opening has the searched text in it.
     fn found(&self, game: &PlayedGame) -> bool {
         if self.search.is_empty() {
             return true;
@@ -492,7 +451,6 @@ impl HistoryPage {
         .any(|name| name.to_lowercase().contains(&wanted))
     }
 
-    /// The games of the source shown, newest first, that the search finds.
     fn games<'a>(&self, cx: &'a App) -> Vec<&'a PlayedGame> {
         let since = self.period.since(dates::now_millis() as f64);
         let mut games: Vec<&PlayedGame> = self
@@ -506,8 +464,6 @@ impl HistoryPage {
         games
     }
 
-    /// Every game of the source shown, newest first: the played games themselves, not copies
-    /// (copying 500 games of history was half of drawing the page).
     fn all_games<'a>(&self, cx: &'a App) -> Vec<&'a PlayedGame> {
         let mut games: Vec<&PlayedGame> = cx
             .global::<PlayedHandle>()
@@ -523,7 +479,6 @@ impl HistoryPage {
         games
     }
 
-    /// The games the list shows under its filter, newest first.
     fn listed<'a>(&self, cx: &'a App) -> Vec<&'a PlayedGame> {
         self.games(cx)
             .into_iter()
@@ -531,8 +486,6 @@ impl HistoryPage {
             .collect()
     }
 
-    /// The game `step` rows from the open one in the list (-1 the one above, newer; 1 below),
-    /// skipping clock sessions, which have no moves to go through.
     fn neighbour(&self, step: isize, cx: &App) -> Option<(usize, PlayedGame)> {
         let (open, _) = self.open.as_ref()?;
         let listed = self.listed(cx);
@@ -540,7 +493,6 @@ impl HistoryPage {
         Some((index, (*listed.get(index)?).clone()))
     }
 
-    /// Open the game `step` rows away, the list's page following it.
     fn step_game(&mut self, step: isize, window: &mut Window, cx: &mut Context<Self>) {
         if let Some((index, game)) = self.neighbour(step, cx) {
             self.page = index / PAGE_SIZE;
@@ -548,7 +500,6 @@ impl HistoryPage {
         }
     }
 
-    /// Show the Lichess tab's list of one account's games (Following's Games).
     pub(crate) fn show_lichess_account(
         &mut self,
         account: String,
@@ -559,7 +510,6 @@ impl HistoryPage {
         self.set_lichess_account(account, window, cx);
     }
 
-    /// Open the first game on the Lichess list's page, as its row does.
     #[cfg(any(test, feature = "test-support"))]
     pub fn open_first_lichess(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(game) = self.lichess.games.first().cloned() {
@@ -567,13 +517,11 @@ impl HistoryPage {
         }
     }
 
-    /// The first game on the Lichess list's page.
     #[cfg(any(test, feature = "test-support"))]
     pub fn first_lichess(&self) -> Option<LichessGame> {
         self.lichess.games.first().cloned()
     }
 
-    /// The Lichess game open, and the ids its list's page shows.
     #[cfg(any(test, feature = "test-support"))]
     pub fn lichess_open(&self) -> (Option<String>, Vec<String>) {
         let id = |game: &LichessGame| game.id.clone();
@@ -583,7 +531,6 @@ impl HistoryPage {
         )
     }
 
-    /// The Lichess tab once loaded: its total and the openings of the games listed.
     #[cfg(any(test, feature = "test-support"))]
     pub fn lichess_listed(&self) -> Option<(usize, Vec<String>)> {
         let tab = &self.lichess;
@@ -597,7 +544,6 @@ impl HistoryPage {
         })
     }
 
-    /// The Lichess tab searched for `text`, as typed in its field (the screenshots).
     #[cfg(any(test, feature = "test-support"))]
     pub fn search_lichess(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.choose_source(Source::Lichess, cx);
@@ -609,12 +555,10 @@ impl HistoryPage {
         self.load_lichess(cx);
     }
 
-    /// Show the Lichess tab's list (Home's Show all).
     pub(crate) fn show_lichess(&mut self, cx: &mut Context<Self>) {
         self.choose_source(Source::Lichess, cx);
     }
 
-    /// Open a synced Lichess game on the Lichess tab (Home's recent games).
     pub(crate) fn show_lichess_game(
         &mut self,
         game: LichessGame,
@@ -699,8 +643,6 @@ impl HistoryPage {
         cx.notify();
     }
 
-    /// Open a game by its id, on the tab it belongs to (Home's recent games). A clock session has
-    /// nothing to go through.
     pub(crate) fn show_game(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         let game = cx
             .global::<PlayedHandle>()
@@ -724,7 +666,6 @@ impl HistoryPage {
         cx.notify();
     }
 
-    /// Run an action as its button does, if it is still allowed.
     pub(crate) fn act(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
         if !self.actions(cx).contains(&action) {
             return;
@@ -760,7 +701,6 @@ impl HistoryPage {
         cx.notify();
     }
 
-    /// Save the game as PGN where the player picks, or copy a clock session's summary.
     fn export(&mut self, game: &PlayedGame, window: &mut Window, cx: &mut Context<Self>) {
         if game.source == HistoryKind::Clock {
             let reason = text::said(&kchess_domain::records::games::recorded(&game.reason));
@@ -792,8 +732,6 @@ impl HistoryPage {
         .detach();
     }
 
-    /// Save the games listed (filter and search applied) as one PGN file where the player picks.
-    /// Clock sessions have no moves to save and are left out.
     fn export_shown(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let games: Vec<PlayedGame> = self
             .listed(cx)
@@ -855,7 +793,6 @@ impl HistoryPage {
         }
     }
 
-    /// Delete a game at once; its notice's Undo puts it back where it was.
     fn delete(&mut self, game: PlayedGame, window: &mut Window, cx: &mut Context<Self>) {
         let played = cx.global::<PlayedHandle>().0.clone();
         let id = game.id.clone();
@@ -972,7 +909,6 @@ impl Render for HistoryPage {
             .px(side_padding(window))
             .pt(PAGE_TOP)
             .child(source_tabs(self.source, cx, &palette));
-        // An open game has no text field: Escape anywhere in it goes back to the list.
         if let Some((game, replay)) = self.open.clone() {
             return div()
                 .size_full()
@@ -1149,7 +1085,6 @@ impl PageView for HistoryPage {
         }
         let accounts = crate::accounts::handle(cx).read(cx);
         let mut actions = Vec::new();
-        // As Sync games shows on the tab: Chess.com players' games sync too.
         let syncable = !accounts.all().is_empty() || !accounts.chesscom().is_empty();
         if syncable && !accounts.busy {
             actions.push(Action::Sync);
@@ -1178,7 +1113,6 @@ impl PageView for HistoryPage {
     }
 }
 
-/// Game history's Lichess tab.
 pub(crate) fn open_lichess(window: &mut Window, cx: &mut App) {
     kchess_ui_nav::link::follow(Link::LichessGames, window, cx);
 }
