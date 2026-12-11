@@ -189,12 +189,19 @@ the old one's status `Superseded by NNNN`.
 | [0207](0207-quick-pick-ids-kept.md) | A page action's id and a tab place's id are stored names, kept fixed |
 | [0208](0208-tab-place-kept-before-shown.md) | A tab chosen in Quick Pick is kept before its page is shown |
 | [0209](0209-watch-remembers-page.md) | A watch restart reopens the page it was on, on a best effort |
+| [0210](0210-linux-window-keeps-its-smallest-size.md) | Linux's window keeps the smallest size too, through a vendored Linux backend |
 | [0210](0210-pgn-reading-follows-chessops-and-never-panics.md) | PGN is read as chessops reads it, by a hand-written lexer that cannot panic and holds one bounded game at a time |
+| [0211](0211-delete-all-data-erases-before-quitting.md) | Delete all data erases the profile before KChess quits |
 | [0211](0211-pgn-writing-follows-chessops.md) | PGN is written as chessops writes it, with variant names other PGN readers know |
+| [0212](0212-f1-opens-help.md) | F1 and ⌘? open KChess Help |
 | [0212](0212-sqlite-close-without-checkpoint.md) | Closing a SQLite file leaves its write-ahead log for the next open |
+| [0213](0213-auto-interface-size-follows-system-text-size.md) | Auto interface size follows the system's text size on Windows and Linux |
 | [0213](0213-sqlite-lane.md) | Each SQLite file of the core is used through one lane: one connection, one call at a time |
+| [0214](0214-menu-access-keys.md) | Menus have access keys on Windows and Linux: Alt and a letter, and Alt alone on Windows |
 | [0214](0214-sqlite-migrations-user-version.md) | A SQLite file's migrations are counted by its user_version, each in its own transaction |
+| [0215](0215-sidebar-more.md) | Five rarely used pages fold under More in the sidebar; every page stays in the Go menu and Quick Pick |
 | [0215](0215-study-change-time-is-lichess-last-modified.md) | A study's change time is Lichess's own `Last-Modified`, never this computer's clock |
+| [0216](0216-performance-budgets-and-the-real-window.md) | Launch, move and page-switch budgets held on every CI runner; a real window at 200% keeps its smallest size under Xvfb |
 | [0216](0216-study-upload-checks-baseline-and-resumes.md) | A study upload takes turns per study, writes only over the baseline, and resumes where an earlier one stopped |
 | [0230](0230-updater-download-resumed-and-retried.md) | An update's small requests are tried three times, and its package is resumed byte for byte |
 | [0231](0231-updater-downloads-kept-and-held.md) | Update downloads are kept per version between starts, and held while another KChess may clean up |

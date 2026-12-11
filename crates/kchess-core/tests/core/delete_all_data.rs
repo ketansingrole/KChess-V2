@@ -20,7 +20,7 @@ fn left_in(dir: &Path) -> Vec<String> {
 }
 
 #[tokio::test]
-async fn deleting_all_data_leaves_an_empty_profile_once_the_core_closes() {
+async fn deleting_all_data_erases_the_profile_before_the_core_closes() {
     let dir = tempfile::tempdir().expect("profile");
     let host = TestHost::new();
     let core = open(dir.path(), &host);
@@ -32,10 +32,12 @@ async fn deleting_all_data_leaves_an_empty_profile_once_the_core_closes() {
     core.call("deleteAllData", Vec::new())
         .await
         .expect("deleted");
-    assert!(
-        dir.path().join("logs/app.log").exists(),
-        "kept until the core closes"
+    assert_eq!(
+        left_in(dir.path()),
+        ["delete-all-data", "profile.lock"],
+        "erased before KChess quits, the mark kept for the close to finish"
     );
+    std::fs::write(dir.path().join("written-while-quitting"), "late").expect("a late file");
     core.close().await;
     assert_eq!(left_in(dir.path()), ["profile.lock"]);
 

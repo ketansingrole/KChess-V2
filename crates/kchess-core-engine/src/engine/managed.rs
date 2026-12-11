@@ -239,7 +239,12 @@ async fn delete(location: &ManagedLocation) -> Result<()> {
         }
     })
     .await
-    .map_err(|_| CoreError::new("Could not delete the Stockfish folder."))?
+    .map_err(|cause| {
+        CoreError::new(
+            "Could not delete the Stockfish folder: the deletion stopped partway. Try again.",
+        )
+        .with_cause(cause)
+    })?
 }
 
 pub async fn install_managed_engine(
@@ -278,8 +283,13 @@ async fn install(
     }
     let dir = location.dir.clone();
     let cancel = &location.cancel;
-    let client = download::client(host, None)
-        .map_err(|_| CoreError::new("Could not start the Stockfish download."))?;
+    let client = download::client(host, None).map_err(|cause| {
+        CoreError::new(
+            "Could not start the Stockfish download: KChess could not set up a connection. \
+                 Restart KChess, then try again.",
+        )
+        .with_cause(cause)
+    })?;
 
     let release = fetch_release(
         &*location.meter,
@@ -463,7 +473,13 @@ async fn publish(
     };
     let committed = renamed
         .await
-        .map_err(|_| CoreError::new("Could not replace the Stockfish executable."))
+        .map_err(|cause| {
+            CoreError::new(
+                "Could not replace the Stockfish executable: the update stopped partway. Your \
+                 current Stockfish is kept; try again.",
+            )
+            .with_cause(cause)
+        })
         .and_then(|renamed| renamed);
     if let Err(error) = committed {
         discard(&[pending, pending_version]).await;
