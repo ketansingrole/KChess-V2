@@ -515,3 +515,10 @@ the old one's status `Superseded by NNNN`.
 | [0510](0510-core-socket-location.md) | A profile's core is named by its plain canonical path, and its socket sits in a short private folder |
 | [0511](0511-core-token-compared-in-constant-time.md) | The core's token is compared in time that does not depend on where it differs |
 | [0512](0512-game-pictures-opaque-with-lichess-pockets.md) | A game picture is drawn opaque, with Crazyhouse pockets in Lichess's order on light tiles |
+| [0531](0531-practice-record-names-keep-the-original-length.md) | A practice run at its drill's original length keeps the drill's original record name |
+| [0532](0532-engine-slot-open-checks-cancel-under-lock.md) | An engine slot asks whether its work is cancelled under its lock, and closes when dropped |
+| [0533](0533-puzzle-stats-dashboard-first-and-holds-still.md) | Puzzle stats answer with the dashboard, fill in the rest beside it, and hold still while they load |
+| [0534](0534-local-mode-tabs-above-both-modes.md) | The Over the board page's mode tabs sit above the page in both modes |
+| [0535](0535-lichess-game-status-meanings.md) | Lichess's game status is read by its own names and meanings, keeping one KChess does not know |
+| [0536](0536-setup-draw-counts-replayed-moves-as-given.md) | A setup's repetition and fifty-move count reads its replayed moves as given |
+| [0537](0537-validator-patterns-hand-written.md) | The validators' patterns are hand-written matchers, with generated Unicode tables |

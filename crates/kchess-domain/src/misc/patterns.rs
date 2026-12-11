@@ -1,95 +1,73 @@
-//! The patterns the validators use, as hand-written matchers. Each is anchored, and `\d` and `\w`
-//! are ASCII.
-
 use super::unicode_tables::{LETTERS, NUMBERS};
 
-/// `[a-zA-Z0-9]`
 fn alnum(b: u8) -> bool {
     b.is_ascii_alphanumeric()
 }
 
-/// `s` is `min..=max` bytes long and every byte satisfies `ok`; the classes used are ASCII, so
-/// bytes and characters agree.
-fn run(s: &str, min: usize, max: usize, ok: impl Fn(u8) -> bool) -> bool {
+fn ascii_run(s: &str, min: usize, max: usize, ok: impl Fn(u8) -> bool) -> bool {
     (min..=max).contains(&s.len()) && s.bytes().all(ok)
 }
 
-/// `^[a-zA-Z0-9_-]{2,30}$` (USERNAME)
 pub fn username(s: &str) -> bool {
-    run(s, 2, 30, |b| alnum(b) || b == b'_' || b == b'-')
+    ascii_run(s, 2, 30, |b| alnum(b) || b == b'_' || b == b'-')
 }
 
-/// `^[a-zA-Z0-9]{8,12}$|^cc-[ld][0-9]{1,20}$` (GAME_ID): a Lichess game, or a Chess.com one
-/// (`cc-l` live, `cc-d` daily, then its number). The dash keeps the two apart.
 pub fn game_id(s: &str) -> bool {
-    run(s, 8, 12, alnum) || chesscom_game_id(s)
+    ascii_run(s, 8, 12, alnum) || chesscom_game_id(s)
 }
 
-/// `^cc-[ld][0-9]{1,20}$`: a Chess.com game as KChess keeps it.
 pub(crate) fn chesscom_game_id(s: &str) -> bool {
     crate::chesscom::is_game_id(s)
 }
 
-/// `^[a-zA-Z0-9_-]{3,25}$`: what Chess.com accepts as a name.
 pub fn chesscom_username(s: &str) -> bool {
     crate::chesscom::is_username(s)
 }
 
-/// The account games are kept under: a Lichess username, or `name@chess.com`.
 pub fn game_account(s: &str) -> bool {
     username(s) || crate::chesscom::username_of(s).is_some()
 }
 
-/// `^[a-zA-Z0-9]{3,12}$` (PUZZLE_ID)
 pub fn puzzle_id(s: &str) -> bool {
-    run(s, 3, 12, alnum)
+    ascii_run(s, 3, 12, alnum)
 }
 
-/// `^[a-zA-Z0-9]{3,12}$`: a Lichess puzzle race (`lichess.org/racer/ID`).
 pub fn racer_id(s: &str) -> bool {
-    run(s, 3, 12, alnum)
+    ascii_run(s, 3, 12, alnum)
 }
 
-/// `^\d{4}-\d{2}-\d{2}$`, and a real calendar day (LOCAL_DAY)
 pub fn local_day(s: &str) -> bool {
     crate::trainer::puzzle_progress::day_number(s).is_some()
 }
 
-/// `^[a-zA-Z0-9_-]{1,60}$` (PUZZLE_ANGLE)
 pub fn puzzle_angle(s: &str) -> bool {
-    run(s, 1, 60, |b| alnum(b) || b == b'_' || b == b'-')
+    ascii_run(s, 1, 60, |b| alnum(b) || b == b'_' || b == b'-')
 }
 
-/// `^[a-zA-Z0-9]{8}$`: a Lichess id, tournament id or study id.
 pub fn lichess_id(s: &str) -> bool {
-    run(s, 8, 8, alnum)
+    ascii_run(s, 8, 8, alnum)
 }
 
-/// `^[0-9a-f]{16}$`: a review key.
 pub fn review_key(s: &str) -> bool {
-    run(s, 16, 16, |b| {
+    ascii_run(s, 16, 16, |b| {
         b.is_ascii_digit() || (b'a'..=b'f').contains(&b)
     })
 }
 
-/// `^[a-z0-9-]{1,32}$`: board, colour, piece-set and theme identifiers.
 pub fn theme_id(s: &str) -> bool {
-    run(s, 1, 32, |b| {
+    ascii_run(s, 1, 32, |b| {
         b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-'
     })
 }
 
-/// `^[a-zA-Z0-9_]{1,30}$`: a key of a run's detail.
 pub fn run_detail_key(s: &str) -> bool {
-    run(s, 1, 30, |b| alnum(b) || b == b'_')
+    ascii_run(s, 1, 30, |b| alnum(b) || b == b'_')
 }
 
-/// `^[a-zA-Z0-9_-]{0,40}$`: a run's variant.
 pub fn run_variant(s: &str) -> bool {
-    run(s, 0, 40, |b| alnum(b) || b == b'_' || b == b'-')
+    ascii_run(s, 0, 40, |b| alnum(b) || b == b'_' || b == b'-')
 }
 
-/// `^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$`
 pub fn hex_color(s: &str) -> bool {
     let Some(digits) = s.strip_prefix('#') else {
         return false;
@@ -97,7 +75,6 @@ pub fn hex_color(s: &str) -> bool {
     matches!(digits.len(), 3 | 6) && digits.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-/// `^\d{4}(-\d{2})?$`: a year or a year and month.
 pub fn since(s: &str) -> bool {
     if !s.is_ascii() {
         return false;
@@ -110,13 +87,10 @@ pub fn since(s: &str) -> bool {
     }
 }
 
-/// `^[a-zA-Z0-9]*$`-style castling and en-passant pieces of the FEN pattern.
 fn castling_letter(b: u8) -> bool {
     matches!(b, b'K' | b'Q' | b'k' | b'q' | b'A'..=b'H' | b'a'..=b'h')
 }
 
-/// The loose FEN shape: placement, side, castling, en passant and the
-/// optional counters.
 pub fn fen(s: &str) -> bool {
     let parts: Vec<&str> = s.split(' ').collect();
     if parts.len() != 4 && parts.len() != 6 {
@@ -166,8 +140,6 @@ pub fn fen(s: &str) -> bool {
             && parts[5].bytes().all(|b| b.is_ascii_digit())
 }
 
-/// `^[a-h][1-8][a-h][1-8][qrbn]?$`: a move in UCI notation, or a Crazyhouse drop
-/// (`^[PNBRQ]@[a-h][1-8]$`).
 pub fn uci_move(s: &str) -> bool {
     crate::rules::is_uci_text(s) || crate::rules::is_drop_text(s)
 }
@@ -186,7 +158,6 @@ fn in_ranges(ranges: &[(char, char)], c: char) -> bool {
         .is_ok()
 }
 
-/// `^[\p{L}\p{N} ,.'&()-]*$` (with the `u` flag): a new arena's name.
 pub fn arena_name(s: &str) -> bool {
     s.chars().all(|c| {
         matches!(c, ' ' | ',' | '.' | '\'' | '&' | '(' | ')' | '-')
@@ -199,10 +170,6 @@ pub fn arena_name(s: &str) -> bool {
 mod tests {
     use super::*;
 
-    /// The checked-in `unicode_tables.rs`, rebuilt from the Unicode data `regex-syntax` ships (the
-    /// general categories JavaScript's `\p{L}` and `\p{N}` use). `regex-syntax` is only a
-    /// dev-dependency, so the shipped rules carry two small tables instead of a regex parser.
-    /// After a Unicode update, rewrite with `KCHESS_WRITE_UNICODE=1 cargo test -p kchess-domain`.
     #[test]
     fn unicode_tables_match_regex_syntax() {
         fn ranges(category: char) -> Vec<(char, char)> {
@@ -237,7 +204,6 @@ mod tests {
         if kchess_host::env::var_os("KCHESS_WRITE_UNICODE").is_some() {
             std::fs::write(path, &text).expect("write tables");
         }
-        // A Windows checkout with `core.autocrlf` has the file in CRLF.
         assert_eq!(
             std::fs::read_to_string(path)
                 .expect("read tables")
