@@ -23,5 +23,5 @@ whose value the profile cannot keep is read again at every start until it can.
 
 ## Where
 - `crates/kchess-ui-app/src/prefs.rs`: `take_file`, test `an_earlier_releases_file_becomes_the_preference_once`, test `an_earlier_releases_file_stays_until_its_value_is_saved`
-- `crates/kchess-ui-nav/src/interface_zoom.rs`
+- `crates/kchess-ui-nav/src/interface_zoom.rs`: `init`, `LEGACY_FILE`, `LegacyFile`, `Setting::from_legacy_file` (the file holds `{"zoom": …}`: a percent, or `"auto"` or anything else, which reads as Auto; `init` runs once, after the view preferences are read and before the window opens)
 - `apps/gpui/src/window_state.rs`

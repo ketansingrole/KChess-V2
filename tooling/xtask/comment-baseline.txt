@@ -3,7 +3,6 @@ apps/cli/src/core.rs 18
 apps/cli/src/db.rs 22
 apps/cli/src/play.rs 44
 apps/cli/src/puzzle.rs 21
-apps/cli/src/review.rs 29
 apps/cli/src/wait.rs 11
 apps/cli/tests/cli.rs 19
 apps/gpui/build.rs 16
@@ -294,7 +293,6 @@ crates/kchess-core/tests/core/ai_connection.rs 6
 crates/kchess-core/tests/core/ai_effort.rs 4
 crates/kchess-core/tests/core/broadcast_alerts.rs 5
 crates/kchess-core/tests/core/core_close.rs 12
-crates/kchess-core/tests/core/core_migration.rs 29
 crates/kchess-core/tests/core/core_startup.rs 6
 crates/kchess-core/tests/core/core_wiring.rs 11
 crates/kchess-core/tests/core/engine_admission.rs 5
@@ -343,7 +341,6 @@ crates/kchess-delta/src/version.rs 8
 crates/kchess-domain/src/calendar.rs 18
 crates/kchess-domain/src/chesscom.rs 17
 crates/kchess-domain/src/color.rs 6
-crates/kchess-domain/src/decode.rs 29
 crates/kchess-domain/src/embedded.rs 5
 crates/kchess-domain/src/gamedb/names.rs 11
 crates/kchess-domain/src/gamedb/standings.rs 28
@@ -420,7 +417,6 @@ crates/kchess-page-analysis/src/study_bar/details.rs 3
 crates/kchess-page-analysis/src/study_bar/mod.rs 30
 crates/kchess-page-analysis/src/study_bar/render.rs 10
 crates/kchess-page-analysis/src/study_bar/saving.rs 10
-crates/kchess-page-analysis/src/tests.rs 29
 crates/kchess-page-analysis/src/tests/editing.rs 5
 crates/kchess-page-analysis/src/tests/engine.rs 3
 crates/kchess-page-analysis/src/tests/import.rs 8
@@ -647,7 +643,6 @@ crates/kchess-ui-data/src/test_app.rs 4
 crates/kchess-ui-explorer/src/draw.rs 26
 crates/kchess-ui-explorer/src/prefs.rs 3
 crates/kchess-ui-explorer/src/tests.rs 7
-crates/kchess-ui-nav/src/interface_zoom.rs 29
 crates/kchess-ui-nav/src/lib.rs 9
 crates/kchess-ui-nav/src/part.rs 22
 crates/kchess-ui-nav/src/sections.rs 5
@@ -671,7 +666,6 @@ crates/kchess-ui/src/widgets/pager.rs 16
 crates/kchess-ui/src/widgets/tests.rs 1
 crates/kchess-updater/src/log.rs 15
 crates/kchess-updater/src/patch.rs 22
-crates/kchess-updater/src/signing.rs 28
 crates/kchess-updater/src/tests.rs 27
 crates/kchess-updater/src/tests/tools.rs 24
 crates/kchess-upstream/src/stockfish.rs 8
@@ -704,7 +698,6 @@ tooling/xtask/src/logs.rs 6
 tooling/xtask/src/main.rs 15
 tooling/xtask/src/package/binaries.rs 4
 tooling/xtask/src/package/linux.rs 20
-tooling/xtask/src/package/mas.rs 29
 tooling/xtask/src/pinned.rs 27
 tooling/xtask/src/pins.rs 18
 tooling/xtask/src/review_guard.rs 19

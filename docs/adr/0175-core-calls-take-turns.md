@@ -49,3 +49,8 @@ Removing the box in `runs`, or moving the argument writing inside the typed call
 - `crates/kchess-core/tests/core/store_import.rs`:
   `the_first_call_finds_an_earlier_releases_games_whatever_it_is` (2026-11-11: `insights`, opened
   first, ran before the import and found no games)
+- `crates/kchess-core/tests/core/core_migration.rs`:
+  `an_import_whose_first_call_is_cancelled_still_seals_the_logins` (2026-11-15: the first call
+  ran the import itself, so a call cancelled while the keychain was asked stopped the import after
+  Carol was committed as connected and before her login was; she stayed connected without one, and
+  the import never ran again)
