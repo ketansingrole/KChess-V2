@@ -296,6 +296,14 @@ the old one's status `Superseded by NNNN`.
 | [0286](0286-kchess-updater-bridge-folder.md) | An installation left in the Electron bridge's folder moves to KChess.app |
 | [0287](0287-kchess-updater-install-lock.md) | One installer at a time holds an installation, until the install is done |
 | [0288](0288-kchess-updater-replacing-an-installation.md) | An update replaces only a packaged installation, never leaving no app to open |
+| [0289](0289-stored-game-encodings-outlive-shakmaty.md) | A database's move, line and position encodings depend on nothing a shakmaty upgrade could change |
+| [0290](0290-stored-game-columns-and-extra.md) | A stored game keeps its kept headers as columns and only what they cannot hold in `extra` |
+| [0291](0291-kchess-contracts-tournament-wire-meanings.md) | The tournament wire types carry fixed units, Lichess's keys and meanings of absence |
+| [0292](0292-xtask-runner-retry.md) | A CI run that failed only for want of a runner is run again, or its merge queue batch queued again |
+| [0293](0293-players-wire-meanings.md) | The players' wire types carry Lichess's units, key forms, orders and scales |
+| [0294](0294-kchess-cli-failures-are-answers.md) | kchess-cli answers every failure with a message and an exit code, never a panic, and opens the core only for commands that need it |
+| [0295](0295-kchess-cli-analysis-sends-history.md) | kchess-cli sends a game's moves to the engine with their starting position, and a variant's to Fairy-Stockfish |
+| [0296](0296-gpui-lints-read-from-syntax.md) | GPUI mistakes that compile are caught by lints over the app's syntax, run by xtask |
 | [0297](0297-guess-engine-looks-while-you-think.md) | Guess the move asks the engine while you think, and a guess waits for the engine's answer |
 | [0298](0298-online-find-a-game-form.md) | The find-a-game form asks Lichess AI games as a direct challenge, and keeps Start in view |
 | [0299](0299-online-held-and-queued-moves.md) | A correspondence move waits for Confirm, and a premove is allowed on the player's own turn |
@@ -305,3 +313,15 @@ the old one's status `Superseded by NNNN`.
 | [0303](0303-voice-phrases-read-strictly.md) | Spoken phrases are read as the JavaScript reader read them, correcting only known mishearings, never by fuzzy matching |
 | [0304](0304-voice-board-settles-choices-before-the-board-changes.md) | A voice board records what was heard and the move then meant, and settles a waiting choice before the board changes |
 | [0305](0305-voice-board-tests-use-a-scripted-core.md) | The voice board's tests run against a scripted core |
+| [0306](0306-study-library-one-writer-retries-refused-saves.md) | The study library sends its commands through one writer, and sends refused chapter saves again before quitting |
+| [0307](0307-studies-grid-rows-in-view.md) | The Studies page makes, lays out and draws only the rows of cards in view |
+| [0308](0308-studies-header-actions-under-tabs.md) | The Studies page's header actions sit under its tabs |
+| [0309](0309-studies-summaries-kept-by-id.md) | The Studies page keeps each study's summary by its id, and lets go only of what is no longer listed or found |
+| [0310](0310-tablebase-download-checked-and-resumed.md) | The offline tablebases download file by file, kept only when they match a pinned hash, and resume from the files on disk |
+| [0311](0311-tablebase-probe-answers-as-lichess.md) | A probe of the offline tablebases answers as Lichess's tablebase does, and leaves to others what it does not cover |
+| [0312](0312-lichess-answers-read-loosely.md) | Every field of a Lichess answer is read loosely |
+| [0313](0313-lichess-social-requests-follow-lichess.md) | Following, notes, bookmarks, imports and player lists follow what Lichess's endpoints do |
+| [0314](0314-lichess-timeline-from-public-activity.md) | The Following timeline is built from each followed player's public activity, worded in the core |
+| [0315](0315-watch-wire-meanings.md) | Watching's wire types carry fixed units, sessions and meanings of absence |
+| [0316](0316-watch-live-board-ahead-of-moves.md) | The watched game's board follows the feed, and its move list never names a move Lichess has not |
+| [0317](0317-watch-past-boards-let-go.md) | A TV channel's earlier-game boards live only while the channel lists the game |

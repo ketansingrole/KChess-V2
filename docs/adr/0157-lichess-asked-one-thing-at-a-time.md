@@ -63,3 +63,5 @@ a time, but would send Lichess every slow read twice; that was not taken.
 - `crates/kchess-host/src/http.rs`: `SILENT_CONNECTION_PINGED_AFTER`,
   `UNANSWERED_PING_DROPS_CONNECTION_AFTER`
 - `crates/kchess-core-lichess/tests/lichess/lichess_bad_networks.rs`: the HTTP/2 scenarios
+- `crates/kchess-core-lichess/src/lichess/social.rs`: `Lichess::timeline`, which reads each
+  followed player's activity one after another

@@ -1,7 +1,6 @@
 apps/cli/build.rs 2
 apps/cli/src/core.rs 18
 apps/cli/src/db.rs 22
-apps/cli/src/main.rs 72
 apps/cli/src/play.rs 46
 apps/cli/src/puzzle.rs 21
 apps/cli/src/review.rs 29
@@ -122,7 +121,6 @@ crates/kchess-contracts/src/types/lookups.rs 42
 crates/kchess-contracts/src/types/mod.rs 33
 crates/kchess-contracts/src/types/notifications.rs 19
 crates/kchess-contracts/src/types/online.rs 13
-crates/kchess-contracts/src/types/players.rs 72
 crates/kchess-contracts/src/types/puzzles.rs 50
 crates/kchess-contracts/src/types/review.rs 18
 crates/kchess-contracts/src/types/runs.rs 13
@@ -131,9 +129,7 @@ crates/kchess-contracts/src/types/studies.rs 25
 crates/kchess-contracts/src/types/tablebase.rs 13
 crates/kchess-contracts/src/types/teams.rs 19
 crates/kchess-contracts/src/types/tests.rs 4
-crates/kchess-contracts/src/types/tournaments.rs 73
 crates/kchess-contracts/src/types/voice.rs 10
-crates/kchess-contracts/src/types/watch.rs 67
 crates/kchess-contracts/src/voice.rs 8
 crates/kchess-contracts/src/wire.rs 27
 crates/kchess-contracts/tests/calls_corpus.rs 41
@@ -247,7 +243,6 @@ crates/kchess-core-lichess/src/lichess/puzzles.rs 41
 crates/kchess-core-lichess/src/lichess/reviews.rs 19
 crates/kchess-core-lichess/src/lichess/services.rs 30
 crates/kchess-core-lichess/src/lichess/settle.rs 15
-crates/kchess-core-lichess/src/lichess/social.rs 67
 crates/kchess-core-lichess/src/lichess/stream.rs 28
 crates/kchess-core-lichess/src/lichess/teams.rs 49
 crates/kchess-core-lichess/src/lichess/tournaments/arena.rs 20
@@ -298,7 +293,6 @@ crates/kchess-core-store/src/store/runs.rs 13
 crates/kchess-core-store/src/store/usage.rs 10
 crates/kchess-core-store/src/store/view_preferences.rs 19
 crates/kchess-core-store/src/store/voice_log.rs 14
-crates/kchess-core-store/src/tablebase/mod.rs 67
 crates/kchess-core-store/src/tablebase/slips.rs 16
 crates/kchess-core-store/src/tablebase/tests.rs 9
 crates/kchess-core-store/src/usage.rs 21
@@ -416,7 +410,6 @@ crates/kchess-domain/src/color.rs 6
 crates/kchess-domain/src/decode.rs 29
 crates/kchess-domain/src/editor.rs 47
 crates/kchess-domain/src/embedded.rs 5
-crates/kchess-domain/src/gamedb/mod.rs 73
 crates/kchess-domain/src/gamedb/names.rs 11
 crates/kchess-domain/src/gamedb/notes.rs 49
 crates/kchess-domain/src/gamedb/patterns.rs 46
@@ -440,7 +433,6 @@ crates/kchess-domain/src/misc/unicode_tables.rs 2
 crates/kchess-domain/src/named.rs 23
 crates/kchess-domain/src/online_game/connection.rs 12
 crates/kchess-domain/src/online_game/events.rs 58
-crates/kchess-domain/src/online_game/model.rs 67
 crates/kchess-domain/src/online_game/server.rs 26
 crates/kchess-domain/src/pasted.rs 17
 crates/kchess-domain/src/perf.rs 11
@@ -670,7 +662,6 @@ crates/kchess-page-settings/src/voice.rs 17
 crates/kchess-page-settings/src/voice_history.rs 26
 crates/kchess-page-studies/src/grid.rs 19
 crates/kchess-page-studies/src/import.rs 9
-crates/kchess-page-studies/src/lib.rs 67
 crates/kchess-page-studies/src/lichess.rs 42
 crates/kchess-page-studies/src/tests.rs 57
 crates/kchess-page-tournaments/src/create.rs 17
@@ -693,7 +684,6 @@ crates/kchess-page-watch/src/draw.rs 9
 crates/kchess-page-watch/src/feed.rs 23
 crates/kchess-page-watch/src/lib.rs 36
 crates/kchess-page-watch/src/lists.rs 6
-crates/kchess-page-watch/src/live.rs 66
 crates/kchess-page-watch/src/page.rs 36
 crates/kchess-page-watch/src/page_tests/broadcasts.rs 17
 crates/kchess-page-watch/src/page_tests/lists.rs 1
@@ -756,7 +746,6 @@ crates/kchess-ui-app/src/runs.rs 24
 crates/kchess-ui-app/src/scripted.rs 41
 crates/kchess-ui-app/src/setting_notice.rs 10
 crates/kchess-ui-app/src/slow_calls.rs 13
-crates/kchess-ui-app/src/studies.rs 67
 crates/kchess-ui-app/src/tests.rs 25
 crates/kchess-ui-app/src/timer.rs 6
 crates/kchess-ui-app/src/writer.rs 30
@@ -888,7 +877,6 @@ tooling/xtask/src/dependencies.rs 38
 tooling/xtask/src/electron_step.rs 43
 tooling/xtask/src/engines.rs 14
 tooling/xtask/src/fairy.rs 26
-tooling/xtask/src/gpui_lints.rs 71
 tooling/xtask/src/gpui_lints/buttons.rs 8
 tooling/xtask/src/gpui_lints/drawn_through.rs 15
 tooling/xtask/src/gpui_lints/dropped_failure.rs 27
@@ -913,7 +901,6 @@ tooling/xtask/src/pinned.rs 27
 tooling/xtask/src/pins.rs 18
 tooling/xtask/src/release.rs 58
 tooling/xtask/src/review_guard.rs 19
-tooling/xtask/src/runner_retry.rs 72
 tooling/xtask/src/slow.rs 39
 tooling/xtask/src/source_check.rs 58
 tooling/xtask/src/store_notes.rs 23
