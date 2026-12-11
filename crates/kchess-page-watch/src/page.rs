@@ -1,17 +1,10 @@
-//! The page's life: what it follows, showing and leaving it, its tabs, the keys, and what
-//! other pages open it at.
-
 use super::*;
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::text;
 
-/// Clocks are looked at this often while something is being watched: slower than
-/// `timer::TICK`, as a broadcast's tick redraws every board of the round.
 const TICK: Duration = Duration::from_millis(500);
 
 impl WatchPage {
-    /// What the page follows: downloads into a database, the core's watch and analysis
-    /// events, the player's own game, the accounts and the covers.
     fn subscribe(window: &mut Window, cx: &mut Context<Self>) -> Vec<Subscription> {
         let events = cx.global::<AppCore>().events.clone();
         let online = cx.global::<LiveGameHandle>().0.clone();
@@ -22,7 +15,6 @@ impl WatchPage {
             .0
             .clone();
         vec![
-            // A broadcast's games, downloaded into a database from here.
             cx.subscribe_in(
                 &databases,
                 window,
@@ -57,23 +49,19 @@ impl WatchPage {
                     ClientEvent::Event(CoreEvent::Analysis(update)) => {
                         this.engine_update(update, cx)
                     }
-                    // A round went live: its alert may have ended.
                     ClientEvent::Event(CoreEvent::BroadcastRoundStarted(_)) => this.load_alerts(cx),
                     ClientEvent::Reconnected => this.reconnected(window, cx),
                     _ => {}
                 },
             ),
-            // The player's own game pauses the engine and leaves an explored line.
             cx.observe(&online, |this, online, cx| {
                 if !online.read(cx).assistance_allowed() {
                     this.broadcasts.return_to_game();
                 }
                 this.engine_changed(cx);
-                // The lists offer games to watch only while none of one's own is on.
                 cx.notify();
             }),
             cx.observe(&accounts, |_, _, cx| cx.notify()),
-            // A broadcast's cover arrived.
             cx.observe(&covers, |_, _, cx| cx.notify()),
         ]
     }
@@ -145,7 +133,6 @@ impl WatchPage {
         cx.global::<LiveGameHandle>().0.read(cx).busy_with_game()
     }
 
-    /// The page was shown: channels, presence and broadcasts afresh, and the feed again.
     pub(crate) fn shown(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.shown = true;
         self.load_channels(cx);
@@ -158,7 +145,6 @@ impl WatchPage {
         self.read_engine_status(cx);
     }
 
-    /// The page was left: nothing downloads for a board no one sees.
     pub(crate) fn hidden(&mut self, cx: &mut Context<Self>) {
         self.shown = false;
         self._tick = None;
@@ -179,8 +165,6 @@ impl WatchPage {
         }));
     }
 
-    /// A tick redraws a live clock face only when it shows something else, and only that face;
-    /// the page when a clock comes or goes.
     fn redraw_faces_if_ticked(&mut self, cx: &mut Context<Self>) {
         let connected = self.phase == Some(WatchPhase::Connected);
         let shown = [Color::White, Color::Black].map(|color| self.live.clock(color, connected));
@@ -197,14 +181,11 @@ impl WatchPage {
         }
     }
 
-    /// The stream on a lost connection ended with it: what is watched streams again.
     fn reconnected(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        // The engine's search ended with the connection too.
         self.broadcasts.engine.engine.retry(
             |page: &mut WatchPage| &mut page.broadcasts.engine.engine,
             cx,
         );
-        // The lists' streams ended with it too.
         if self.tab == Tab::Friends {
             self.follow_players_games(cx);
         }
@@ -219,7 +200,6 @@ impl WatchPage {
         }
     }
 
-    /// What the tab shows when it opens: TV's last channel, an open tournament's round.
     pub(crate) fn resume(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.tab == Tab::Streamers {
             self.load_streamers(cx);
@@ -252,7 +232,6 @@ impl WatchPage {
         }
     }
 
-    /// Show a tab, as its pill does.
     #[doc(hidden)]
     pub fn show_tab(&mut self, tab: Tab, window: &mut Window, cx: &mut Context<Self>) {
         self.choose_tab(tab, window, cx);
@@ -267,7 +246,6 @@ impl WatchPage {
         }
         self.tab = tab;
         crate::prefs::set(cx, ViewPreference::WatchTab(Some(tab)));
-        // A failure belongs to the tab it happened on.
         self.error = None;
         self.stop(cx);
         self.resume(window, cx);
@@ -275,8 +253,6 @@ impl WatchPage {
         cx.notify();
     }
 
-    /// Open a Lichess broadcast link on the Broadcasts tab: its tournament, or its round (and
-    /// board), found by asking Lichess which tournament the round is in.
     #[doc(hidden)]
     pub fn open_broadcast(
         &mut self,
@@ -324,7 +300,6 @@ impl WatchPage {
         self.epoch.hold(task);
     }
 
-    /// Watch a Lichess TV channel, as its link names it, on the TV tab.
     pub(crate) fn open_channel(
         &mut self,
         channel: String,
@@ -339,7 +314,6 @@ impl WatchPage {
         }
     }
 
-    /// The live game being watched, if one is.
     #[cfg(any(test, feature = "test-support"))]
     pub fn watched_game(&self) -> Option<&str> {
         match &self.target {
@@ -348,7 +322,6 @@ impl WatchPage {
         }
     }
 
-    /// Watch a live game: the Following tab, streaming it.
     pub(crate) fn watch_game(&mut self, id: &str, cx: &mut Context<Self>) {
         if self.tab != Tab::Friends {
             self.tab = Tab::Friends;
@@ -359,7 +332,6 @@ impl WatchPage {
         self.watch(Target::Game(id.to_string()), cx);
     }
 
-    /// Whether the friends tab counts `name` online, for the end-to-end tests.
     #[cfg(any(test, feature = "test-support"))]
     pub fn online(&self, name: &str) -> bool {
         self.presence
@@ -367,22 +339,17 @@ impl WatchPage {
             .is_some_and(|presence| presence.online)
     }
 
-    /// The game on the board, for the end-to-end tests.
     #[cfg(any(test, feature = "test-support"))]
     pub fn board_game(&self) -> Option<String> {
         self.live.frame.as_ref().map(|frame| frame.game_id.clone())
     }
 
-    /// The channel list as Lichess would answer it, for the end-to-end tests: the fake Lichess
-    /// leaves the list unanswered, which TV's unreachable state needs, and every test shares it.
     #[cfg(any(test, feature = "test-support"))]
     pub fn show_channels(&mut self, channels: Vec<TvChannel>, cx: &mut Context<Self>) {
         self.channels = channels;
         cx.notify();
     }
 
-    /// The TV channels Quick Pick can switch to, by key and name: all but the one on the TV tab,
-    /// and none while your own game is on.
     pub(crate) fn other_channels(&self, cx: &App) -> Vec<(String, String)> {
         if Self::playing_own_game(cx) {
             return Vec::new();
@@ -398,8 +365,6 @@ impl WatchPage {
             .collect()
     }
 
-    /// Escape steps back out of a broadcast, and L turns its engine on or off; the arrows step
-    /// through the shown game (`surface::keys`).
     pub(crate) fn key(
         &mut self,
         event: &KeyDownEvent,
@@ -410,8 +375,6 @@ impl WatchPage {
             return;
         }
         let key = event.keystroke.key.as_str();
-        // Escape steps back, one board to all boards to all broadcasts, while no text field has
-        // the keys.
         if key == "escape"
             && self.tab == Tab::Broadcasts
             && self.broadcasts.tour.is_some()

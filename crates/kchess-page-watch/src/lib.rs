@@ -1,8 +1,3 @@
-//! The Watch page: Lichess TV by channel, the games followed players are playing, who is
-//! streaming, games side by side and tournament broadcasts. One feed streams at a time, besides
-//! the lists of games, and only while the page is shown: leaving it stops the streams.
-
-// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![warn(unreachable_pub)]
@@ -14,8 +9,6 @@
     )
 )]
 
-// The app's services, the design system and the board, under the names this page's modules use.
-// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 
 use kchess_ui::text;
@@ -74,7 +67,6 @@ use feed::{FeedStarted, Pending, Target};
 use live::Live;
 use players::{label, origin_of, player_label, player_of};
 
-/// The tabs' row and the gap under it, above the board.
 const HEADER: Pixels = px(48.);
 
 pub use kchess_contracts::types::WatchTab as Tab;
@@ -136,51 +128,31 @@ pub struct WatchPage {
     tab: Tab,
     channels: Vec<TvChannel>,
     target: Option<Target>,
-    /// The connection to the feed (`WatchState`), once known.
     phase: Option<WatchPhase>,
-    /// The kind of failure the feed's last state reported.
     failure: Option<ErrorKind>,
     error: Option<Said>,
-    /// Why TV's channel list did not load, shown on the TV tab only.
     channels_error: Option<Said>,
-    /// The channel list's reads, one each time the page shows: the core answers them on its own
-    /// threads, so only the latest read's answer is shown. An earlier one's could come after it
-    /// and list who was on each channel before.
     channel_reads: Epoch,
     session: Option<u64>,
     round_session: Option<u64>,
     pending: Option<Pending>,
     early: Vec<CoreEvent>,
-    /// Each request; answers to an older one are dropped.
     epoch: Epoch,
-    /// Settles once the core has answered the last feed asked of it (`next_feed`).
     feed_started: Option<FeedStarted>,
     live: Live,
     broadcasts: Broadcasts,
-    /// The lists of live games: Following's, TV's other games, streamers, the boards side by
-    /// side and the watched game's chat.
     games: games::Games,
-    /// Followed players' presence by lowercase name.
     presence: std::collections::HashMap<String, UserPresence>,
     presence_error: Option<Said>,
-    /// The presence reads: the core answers them on its own threads, in any order, so only the
-    /// latest read's answers are shown. An earlier one's could come after it, and a player who
-    /// had come online counted offline again.
     presence_polls: Epoch,
-    /// The live game's panel beside the board, drawn as a cached view of its own
-    /// (`render_live_panel`), so a sliding move redraws the page around the board alone.
     live_panel: Entity<kchess_ui_nav::part::Part<WatchPage>>,
-    /// The channels or players beside the live game, drawn as a cached view of its own.
     live_list: Entity<kchess_ui_nav::part::Part<WatchPage>>,
-    /// White's and Black's clock faces (`render_live_face`): a tick redraws only these.
     live_faces: [Entity<kchess_ui_nav::part::Part<WatchPage>>; 2],
-    /// What the clock faces showed at the last tick, and whether each had a clock.
     live_faces_shown: Faces<[Option<(String, bool)>; 2]>,
     live_clocks: Faces<[bool; 2]>,
     layout: PlayLayout,
     shown: bool,
     focus: FocusHandle,
-    /// The mouse wheel over the board, which steps through the moves.
     wheel: crate::game::view::Wheel,
     _tick: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
@@ -192,12 +164,9 @@ impl Focusable for WatchPage {
     }
 }
 
-/// Watch's actions: the watched game's, as its panel's buttons offer them, and the other TV
-/// channels.
 #[derive(Clone, PartialEq, Debug)]
 pub enum Action {
     Live(live::Action),
-    /// A channel's key and name.
     Channel(String, String),
 }
 
@@ -267,7 +236,6 @@ impl PageView for WatchPage {
         WatchPage::new(window, cx)
     }
 
-    /// Watching streams only while Watch is shown.
     fn shown(this: &Entity<Self>, again: bool, window: &mut Window, cx: &mut App) {
         if !again {
             this.update(cx, |watch, cx| watch.shown(window, cx));
@@ -278,7 +246,6 @@ impl PageView for WatchPage {
         this.update(cx, |watch, cx| watch.hidden(cx));
     }
 
-    /// Another page's Watch button: the game a player is playing.
     fn follow(&mut self, link: kchess_ui_nav::link::Link, _: &mut Window, cx: &mut Context<Self>) {
         match link {
             kchess_ui_nav::link::Link::WatchPlayer(name) => self.watch_player(&name, cx),
@@ -332,14 +299,12 @@ impl PageView for WatchPage {
     }
 }
 
-/// Watch a Lichess TV channel.
 pub fn open_channel(channel: String, window: &mut Window, cx: &mut App) {
     kchess_ui_nav::shell::show::<WatchPage>(window, cx, move |watch, window, cx| {
         watch.open_channel(channel, window, cx)
     });
 }
 
-/// Watch a game being played on Lichess.
 pub fn watch_game(id: &str, window: &mut Window, cx: &mut App) {
     let id = id.to_string();
     kchess_ui_nav::shell::show::<WatchPage>(window, cx, move |watch, _, cx| {
@@ -347,14 +312,12 @@ pub fn watch_game(id: &str, window: &mut Window, cx: &mut App) {
     });
 }
 
-/// Open a Lichess broadcast link on Watch → Broadcasts.
 pub fn open_broadcast(link: crate::game::BroadcastLink, window: &mut Window, cx: &mut App) {
     kchess_ui_nav::shell::show::<WatchPage>(window, cx, move |watch, window, cx| {
         watch.open_broadcast(link, window, cx)
     });
 }
 
-/// How many broadcast covers have arrived, for the end-to-end tests.
 #[cfg(any(test, feature = "test-support"))]
 pub fn covers_shown(cx: &mut App) -> usize {
     remote_image::handle(cx).read(cx).arrived_count()

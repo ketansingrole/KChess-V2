@@ -1,11 +1,3 @@
-//! The board surface every game page shares (Play with computer, Over the board, the Lichess
-//! game, Watch, Broadcasts and a game gone through in Game history; the analysis board steps its
-//! tree with the same wheel): the keys and the mouse wheel that step through the moves, a click
-//! giving the keys back to the page (every board page's), the move box,
-//! the running clock that redraws only when a face changes, the low-time warning, and the
-//! board's blindfold and premove. F turns the board through the app's keymap
-//! (`menu::FlipBoard`), so every page that turns its board answers it.
-
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
 use kchess_ui::relabel::Placeholder as _;
@@ -21,19 +13,13 @@ use crate::theme::Palette;
 use crate::widgets;
 use gpui_kit::component::v_flex;
 
-/// A page whose board steps through the moves of a game.
 pub trait Steps: Sized + 'static {
-    /// The move shown and how many there are; `None` while the page shows no moves to step
-    /// through (the chess clock), or when its moves are a tree it steps through by `turn`.
     fn steps(&self, cx: &App) -> Option<(usize, usize)>;
 
-    /// Show the position after `ply` moves.
     fn step_to(&mut self, ply: usize, window: &mut Window, cx: &mut Context<Self>);
 
-    /// The mouse wheel's turn so far.
     fn wheel(&mut self) -> &mut Wheel;
 
-    /// One move back or on, as the mouse wheel steps.
     fn step_by(&mut self, way: Way, window: &mut Window, cx: &mut Context<Self>) {
         if let Some((ply, count)) = self.steps(cx) {
             self.step_to(way.from(ply, count), window, cx);
@@ -41,9 +27,6 @@ pub trait Steps: Sized + 'static {
     }
 }
 
-/// A click anywhere in the element gives the keys back to the page (`focus`), before a text
-/// field such as the move box takes them for itself, as a click outside a text field does in the
-/// browser.
 pub trait TakesKeys: InteractiveElement + Sized {
     fn takes_keys(self, focus: &FocusHandle) -> Self {
         let page = focus.clone();
@@ -57,8 +40,6 @@ pub trait TakesKeys: InteractiveElement + Sized {
 
 impl<E: InteractiveElement> TakesKeys for E {}
 
-/// The page's root as a board surface: it keeps the keys (`takes_keys`), and the arrows, Home
-/// and End step through the moves when no text field has them.
 pub fn keys<V: Steps, E: InteractiveElement>(
     element: E,
     focus: &FocusHandle,
@@ -85,7 +66,6 @@ pub fn keys<V: Steps, E: InteractiveElement>(
     })
 }
 
-/// The board's column, where the mouse wheel steps through the moves, as on Lichess.
 pub fn wheel<V: Steps, E: InteractiveElement>(column: E, cx: &mut Context<V>) -> E {
     column.on_scroll(
         cx.listener(|this: &mut V, event: &ScrollEvent, window, cx| {
@@ -100,7 +80,6 @@ pub fn wheel<V: Steps, E: InteractiveElement>(column: E, cx: &mut Context<V>) ->
     )
 }
 
-/// What the clock faces showed at the last tick: a tick redraws only when one changes.
 pub struct Faces<T>(Option<T>);
 
 impl<T> Default for Faces<T> {
@@ -110,7 +89,6 @@ impl<T> Default for Faces<T> {
 }
 
 impl<T: PartialEq> Faces<T> {
-    /// The faces show `shown` now: whether that differs from the last tick's.
     pub fn changed(&mut self, shown: T) -> bool {
         let changed = self.0.as_ref() != Some(&shown);
         self.0 = Some(shown);
@@ -119,33 +97,26 @@ impl<T: PartialEq> Faces<T> {
 }
 
 impl<T: PartialEq + Clone, const N: usize> Faces<[T; N]> {
-    /// Which of the faces show something else than at the last tick.
     pub fn each_changed(&mut self, shown: [T; N]) -> [bool; N] {
         let before = self.0.replace(shown.clone());
         std::array::from_fn(|ix| before.as_ref().map(|before| &before[ix]) != Some(&shown[ix]))
     }
 }
 
-/// The blindfold and premove settings on a board: blindfold hides the pieces while the game is
-/// `live`, and `premove`, the side waiting for its turn, may queue a move when premoves are on.
 pub fn board_options(state: &mut BoardState, live: bool, premove: Option<Color>, cx: &App) {
     let frontend = crate::settings::frontend(cx);
     state.blindfold = frontend.blindfold && live;
     state.premove = premove.filter(|_| frontend.premove);
 }
 
-/// The box a move is typed into, SAN or UCI, and what it says of a move it cannot play, under
-/// the board (`lone`, or `message` on a page that lays the box out itself).
 pub struct MoveBox {
     pub input: Entity<InputState>,
     message: Option<SharedString>,
     refusals: u64,
-    /// The page showing the box, redrawn when what the box says changes.
-    page: EntityId,
+    page_to_redraw: EntityId,
 }
 
 impl MoveBox {
-    /// A move box whose Enter calls `typed` on the page.
     pub fn new<V: 'static>(
         typed: fn(&mut V, &mut Window, &mut Context<V>),
         window: &mut Window,
@@ -168,19 +139,16 @@ impl MoveBox {
                 input,
                 message: None,
                 refusals: 0,
-                page: cx.entity_id(),
+                page_to_redraw: cx.entity_id(),
             },
             subscription,
         )
     }
 
-    /// The text typed, trimmed.
     pub(crate) fn text(&self, cx: &App) -> String {
         self.input.read(cx).value().trim().to_string()
     }
 
-    /// The move typed, as UCI, when it is legal in `position`: the box is emptied. Otherwise it
-    /// says what it takes, and its page is redrawn to show it. `None` too when nothing is typed.
     pub fn take(
         &mut self,
         position: Option<&VariantPosition>,
@@ -203,11 +171,10 @@ impl MoveBox {
                 self.refusals += 1;
             }
         }
-        cx.notify(self.page);
+        cx.notify(self.page_to_redraw);
         uci
     }
 
-    /// The move typed, as `take` takes it, at `setup`.
     pub fn take_at(
         &mut self,
         setup: &kchess_domain::variant::Setup,
@@ -217,7 +184,6 @@ impl MoveBox {
         self.take(setup.position().as_ref(), window, cx)
     }
 
-    /// The box says nothing of the last move typed.
     pub(crate) fn clear_message(&mut self) {
         self.message = None;
     }
@@ -242,8 +208,6 @@ impl MoveBox {
         spoken_message(self.message.as_ref(), self.refusals)
     }
 
-    /// The box on a line of its own under the board, `enabled` when a move may be typed, with
-    /// what it says below.
     pub fn lone(&self, enabled: bool, palette: &Palette) -> Div {
         v_flex()
             .w_full()
@@ -258,7 +222,6 @@ impl MoveBox {
     }
 }
 
-/// What the move box says of a move it cannot play.
 const REFUSED: kchess_ui::text::Message = text::board::ENTER_A_LEGAL_MOVE_SUCH_AS;
 
 fn spoken_message(message: Option<&SharedString>, refusals: u64) -> SharedString {

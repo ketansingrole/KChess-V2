@@ -1,11 +1,6 @@
-//! The variants KChess plays: each one's Lichess key, name, hint and rules.
-
 use serde::{Deserialize, Serialize};
 
 crate::wire_enum!(
-    /// A variant KChess plays, by its Lichess key on the wire. `ALL` lists them standard first, in
-    /// the order the variant pickers list them, and `VARIANTS` their keys: the one list every crate
-    /// checks a variant against.
     #[derive(Default)]
     Variant, VARIANTS refused crate::said::CHECK_INVALID_VARIANT {
         #[default]
@@ -22,8 +17,6 @@ crate::wire_enum!(
 );
 
 impl Variant {
-    /// The variant a Lichess game is played in: `fromPosition` (or none) is standard rules from
-    /// another start; none for a variant KChess does not play.
     pub fn from_lichess(key: Option<&str>) -> Option<Variant> {
         match key {
             None | Some("" | "fromPosition") => Some(Variant::Standard),
@@ -31,7 +24,6 @@ impl Variant {
         }
     }
 
-    /// Its usual start as a FEN (Chess960's is the standard one).
     pub fn default_fen(self) -> String {
         crate::rules::make_fen(&crate::rules::default_position(self.rules()))
     }
@@ -49,7 +41,6 @@ impl Variant {
         })
     }
 
-    /// The name people and PGN readers know it by ("King of the Hill").
     pub const fn label(self) -> &'static str {
         match self {
             Variant::Standard => "Standard",
@@ -64,7 +55,6 @@ impl Variant {
         }
     }
 
-    /// The rules a position follows: Chess960's are standard chess from another start.
     pub(crate) const fn rules(self) -> shakmaty::variant::Variant {
         use shakmaty::variant::Variant as Rules;
         match self {
@@ -83,13 +73,10 @@ impl Variant {
         *self == Variant::Standard
     }
 
-    /// Whether it plays by standard rules (standard chess, and Chess960 with king-takes-rook
-    /// castling), which Stockfish analyses.
     pub const fn standard_rules(self) -> bool {
         matches!(self, Variant::Standard | Variant::Chess960)
     }
 
-    /// Fairy-Stockfish's `UCI_Variant`, for the variants Stockfish does not analyse.
     pub const fn fairy_name(self) -> Option<&'static str> {
         Some(match self {
             Variant::Standard | Variant::Chess960 => return None,
@@ -103,7 +90,6 @@ impl Variant {
         })
     }
 
-    /// Whether repetition and the fifty-move rule draw a game, as Lichess counts them.
     pub(crate) const fn counts_repetition(self) -> bool {
         matches!(
             self,
@@ -115,8 +101,6 @@ impl Variant {
         )
     }
 
-    /// The variant a PGN `Variant` header names, standard without one; Chess960 for a name of
-    /// standard rules that says 960 or Fischer.
     pub fn from_pgn_name(name: Option<&str>) -> Option<Variant> {
         use shakmaty::variant::Variant as Rules;
         Some(match crate::rules::pgn_variant(name)? {
@@ -140,9 +124,6 @@ impl Variant {
 }
 
 impl crate::named::Named<Variant> {
-    /// The variant a Lichess game of this key is played in (`Variant::from_lichess`):
-    /// `fromPosition` and the empty key are standard chess; none for a variant KChess does not
-    /// play.
     pub fn played(&self) -> Option<Variant> {
         match self.known() {
             Some(variant) => Some(variant),
@@ -150,7 +131,6 @@ impl crate::named::Named<Variant> {
         }
     }
 
-    /// Its name; a key KChess does not know reads as itself.
     pub fn label(&self) -> &str {
         match self.known() {
             Some(variant) => variant.label(),
@@ -159,7 +139,6 @@ impl crate::named::Named<Variant> {
     }
 }
 
-/// Where a game starts: its variant and the position before the first move.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 pub struct Setup {
     pub variant: Variant,
@@ -167,7 +146,6 @@ pub struct Setup {
 }
 
 impl Setup {
-    /// The ordinary game from the usual start.
     pub fn standard() -> Setup {
         Setup {
             variant: Variant::Standard,
@@ -175,7 +153,6 @@ impl Setup {
         }
     }
 
-    /// Standard chess from `fen`.
     pub fn standard_at(fen: impl Into<String>) -> Setup {
         Setup {
             variant: Variant::Standard,
@@ -183,7 +160,6 @@ impl Setup {
         }
     }
 
-    /// A game of `variant` from its usual start.
     pub fn of(variant: Variant) -> Setup {
         Setup {
             variant,
@@ -195,22 +171,16 @@ impl Setup {
         self.variant == Variant::Standard && self.fen == crate::rules::INITIAL_FEN
     }
 
-    /// Its position; none when the FEN is not a legal one in its variant.
     pub fn position(&self) -> Option<shakmaty::variant::VariantPosition> {
         crate::rules::setup_start(self.variant, &self.fen)
     }
 }
 
-/// Whether a PGN's `Variant` header names a game the analysis board can play (any variant KChess
-/// knows, or none at all).
 pub fn pgn_analysable(pgn: &str) -> bool {
     pgn_variant(pgn).is_some()
 }
 
-/// The variant a PGN's `Variant` header names, standard without one; `None` for a variant KChess
-/// does not know.
 pub fn pgn_variant(pgn: &str) -> Option<Variant> {
-    // The tags before the moves, one per line or (pasted into a one-line field) side by side.
     let mut name = None;
     let mut rest = pgn.trim_start();
     while let Some(tag) = rest.strip_prefix('[') {
@@ -261,8 +231,6 @@ mod tests {
         assert_eq!(Variant::Crazyhouse.win_reason(), None);
     }
 
-    /// A Lichess variant key reads as the variant KChess plays, and writes back as it came:
-    /// every known key unchanged, and one KChess does not know kept as Lichess sent it.
     #[test]
     fn a_lichess_variant_key_round_trips() {
         use crate::named::Named;
@@ -289,7 +257,6 @@ mod tests {
         }
     }
 
-    /// A setup's position is its own variant's, from its own FEN; none for an unusable FEN.
     #[test]
     fn a_setup_reads_its_own_position() {
         let position = Setup::of(Variant::Crazyhouse).position().unwrap();
@@ -325,7 +292,6 @@ mod pgn_tests {
         for pgn in [
             "[Variant \"Atomic\"]\n\n1. e4 *",
             "[Event \"x\"]\n[Variant \"Crazyhouse\"]\n\n1. e4 *",
-            // Pasted into a one-line field, the tags sit side by side.
             "[Event \"x\"] [Variant \"Crazyhouse\"] 1. e4 *",
         ] {
             assert!(
