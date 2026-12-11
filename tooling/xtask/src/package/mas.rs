@@ -1,19 +1,3 @@
-//! `cargo xtask package --mas`: the Mac App Store's KChess, an installer package App Store Connect
-//! takes (`KChess-<version>-mac-arm64.pkg`, in `apps/gpui/dist/mas/`).
-//!
-//! It is the app the `.dmg` carries, run in the App Sandbox: the core service, Stockfish and the
-//! voice helper inherit the app's sandbox, and the command line stays out (outside the sandbox it
-//! cannot reach the sandboxed core). In the sandbox the app leaves updates to the App Store and
-//! runs only the Stockfish it comes with (`kchess_host::app_store`). It carries no Electron bridge
-//! and no update manifest: nothing ever updated a store install but the store.
-//!
-//! Signing (`KCHESS_MAS_APP_IDENTITY`, `KCHESS_MAS_INSTALLER_IDENTITY`, `KCHESS_MAS_PROFILE`, the
-//! Mac App Store provisioning profile, and `APPLE_TEAM_ID`): the app with an Apple Distribution
-//! identity and the profile embedded, the package with a Mac Installer Distribution one. Without
-//! them the bundle is signed ad hoc with the same sandbox, to try it here, and no package is made.
-//!
-//! Compiled for the tests on every Unix too (see `mac`).
-
 #![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 
 use std::path::{Path, PathBuf};
@@ -22,9 +6,6 @@ use super::mac::{Value, apple_silicon, assemble, plist, text};
 use super::{Built, Identity};
 use crate::util::{Result, run, say};
 
-/// The app's: Lichess and the downloads (client), the Lichess sign-in's loopback listener
-/// (server), voice input, and the PGNs and exports a person picks. With a team, the identifier
-/// the provisioning profile grants.
 pub fn app_entitlements(app_id: &str, team: Option<&str>) -> String {
     let identifier = team.map(|team| format!("{team}.{app_id}"));
     let mut keys = vec![
@@ -45,8 +26,6 @@ pub fn app_entitlements(app_id: &str, team: Option<&str>) -> String {
     plist(&keys)
 }
 
-/// The programs the app starts: its sandbox, and nothing of their own (the only keys the store
-/// allows beside `inherit`).
 pub fn inherited_entitlements() -> String {
     plist(&[
         ("com.apple.security.app-sandbox", Value::True),
@@ -97,7 +76,6 @@ fn write(path: &Path, text: &str) -> Result {
     std::fs::write(path, text).map_err(|cause| cause.to_string())
 }
 
-/// Sign the nested code, then the app that seals it.
 fn sign(
     app: &Path,
     nested: &[PathBuf],
@@ -114,7 +92,6 @@ fn sign(
     };
     for path in nested {
         let path = text(path);
-        // A library is loaded into a sandboxed program; only programs carry entitlements.
         if path.ends_with(".dylib") {
             run(
                 "codesign",
@@ -149,8 +126,6 @@ fn sign(
     )
 }
 
-/// Every program in `app` is sandboxed (App Store Connect refuses the build otherwise), and the
-/// signature holds.
 fn verify(app: &Path, nested: &[PathBuf]) -> Result {
     run("codesign", &["--verify", "--deep", "--strict", &text(app)])?;
     for path in nested.iter().map(|path| path.as_path()).chain([app]) {
@@ -248,13 +223,9 @@ mod tests {
             );
         }
         assert!(plist.contains("<string>4NBN7U2PZL.com.kchess.app</string>"));
-        // Ad hoc: no identifier a profile would have to grant.
         assert!(!app_entitlements("com.kchess.app", None).contains("application-identifier"));
     }
 
-    /// App Review asks how each sandbox entitlement is used (guideline 2.4.5), so every one the
-    /// store build has needs its explanation in `app-store/sandbox-information.json`, which is
-    /// copied into each version's App Sandbox Information (docs/app-store.md).
     #[test]
     fn every_store_entitlement_is_explained_to_app_review() {
         let path = crate::util::root().join("app-store/sandbox-information.json");
@@ -266,7 +237,6 @@ mod tests {
             .split("<key>")
             .skip(1)
             .filter_map(|rest| rest.split("</key>").next())
-            // The sandbox itself is not one App Review asks about.
             .filter(|key| *key != "com.apple.security.app-sandbox")
             .collect();
         granted.sort_unstable();

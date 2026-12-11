@@ -1,7 +1,3 @@
-//! The core's one-time import of an earlier release's database, as its first call runs it: the
-//! plaintext logins are sealed with the host's secret store and then removed from the earlier
-//! file.
-
 use std::sync::atomic::Ordering::SeqCst;
 use std::sync::{Arc, OnceLock, Weak};
 
@@ -11,16 +7,12 @@ use kchess_core_store::store::{Database, games};
 use rusqlite::Connection;
 use serde_json::json;
 
-/// A host whose secret store seals a login as `sealed:<login>`, once `hold` (when set) lets it.
 #[derive(Default)]
 struct Sealer {
     core: OnceLock<Weak<Core>>,
     hold: std::sync::Mutex<Option<tokio::sync::oneshot::Receiver<()>>>,
     asked: std::sync::atomic::AtomicBool,
-    /// How many seals the keychain refuses before it seals.
-    refuse: std::sync::atomic::AtomicUsize,
-    /// The core's log, also written to the test's output: a failed wait shows what the import
-    /// did (a busy earlier database, a slow storage call).
+    refusals_left: std::sync::atomic::AtomicUsize,
     logs: std::sync::Mutex<Vec<String>>,
 }
 
@@ -45,7 +37,7 @@ impl Host for Sealer {
                 self.asked.store(true, std::sync::atomic::Ordering::SeqCst);
                 held = self.hold.lock().unwrap().take();
                 let refused = self
-                    .refuse
+                    .refusals_left
                     .try_update(SeqCst, SeqCst, |left| left.checked_sub(1))
                     .is_ok();
                 if refused {
@@ -65,7 +57,6 @@ impl Host for Sealer {
     }
 }
 
-/// An earlier release's database holding Carol's plaintext login, and its path.
 fn earlier_database(earlier: &tempfile::TempDir) -> std::path::PathBuf {
     let database = Database::new(
         Config::new(earlier.path().to_path_buf()),
@@ -119,9 +110,6 @@ async fn an_earlier_databases_logins_are_sealed_and_removed_from_it() {
     core.close().await;
 }
 
-/// 2026-11-15: the first call ran the import itself, so a call cancelled while the keychain was
-/// asked (its window closed) stopped the import after Carol was committed as connected and
-/// before her login was: she stayed connected without one, and the import never ran again.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_import_whose_first_call_is_cancelled_still_seals_the_logins() {
     let earlier = tempfile::tempdir().unwrap();
@@ -165,15 +153,13 @@ async fn an_import_whose_first_call_is_cancelled_still_seals_the_logins() {
     core.close().await;
 }
 
-/// One start of the core over `dir`, importing from `legacy`, with the keychain refusing `refuse`
-/// seals: Carol's account and stored login after its first call.
 async fn start(
     dir: &std::path::Path,
     legacy: &std::path::Path,
     refuse: usize,
 ) -> (serde_json::Value, Option<String>) {
     let host = Arc::new(Sealer::default());
-    host.refuse.store(refuse, SeqCst);
+    host.refusals_left.store(refuse, SeqCst);
     let config = Config {
         legacy_database_path: Some(legacy.to_path_buf()),
         ..Config::new(dir.to_path_buf())
@@ -189,8 +175,7 @@ async fn start(
     (data["accounts"][0].clone(), sealed)
 }
 
-/// The earlier database's logins still in plaintext.
-fn plaintext(legacy: &std::path::Path) -> i64 {
+fn plaintext_logins(legacy: &std::path::Path) -> i64 {
     Connection::open(legacy)
         .and_then(|earlier| {
             earlier.query_row("SELECT COUNT(*) FROM lichess_tokens", [], |row| row.get(0))
@@ -198,10 +183,6 @@ fn plaintext(legacy: &std::path::Path) -> i64 {
         .expect("the earlier database")
 }
 
-/// 2026-11-23: a keychain that refused to seal Carol's login disconnected her, and the import
-/// removed her plaintext login with the sealed ones: she had to sign in again, as the import
-/// never runs twice. Her login now waits in the earlier database, and the next start seals it and
-/// connects her.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_login_the_keychain_refused_is_sealed_on_a_later_start() {
     let earlier = tempfile::tempdir().unwrap();
@@ -211,47 +192,42 @@ async fn a_login_the_keychain_refused_is_sealed_on_a_later_start() {
     let (carol, sealed) = start(dir.path(), &legacy, 1).await;
     assert_eq!(carol["connected"], json!(false));
     assert_eq!(sealed, None);
-    assert_eq!(plaintext(&legacy), 1, "kept until sealed");
+    assert_eq!(plaintext_logins(&legacy), 1, "kept until sealed");
 
     let (carol, sealed) = start(dir.path(), &legacy, 0).await;
     assert_eq!(carol["connected"], json!(true));
     assert_eq!(sealed.as_deref(), Some("sealed:lip_carol"));
-    assert_eq!(plaintext(&legacy), 0, "gone once sealed");
+    assert_eq!(plaintext_logins(&legacy), 0, "gone once sealed");
 }
 
-/// A start that ended between the import and the sealing of its logins (KChess quit at the
-/// keychain's prompt) left Carol shown connected without a login, and her plaintext was never
-/// tried again: the next start found the profile imported. The import now records her login as
-/// waiting, with her account, in its own transaction.
+fn import_without_sealing(dir: &std::path::Path, legacy: &std::path::Path) {
+    let config = Config {
+        legacy_database_path: Some(legacy.to_path_buf()),
+        ..Config::new(dir.to_path_buf())
+    };
+    let database = Database::new(config, Arc::new(Sealer::default()));
+    let data = database
+        .write(|c| {
+            kchess_core_store::store::import::migrate(c)?;
+            games::load_app_data(c.db)
+        })
+        .expect("imported");
+    assert!(!data.accounts[0].connected, "{data:?}");
+    database.close();
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_start_that_ended_after_the_import_seals_on_the_next() {
     let earlier = tempfile::tempdir().unwrap();
     let legacy = earlier_database(&earlier);
     let dir = tempfile::tempdir().unwrap();
-    // The import alone, as a start that ended before it sealed anything.
-    {
-        let config = Config {
-            legacy_database_path: Some(legacy.clone()),
-            ..Config::new(dir.path().to_path_buf())
-        };
-        let database = Database::new(config, Arc::new(Sealer::default()));
-        let data = database
-            .write(|c| {
-                kchess_core_store::store::import::migrate(c)?;
-                games::load_app_data(c.db)
-            })
-            .expect("imported");
-        assert!(!data.accounts[0].connected, "{data:?}");
-        database.close();
-    }
+    import_without_sealing(dir.path(), &legacy);
     let (carol, sealed) = start(dir.path(), &legacy, 0).await;
     assert_eq!(carol["connected"], json!(true));
     assert_eq!(sealed.as_deref(), Some("sealed:lip_carol"));
-    assert_eq!(plaintext(&legacy), 0);
+    assert_eq!(plaintext_logins(&legacy), 0);
 }
 
-/// An earlier database that cannot be read at a start (damaged, or held by another program) is
-/// not a login gone: it was forgotten, its plaintext kept for good. It waits for a start that can.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_login_unreadable_at_a_start_waits_for_the_next() {
     let earlier = tempfile::tempdir().unwrap();
@@ -270,26 +246,22 @@ async fn a_login_unreadable_at_a_start_waits_for_the_next() {
     let (carol, sealed) = start(dir.path(), &legacy, 0).await;
     assert_eq!(carol["connected"], json!(true));
     assert_eq!(sealed.as_deref(), Some("sealed:lip_carol"));
-    assert_eq!(plaintext(&legacy), 0);
+    assert_eq!(plaintext_logins(&legacy), 0);
 }
 
-/// A keychain refused at every start is asked a few times only: then the plaintext login goes
-/// unsealed, and Carol stays disconnected until she signs in.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_login_refused_at_every_start_is_given_up() {
     let earlier = tempfile::tempdir().unwrap();
     let legacy = earlier_database(&earlier);
     let dir = tempfile::tempdir().unwrap();
-    // Each start tries, the importing one first.
     for _ in 0..kchess_core_store::store::import::LEGACY_LOGIN_ATTEMPTS {
         let (carol, sealed) = start(dir.path(), &legacy, usize::MAX).await;
         assert_eq!((carol["connected"].clone(), sealed), (json!(false), None));
-        assert_eq!(plaintext(&legacy), 1);
+        assert_eq!(plaintext_logins(&legacy), 1);
     }
     let (carol, sealed) = start(dir.path(), &legacy, usize::MAX).await;
     assert_eq!((carol["connected"].clone(), sealed), (json!(false), None));
-    assert_eq!(plaintext(&legacy), 0, "given up");
-    // Not asked again: a start that could seal finds nothing waiting.
+    assert_eq!(plaintext_logins(&legacy), 0, "given up");
     let (carol, sealed) = start(dir.path(), &legacy, 0).await;
     assert_eq!((carol["connected"].clone(), sealed), (json!(false), None));
 }
