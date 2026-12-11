@@ -25,9 +25,13 @@ is forgotten. `scrub_legacy_tokens` deletes the plaintext rows with `secure_dele
 the freed pages, and leaves the earlier games and settings; a failure is logged and tried again on
 the next start. Logins whose plaintext is gone are forgotten (`forget_legacy_logins`).
 
+The OS secret store is asked, which can show a keychain prompt, only when a login is due.
+
 ## Consequences
 Recording and disconnecting must stay in the import's transaction, and a read failure must never be
 treated as a login gone. The plaintext stays on disk until a start seals or gives up on it.
 
 ## Where
 - `crates/kchess-core-store/src/store/import.rs`: `PlainToken`, `LegacyLogins`, `LEGACY_LOGIN_ATTEMPTS`, `due_legacy_logins`, `legacy_token`, `restore_legacy_login`, `scrub_legacy_tokens`, `forget_legacy_logins`, `record_legacy_logins`, `has_login`
+- `crates/kchess-core/src/facade.rs`: `Migration::run`, `Migration::retry_deferred`,
+  `Migration::scrub`

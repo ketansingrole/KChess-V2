@@ -33,6 +33,17 @@ the export tells.
 - A feed move's frame is sent under the live state's lock, so a line-up's frame never overtakes
   a newer move.
 
+`align_tv_moves` lines the export up only once it reaches a position the feed showed; until then
+`tv_moves` looks for the one line of at most `MOST_BRIDGED` (3, the plies Lichess's export leaves
+out of an ongoing game) plies that joins the export's last position to the position after the
+feed's last unnamed move, then follows it with the moves the feed named since. An export whose
+ply already reaches the feed's but matches none of its positions is another line, and gives
+`TvMoves::Unknown`. When no single line joins them, the export's moves are shown as
+`TvMoves::Behind` with the plies they stop short of the feed's last position.
+
+`tv_moves_since` counts the plies it falls behind from the FENs' move numbers (`fen_ply`), not
+from the records: a feed that reconnected sends one record for every move it missed.
+
 ## Consequences
 The move list may lag the board by a few plies until the export catches up, but it is never
 wrong. Each feed move during a line-up costs an export request. The lock order (live state, then
@@ -42,4 +53,5 @@ track) must be kept.
 - `crates/kchess-core-lichess/src/lichess/watch/spectator.rs`: `TvTrack`, `TvFollow`, `Lined`,
   `Featured::go_on`, `Featured::first_frame`, `Inner::tv_move`, `Inner::line_up`,
   `Inner::lining_up`, `Inner::line_up_export`, `Inner::apply_line_up`
-- `crates/kchess-core-lichess/src/lichess/watch/feed.rs`: `tv_moves`, `tv_moves_since`
+- `crates/kchess-core-lichess/src/lichess/watch/feed.rs`: `tv_moves`, `tv_moves_since`,
+  `align_tv_moves`, `MOST_BRIDGED`, `TvMoves`, `fen_ply`

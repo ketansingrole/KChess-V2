@@ -28,3 +28,5 @@ made with `request` still run to the end when dropped.
 ## Where
 - `crates/kchess-ui-app/src/core.rs`: `Reads`, `Read`, `Edits`, `Answer`, `CoreBridge::lookup`, `AppCore::lookup`, `run_on`, `AbortOnDrop`, `tests::a_dropped_lookup_stops_its_work`
 - `crates/kchess-ui-explorer/src/lib.rs`: `PositionExplorer::lookup` (`lookup_task`, dropped when a newer lookup starts)
+- `crates/kchess-page-analysis/src/engine.rs`: `AnalysisPage::ask_cloud` (`cloud_task`, replaced
+  by the next position's lookup)
