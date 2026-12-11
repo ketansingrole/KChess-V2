@@ -1,8 +1,3 @@
-//! The engine on broadcasts: Stockfish on the
-//! board followed, with its lines, arrows and evaluation bar, and short sequential estimates for
-//! the grid's evaluation bars. One engine serves both, and none of it runs during the player's own
-//! Lichess game.
-
 use kchess_contracts::calls;
 use kchess_contracts::types::{
     AnalysisRequestFields, AnalysisUpdate, BroadcastGame, EngineLine, GameResult,
@@ -35,15 +30,11 @@ use crate::widgets::Choice;
 use kchess_ui::icon;
 use kchess_ui::theme::font::TextRole as _;
 
-/// A grid estimate stops here, or after this long of the engine's search, and the next board's
-/// starts.
 const PREVIEW_DEPTH: f64 = 12.;
 const PREVIEW_TIME: Duration = Duration::from_millis(1500);
 
-/// A board's estimate for the grid, for the position it was made in.
 struct Preview {
     context: String,
-    /// None when the engine could not give one.
     line: Option<EngineLine>,
 }
 
@@ -51,10 +42,8 @@ pub(super) struct BroadcastEngine {
     pub(super) engine: PositionEngine,
     ready: bool,
     previews: HashMap<String, Preview>,
-    /// The grid board being estimated now, and its position's context.
     previewing: Option<(String, String)>,
     preview_look: EngineLook,
-    /// Moves played from an engine line over the game (Explore), from where they leave it.
     pub(super) variation_base: Option<Vec<String>>,
     pub(super) variation: Vec<String>,
     lines_select: Entity<SelectState<Vec<Choice>>>,
@@ -64,12 +53,10 @@ fn engine_of(page: &mut WatchPage) -> &mut PositionEngine {
     &mut page.broadcasts.engine.engine
 }
 
-/// The context a board's live position is analysed in.
 fn context_of(game: &BroadcastGame) -> String {
     analysis_context(&game.start_fen, &game.moves)
 }
 
-/// Engine help may show: no live Lichess game, and none being looked for.
 pub(super) fn assistance(cx: &App) -> bool {
     cx.global::<LiveGameHandle>()
         .0
@@ -120,7 +107,6 @@ impl BroadcastEngine {
 }
 
 impl Broadcasts {
-    /// The moves on the board: the game to the move shown, or the line explored from it.
     pub(super) fn history(&self) -> Vec<String> {
         if let Some(base) = &self.engine.variation_base {
             return base.iter().chain(&self.engine.variation).cloned().collect();
@@ -132,7 +118,6 @@ impl Broadcasts {
         moves[..self.shown_ply().min(moves.len())].to_vec()
     }
 
-    /// The result when the position on the board has ended the game.
     pub(super) fn terminal(&self) -> Option<GameResult> {
         let game = self.current()?;
         let history = self.history();
@@ -150,7 +135,6 @@ impl Broadcasts {
         self.engine.ready
     }
 
-    /// The engine follows the board shown.
     pub(super) fn engine_active(&self, cx: &App) -> bool {
         self.current().is_some()
             && self.engine.ready
@@ -158,7 +142,6 @@ impl Broadcasts {
             && assistance(cx)
     }
 
-    /// The engine's arrows for the board, when they are shown.
     pub(super) fn engine_arrows(&self, cx: &App) -> Vec<Arrow> {
         if !self.engine_active(cx)
             || !crate::prefs::get(cx)
@@ -180,7 +163,6 @@ impl Broadcasts {
             .collect()
     }
 
-    /// A grid board's estimate, and whether the engine could not make one for its position.
     pub(super) fn grid_evaluation(&self, game: &BroadcastGame) -> (Option<EngineLine>, bool) {
         let id = game.id.as_str();
         let context = context_of(game);
@@ -203,7 +185,6 @@ impl Broadcasts {
         }
     }
 
-    /// Leave the explored line for the game.
     pub(super) fn return_to_game(&mut self) {
         self.engine.variation_base = None;
         self.engine.variation.clear();
@@ -211,7 +192,6 @@ impl Broadcasts {
 }
 
 impl WatchPage {
-    /// Whether the engine can run, read when the page is shown.
     pub(super) fn read_engine_status(&mut self, cx: &mut Context<Self>) {
         let status = cx
             .global::<AppCore>()
@@ -230,8 +210,6 @@ impl WatchPage {
         .detach();
     }
 
-    /// The search the broadcasts want now: the open board's, or the next grid board without an
-    /// estimate for its position.
     fn engine_request(
         &self,
         cx: &App,
@@ -302,12 +280,10 @@ impl WatchPage {
         (Some(request), Some(previewing))
     }
 
-    /// Search what the broadcasts want now, after anything that may change it.
     pub(super) fn engine_changed(&mut self, cx: &mut Context<Self>) {
         let (request, previewing) = self.engine_request(cx);
         if previewing != self.broadcasts.engine.previewing {
             self.broadcasts.engine.previewing = previewing.clone();
-            // An estimate ends after a while even if the engine never reaches its depth.
             if previewing.is_some() {
                 self.broadcasts
                     .engine
@@ -323,7 +299,6 @@ impl WatchPage {
         cx.notify();
     }
 
-    /// Keep the estimate of the grid board being estimated, and go on to the next.
     fn finish_preview(&mut self, cx: &mut Context<Self>) {
         let engine = &mut self.broadcasts.engine;
         let Some((id, context)) = engine.previewing.take() else {
@@ -340,7 +315,6 @@ impl WatchPage {
         self.engine_changed(cx);
     }
 
-    /// An `engine:analysis` event.
     pub(super) fn engine_update(&mut self, update: &AnalysisUpdate, cx: &mut Context<Self>) {
         if !self.broadcasts.engine.engine.receive(update) {
             return;
@@ -364,7 +338,6 @@ impl WatchPage {
         cx.notify();
     }
 
-    /// The board's boards changed: estimates for boards gone are forgotten.
     pub(super) fn engine_games_changed(&mut self, cx: &mut Context<Self>) {
         let ids: std::collections::HashSet<String> = self
             .broadcasts
@@ -379,7 +352,6 @@ impl WatchPage {
         self.engine_changed(cx);
     }
 
-    /// L turns the board's engine on and off.
     pub(super) fn toggle_broadcast_engine(&mut self, cx: &mut Context<Self>) -> bool {
         if self.broadcasts.current().is_none() || !self.broadcasts.engine.ready || !assistance(cx) {
             return false;
@@ -390,7 +362,6 @@ impl WatchPage {
         true
     }
 
-    /// Play an engine line's moves over the board, up to the one at `at` (Explore).
     fn explore(&mut self, pv: &[String], at: usize, cx: &mut Context<Self>) {
         if !assistance(cx) {
             return;
@@ -441,12 +412,10 @@ impl WatchPage {
         }
     }
 
-    /// The board's evaluation bar, when the engine follows it and the bar is wanted.
     pub(super) fn broadcast_eval_bar(&self, cx: &App) -> Option<AnyElement> {
         let broadcasts = &self.broadcasts;
         (broadcasts.engine_active(cx) && crate::prefs::get(cx).broadcast_engine_bar.unwrap_or(true))
             .then(|| {
-                // The bar ends where the squares end, above any outside coordinates.
                 div()
                     .id("broadcast-eval-bar")
                     .test_support()
@@ -460,7 +429,6 @@ impl WatchPage {
             })
     }
 
-    /// The engine's switch, its score, its status and its settings.
     fn engine_head(
         &self,
         score: String,
@@ -515,7 +483,6 @@ impl WatchPage {
             .child(settings)
     }
 
-    /// The engine section above the moves.
     pub(super) fn broadcast_engine_panel(
         &self,
         cx: &mut Context<Self>,
@@ -605,7 +572,6 @@ impl WatchPage {
     }
 }
 
-/// The broadcast engine's settings: its lines, the bar, the arrows and infinite analysis.
 fn engine_settings(
     page: WeakEntity<WatchPage>,
     lines_select: Entity<SelectState<Vec<Choice>>>,
@@ -667,7 +633,6 @@ fn engine_settings(
         })
 }
 
-/// One of the engine's switches, kept as a view preference.
 fn engine_toggle(
     page: &WeakEntity<WatchPage>,
     id: &'static str,
