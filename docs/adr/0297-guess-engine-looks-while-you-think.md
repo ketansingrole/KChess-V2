@@ -15,6 +15,10 @@ game showed `d5` where the engine marks `d5?!`.
 
 An engine search may never reach the depth asked for.
 
+A look's time was first counted from the request. On a loaded machine, starting the engine and
+handing it the position used up the look's two seconds, and a guess was judged with no engine
+lines (`d5` where the engine marks `d5?!`, Windows CI, 2026-11-10 to 2026-11-17).
+
 ## Decision
 - When it is the player's turn, the engine looks at the position (`Probe::Best`, its best lines),
   then at the position after the move played (`Probe::Played`) unless the best lines or the end of
@@ -30,11 +34,21 @@ An engine search may never reach the depth asked for.
   the player's own move, just made, so it is not a hint.
 - The guess home lists the famous games last: a long list, under the cards that take a game of
   your own.
+- A look (`EngineLook`) ends at its depth or after its time of the engine's own search, counted
+  from the engine's first report (`EngineLook::reported`), not from the request: the same
+  position gets the same verdict however busy the machine.
+- Until that first report, a look waits at most `LOOK_START` (20 seconds). The core bounds an
+  engine's start and answers a failed one with an error, so `LOOK_START` only ends a look whose
+  engine went silent.
 
 ## Consequences
 A guess must never be judged before `engine_ready` is known: the
 `a_guess_before_the_engine_answers_waits_for_it` test holds that. A change to the probe order must
 keep a pending guess picked up by whichever look finishes, and every look bounded by `PROBE_TIME`.
+
+Counting a look's time from the request again lets a slow engine start eat the look and judge
+guesses without the engine. Lowering `LOOK_START` towards the engine's start time ends looks
+whose engine was only slow to start.
 
 ## Where
 - `crates/kchess-page-practice/src/guess.rs`: `GuessMoves::guess`, `GuessMoves::engine_known`,
@@ -42,3 +56,6 @@ keep a pending guess picked up by whichever look finishes, and every look bounde
   `GuessMoves::redraw`, `GuessMoves::render_home`
 - `crates/kchess-domain/src/training/guess.rs`: `judge`
 - `apps/gpui/src/e2e/practice.rs`: `a_guess_before_the_engine_answers_waits_for_it`
+- `crates/kchess-ui-board/src/position_engine.rs`: `EngineLook`, `EngineLook::start`,
+  `EngineLook::reported`, `LOOK_START`
+- `crates/kchess-page-watch/src/broadcast_engine.rs`: uses `EngineLook` for its preview
