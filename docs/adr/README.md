@@ -477,3 +477,9 @@ the old one's status `Superseded by NNNN`.
 | [0472](0472-your-endgame-drill-id-is-its-position.md) | A drill made from an endgame of your games is identified by its position, not its game |
 | [0473](0473-analysis-move-sounds.md) | On the analysis board, only a move played or a step one move forward sounds, as on Lichess |
 | [0474](0474-puzzle-outcomes-streak-and-review.md) | Puzzle attempts are scored per move locally, counted into a day streak, and missed puzzles return the next day |
+| [0475](0475-broadcast-alerts-polled-around-round-starts.md) | Broadcast alerts are polled around each round's start, and a tournament's alert lasts until every round has ended |
+| [0476](0476-lichess-puzzle-draws.md) | A Lichess puzzle draw takes a batch and shows one not drawn recently; running out is empty |
+| [0477](0477-calls-corpus-samples.md) | Each core method keeps one recorded call that must read back from its JSON unchanged |
+| [0478](0478-xtask-bench-alternates-builds-and-gates-on-medians.md) | The frame benchmark alternates builds run by run, reports medians, and gates on a least rise |
+| [0479](0479-live-call-keeps-a-profile-read-current.md) | A live call keeps one profile read current, and a change made here wins over reads started before it |
+| [0480](0480-settings-storage-one-bar-of-what-kchess-takes.md) | Settings → Storage shows one bar of what KChess takes, never the disk |
