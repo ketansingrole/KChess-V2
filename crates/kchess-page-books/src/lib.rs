@@ -1,13 +1,3 @@
-//! Books: a chess book read beside a board. The book's page on the left, as printed; its
-//! diagrams outlined on it, and one clicked set up on the board at the right, read from the
-//! picture (`kchess_ui_reader::book`). Moves played there are checked against the rules, and
-//! Stockfish under the board is off until asked for, so the reader works the position out first.
-//! The two sides, and the board and the engine, are split by dividers that keep where they were
-//! dragged. Edit position sends the board's position to the board editor as a link
-//! (`kchess_ui_nav::link::Link::EditPosition`), and Analyse opens it on the analysis board
-//! (`kchess_ui_board::analysis`), neither naming the other's crate.
-
-// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![warn(unreachable_pub)]
@@ -19,10 +9,8 @@
     )
 )]
 
-// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 
-// The app's services, the design system and the board, under the names this page uses.
 use kchess_ui::theme;
 use kchess_ui_app::{log, prefs};
 use kchess_ui_board::{board, engine_view, game, notation, position_engine, widgets};
@@ -53,17 +41,13 @@ mod panel;
 mod shelf;
 mod study;
 
-/// Books of diagrams written as PDFs, for the tests here and the app's.
 #[cfg(any(test, feature = "test-support"))]
 pub mod testing;
 
-/// The toolbar's height, and the room the board leaves around itself in its panel.
 const TOOLBAR: Pixels = px(48.);
 const BOARD_MARGIN: Pixels = px(16.);
-/// The diagram buttons under the board, and the gap above them: the board is smaller by both.
 const DIAGRAM_GAP: Pixels = px(8.);
 const DIAGRAM_ROW: Pixels = px(40.);
-/// The smallest each side and the board's panel may be dragged to.
 const BOOK_MIN: Pixels = px(240.);
 const SIDE_MIN: Pixels = px(280.);
 const ENGINE_MIN: Pixels = px(120.);
@@ -71,36 +55,23 @@ const ENGINE_MIN: Pixels = px(120.);
 pub struct BooksPage {
     focus: FocusHandle,
     book: Option<(PathBuf, Book)>,
-    /// The page read: the one in the middle of the book's side.
     page: usize,
-    /// The book's pages, one after another, drawn as they come near.
     list: ListState,
     drawn: HashMap<usize, DrawnPage>,
     drawing: HashMap<usize, Task<()>>,
-    /// Opening a book and reading a diagram: each replaced by the next.
     opening: Option<Task<()>>,
     reading: Option<Task<()>>,
-    /// The diagram to set up once its page is drawn: that page's first or last, or on through
-    /// the book in that direction when it has none.
     then: Option<(usize, Then)>,
-    /// The diagram being read, while it is.
     reading_diagram: Option<(usize, usize)>,
-    /// The diagram that was on the board when the book was left, set up again once its page
-    /// is drawn.
     restore: Option<(usize, usize)>,
-    /// The listed books' covers, or what became of their files; drawn one after another.
     covers: HashMap<String, Cover>,
     covering: Option<Task<()>>,
     study: Option<Study>,
-    /// A diagram read as a position chess does not allow (no king, a pawn on the back rank):
-    /// shown as read, to set right in the board editor.
     unreadable_fen: Option<(String, Color, Vec<Square>)>,
-    /// What went wrong last: a book not opened, a diagram not read.
     problem: Option<SharedString>,
     board: Entity<ChessBoard>,
     engine: PositionEngine,
     engine_ready: bool,
-    /// The engine's readiness being asked for: replaced, so cancelled, by the next ask.
     engine_status: Option<Task<()>>,
     split: Entity<ResizableState>,
     stack: Entity<ResizableState>,
@@ -131,7 +102,6 @@ impl BooksPage {
         let list = ListState::new(0, ListAlignment::Top, px(400.));
         let page = cx.entity().downgrade();
         list.set_scroll_handler(move |_, window, cx| {
-            // After the scroll is applied: the list is borrowed while it tells of it.
             page.update(cx, |_, cx| {
                 cx.defer_in(window, |this, window, cx| this.scrolled(window, cx))
             })
@@ -157,12 +127,9 @@ impl BooksPage {
                     _ => {}
                 },
             ),
-            // A live Lichess game holds engine help back the moment it starts, on screen too:
-            // the search stops and its arrows go; once it is over, the engine follows again.
             cx.observe(&kchess_ui_board::live_game::handle(cx), |this, _, cx| {
                 this.engine_changed(cx)
             }),
-            // The board's size follows the dividers as they are dragged.
             cx.observe(&split, |_, _, cx| cx.notify()),
             cx.observe(&stack, |_, _, cx| cx.notify()),
         ];
@@ -194,8 +161,6 @@ impl BooksPage {
         }
     }
 
-    /// The page is shown: the book open when it was left reopens where it was, or the books
-    /// opened before are listed; and the engine's readiness is asked for.
     fn attach(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.shown = true;
         if self.book.is_none() && self.opening.is_none() {
@@ -227,7 +192,6 @@ impl BooksPage {
         self.engine.stop(false, cx);
     }
 
-    /// The position on the board, and the page read, for the app's end-to-end tests.
     #[cfg(any(test, feature = "test-support"))]
     pub fn board_fen(&self, cx: &App) -> String {
         self.board.read(cx).state().fen.clone()
@@ -239,7 +203,6 @@ impl BooksPage {
     }
 }
 
-/// The second of two panels' size: as laid out, or before that as last left, or `otherwise`.
 fn kept(laid_out: &[Pixels], saved: &[f32], otherwise: Pixels) -> Pixels {
     laid_out
         .get(1)
@@ -249,13 +212,11 @@ fn kept(laid_out: &[Pixels], saved: &[f32], otherwise: Pixels) -> Pixels {
         .unwrap_or(otherwise)
 }
 
-/// The outline of diagram `index` on page `page`.
 #[doc(hidden)]
 pub fn diagram_id(page: usize, index: usize) -> ElementId {
     ElementId::NamedInteger("book-diagram".into(), (page * 1000 + index) as u64)
 }
 
-/// A resizable group's sizes, kept to restore.
 fn keep_sizes(
     preference: fn(Option<Vec<f32>>) -> ViewPreference,
     state: &Entity<ResizableState>,
@@ -273,8 +234,6 @@ fn keep_sizes(
 impl Render for BooksPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
-        // The page area as the shell measured it, so the first frame is laid out for the window
-        // the page opens in; the dividers keep their proportions as the window changes.
         let area = kchess_ui_nav::play_layout::page_area(window).unwrap_or_else(|| {
             let viewport = window.viewport_size();
             size(
@@ -282,8 +241,6 @@ impl Render for BooksPage {
                 viewport.height - kchess_ui_nav::shell::TOPBAR_HEIGHT,
             )
         });
-        // The side column keeps its width and the engine panel its height (`fixed`), as the
-        // dividers left them: the book and the board take what the window adds or loses.
         let side_width = kept(
             self.split.read(cx).sizes(),
             crate::prefs::get(cx)
@@ -304,7 +261,6 @@ impl Render for BooksPage {
         )
         .max(ENGINE_MIN);
         let board_height = (body - engine_height).max(SIDE_MIN);
-        // Under the board, the way through the book's diagrams: what it sets up is the board's.
         let board_side =
             (side_width.min(board_height - DIAGRAM_ROW) - BOARD_MARGIN * 2.).max(px(120.));
         let board = self.render_board(board_side, cx);
@@ -331,7 +287,6 @@ impl Render for BooksPage {
                             .child(div().size_full().child(self.render_panel(&palette, cx))),
                     ),
             );
-        // A book's own bar; the shelf opens another from its last card.
         let toolbar = self
             .book
             .is_some()
