@@ -1,40 +1,3 @@
-//! A scripted UCI engine for the engine tests: `kchess-engine-fake-uci <mode> [command-log]`. The
-//! same program is `kchess-core`'s `kchess-fake-uci`, for its tests, the app's and the command
-//! line's.
-//!
-//! Handshake modes:
-//! - `handshake` (default): answers `uci` and `isready`, ignores everything else.
-//! - `silent`: answers nothing.
-//! - `no-readyok`: answers `uci` but never `isready`.
-//! - `stop-ack`: a handshake engine that acknowledges `stop` with `bestmove e2e4`.
-//! - `stop-ignore`: a handshake engine that ignores `stop`.
-//! - `ignore-term`: a handshake engine that ignores SIGTERM, so only SIGKILL stops it. It runs
-//!   itself again through `sh` after `trap '' TERM`: an ignored signal stays ignored across
-//!   `exec`, and the process (its PID and pipes) stays the same.
-//!
-//! Search modes script a search for the engine services:
-//! - `search`: `go infinite` streams scored `info` lines (up to `MultiPV` of them) until `stop`;
-//!   `go depth D movetime M` answers at once; `go movetime M` answers after M ms or at `stop`;
-//!   `go perft 1` lists the legal moves of the random-move test position (`h1h2`). Every search
-//!   ends with `bestmove` (the first principal variation move), as Stockfish's does.
-//! - `review`: like `search`, but the score follows the game: after six moves White is `+900`,
-//!   before that `0`, from White's side. A review of the Scholar's mate game therefore sees
-//!   a blunder at move 6 (Black's `Nf6`).
-//! - `stall`: a deep search (depth 18 and up) reports one scored line and then waits for `stop`;
-//!   shallower searches answer at once.
-//! - `quick`: `search`, but `go movetime M` waits at most `QUICK_MOVETIME_MS`: for tests that need
-//!   the computer's move, not its clock (a level's move takes a second or more).
-//! - `human`: a search with `movetime` (a depth beside it too) reports up to `MultiPV` lines at
-//!   once, each a different move and score (`HUMAN_LINES`: two good moves, a fair one, a pawn's
-//!   mistake and one that lets the opponent mate), then waits for the time or `stop`, and answers
-//!   the best.
-//!
-//! With no arguments, the name of a copy names the mode (`engine-search`), else `handshake`, and
-//! the copy logs what it receives beside itself (`engine-search.log`).
-//!
-//! When a log path is given, every received line is appended to it before any reply, so a test
-//! that has read a reply knows the command was received.
-
 #![allow(
     clippy::disallowed_types,
     reason = "the core reads Lichess and Chess.com, and keeps the profile, as JSON; what it answers is typed by `core_api!`"
@@ -47,18 +10,15 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-/// Set in the `ignore-term` engine once it runs with SIGTERM ignored.
 #[cfg(unix)]
 const TERM_IGNORED: &str = "KCHESS_FAKE_UCI_TERM_IGNORED";
 
-/// How a `go` command runs.
 enum Kind {
     Infinite,
     Depth { depth: u32 },
     MoveTime(u64),
 }
 
-/// The search state the engine remembers between commands.
 #[derive(Default)]
 struct Search {
     position: String,
@@ -72,20 +32,18 @@ fn emit(line: &str) {
     out.flush().expect("flush a reply");
 }
 
-/// The score and principal variation the engine reports for `position`.
 fn scripted(mode: &str, position: &str) -> (String, &'static str) {
     if mode == "review" {
         let count = position
             .split_once(" moves ")
             .map_or(0, |(_, moves)| moves.split_whitespace().count());
-        let white = if count >= 6 { 900 } else { 0 };
-        // The score is from the side to move: Black to move after an odd number of moves.
-        let cp = if count.is_multiple_of(2) {
-            white
+        let white_cp = if count >= 6 { 900 } else { 0 };
+        let side_to_move_cp = if count.is_multiple_of(2) {
+            white_cp
         } else {
-            -white
+            -white_cp
         };
-        (format!("score cp {cp}"), "d8e7")
+        (format!("score cp {side_to_move_cp}"), "d8e7")
     } else if position.contains("R5K1 w") {
         ("score mate 1".to_string(), "a1a8")
     } else {
@@ -93,7 +51,6 @@ fn scripted(mode: &str, position: &str) -> (String, &'static str) {
     }
 }
 
-/// The `human` engine's lines, best first: each its score, from the side to move, and its moves.
 const HUMAN_LINES: [(&str, &str); 5] = [
     ("score cp 40", "e2e4 e7e5"),
     ("score cp 25", "d2d4 d7d5"),
@@ -111,7 +68,6 @@ fn info(mode: &str, position: &str, depth: u32, rank: usize) {
         }
         return;
     }
-    // `scoreless`: searches as `search` does, but tells no score.
     if mode == "scoreless" {
         emit(&format!(
             "info depth {depth} seldepth {depth} multipv {rank} nodes 9 pv e2e4"
@@ -125,7 +81,6 @@ fn info(mode: &str, position: &str, depth: u32, rank: usize) {
 }
 
 fn run_search(mode: String, position: String, multipv: usize, stop: Arc<AtomicBool>, kind: Kind) {
-    // `stall-late`: a stall that answers `stop` only after a while, as a busy engine does.
     let stalls = mode == "stall" || mode == "stall-late";
     let best = scripted(&mode, &position)
         .1
@@ -145,8 +100,7 @@ fn run_search(mode: String, position: String, multipv: usize, stop: Arc<AtomicBo
             }
         }
         Kind::Depth { depth } => {
-            // A stall holds only the deep searches (depth 18 and up), so a quick pass finishes.
-            let stall_here = stalls && depth >= 18;
+            let stall_here = stalls && depth >= STALL_MIN_DEPTH;
             info(&mode, &position, if stall_here { 1 } else { depth }, 1);
             if stall_here {
                 while !stop.load(Ordering::SeqCst) {
@@ -158,7 +112,6 @@ fn run_search(mode: String, position: String, multipv: usize, stop: Arc<AtomicBo
             }
         }
         Kind::MoveTime(ms) => {
-            // A `human` search reports every line it was asked for.
             let ranks = if mode == "human" { multipv } else { 1 };
             for rank in 1..=ranks {
                 info(&mode, &position, 1, rank);
@@ -172,18 +125,20 @@ fn run_search(mode: String, position: String, multipv: usize, stop: Arc<AtomicBo
     emit(&format!("bestmove {best}"));
 }
 
-/// Whether this is the `quick` engine.
 static QUICK: AtomicBool = AtomicBool::new(false);
 
-/// The longest a `quick` engine's `go movetime` waits.
 const QUICK_MOVETIME_MS: u64 = 20;
 
-/// How long a `go movetime` of `ms` waits: at most `QUICK_MOVETIME_MS` for a `quick` engine.
+const STALL_MIN_DEPTH: u32 = 18;
+
+const SLOW_REVIEW_GO_DELAY: Duration = Duration::from_millis(20);
+
+const CONTROLLER_LINE_LIMIT: usize = 1_000_000;
+
 fn capped(ms: u64, quick: bool) -> u64 {
     if quick { ms.min(QUICK_MOVETIME_MS) } else { ms }
 }
 
-/// Answers one command in a search mode.
 fn search_command(mode: &str, line: &str, state: &Mutex<Search>) {
     match line {
         "uci" => {
@@ -218,11 +173,10 @@ fn search_command(mode: &str, line: &str, state: &Mutex<Search>) {
                     .and_then(|at| words.get(at + 1))
                     .and_then(|value| value.parse::<u64>().ok())
             };
-            // A `human` search takes its time even with a depth beside it.
-            let timed = mode == "human" && number("movetime").is_some();
+            let human_timed = mode == "human" && number("movetime").is_some();
             let kind = if words.contains(&"infinite") {
                 Kind::Infinite
-            } else if let Some(depth) = number("depth").filter(|_| !timed) {
+            } else if let Some(depth) = number("depth").filter(|_| !human_timed) {
                 Kind::Depth {
                     depth: depth as u32,
                 }
@@ -253,8 +207,6 @@ fn lock(state: &Mutex<Search>) -> std::sync::MutexGuard<'_, Search> {
 
 fn main() {
     let mut args = std::env::args().skip(1);
-    // Started as an app starts its engine, with no arguments, the mode comes from a copy's name
-    // (`engine-search`, `support::engine_copy` and the GPUI app's end-to-end tests).
     let named = args.next();
     let started_as_copy = named.is_none();
     let mode = named
@@ -264,9 +216,12 @@ fn main() {
             Some(stem.strip_prefix("engine-")?.to_string())
         })
         .unwrap_or_else(|| "handshake".to_string());
-    // `slow-review`: the review script, taking 20 ms per search so reviews overlap in tests.
-    let slow = mode == "slow-review";
-    let mode = if slow { "review".to_string() } else { mode };
+    let slow_review = mode == "slow-review";
+    let mode = if slow_review {
+        "review".to_string()
+    } else {
+        mode
+    };
     let mode = if mode == "quick" {
         QUICK.store(true, Ordering::SeqCst);
         "search".to_string()
@@ -294,7 +249,6 @@ fn main() {
             .arg(&mode)
             .args(&log)
             .env(TERM_IGNORED, "1");
-        // Only returns when it failed.
         panic!("the fake engine could not run again: {}", again.exec());
     }
 
@@ -307,16 +261,12 @@ fn main() {
                 .append(true)
                 .open(path)
                 .expect("open the fake engine's command log");
-            // One write per line: `writeln!` on an unbuffered file writes the line and its newline
-            // separately, and an engine closing as the next starts wrote "stop" and "uci" as
-            // "stopuci".
             file.write_all(format!("{line}\n").as_bytes())
                 .expect("write the fake engine's command log");
         }
         if line == "quit" {
             break;
         }
-        // `mute`: at the first search, closes its output and goes on running, answering nothing.
         #[cfg(unix)]
         if mode == "mute" && line.starts_with("go") {
             use std::os::unix::process::CommandExt as _;
@@ -328,16 +278,14 @@ fn main() {
             panic!("the fake engine could not run again: {again}");
         }
         if searching {
-            if slow && line.starts_with("go ") {
-                std::thread::sleep(std::time::Duration::from_millis(20));
+            if slow_review && line.starts_with("go ") {
+                thread::sleep(SLOW_REVIEW_GO_DELAY);
             }
             search_command(&mode, &line, &state);
             continue;
         }
-        // `long-line`: a line past the controller's limit (a million bytes) before any reply, so
-        // before `uciok`: the controller gives up at the first.
         if mode == "long-line" {
-            emit(&"x".repeat(1_000_001));
+            emit(&"x".repeat(CONTROLLER_LINE_LIMIT + 1));
         }
         let reply = match (mode.as_str(), line.as_str()) {
             ("silent", _) => None,

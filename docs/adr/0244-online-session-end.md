@@ -26,6 +26,14 @@ progress anyway.
   `cancel_inner` reports it. `cancel` also starts the idle lobby stream afterwards
   (`schedule_lobby`), so challenges keep arriving.
 
+`cancel_challenge` sends the withdrawal again when its answer is lost (`RETRY` on transient
+errors), since a withdrawal never sent leaves the challenge open to be accepted. Lichess aborts the
+game of a challenge accepted meanwhile before either side moves, so a withdrawn challenge never
+becomes a game. When Lichess says the challenge is no longer open, it is read
+(`/api/challenge/{id}/show`): accepted, its game is on until it finishes and stays counted as played
+elsewhere; otherwise it is finished. When neither settles it, the next check of the accounts does
+(`ongoing_changed`).
+
 ## Consequences
 A change that ends a session must go through `end_session_if`, and a decision taken on state
 read before an await must be checked again inside `commit`. A pending challenge must never be
