@@ -22,3 +22,6 @@ hang up, rather than read to end of stream: the test helper `send` in `tests.rs`
 - `crates/kchess-testkit/src/tests.rs`: `send`
 - `crates/kchess-standin/src/lichess.rs`: `return_from_login`
 - `crates/kchess-standin/src/lichess.rs`: `response_complete`
+- `crates/kchess-core-lichess/src/lichess/oauth.rs`: `hand_back` (leaves an answered callback
+  connection open until the browser hangs up, through `close_after_client`, while the sign-in goes
+  on)

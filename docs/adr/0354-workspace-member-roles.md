@@ -44,9 +44,12 @@ refuses it. The table is held to the workspace (`the_table_names_workspace_membe
 member cannot silently fall back to a library, and each member's name is held to its role's layer
 (`every_members_name_says_its_layer`, ARCHITECTURE.md's "Crate names").
 
+Test support is only ever a dev-dependency, so a program cannot come to rely on a test's helper.
+
 ## Where
 - `tooling/xtask/src/members.rs`: `Role`, `ROLES`, `role`, `shipped`, `uncovered`, `headless`
 - `tooling/xtask/src/hack.rs`: `unreached`, `headless_packages_build_nothing_more`
-- `tooling/xtask/src/dependencies.rs`: test support only as a dev-dependency
+- `tooling/xtask/src/dependencies.rs`: `test_support_built`,
+  `the_tests_helpers_are_only_dev_dependencies`
 - `tooling/xtask/src/check.rs`: `unwrap_free_roots`
 - `crates/kchess-updater/src/lib.rs`: crate root
