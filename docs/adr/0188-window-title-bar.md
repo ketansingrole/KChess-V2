@@ -17,6 +17,8 @@ the top bar inside GPUI Kit's `TitleBar`.
 - GPUI Kit's `TitleBar` ends with the window's minimize, maximize and close buttons on Windows,
   and on Linux when the window draws its own decorations; on macOS the traffic lights stay.
 - Mission Control, the Window menu and screen readers tell windows apart by their titles.
+- macOS centres its traffic lights by their own height, and that height differs between its
+  releases, so a centre left to macOS drifts off the top bar from one release to the next.
 
 ## Decision
 - A control on a title bar is wrapped in `over_title_bar`, which occludes the drag area under it,
@@ -33,6 +35,10 @@ the top bar inside GPUI Kit's `TitleBar`.
   so the bell stays put as those come and go.
 - The window's title is the page's name and the app's (`window_title`); Home is the app's name
   alone.
+- The traffic lights' middle is put on the top bar's middle (`TOPBAR_HEIGHT` times the zoom,
+  halved), 12 points in beside the sidebar toggle, through the patched
+  `Window::set_traffic_light_centre`, each time the zoom is applied (`traffic_lights`,
+  `TRAFFIC_LIGHT_X`).
 
 ## Consequences
 A new control on the top bar or the sidebar's header goes through `over_title_bar`, or it is
@@ -42,3 +48,4 @@ interface size.
 
 ## Where
 - `apps/gpui/src/shell.rs`: `over_title_bar`, `drag_area`, `title_bar`, `toggle_left`, `toggle_style`, `Workspace::render_topbar`, `Workspace::render_topbar_content`, `Workspace::render_topbar_right`, `window_title`
+- `crates/kchess-ui-nav/src/interface_zoom.rs`: `apply`, `traffic_lights`, `TRAFFIC_LIGHT_X`

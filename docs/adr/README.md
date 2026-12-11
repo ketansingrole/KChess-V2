@@ -551,3 +551,8 @@ the old one's status `Superseded by NNNN`.
 | [0546](0546-services-write-through-one-ordered-writer.md) | Each service writes to the core through one ordered writer off the UI thread, whose quit flush retries refused writes and whose read flush does not |
 | [0547](0547-lichess-pages-sharing-a-link-shape.md) | A Lichess page whose address has a link's shape is named and read as no link |
 | [0548](0548-bulk-simulation-finds-pairing-fixes.md) | The bulk pairing simulation schedules as the app's page does and finds each pairing fix within its first hundred seeds |
+| [0549](0549-json-read-through-domain-decode-blocks.md) | JSON is read into typed records through the domain's `decode` building blocks |
+| [0550](0550-mac-app-store-package-sandboxed.md) | The Mac App Store package is the Developer ID app run in the App Sandbox, its programs only inheriting it |
+| [0551](0551-kchess-cli-review-waits-on-the-cores-key.md) | kchess-cli's `review` waits for the review under the key the core stores it under, and ends on its failure or cancellation |
+| [0552](0552-update-signed-as-the-running-app.md) | An update must be signed as the running app is: same signer, same app, through Apple's chain on macOS |
+| [0553](0553-auto-interface-size-designed-for-a-1440p-workspace.md) | Auto interface size is 100% up to a 1440p-sized workspace, then the step that keeps the interface's share of the screen |

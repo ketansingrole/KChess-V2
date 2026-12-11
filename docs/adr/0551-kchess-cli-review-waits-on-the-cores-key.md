@@ -1,0 +1,29 @@
+# 0551. kchess-cli's `review` waits for the review under the key the core stores it under, and ends on its failure or cancellation
+
+Status: Accepted. Recorded from code comments, 2026-12-11.
+
+## Context
+`reviewRequest` answers null while the review is queued; the finished review arrives later as a
+`review:update` event, and a failure or a cancellation as a `reviewStatus` naming the review's
+key. The core keys a review by its own reading of the line: the start position as it replays it
+(a FEN written without its clocks is read with them) and only the moves that reach a position,
+by the variant's rules. A key the command once made from the line as written missed a variant's
+game or a rewritten FEN's, so the updates and the failure went unrecognised and the command
+waited forever. Another client sharing the core (the Analysis page) can stop the same review;
+the core then reports its key in `ReviewStatus.cancelled`, and nothing more comes for it.
+
+## Decision
+`Line::key` replays the line with `replay_positions_in` (Fairy-Stockfish variants by their own
+rules, everything else as standard) and keys it with `review_key` from the first replayed
+position, as the core's review request does. `run` waits for events until a complete review
+under that key arrives, and stops with an error when a status names the key as cancelled or
+failed (`failure`), or when the person interrupts, in which case it cancels the review first.
+
+## Consequences
+A change to how the core keys a review must change `Line::key` with it; the test
+`a_line_is_keyed_as_the_core_keys_its_review` holds the two together. Treating a cancellation as
+anything but the end would leave the command waiting forever.
+
+## Where
+- `apps/cli/src/review.rs`: `Line::key`, `failure`, `run`, `a_line_is_keyed_as_the_core_keys_its_review`
+- `crates/kchess-core-engine/src/engine/review/request.rs`: `job_for`, `review_key`
