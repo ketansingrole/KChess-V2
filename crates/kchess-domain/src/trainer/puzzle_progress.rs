@@ -1,27 +1,14 @@
-//! What a training attempt counts as, and the day streak derived from the attempt log.
-//!
-//! The puzzle session (`puzzle_session`) classifies each attempt for its tally, and the puzzle
-//! service (`crates/kchess-core/src/puzzles`) classifies it again when it stores it, so the log and
-//! the session agree. Rated Lichess results stay binary; these outcomes are local only.
-
 use serde::{Deserialize, Serialize};
 
 use crate::training::repetition::{self, Card, DAY_MS};
 
-/// How an attempt went. Each player move of the solution is scored by the first try at it, so a
-/// mistake does not end the scoring: wrong, right, wrong on a 3-move puzzle is 1 found, 2 wrong.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum Outcome {
-    /// Every player move found, no hint.
     Solved,
-    /// Every player move found after asking for a hint.
     Hinted,
-    /// Some player moves found at the first try, others missed.
     Partial,
-    /// No player move found at the first try.
     Missed,
-    /// The solution was shown before any wrong move.
     Revealed,
 }
 
@@ -48,37 +35,27 @@ impl Outcome {
         .find(|outcome| outcome.name() == name)
     }
 
-    /// A solved puzzle, with or without a hint: what the day streak counts.
     pub(crate) fn solved(self) -> bool {
         matches!(self, Outcome::Solved | Outcome::Hinted)
     }
 }
 
-/// The facts of a finished attempt.
 #[derive(Clone, Copy, Debug, Default, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Verdict {
     pub win: bool,
-    /// The solution was shown.
     #[serde(default)]
     pub revealed: bool,
-    /// A hint was asked for at some point before the verdict.
     #[serde(default)]
     pub hinted: bool,
-    /// Player moves right at the first try.
     #[serde(default)]
     pub found: u32,
-    /// Player moves wrong at the first try (each counts once, however many tries followed).
     #[serde(default)]
     pub wrong: u32,
-    /// Player moves in the solution.
     #[serde(default)]
     pub total: u32,
 }
 
-/// A win (every move right at the first try) is solved, with or without a
-/// hint; otherwise a reveal before any wrong move is revealed, and an attempt with a wrong move is
-/// partial when some move was found at the first try, else missed.
 pub fn classify(verdict: &Verdict) -> Outcome {
     if verdict.win {
         return if verdict.hinted {
@@ -97,8 +74,6 @@ pub fn classify(verdict: &Verdict) -> Outcome {
     }
 }
 
-/// Player moves found and tried by an attempt, first tries only. A solve finds them all (a mate other
-/// than the solution's can end it early); moves never tried (shown, or left) count as neither.
 pub fn moves(outcome: Outcome, verdict: &Verdict) -> (u32, u32) {
     if outcome.solved() {
         let all = verdict.total.max(verdict.found);
@@ -109,18 +84,13 @@ pub fn moves(outcome: Outcome, verdict: &Verdict) -> (u32, u32) {
 
 pub(crate) use crate::calendar::day_number;
 
-/// The day streak: consecutive calendar days with a solved puzzle.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct DayStreak {
-    /// Ending today, or yesterday while today has no solve yet; 0 once a day was missed.
     pub current: u32,
-    /// The longest run ever.
     pub best: u32,
 }
 
-/// The streak of `days` (days with a solve, in any order, repeats allowed) as of
-/// `today`. Unreadable days are ignored; days after `today` (a clock moved back) end no run.
 pub fn day_streak<'a>(days: impl IntoIterator<Item = &'a str>, today: &str) -> DayStreak {
     let mut numbers: Vec<i64> = days.into_iter().filter_map(day_number).collect();
     numbers.sort_unstable();
@@ -140,23 +110,18 @@ pub fn day_streak<'a>(days: impl IntoIterator<Item = &'a str>, today: &str) -> D
     let Some(today) = day_number(today) else {
         return streak;
     };
-    // The run that reaches today or yesterday, counted back from its last day.
-    let Some(end) = [today, today - 1]
+    let Some(live_run_end) = [today, today - 1]
         .into_iter()
         .find(|day| numbers.binary_search(day).is_ok())
     else {
         return streak;
     };
     streak.current = (0..)
-        .take_while(|back| numbers.binary_search(&(end - back)).is_ok())
+        .take_while(|back| numbers.binary_search(&(live_run_end - back)).is_ok())
         .count() as u32;
     streak
 }
 
-/// When a missed puzzle comes back: the spaced-repetition card its attempts leave, `(outcome,
-/// at)` oldest first, a solve (with or without a hint) answered right and anything else wrong.
-/// A miss brings the puzzle back the next day, not at once; solved then, it comes back a day
-/// later, then six, then further apart. None for a puzzle never missed.
 pub fn review_card(attempts: impl IntoIterator<Item = (Outcome, f64)>) -> Option<Card> {
     let mut missed = false;
     let mut card = repetition::replay(attempts.into_iter().map(|(outcome, at)| {
@@ -166,11 +131,14 @@ pub fn review_card(attempts: impl IntoIterator<Item = (Outcome, f64)>) -> Option
     if !missed {
         return None;
     }
-    // Only a lapse leaves no right answers in a row.
-    if card.reps == 0 {
+    if last_answer_was_wrong(&card) {
         card.due += DAY_MS;
     }
     Some(card)
+}
+
+fn last_answer_was_wrong(card: &Card) -> bool {
+    card.reps == 0
 }
 
 #[cfg(test)]
@@ -179,7 +147,6 @@ mod tests {
 
     #[test]
     fn scores_every_move_by_its_first_try() {
-        // Wrong on the first move, right on the second, wrong on the third.
         let mixed = Verdict {
             found: 1,
             wrong: 2,
@@ -195,7 +162,6 @@ mod tests {
         };
         assert_eq!(classify(&all_wrong), Outcome::Missed);
         assert_eq!(moves(classify(&all_wrong), &all_wrong), (0, 3));
-        // A mistake then the solution shown: the moves shown were never tried.
         let shown = Verdict {
             revealed: true,
             wrong: 1,
@@ -209,9 +175,7 @@ mod tests {
     #[test]
     fn streak_survives_until_today_ends_and_breaks_on_a_missed_day() {
         let days = ["2026-10-16", "2026-10-17", "2026-10-18"];
-        // Nothing solved yet today: yesterday's run still stands.
         assert_eq!(day_streak(days, "2026-10-19").current, 3);
-        // A whole day without a solve ends it; the best run is kept.
         assert_eq!(
             day_streak(days, "2026-10-20"),
             DayStreak {
@@ -237,8 +201,6 @@ mod tests {
         assert_eq!(day_streak(["junk"], "2026-10-19"), DayStreak::default());
     }
 
-    /// A missed puzzle is due the next day, not at once; solved then, a day after that, then
-    /// six; missed again, the next day again. A puzzle only ever solved has no card.
     #[test]
     fn a_missed_puzzle_comes_back_the_next_day_then_further_apart() {
         const DAY: f64 = DAY_MS;
