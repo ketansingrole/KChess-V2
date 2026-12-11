@@ -1,31 +1,16 @@
-//! Every file the build downloads by a fixed version, with its SHA-256: the builders fetch these
-//! (`util::pinned` refuses any other bytes), and `cargo xtask pins --check` asks upstream whether
-//! a newer one is out. asc, which the App Store workflows install (`.github/actions/install-asc`),
-//! is pinned here too so that check covers it. CI keys its engine cache on this file and on the
-//! shipped Stockfish's own pin (`crates/kchess-upstream/src/stockfish.rs`, which the core
-//! installs at run time).
-//!
-//! A pin changes only in a reviewed pull request, which CI packages and tests.
-
 pub(crate) use kchess_upstream::stockfish as shipped;
 
-/// Where a pinned file comes from upstream.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Source {
-    /// A release asset: `https://github.com/<repo>/releases/download/<version>/<file>`.
     Release,
-    /// GitHub's archive of a commit (`version`) on `branch`.
     Commit { branch: &'static str },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Pin {
     pub name: &'static str,
-    /// The GitHub repository, `owner/name`.
     pub repo: &'static str,
-    /// The release tag, or the commit.
     pub version: &'static str,
-    /// The release asset; for a commit, the archive's name.
     pub file: &'static str,
     pub sha256: &'static str,
     pub source: Source,
@@ -57,9 +42,6 @@ pub const APPIMAGETOOL: Pin = Pin {
     source: Source::Release,
 };
 
-/// The runtime appimagetool puts at the front of every AppImage: the launcher that mounts the
-/// app and starts it. Without `--runtime-file`, appimagetool would fetch the moving `continuous`
-/// release on every build, unverified.
 pub const APPIMAGE_RUNTIME: Pin = Pin {
     name: "the AppImage runtime",
     repo: "AppImage/type2-runtime",
@@ -69,7 +51,6 @@ pub const APPIMAGE_RUNTIME: Pin = Pin {
     source: Source::Release,
 };
 
-/// Fairy-Stockfish, the variant engine, built from this commit (`fairy.rs`).
 pub const FAIRY_STOCKFISH: Pin = Pin {
     name: "Fairy-Stockfish",
     repo: "fairy-stockfish/Fairy-Stockfish",
@@ -79,8 +60,6 @@ pub const FAIRY_STOCKFISH: Pin = Pin {
     source: Source::Commit { branch: "master" },
 };
 
-/// The official prebuilt libvosk (`voice.rs`). The newest are 0.3.45 for Linux and Windows
-/// (Dec 2022) and 0.3.42 for macOS (May 2022).
 pub const VOSK_MACOS: Pin = Pin {
     name: "libvosk for macOS",
     repo: "alphacep/vosk-api",
@@ -106,8 +85,6 @@ pub const VOSK_WINDOWS_X64: Pin = Pin {
     source: Source::Release,
 };
 
-/// asc, the App Store Connect CLI the App Store workflows run, installed by
-/// `.github/actions/install-asc`, which names the same releases.
 pub const ASC_MACOS_ARM64: Pin = Pin {
     name: "asc for Apple silicon",
     repo: "rorkai/App-Store-Connect-CLI",
@@ -129,7 +106,6 @@ pub fn stockfish_tag() -> &'static str {
     shipped::SHIPPED.tag
 }
 
-/// The Stockfish KChess ships: one pin per distinct asset of the core's release.
 pub fn stockfish() -> Vec<Pin> {
     let mut pins: Vec<Pin> = Vec::new();
     for (_, _, file, sha256) in shipped::SHIPPED.assets {
@@ -147,7 +123,6 @@ pub fn stockfish() -> Vec<Pin> {
     pins
 }
 
-/// Every pin, and the file it is kept in.
 pub fn all() -> Vec<(Pin, &'static str)> {
     let here = "tooling/xtask/src/pinned.rs";
     let mut pins: Vec<(Pin, &'static str)> = [
@@ -202,7 +177,6 @@ mod tests {
                 FAIRY_STOCKFISH.version
             )
         );
-        // The macOS and x64 assets of one universal build are one download.
         let stockfish = stockfish();
         assert!(stockfish.len() >= 4, "{stockfish:?}");
         assert!(
@@ -212,8 +186,6 @@ mod tests {
         );
     }
 
-    /// The asc action downloads the pinned releases and checks their digests, so moving a pin
-    /// moves what CI runs, and the Pins workflow reports a newer asc.
     #[test]
     fn the_asc_action_installs_the_pinned_releases() {
         let file = ".github/actions/install-asc/action.yml";

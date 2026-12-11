@@ -1,13 +1,3 @@
-//! Watching Lichess games: TV channels and the games they show, a game by id, broadcast rounds
-//! and the broadcast listings; players' games and boards side by side (`games`).
-//!
-//! One watch runs at a time. Starting another stops the last, and frames or states of a stopped
-//! session are never reported. Frames go to a `WatchSink` (`HostSink` emits `watch:state`,
-//! `watch:frame` and `watch:broadcast` on the host). Lining a TV game's moves up with its delayed
-//! export runs in the background, and the board never waits for it: Lichess leaves an ongoing
-//! game's last three plies out of the export, which the line-up finds from the feed's position
-//! (`tv_moves`). A failure shows where the moves go.
-
 use kchess_contracts::CoreEvent;
 use std::sync::Arc;
 use std::time::Duration;
@@ -52,14 +42,10 @@ pub use spectator::Spectator;
 #[doc(hidden)]
 pub use kchess_domain::misc::constants::TV_CHANNELS;
 
-/// How many earlier games a TV channel keeps for the session.
 const PAST_GAMES: usize = 6;
-/// The longest broadcast PGN read, in UTF-16 units.
 const MAX_BROADCAST_PGN: usize = 200_000;
-/// The most PGN text the round stream keeps waiting for a game to end.
 const MAX_PGN: usize = 2_000_000;
 
-/// Where watch frames, states and broadcast updates go.
 #[doc(hidden)]
 pub trait WatchSink: Send + Sync {
     fn frame(&self, frame: WatchFrame);
@@ -67,11 +53,9 @@ pub trait WatchSink: Send + Sync {
     fn broadcast(&self, update: BroadcastUpdate);
 }
 
-/// The sink of the host: `watch:frame`, `watch:state` and `watch:broadcast` events.
 #[doc(hidden)]
 pub struct HostSink {
     host: Arc<dyn Host>,
-    /// The client watching (`crate::connection`), or every client.
     connection: Option<u64>,
 }
 
@@ -83,7 +67,6 @@ impl HostSink {
         }
     }
 
-    /// A sink whose events go to one client only.
     #[doc(hidden)]
     pub fn to(host: Arc<dyn Host>, connection: u64) -> HostSink {
         HostSink {
@@ -114,14 +97,11 @@ impl WatchSink for HostSink {
     }
 }
 
-/// The watches of every client: one `Spectator` per connection, so two windows watch two
-/// channels at once. Each one's frames go to its own client. Cloning shares them.
 #[derive(Clone)]
 pub struct Spectators {
     lichess: Arc<crate::lichess::accounts::Lichess>,
     host: Arc<dyn Host>,
     watches: Arc<std::sync::Mutex<std::collections::BTreeMap<u64, Spectator>>>,
-    /// The games streams beside the watches, which stop with them.
     games: GameStreams,
 }
 
@@ -138,7 +118,6 @@ impl Spectators {
         }
     }
 
-    /// The calling connection's watch, made on first use.
     pub fn mine(&self) -> Spectator {
         let connection = crate::connection::current_or_app();
         let mut watches = crate::tasks::lock(&self.watches);
@@ -160,12 +139,10 @@ impl Spectators {
             .collect()
     }
 
-    /// The games streams: players' games and boards watched side by side.
     pub fn games(&self) -> &GameStreams {
         &self.games
     }
 
-    /// Stops every client's watch and games streams: a live game, closing.
     pub fn stop(&self) {
         for spectator in self.all() {
             spectator.stop();
@@ -173,9 +150,6 @@ impl Spectators {
         self.games.stop_all();
     }
 
-    /// The calling connection's watch only.
-    /// With `session`, only that watch: a stop sent before a newer watch began, but handled
-    /// after it, must not end the newer one.
     pub fn stop_mine(&self, session: Option<u64>) {
         let connection = crate::connection::current_or_app();
         let spectator = crate::tasks::lock(&self.watches).get(&connection).cloned();
@@ -187,7 +161,6 @@ impl Spectators {
         }
     }
 
-    /// A client went away: its watch and games streams stop.
     pub fn forget(&self, connection: u64) {
         self.games.forget(connection);
         let spectator = crate::tasks::lock(&self.watches).remove(&connection);
@@ -197,8 +170,6 @@ impl Spectators {
     }
 }
 
-/// How a TV game is lined up with its delayed export: each move the feed sends fetches the
-/// export at once, then every `delay` for `attempts` tries in all while the feed stays quiet.
 #[derive(Clone, Copy, Debug)]
 #[doc(hidden)]
 pub struct LineUpTiming {

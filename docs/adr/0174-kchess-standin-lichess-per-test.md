@@ -33,6 +33,8 @@ The stand-in also copies what Lichess does where the app's tests depend on it:
 - The featured game has a feed of its own at `/api/tv/feed`, with no channel in its path.
 - The followed players' games stream (`/api/stream/games-by-users`) lists a game only when both
   its players are among the names asked for; `FOLLOWED_PAIR` is the only pair it lists a game for.
+- A team battle's detail sends each team as `[name, flair]` under `teamBattle.teams`, and in
+  `joinWith` the battle's teams the signed-in account is in (`battle`), as ADR 0454 reads them.
 
 ## Decision
 `Lichess::start` starts an HTTP/1.1 server of the test's own, on its own port, holding everything
@@ -58,6 +60,10 @@ whole stand-in holds in `Stand`. A test asserting on open streams reads `listeni
 `streams`. A new answer for a public page must not need a login, and one for a signed-in page
 must go through `signed_in`. Each test pays for a server of its own.
 
+- `login_owner` locks the session a login belongs to, and sessions are not reentrant, so a
+  handler that resolves logins does so before it locks its own session: the organiser of a bulk
+  pairing is one of its players (`paired_players` runs before `bulk_pairings` takes the lock).
+
 ## Where
 - `crates/kchess-standin/src/lichess.rs`: `Lichess::start`, `Lichess::session`, `Stand`
 - `crates/kchess-standin/src/lichess.rs`: `serve`, `token`, `login`, `signed_in`, `Session`
@@ -67,3 +73,5 @@ must go through `signed_in`. Each test pays for a server of its own.
 - `apps/gpui/src/e2e/mod.rs`: `stand_in`, `Harness::signed_in`
 - `crates/kchess-standin/src/lichess/watch.rs`: `tv`, `watching`, `watched_lists`, `FOLLOWED_PAIR`,
   `TV_BLITZ`, `TV_BULLET`, `TV_CLASSICAL`, `THINKING_GAME`
+- `crates/kchess-standin/src/lichess/tournaments.rs`: `battle`, `login_owner`, `paired_players`,
+  `bulk_pairings`

@@ -167,6 +167,7 @@ the old one's status `Superseded by NNNN`.
 | [0156](0156-kchess-ui-board-cached-view.md) | The board is drawn as a cached view |
 | [0157](0157-tests-pass-their-switches-in.md) | Tests pass their switches in; nothing sets a switch for the whole process |
 | [0157](0157-kchess-ui-board-follows-chessground.md) | The board's pointer, own moves and premoves behave as Chessground and lila do |
+| [0157](0157-lichess-asked-one-thing-at-a-time.md) | Lichess is asked one thing at a time, and a dead HTTP/2 connection is found by a ping |
 | [0158](0158-kchess-ui-board-move-kept-until-answered.md) | The board keeps the player's move until the page answers it |
 | [0159](0159-kchess-ui-board-outside-coordinates-gutter.md) | Coordinates drawn outside the board sit in a gutter inside its own bounds |
 | [0160](0160-kchess-ui-board-piece-slides.md) | Pieces slide as Chessground animates, and only when a slide can keep up |
@@ -544,3 +545,7 @@ the old one's status `Superseded by NNNN`.
 | [0546](0546-services-write-through-one-ordered-writer.md) | Each service writes to the core through one ordered writer off the UI thread, whose quit flush retries refused writes and whose read flush does not |
 | [0547](0547-lichess-pages-sharing-a-link-shape.md) | A Lichess page whose address has a link's shape is named and read as no link |
 | [0548](0548-bulk-simulation-finds-pairing-fixes.md) | The bulk pairing simulation schedules as the app's page does and finds each pairing fix within its first hundred seeds |
+| [0554](0554-http-compression-benchmark.md) | The gzip benchmark compares the client without and with gzip on a Lichess-shaped stand-in and on lichess.org |
+| [0555](0555-build-downloads-pinned-by-version-and-digest.md) | Every file the build downloads is pinned by version and SHA-256 in one list that a weekly check compares with upstream |
+| [0556](0556-page-tests-import-by-name.md) | A page's test module imports the page's items by name, not with `super::*` |
+| [0557](0557-event-editions-and-fide-performance.md) | An event's edition is its games no 60-day gap separates, and performance follows FIDE's table |
