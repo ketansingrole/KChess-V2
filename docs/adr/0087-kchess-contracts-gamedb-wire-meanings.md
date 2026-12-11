@@ -32,6 +32,10 @@ Units and formats
 - `GameDbQuery.material` and `YourEndgame.material` read "KRP vs KR" ("R vs B" in a query), and
   `GameDbQuery.pieces` reads "Nd5 vs e6" (one side's pieces on squares against the other's);
   in a query either colour may be on either side, and `YourEndgame.material` is yours first.
+- In `GameDbQuery.material` the pawns count only when the balance names some ("RP vs R");
+  otherwise any pawns go ("R vs B"). `GameDbQuery.pieces` names its squares from the first side's
+  view, so "Nd5 vs e6" is also a black knight on d4 against a white pawn on e3; it holds at most
+  32 pieces, none two on one square, and no pawn on the first or last rank.
 - `GameDbEventResult.opponent` is the opponent's place in the standings, from 0.
 - `GameDbRepertoireGap.step` is the index of the step it was played from in the steps asked.
 - `YourEndgame.number` is the move's number in the game; `YourEndgame.fen` is the position
@@ -121,3 +125,4 @@ frontend author reads them.
 - `crates/kchess-core-gamedb/src/gamedb/novelty.rs`: `PLAYED`
 - `crates/kchess-core-gamedb/src/gamedb/schema.rs`: `INDEX_DEPTH`
 - `crates/kchess-core-gamedb/src/gamedb/search.rs`: `length`
+- `crates/kchess-domain/src/gamedb/patterns.rs`: `Material`, `Placement`
