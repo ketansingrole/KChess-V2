@@ -556,6 +556,10 @@ the old one's status `Superseded by NNNN`.
 | [0551](0551-kchess-cli-review-waits-on-the-cores-key.md) | kchess-cli's `review` waits for the review under the key the core stores it under, and ends on its failure or cancellation |
 | [0552](0552-update-signed-as-the-running-app.md) | An update must be signed as the running app is: same signer, same app, through Apple's chain on macOS |
 | [0553](0553-auto-interface-size-designed-for-a-1440p-workspace.md) | Auto interface size is 100% up to a 1440p-sized workspace, then the step that keeps the interface's share of the screen |
+| [0562](0562-core-answers-compared-with-recorded-bytes.md) | Core tests compare a method's answer with its recorded JSON bytes |
+| [0563](0563-page-opened-after-a-wait-leaves-the-keys.md) | A page opened after a wait leaves the keys where the person has put them since |
+| [0564](0564-puzzle-attempt-log.md) | The puzzle attempt log is append-only, outlives the puzzles, derives its totals on read, and is read through its indexes |
+| [0565](0565-line-between-search.md) | The moves between an export and the TV position are found by a bounded search that offers one line or none |
 | [0566](0566-correspondence-reply-from-a-notification.md) | A correspondence move typed in its notification is confirmed before it is sent |
 | [0567](0567-local-transport-admits-this-user-alone.md) | The core's local connection admits this user alone, and a client refuses a pipe another user owns |
 | [0568](0568-saved-runs-latest-request-wins.md) | A page's saved runs keep only the latest read or save's answer |
