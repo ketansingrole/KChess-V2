@@ -31,3 +31,4 @@ not start with.
 - `crates/kchess-page-players/src/lib.rs`: crate attributes
 - `crates/kchess-page-tournaments/src/lib.rs`: crate attributes
 - `crates/kchess-recognise/src/lib.rs`: crate attributes
+- `crates/kchess-page-local/src/lib.rs`: crate attributes

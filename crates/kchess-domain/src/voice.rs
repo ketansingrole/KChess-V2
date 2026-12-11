@@ -1,9 +1,3 @@
-//! Spoken commands and moves.
-//!
-//! JavaScript semantics are mirrored deliberately: `toLowerCase`, `\s` splitting, `trim`,
-//! `Number(…)` coercion and `String(…)` formatting (see `crate::js`). No regex crate: each
-//! pattern below is the hand-written equivalent of the regex it names.
-
 use serde::Serialize;
 use shakmaty::variant::VariantPosition;
 use shakmaty::{Color, Position};
@@ -19,17 +13,14 @@ const RANK_WORDS: [&str; 8] = [
 const PHONETICS: [&str; 8] = [
     "alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel",
 ];
-/// `Object.keys(roles)` in its declaration order.
 const ROLE_WORDS: [&str; 9] = [
     "pawn", "pawns", "pond", "knight", "night", "bishop", "rook", "queen", "king",
 ];
 const CONFIRM_WORDS: [&str; 4] = ["confirm", "yes", "yeah", "okay"];
 const CANCEL_WORDS: [&str; 2] = ["cancel", "no"];
-/// Filler that may accompany a confirmation: “yes play”, “confirm move”.
 const CONFIRM_FILLER: [&str; 2] = ["play", "move"];
 const REMOVE_WORDS: [&str; 4] = ["remove", "clear", "delete", "empty"];
 crate::union!(
-    /// A game command said aloud.
     GameCommand {
         Takeback = "takeback",
         NewGame = "newGame",
@@ -38,7 +29,6 @@ crate::union!(
     }
 );
 crate::union!(
-    /// An analysis board command said aloud.
     AnalysisCommand {
         Back = "back",
         Forward = "forward",
@@ -78,23 +68,15 @@ const ANALYSIS_COMMANDS: [(&str, AnalysisCommand); 18] = [
     ("engine off", AnalysisCommand::Engine),
 ];
 crate::union!(
-    /// A training board's command said aloud: it does what the page's button of that name does.
     PuzzleCommand {
-        /// The next puzzle, position or step.
         Next = "next",
-        /// This position again from its start.
         Retry = "retry",
-        /// Show (or hide) the hint.
         Hint = "hint",
-        /// The previous position.
         Back = "back",
-        /// Show the move to play (the repertoire trainer's Show move).
         ShowMove = "showMove",
-        /// A line from its start again (the repertoire trainer's Restart line).
         RestartLine = "restartLine",
     }
 );
-/// What a training board takes besides moves; each page listens for those its buttons offer.
 const PUZZLE_COMMANDS: [(&str, PuzzleCommand); 12] = [
     ("next", PuzzleCommand::Next),
     ("next puzzle", PuzzleCommand::Next),
@@ -127,30 +109,20 @@ const EDITOR_PHRASE_KEYS: [&str; 15] = [
     "analysis",
 ];
 
-/* ── Grammar lists ── */
-
 fn strings(items: &[&str]) -> Vec<String> {
     items.iter().map(|item| item.to_string()).collect()
 }
 
-/// The voice grammars: the words each kind of page listens for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Grammar {
-    /// Squares alone, for the coordinate and knight drills.
     Coordinate,
-    /// Moves, confirmations and cancellations.
     Move,
-    /// Moves and the game's commands.
     Game,
-    /// The board editor's pieces, squares and phrases.
     Editor,
-    /// Moves and the analysis board's commands.
     Analysis,
-    /// Moves and every training board command (`commands_grammar` for a page's own).
     Puzzle,
 }
 
-/// The words a grammar listens for, built once.
 pub fn grammar(grammar: Grammar) -> &'static [String] {
     static LISTS: [OnceLock<Vec<String>>; 6] = [const { OnceLock::new() }; 6];
     let (index, build): (usize, fn() -> Vec<String>) = match grammar {
@@ -177,7 +149,6 @@ fn coordinate_grammar() -> Vec<String> {
     out
 }
 
-/// The roles that stay in the move grammar (“night” and “pawns” are left out on purpose).
 fn move_role_words() -> Vec<String> {
     ROLE_WORDS
         .iter()
@@ -238,8 +209,6 @@ fn puzzle_grammar() -> Vec<String> {
     commands_grammar(PuzzleCommand::ALL)
 }
 
-/// Moves and the phrases of `commands`: what a training board listens for, given the commands
-/// its page has buttons for.
 pub fn commands_grammar(commands: &[PuzzleCommand]) -> Vec<String> {
     let mut out = move_grammar();
     out.extend(
@@ -250,8 +219,6 @@ pub fn commands_grammar(commands: &[PuzzleCommand]) -> Vec<String> {
     );
     out
 }
-
-/* ── Words ── */
 
 fn file_word(word: &str) -> Option<&'static str> {
     Some(match word {
@@ -293,26 +260,22 @@ fn role_word(word: &str) -> Option<&'static str> {
     })
 }
 
-/// `/^[a-h][1-8]$/`
 fn is_square(s: &str) -> bool {
     let b = s.as_bytes();
     b.len() == 2 && (b'a'..=b'h').contains(&b[0]) && (b'1'..=b'8').contains(&b[1])
 }
 
-/// `/^[1-8]$/`
 fn is_rank_digit(s: &str) -> bool {
     let b = s.as_bytes();
     b.len() == 1 && (b'1'..=b'8').contains(&b[0])
 }
 
-/// `/^(?:[a-h][1-8]|[a-h]|[1-8])$/`
 fn is_source(s: &str) -> bool {
     let b = s.as_bytes();
     is_square(s)
         || (b.len() == 1 && ((b'a'..=b'h').contains(&b[0]) || (b'1'..=b'8').contains(&b[0])))
 }
 
-/// `text.toLowerCase().replace(/[.,!?]/g, '').split(/\s+/)`, without empty words or `[unk]`.
 fn split_words(text: &str) -> Vec<String> {
     let cleaned: String = text
         .to_lowercase()
@@ -326,16 +289,10 @@ fn split_words(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// The words joined by single spaces, as the command lookups compare them.
 fn phrase(words: &[String]) -> String {
     words.join(" ")
 }
 
-/// The spoken words with the letter “a” and rank words resolved to squares.
-///
-/// The letter “a” said “ay” is often heard as “eight”: “bishop a three” reads as
-/// “bishop eight three”. Rank-then-rank is never a square, so it reads as file a, unless a
-/// square follows (“rook eight to a three”, where the eight is a source rank).
 fn tokens(text: &str) -> Vec<String> {
     let words = split_words(text);
     let mut out = Vec::new();
@@ -374,9 +331,6 @@ fn tokens(text: &str) -> Vec<String> {
     out
 }
 
-/* ── Commands and choices ── */
-
-/// A game command said aloud.
 pub fn game_command(text: &str) -> Option<GameCommand> {
     let mut key = phrase(&split_words(text));
     if key == "takeback" {
@@ -388,7 +342,6 @@ pub fn game_command(text: &str) -> Option<GameCommand> {
         .map(|(_, command)| *command)
 }
 
-/// An analysis board command said aloud.
 pub fn analysis_command(text: &str) -> Option<AnalysisCommand> {
     let mut key = phrase(&split_words(text));
     if key == "takeback" {
@@ -400,7 +353,6 @@ pub fn analysis_command(text: &str) -> Option<AnalysisCommand> {
         .map(|(_, command)| *command)
 }
 
-/// A training board command said aloud: next, retry, hint or back.
 pub fn puzzle_command(text: &str) -> Option<PuzzleCommand> {
     let key = phrase(&split_words(text));
     PUZZLE_COMMANDS
@@ -409,14 +361,12 @@ pub fn puzzle_command(text: &str) -> Option<PuzzleCommand> {
         .map(|(_, command)| *command)
 }
 
-/// A choice's number said aloud, 1 to 8.
 pub fn spoken_choice(text: &str) -> Option<u8> {
     let normalized = js::trim(text).to_lowercase();
     let rank = rank_word(&normalized).map_or(normalized.clone(), String::from);
     is_rank_digit(&rank).then(|| rank.as_bytes()[0] - b'0')
 }
 
-/// One square said aloud (“echo four”).
 pub fn spoken_square(text: &str) -> Option<String> {
     let words = tokens(text);
     match words.as_slice() {
@@ -425,7 +375,6 @@ pub fn spoken_square(text: &str) -> Option<String> {
     }
 }
 
-/// What a phrase said to the board editor asks for.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum EditorAction {
@@ -446,7 +395,6 @@ pub enum EditorAction {
     },
 }
 
-/// The board editor's whole-phrase actions.
 fn editor_phrase(key: &str) -> Option<EditorAction> {
     let turn = |color: &str| EditorAction::Turn {
         color: color.to_string(),
@@ -464,8 +412,6 @@ fn editor_phrase(key: &str) -> Option<EditorAction> {
     })
 }
 
-/// “White knight F three”, “black king on E eight”, “remove E four”, “clear board”, … A piece
-/// without a colour takes `color`, the last one used.
 pub fn spoken_edit(text: &str, color: &str) -> Option<EditorAction> {
     if let Some(fixed) = editor_phrase(&phrase(&split_words(text))) {
         return Some(fixed);
@@ -496,8 +442,6 @@ pub fn spoken_edit(text: &str, color: &str) -> Option<EditorAction> {
     }
 }
 
-/* ── Moves ── */
-
 fn promotion_letter(role: &str) -> Option<&'static str> {
     Some(match role {
         "queen" => "q",
@@ -508,7 +452,6 @@ fn promotion_letter(role: &str) -> Option<&'static str> {
     })
 }
 
-/// What a spoken move may be asked to match, once its words are read.
 #[derive(Clone, Copy)]
 struct Spoken<'a> {
     castle_side: Option<&'static str>,
@@ -519,7 +462,6 @@ struct Spoken<'a> {
     promotion: Option<&'static str>,
 }
 
-/// Every legal move that matches `spoken`, as `(uci, san)`, in the rules' move order.
 fn matching_moves(pos: &VariantPosition, spoken: Spoken) -> Vec<(String, String)> {
     let white = pos.turn() == Color::White;
     let mut choices: Vec<(String, String)> = Vec::new();
@@ -564,9 +506,6 @@ fn matching_moves(pos: &VariantPosition, spoken: Spoken) -> Vec<(String, String)
                 continue;
             }
         }
-        // The rules write castling king-takes-rook (e1h1); engines expect standard UCI (e1g1).
-        // Only the standard geometry has that spelling: in Chess960 a king two squares away
-        // can be an ordinary king move (b1c1), so castling stays king-takes-rook there.
         let standard_castle = from.starts_with('e') && (to.starts_with('a') || to.starts_with('h'));
         let uci = if san.starts_with("O-O") && standard_castle {
             format!(
@@ -587,28 +526,21 @@ fn matching_moves(pos: &VariantPosition, spoken: Spoken) -> Vec<(String, String)
     choices
 }
 
-/// What a phrase said at a board means.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum SpokenMove {
     Confirm,
     Cancel,
     Invalid,
-    /// Every legal move the words could be, in the rules' move order.
-    Move {
-        choices: Vec<MoveChoice>,
-    },
+    Move { choices: Vec<MoveChoice> },
 }
 
-/// One legal move a phrase could mean; castling in standard UCI (e1g1) outside Chess960.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct MoveChoice {
     pub uci: String,
     pub san: String,
 }
 
-/// Resolve spoken words against the actual playable position, including underpromotion and
-/// castling. Unrelated speech never becomes a move by fuzzy matching.
 pub fn spoken_move(text: &str, pos: &VariantPosition) -> SpokenMove {
     let mut words = tokens(text);
     if words.iter().any(|w| CONFIRM_WORDS.contains(&w.as_str()))
@@ -657,8 +589,6 @@ pub fn spoken_move(text: &str, pos: &VariantPosition) -> SpokenMove {
     if words.first().map(String::as_str) == Some("from") {
         words.remove(0);
     }
-    // Recognizers can hear the separator “to” as “two”. Only reinterpret it between two complete
-    // coordinates, where it cannot be a source rank.
     if words.len() == 2 && is_square(&words[0]) && words[1] == "2" {
         words.pop();
     }
@@ -676,7 +606,6 @@ pub fn spoken_move(text: &str, pos: &VariantPosition) -> SpokenMove {
     {
         return SpokenMove::Invalid;
     }
-    // A square alone means a pawn move; piece names and explicit origins are also supported.
     if castle_side.is_none() && role.is_none() && source.is_none() {
         role = Some("pawn");
     }
@@ -689,8 +618,6 @@ pub fn spoken_move(text: &str, pos: &VariantPosition) -> SpokenMove {
         promotion,
     };
     let mut choices = matching_moves(pos, spoken);
-    // “Pawn to e5” is often heard as “pawn two e five”. A lone rank 2 that fits no move was that
-    // “to”.
     if choices.is_empty() && source.as_deref() == Some("2") && role.is_some() {
         choices = matching_moves(
             pos,
@@ -713,9 +640,6 @@ pub fn spoken_move(text: &str, pos: &VariantPosition) -> SpokenMove {
 
 #[cfg(test)]
 mod tests {
-
-    /// "Pawn to e5" heard as "pawn two e five": no Black pawn leaves the second rank, so the
-    /// "two" was the "to".
     #[test]
     fn a_lone_two_that_fits_no_move_was_a_to() {
         use super::{SpokenMove, spoken_move};
@@ -733,7 +657,6 @@ mod tests {
         super::spoken_move(text, &crate::rules::standard_from_fen(fen).unwrap())
     }
 
-    /// The `(uci, san)` of every choice a phrase offers at `fen`.
     fn choices(text: &str, fen: &str) -> Vec<(String, String)> {
         match say(text, fen) {
             super::SpokenMove::Move { choices } => {
@@ -770,7 +693,6 @@ mod tests {
 
     #[test]
     fn castling_with_check_is_still_castling() {
-        // The rook lands on f1 and checks the king on f8.
         assert_eq!(
             choices("castle kingside", "5k2/8/8/8/8/8/8/4K2R w K - 0 1"),
             [("e1g1".to_string(), "O-O+".to_string())]
