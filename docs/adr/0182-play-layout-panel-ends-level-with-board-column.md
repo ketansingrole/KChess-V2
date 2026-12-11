@@ -20,6 +20,11 @@ is the board's alone, so the panel starts below it (its top margin is `MATERIAL_
 stack gap). In a window too short for that height the panel scrolls, rather than let the move
 list cover the controls under it.
 
+The player line's height and the gap between the player lines and the board
+(`kchess_ui::widgets::PLAYER_LINE`, `STACK_GAP`) live in `kchess-ui`, not beside
+`kchess_ui_board::widgets::player_line` that draws them, so `play_layout` in `kchess-ui-nav` sizes a
+board without depending on the board crate.
+
 ## Consequences
 A page that adds or removes a row around its board must change what it passes as `around`, or its
 panel no longer ends level with the column.
@@ -29,3 +34,5 @@ panel no longer ends level with the column.
   `PlayLayout::board_and_panel`, `PlayLayout::board_and_panel_beside`
 - `crates/kchess-ui-board/src/puzzle_board.rs`: `PuzzleBoard::around`
 - `crates/kchess-page-analysis/src/view.rs`: `AnalysisPage::panel_height`, `AnalysisPage::board_size`, `AnalysisPage::render_panel`
+- `crates/kchess-ui/src/widgets/mod.rs`: `PLAYER_LINE`, `STACK_GAP`
+- `crates/kchess-ui-board/src/widgets/players.rs`: `player_line`
