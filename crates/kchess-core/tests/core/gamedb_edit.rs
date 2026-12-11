@@ -1,8 +1,3 @@
-//! Editing a game database through the core: games added from the board, one replaced, some
-//! deleted by id or by search, copied into another database and saved as a PGN file. Whatever
-//! is removed, the opening tree and the position search answer as a fresh import of the games
-//! left would.
-
 use kchess_core::{Config, Core};
 use serde_json::{Value, json};
 
@@ -41,7 +36,6 @@ async fn open() -> (tempfile::TempDir, tempfile::TempDir, Core) {
     (profile, files, core)
 }
 
-/// Imports `pgn` as a new database named `name`; answers its id.
 async fn import(core: &Core, files: &std::path::Path, name: &str, pgn: &str) -> String {
     let path = files.join(format!("{name}.pgn"));
     std::fs::write(&path, pgn).expect("writes");
@@ -61,7 +55,6 @@ async fn search(core: &Core, query: Value) -> Value {
         .expect("searches")
 }
 
-/// The names of the games a search finds, White first, in id order.
 async fn names(core: &Core, id: &str) -> Vec<String> {
     let page = search(
         core,
@@ -82,7 +75,6 @@ async fn names(core: &Core, id: &str) -> Vec<String> {
         .collect()
 }
 
-/// A position's moves and games, without the ids that differ between two databases.
 async fn tree(core: &Core, id: &str, fen: &str) -> Value {
     let mut lookup = core
         .call(
@@ -91,18 +83,18 @@ async fn tree(core: &Core, id: &str, fen: &str) -> Value {
         )
         .await
         .expect("looks up");
-    strip(&mut lookup);
+    strip_database_ids(&mut lookup);
     json!({ "total": lookup["total"], "moves": lookup["moves"], "games": lookup["games"] })
 }
 
-fn strip(value: &mut Value) {
+fn strip_database_ids(value: &mut Value) {
     match value {
         Value::Object(map) => {
             map.remove("id");
             map.remove("database");
-            map.values_mut().for_each(strip);
+            map.values_mut().for_each(strip_database_ids);
         }
-        Value::Array(items) => items.iter_mut().for_each(strip),
+        Value::Array(items) => items.iter_mut().for_each(strip_database_ids),
         _ => {}
     }
 }
@@ -129,7 +121,6 @@ async fn a_game_is_added_replaced_and_deleted() {
         .expect("reads it");
     assert!(pgn.as_str().expect("text").contains("1. c4 e5"), "{pgn}");
     assert_eq!(tree(&core, &id, START).await["total"], 5);
-    // Replaced: the edited game takes a new id, and the old one is gone.
     let replaced = core
         .call(
             "gameDbReplaceGame",
@@ -153,14 +144,12 @@ async fn a_game_is_added_replaced_and_deleted() {
     assert_eq!(c4["moves"][0]["san"], "c5", "{c4}");
     let status = core.call("gameDbStatus", vec![]).await.expect("status");
     assert_eq!(status["databases"][0]["games"], 5);
-    // Your games is the core's own.
     let board = game("A", "B", "1-0", "E", "1. e4");
     let refused = core
         .call("gameDbAddGames", vec![json!(board), json!("own")])
         .await
         .expect_err("Your games");
     assert!(refused.message.starts_with("Your games"), "{refused:?}");
-    // Or into a new database, named.
     let saved = core
         .call(
             "gameDbAddGames",
@@ -183,7 +172,6 @@ async fn a_game_is_added_replaced_and_deleted() {
 async fn deleting_games_leaves_the_tree_a_fresh_import_would_make() {
     let (_profile, files, core) = open().await;
     let id = import(&core, files.path(), "Club", &four_games()).await;
-    // A position search, kept by the core, sees the games deleted at once.
     let at_e4 = json!({ "database": id, "position": AFTER_E4, "offset": 0, "limit": 20 });
     assert_eq!(search(&core, at_e4.clone()).await["total"], 3);
     let removed = core
@@ -196,7 +184,6 @@ async fn deleting_games_leaves_the_tree_a_fresh_import_would_make() {
         ["Carl-Ana", "Ben-Dora", "Dora-Carl"]
     );
     assert_eq!(search(&core, at_e4).await["total"], 2);
-    // By search: every game Carl played, whatever page it is on.
     let removed = core
         .call(
             "gameDbDeleteGames",
@@ -212,7 +199,6 @@ async fn deleting_games_leaves_the_tree_a_fresh_import_would_make() {
     assert_eq!(names(&core, &id).await, ["Ben-Dora"]);
     let status = core.call("gameDbStatus", vec![]).await.expect("status");
     assert_eq!(status["databases"][0]["games"], 1, "{status}");
-    // The names only those games had go too: no search finds Carl or the Open.
     let carl = search(
         &core,
         json!({ "database": id, "player": "carl", "offset": 0, "limit": 20 }),
@@ -225,7 +211,6 @@ async fn deleting_games_leaves_the_tree_a_fresh_import_would_make() {
     )
     .await;
     assert_eq!(open["total"], 0);
-    // Every position answers as a database of the game left would.
     let fresh = import(
         &core,
         files.path(),
@@ -266,7 +251,6 @@ async fn games_are_copied_and_saved_as_a_file() {
     let (profile, files, core) = open().await;
     let id = import(&core, files.path(), "Club", &four_games()).await;
     let ana = json!({ "database": id, "player": "ana", "offset": 0, "limit": 20 });
-    // Into a new database, named.
     let copied = core
         .call(
             "gameDbCopyGames",
@@ -287,7 +271,6 @@ async fn games_are_copied_and_saved_as_a_file() {
         .expect("an id")
         .to_string();
     assert_eq!(names(&core, &anas).await, ["Ana-Ben", "Carl-Ana"]);
-    // Into that one again, by id: the games join those it has.
     let copied = core
         .call(
             "gameDbCopyGames",
@@ -315,15 +298,13 @@ async fn games_are_copied_and_saved_as_a_file() {
         refused.message,
         "Choose another database to copy them into."
     );
-    // No copy is left behind in the databases' folder.
-    let left: Vec<_> = std::fs::read_dir(profile.path().join("databases"))
+    let hidden_leftovers: Vec<_> = std::fs::read_dir(profile.path().join("databases"))
         .expect("the folder")
         .flatten()
         .map(|entry| entry.file_name().to_string_lossy().into_owned())
         .filter(|name| name.starts_with('.'))
         .collect();
-    assert!(left.is_empty(), "{left:?}");
-    // As a PGN file, every game a search finds; read back, it is those games.
+    assert!(hidden_leftovers.is_empty(), "{hidden_leftovers:?}");
     let path = files.path().join("ana.pgn");
     let saved = core
         .call(
@@ -341,8 +322,6 @@ async fn games_are_copied_and_saved_as_a_file() {
     )
     .await;
     assert_eq!(names(&core, &back).await, ["Ana-Ben", "Carl-Ana"]);
-    // Every game a search by position finds, whatever its page: the three that opened 1. e4,
-    // read from the position index rather than the games' columns.
     let path = files.path().join("e4.pgn");
     let e4 = json!({ "database": id, "position": AFTER_E4, "offset": 0, "limit": 1 });
     let saved = core
@@ -410,7 +389,6 @@ async fn games_are_copied_and_saved_as_a_file() {
     core.close().await;
 }
 
-/// The study's chapter `chapter`, as the library holds it: its name and PGN.
 async fn chapter(core: &Core, study: &str, chapter: &str) -> (String, String) {
     let library = core.call("library", vec![]).await.expect("library");
     let found = library["studies"]
@@ -432,9 +410,6 @@ async fn chapter(core: &Core, study: &str, chapter: &str) -> (String, String) {
     )
 }
 
-/// Every game a search finds merged into one chapter of a new study, then into an existing
-/// study as its last chapter: the chapter holds the merged tree, the game from another position
-/// is left out and counted, and the study's other chapter stays.
 #[tokio::test]
 async fn games_are_merged_into_a_study_chapter() {
     let (_profile, files, core) = open().await;
@@ -498,7 +473,6 @@ async fn games_are_merged_into_a_study_chapter() {
     );
     assert!(pgn.contains("2. Nf3 $1 ( 2. Bc4"), "{pgn}");
     assert!(pgn.contains("Ana \u{2013} Ben, 1-0, Open 2024"), "{pgn}");
-    // Into that study now, from one game: its last chapter, named after the database.
     let answer = core
         .call(
             "gameDbMergeGames",
@@ -517,7 +491,6 @@ async fn games_are_merged_into_a_study_chapter() {
         "{pgn}"
     );
     assert_eq!(chapter(&core, &study, &first).await.1, expected, "kept");
-    // Neither a study nor a name: refused before anything is read.
     let refused = core
         .call("gameDbMergeGames", vec![json!(id), Value::Null, every])
         .await

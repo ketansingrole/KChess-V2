@@ -551,3 +551,7 @@ the old one's status `Superseded by NNNN`.
 | [0546](0546-services-write-through-one-ordered-writer.md) | Each service writes to the core through one ordered writer off the UI thread, whose quit flush retries refused writes and whose read flush does not |
 | [0547](0547-lichess-pages-sharing-a-link-shape.md) | A Lichess page whose address has a link's shape is named and read as no link |
 | [0548](0548-bulk-simulation-finds-pairing-fixes.md) | The bulk pairing simulation schedules as the app's page does and finds each pairing fix within its first hundred seeds |
+| [0562](0562-core-answers-compared-with-recorded-bytes.md) | Core tests compare a method's answer with its recorded JSON bytes |
+| [0563](0563-page-opened-after-a-wait-leaves-the-keys.md) | A page opened after a wait leaves the keys where the person has put them since |
+| [0564](0564-puzzle-attempt-log.md) | The puzzle attempt log is append-only, outlives the puzzles, derives its totals on read, and is read through its indexes |
+| [0565](0565-line-between-search.md) | The moves between an export and the TV position are found by a bounded search that offers one line or none |
