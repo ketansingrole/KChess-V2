@@ -526,6 +526,13 @@ the old one's status `Superseded by NNNN`.
 | [0521](0521-broadcast-board-clocks-restart-only-on-change.md) | A broadcast board's clock restarts only when its position, clocks or state change |
 | [0522](0522-mac-app-signed-from-the-inside-out.md) | The Mac app is signed from the inside out, with only the microphone excepted from the hardened runtime |
 | [0523](0523-mac-zip-and-disk-image.md) | The Mac zip is made with ditto and checked, and the disk image is retried and staged in a temporary folder |
+| [0524](0524-famous-games-from-wikipedia-list.md) | Famous games are the games of Wikipedia's "List of chess games" that have their own article |
+| [0525](0525-broadcast-one-engine-for-board-and-grid.md) | The broadcast page runs one engine: the open board's search first, else short grid estimates one board at a time |
+| [0526](0526-computer-failed-search-retried-once-then-waits.md) | A failed computer search is searched again once, after an engine check; a second failure waits for Try again |
+| [0527](0527-real-engine-tests-gated-at-build.md) | The tests that need a real engine run only when its path was set as they were built |
+| [0528](0528-rating-history-card-holds-still.md) | The rating history card keeps its height whether or not it has points |
+| [0529](0529-lichess-rating-points-utc-days.md) | A Lichess rating history point is a UTC day whose month counts from 0 |
+| [0530](0530-rating-speeds-chart-colours-ranges-and-height.md) | The rating speeds chart colours each speed by a fixed slot, offers ranges by rating source, and keeps its height in every state |
 | [0531](0531-practice-record-names-keep-the-original-length.md) | A practice run at its drill's original length keeps the drill's original record name |
 | [0532](0532-engine-slot-open-checks-cancel-under-lock.md) | An engine slot asks whether its work is cancelled under its lock, and closes when dropped |
 | [0533](0533-puzzle-stats-dashboard-first-and-holds-still.md) | Puzzle stats answer with the dashboard, fill in the rest beside it, and hold still while they load |

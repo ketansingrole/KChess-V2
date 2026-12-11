@@ -16,6 +16,10 @@ Practice → Endgames loads the finished runs, the drills due again and your end
 on each way back to the courses, and the core answers those reads in any order. A read started
 before a drill was solved again, answered last, brought back the Missed endgames card.
 
+Each computer game checks for its variant's engine, and the core answers those checks in any
+order. A restored Atomic game's check, answered after a new Standard game's, showed the engine
+missing.
+
 ## Decision
 - `Reads` numbers each read and counts local changes: an answer to a read that is no longer the
   newest is dropped (`Answer::Superseded`), and one started before a local change is read again
@@ -52,3 +56,6 @@ Only reads are held. A write must finish, so its wait is detached, never held.
   `WatchPage::epoch` (the core answers the channel list and presence reads on its own threads, in
   any order: only the latest turn's answer is shown, and an answer to an older feed request is
   dropped)
+- `crates/kchess-page-computer/src/lib.rs`: `ComputerPage::engine_checks`
+- `crates/kchess-page-computer/src/page.rs`: `ComputerPage::check_engine`,
+  `ComputerPage::engine_checked` (only the latest check's answer counts)

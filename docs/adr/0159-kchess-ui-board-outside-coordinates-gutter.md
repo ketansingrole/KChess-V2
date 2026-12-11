@@ -19,3 +19,4 @@ Anything aligned to the squares must subtract `outside_gutter`.
 ## Where
 - `crates/kchess-ui-board/src/board/mod.rs`: `OUTSIDE_GUTTER`, `outside_gutter`
 - `crates/kchess-ui-board/src/board/view.rs`
+- `crates/kchess-page-watch/src/broadcast_engine.rs`: `WatchPage::broadcast_eval_bar` (pads the bar by `outside_gutter` so it ends where the squares end)
