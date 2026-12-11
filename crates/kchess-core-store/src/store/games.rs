@@ -268,7 +268,7 @@ pub fn load_app_data(db: &Connection) -> Result<AppData> {
         .query_row("SELECT COUNT(*) AS total FROM games", [], |row| row.get(0))
         .sql()?;
     Ok(AppData {
-        settings: get_settings(db)?.core,
+        settings: get_settings(db)?.core(),
         accounts,
         game_count,
     })
@@ -1120,10 +1120,11 @@ mod tests {
     #[test]
     fn saved_settings_read_back_unchanged() {
         let db = database();
-        let mut settings = default_settings();
-        settings.frontend.figurine_notation = true;
-        settings.frontend.sound_volume = 0.25;
-        settings.core.engine_levels = vec![EngineLevel::Gm];
+        let mut fields = default_settings().into_inner();
+        fields.frontend.figurine_notation = true;
+        fields.frontend.sound_volume = 0.25;
+        fields.core.engine_levels = vec![EngineLevel::Gm];
+        let settings = Settings::new(fields).unwrap();
         save_settings(&db, &settings).unwrap();
         assert_eq!(get_settings(&db).unwrap(), settings);
     }

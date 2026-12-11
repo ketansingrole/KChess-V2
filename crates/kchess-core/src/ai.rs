@@ -544,8 +544,7 @@ impl Ai {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    use tokio::net::TcpListener;
+    use kchess_testkit::loopback::{self, Reply};
 
     fn id_token(claims: Value) -> String {
         let payload = URL_SAFE_NO_PAD.encode(claims.to_string());
@@ -609,50 +608,6 @@ mod tests {
         assert_eq!(refusal.problem, Problem::Limit);
     }
 
-    async fn serve(responses: Vec<String>) -> (String, tokio::task::JoinHandle<Vec<String>>) {
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let origin = format!("http://{}", listener.local_addr().unwrap());
-        let served = tokio::spawn(async move {
-            let mut seen = Vec::new();
-            for response in responses {
-                let (mut socket, _) = listener.accept().await.unwrap();
-                let mut request = Vec::new();
-                let mut chunk = [0u8; 4096];
-                loop {
-                    let read = socket.read(&mut chunk).await.unwrap();
-                    request.extend_from_slice(&chunk[..read]);
-                    let text = String::from_utf8_lossy(&request);
-                    if let Some((head, body)) = text.split_once("\r\n\r\n") {
-                        let length = head
-                            .lines()
-                            .find_map(|line| {
-                                line.to_lowercase()
-                                    .strip_prefix("content-length: ")
-                                    .map(str::to_string)
-                            })
-                            .and_then(|value| value.parse::<usize>().ok())
-                            .unwrap_or(0);
-                        if body.len() >= length {
-                            break;
-                        }
-                    }
-                }
-                seen.push(String::from_utf8_lossy(&request).into_owned());
-                socket.write_all(response.as_bytes()).await.unwrap();
-                tokio::spawn(async move { crate::loopback::close_after_client(&mut socket).await });
-            }
-            seen
-        });
-        (origin, served)
-    }
-
-    fn http(status: &str, body: &str) -> String {
-        format!(
-            "HTTP/1.1 {status}\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}",
-            body.len()
-        )
-    }
-
     #[tokio::test]
     async fn no_renewal_starts_once_the_core_closes() {
         let ai = Ai::new(Some("http://127.0.0.1:9".into()), CancellationToken::new()).unwrap();
@@ -665,21 +620,26 @@ mod tests {
     #[tokio::test]
     async fn a_request_sends_what_the_plan_requires() {
         let body = "data: {\"type\":\"response.output_text.delta\",\"delta\":\"Ok\"}\n\ndata: {\"type\":\"response.completed\"}\n\n";
-        let (origin, served) = serve(vec![http("200 OK", body)]).await;
-        let ai = Ai::new(Some(origin), CancellationToken::new()).unwrap();
+        let served =
+            loopback::serve(move |_| Reply::WithHeaders(200, Vec::new(), body.into())).await;
+        let ai = Ai::new(Some(served.base.clone()), CancellationToken::new()).unwrap();
         let answer = ai
             .respond("token", "gpt", Some("low"), "rules", "facts")
             .await
             .unwrap();
         assert_eq!(answer, "Ok");
-        let request = &served.await.unwrap()[0];
-        assert!(request.starts_with("POST /v1/responses"), "{request}");
+        let requests = served.requests();
+        let request = &requests[0];
+        assert_eq!(
+            (request.method.as_str(), request.path()),
+            ("POST", "/v1/responses")
+        );
         assert!(
             request
-                .to_lowercase()
-                .contains("authorization: bearer token")
+                .header("authorization")
+                .is_some_and(|value| value.eq_ignore_ascii_case("bearer token"))
         );
-        let body: Value = serde_json::from_str(request.split_once("\r\n\r\n").unwrap().1).unwrap();
+        let body: Value = serde_json::from_str(&request.body).unwrap();
         assert_eq!(body["store"], false);
         assert_eq!(body["input"][0]["role"], "user");
         assert_eq!(body["input"][0]["content"][0]["type"], "input_text");

@@ -3,7 +3,7 @@
     reason = "Chess.com answers JSON; its tests write it so"
 )]
 
-use kchess_core_testkit::loopback_http as fixtures;
+use kchess_testkit::loopback as fixtures;
 #[path = "../support/mod.rs"]
 mod support;
 
