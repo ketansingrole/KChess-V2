@@ -1,4 +1,4 @@
-# 0339. An accepted real-time challenge opens by its id at once, and challenge answers are read as JSON
+# 0372. An accepted real-time challenge opens by its id at once, and challenge answers are read as JSON
 
 Status: Accepted. Recorded from code comments, 2026-12-11.
 

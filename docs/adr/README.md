@@ -334,7 +334,6 @@ the old one's status `Superseded by NNNN`.
 | [0337](0337-puzzle-board-reports-and-its-page-decides.md) | The puzzle board plays one puzzle and reports it; its page keeps score |
 | [0338](0338-watch-feeds-decoded-strictly-without-panics.md) | Lichess's watch feeds are decoded without panicking, keeping only the shapes Lichess sends |
 | [0339](0339-domain-failures-are-a-refusal.md) | A rule of the domain that refuses answers a `Refusal`, and what cannot fail returns no `Result` |
-| [0339](0339-online-accepted-challenge-opens-by-its-id.md) | An accepted real-time challenge opens by its id at once, and challenge answers are read as JSON |
 | [0340](0340-online-start-checked-before-anything-ends.md) | A game asked for is refused by Lichess's rules before anything running ends, and a correspondence game is left to the idle stream |
 | [0341](0341-online-start-withdraws-its-challenge.md) | A challenge a start created is withdrawn when the start is cancelled or dropped |
 | [0342](0342-protocol-fingerprint.md) | Two builds share a core only when their protocol fingerprints match, and the fingerprint covers every shape that crosses |
@@ -348,3 +347,4 @@ the old one's status `Superseded by NNNN`.
 | [0350](0350-core-requests-through-http-and-transport.md) | Every request of the core goes through an Http, which sends through its host's transport when there is one |
 | [0351](0351-retry-after-read-once.md) | Every Retry-After the core reads is read by one function, as seconds that may hold a fraction |
 | [0352](0352-settings-wire-meanings.md) | The settings' wire types carry meanings their names do not show |
+| [0372](0372-online-accepted-challenge-opens-by-its-id.md) | An accepted real-time challenge opens by its id at once, and challenge answers are read as JSON |
