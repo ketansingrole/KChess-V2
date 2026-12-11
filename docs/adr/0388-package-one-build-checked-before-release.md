@@ -38,3 +38,4 @@ A new released package kind is added to `released`.
 - `apps/gpui/src/shell/sidebar.rs`
 - `apps/gpui/build.rs`
 - `crates/kchess-client/build.rs`
+- `tooling/xtask/src/package/mac.rs`: compiled for tests on every Unix (`cfg_attr(not(target_os = "macos"), allow(dead_code))`)

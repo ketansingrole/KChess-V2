@@ -515,6 +515,14 @@ the old one's status `Superseded by NNNN`.
 | [0510](0510-core-socket-location.md) | A profile's core is named by its plain canonical path, and its socket sits in a short private folder |
 | [0511](0511-core-token-compared-in-constant-time.md) | The core's token is compared in time that does not depend on where it differs |
 | [0512](0512-game-pictures-opaque-with-lichess-pockets.md) | A game picture is drawn opaque, with Crazyhouse pockets in Lichess's order on light tiles |
+| [0516](0516-puzzle-auto-next-keeps-one-countdown.md) | Train's automatic next puzzle keeps one countdown and moves on only from its own puzzle |
+| [0517](0517-domain-wire-unions-and-lichess-tables.md) | The domain's wire unions carry fixed meanings, and its Lichess tables are Lichess's own |
+| [0518](0518-stored-review-wire-meanings.md) | A stored review's fields and key carry meanings their names do not show |
+| [0519](0519-tcec-latest-release-download.md) | TCEC's engine games come as its latest GitHub release, fetched by tag, checked by GitHub's digest and replaced whole |
+| [0520](0520-clickables-press-and-focus-as-kit-buttons.md) | A clickable element that is not a kit button presses and takes the keyboard as a kit button does |
+| [0521](0521-broadcast-board-clocks-restart-only-on-change.md) | A broadcast board's clock restarts only when its position, clocks or state change |
+| [0522](0522-mac-app-signed-from-the-inside-out.md) | The Mac app is signed from the inside out, with only the microphone excepted from the hardened runtime |
+| [0523](0523-mac-zip-and-disk-image.md) | The Mac zip is made with ditto and checked, and the disk image is retried and staged in a temporary folder |
 | [0524](0524-famous-games-from-wikipedia-list.md) | Famous games are the games of Wikipedia's "List of chess games" that have their own article |
 | [0525](0525-broadcast-one-engine-for-board-and-grid.md) | The broadcast page runs one engine: the open board's search first, else short grid estimates one board at a time |
 | [0526](0526-computer-failed-search-retried-once-then-waits.md) | A failed computer search is searched again once, after an engine check; a second failure waits for Try again |
