@@ -1,8 +1,3 @@
-//! Voice input: one recognizer for the
-//! whole app, owned by the control that turned voice on last. It downloads the offline model the
-//! first time, opens the microphone, sends its audio to the core's recognizer (`voiceStart`,
-//! `voiceAccept`, `voiceFinish`, `voiceStop`) in order, and hands each phrase heard to its owner.
-
 use kchess_contracts::calls;
 use kchess_contracts::check::{SampleRate, VoiceAudio, VoiceGrammar};
 use kchess_ui::text;
@@ -29,7 +24,6 @@ pub mod moves;
 
 pub(crate) use bar::voice_bar;
 
-/// What voice input is doing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {
     Off,
@@ -39,7 +33,6 @@ pub enum State {
     Error,
 }
 
-/// Why it stopped, so the bar can offer the right fix.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ErrorKind {
     Denied,
@@ -48,29 +41,22 @@ pub enum ErrorKind {
     Other,
 }
 
-/// One word heard, and how sure the recognizer was of it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Word {
     pub word: String,
     pub conf: f64,
 }
 
-/// A finished phrase.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Heard {
-    /// The words, noise markers (`[unk]`) left out.
     pub text: String,
-    /// The recognizer's own text.
     pub raw: String,
-    /// The real words' average confidence, 0 to 1.
     pub confidence: f64,
     pub words: Vec<Word>,
-    /// Below the confidence normally needed.
     pub unclear: bool,
 }
 
 impl Heard {
-    /// `text` said clearly, as the recognizer hands on a phrase it is sure of.
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn clear(text: &str) -> Heard {
         Heard {
@@ -83,7 +69,6 @@ impl Heard {
     }
 }
 
-/// A phrase for the owner: used, or only heard (too unsure, or nothing but noise).
 #[derive(Clone, Debug)]
 pub enum VoiceEvent {
     Heard { owner: u64, heard: Heard },
@@ -92,7 +77,6 @@ pub enum VoiceEvent {
 
 impl EventEmitter<VoiceEvent> for Voice {}
 
-/// Requests to the core's recognizer, sent one at a time in order.
 enum Request {
     Start {
         grammar: Vec<String>,
@@ -116,20 +100,17 @@ pub struct Voice {
     pub error: Option<(String, ErrorKind)>,
     pub partial: String,
     pub level: f32,
-    /// What preparing says: downloading the model and how far, loading it.
     pub preparing: String,
     grammar: Vec<String>,
     active: bool,
     push_to_talk: bool,
     held: bool,
-    /// Each utterance; answers to an earlier one are dropped.
     epoch: u64,
     ready: bool,
     capture: Option<capture::Capture>,
     rate: f64,
     requests: Option<futures::channel::mpsc::UnboundedSender<Request>>,
     _pump: Option<Task<()>>,
-    /// The microphone being opened; replaced or cleared, its answer is dropped.
     _opening: Option<Task<()>>,
     _worker: Option<Task<()>>,
 }
@@ -143,18 +124,13 @@ pub fn handle(cx: &App) -> Entity<Voice> {
     cx.global::<VoiceHandle>().0.clone()
 }
 
-/// Receives each progress report of the model's download (`voicemodel:progress`).
 type Listener = Arc<dyn Fn(&model::Progress) + Send + Sync>;
 
-/// Whether the offline model is installed, or being prepared (`voiceModelStatus`).
 pub fn model_status(cx: &App) -> impl Future<Output = Option<model::Status>> + 'static + use<> {
     let status = cx.global::<AppCore>().request(calls::VoiceModelStatus {});
     async move { status.await.warn_on_err() }
 }
 
-/// Have the core download and prepare the model (`voiceModelInstall`); `progress` hears its
-/// `voicemodel:progress` reports until the download ends, and is dropped then, so a stream it
-/// feeds ends with the download.
 fn install_model(
     progress: Listener,
     cx: &mut App,
@@ -181,8 +157,6 @@ fn install_model(
     }
 }
 
-/// Have the core delete the downloaded model (`voiceModelDelete`); voice input downloads it
-/// again when it is next turned on.
 pub fn delete_model(
     cx: &App,
 ) -> impl Future<Output = Result<(), kchess_contracts::CoreError>> + 'static + use<> {
@@ -190,7 +164,6 @@ pub fn delete_model(
     async move { delete.await.map(|_| ()) }
 }
 
-/// The model's progress, when `event` reports it.
 fn progress_of(event: &crate::core::CoreEvent) -> Option<model::Progress> {
     match event {
         crate::core::CoreEvent::VoiceModelProgress(progress) => Some(progress.clone()),
@@ -198,7 +171,6 @@ fn progress_of(event: &crate::core::CoreEvent) -> Option<model::Progress> {
     }
 }
 
-/// Download and prepare the model ahead of use; every window hears how far.
 pub fn download_model(
     cx: &App,
 ) -> impl Future<Output = Result<(), kchess_contracts::said::Said>> + 'static + use<> {
@@ -206,8 +178,10 @@ pub fn download_model(
     async move { install.await.map(|_| ()).map_err(|cause| cause.said) }
 }
 
-/// The real words' average confidence: noise markers would sink a clearly heard command, and a
-/// homophone in the grammar splits a word's confidence even when it was heard perfectly.
+const NOISE_MARKER: &str = "[unk]";
+
+const CLEAR_CONFIDENCE: f64 = 0.6;
+
 pub(crate) fn heard_of(result: &model::Utterance) -> Option<Heard> {
     let raw = result.text.trim().to_string();
     if raw.is_empty() {
@@ -216,7 +190,7 @@ pub(crate) fn heard_of(result: &model::Utterance) -> Option<Heard> {
     let words: Vec<Word> = result
         .words
         .iter()
-        .filter(|word| word.word != "[unk]")
+        .filter(|word| word.word != NOISE_MARKER)
         .map(|word| Word {
             word: word.word.clone(),
             conf: (word.conf * 1000.).round() / 1000.,
@@ -229,10 +203,10 @@ pub(crate) fn heard_of(result: &model::Utterance) -> Option<Heard> {
     };
     let text = raw
         .split_whitespace()
-        .filter(|word| *word != "[unk]")
+        .filter(|word| *word != NOISE_MARKER)
         .collect::<Vec<_>>()
         .join(" ");
-    let unclear = text.is_empty() || confidence < 0.6;
+    let unclear = text.is_empty() || confidence < CLEAR_CONFIDENCE;
     Some(Heard {
         text,
         raw,
@@ -243,7 +217,6 @@ pub(crate) fn heard_of(result: &model::Utterance) -> Option<Heard> {
 }
 
 impl Voice {
-    /// A new control's claim on voice input.
     pub(crate) fn new_owner(&mut self) -> u64 {
         self.next_owner += 1;
         self.next_owner
@@ -253,7 +226,6 @@ impl Voice {
         self.owner
     }
 
-    /// Voice is on for `owner`: listening when `active`, for `grammar`'s phrases.
     pub(crate) fn enable(
         &mut self,
         owner: u64,
@@ -280,7 +252,6 @@ impl Voice {
         cx.notify();
     }
 
-    /// The owner's position or turn changed: a fresh utterance with its grammar.
     pub(crate) fn update(
         &mut self,
         owner: u64,
@@ -327,7 +298,6 @@ impl Voice {
         self.held = false;
     }
 
-    /// Another page was opened: voice stops, and the microphone is released.
     pub fn release(&mut self, cx: &mut Context<Self>) {
         if self.owner.is_some() {
             self.disable_now(cx);
@@ -336,7 +306,6 @@ impl Voice {
         }
     }
 
-    /// Push to talk: speaking while held, the phrase finished on release.
     pub fn talk(&mut self, held: bool, cx: &mut Context<Self>) {
         if !self.can_talk() || held == self.held {
             return;
@@ -354,7 +323,6 @@ impl Voice {
         cx.notify();
     }
 
-    /// Push to talk is what the owner is waiting for: Space and the hold button speak.
     pub fn can_talk(&self) -> bool {
         self.active && self.push_to_talk && self.capture.is_some()
     }
@@ -363,7 +331,6 @@ impl Voice {
         self.active && (!self.push_to_talk || self.held)
     }
 
-    /// The model (downloaded the first time), the microphone, then the recognizer loaded.
     fn open(&mut self, cx: &mut Context<Self>) {
         self.state = State::Loading;
         self.preparing = text::audio::PREPARING_VOICE_INPUT.into();
@@ -435,8 +402,6 @@ impl Voice {
         self.adopt_microphone(opening, cx);
     }
 
-    /// Waits for the microphone off the main thread, and takes it if voice is still opening
-    /// for the same owner then; a microphone answering too late closes as it is dropped.
     fn adopt_microphone(&mut self, opening: capture::Opening, cx: &mut Context<Self>) {
         let epoch = self.epoch;
         self._opening = Some(cx.spawn(async move |this, cx| {
@@ -480,7 +445,6 @@ impl Voice {
         self.reset(cx);
     }
 
-    /// A chunk of audio: heard only while listening, for the utterance under way.
     fn chunk(&mut self, chunk: capture::Chunk, cx: &mut Context<Self>) {
         if !self.listening() || self.grammar.is_empty() {
             return;
@@ -495,10 +459,7 @@ impl Voice {
         cx.notify();
     }
 
-    /// A fresh utterance with the current grammar.
     fn reset(&mut self, cx: &mut Context<Self>) {
-        // Nothing is heard yet while the model or the microphone is still opening: a new epoch
-        // would only drop that opening's answer and leave voice loading for good.
         if !self.ready || self.capture.is_none() {
             return;
         }
@@ -524,7 +485,6 @@ impl Voice {
         cx.notify();
     }
 
-    /// One task sends the requests in order and brings back what was heard.
     fn ensure_worker(&mut self, cx: &mut Context<Self>) {
         if self.requests.is_some() {
             return;
@@ -624,7 +584,6 @@ impl Voice {
                 };
                 cx.emit(event);
             }
-            // One action per finished phrase; the owner may already have started a new one.
             if self.epoch == epoch {
                 self.reset(cx);
             }
@@ -643,7 +602,6 @@ impl Voice {
         cx.notify();
     }
 
-    /// Turn it off and on again after an error.
     pub(crate) fn retry(&mut self, cx: &mut Context<Self>) {
         if let Some(owner) = self.owner {
             let (grammar, active, push) = (self.grammar.clone(), self.active, self.push_to_talk);
@@ -675,8 +633,6 @@ pub fn init(cx: &mut App) {
         _opening: None,
         _worker: None,
     });
-    // The recognizer session on a lost connection ended with it: a listening control starts a
-    // fresh one.
     let events = cx.global::<AppCore>().events.clone();
     cx.subscribe(&events, {
         let voice = voice.downgrade();
@@ -688,26 +644,20 @@ pub fn init(cx: &mut App) {
     })
     .detach();
     cx.set_global(VoiceHandle(voice));
-    // Held for push to talk, Space is the voice's while a board has the keys.
     cx.set_global(crate::SpaceTalks(|cx| handle(cx).read(cx).can_talk()));
 }
 
-/// A phrase's place in the voice history, once saved (none when Settings keep no history).
 pub(crate) type Entry = Shared<Task<Option<i64>>>;
 
-/// A phrase for the voice history (`VoiceAttemptInput`).
 pub struct Attempt<'a> {
     pub source: VoiceSource,
     pub heard: &'a Heard,
     pub outcome: VoiceOutcome,
     pub parsed: Option<&'a str>,
-    /// What was meant, when the page knows (a drill's question).
     pub expected: Option<&'a str>,
     pub fen: Option<&'a str>,
 }
 
-/// Save a phrase to the voice history, when Settings keep one; `retry` is the
-/// phrase it tries again.
 pub fn log(attempt: &Attempt, retry: Option<Entry>, cx: &App) -> Option<Entry> {
     let keep = cx
         .global::<crate::settings::SettingsHandle>()
@@ -753,7 +703,6 @@ pub fn log(attempt: &Attempt, retry: Option<Entry>, cx: &App) -> Option<Entry> {
             {
                 record.retry_of = Some(id);
             }
-            // The history is a study aid; a lost entry never disturbs play.
             match core
                 .request(calls::build(|| {
                     Ok(calls::SaveVoiceAttempt {
@@ -774,14 +723,12 @@ pub fn log(attempt: &Attempt, retry: Option<Entry>, cx: &App) -> Option<Entry> {
             }
         })
         .shared();
-    // Saved even when nothing waits for its place.
     cx.foreground_executor()
         .spawn(entry.clone().map(|_| ()))
         .detach();
     Some(entry)
 }
 
-/// A saved phrase's new outcome or meant move.
 pub(crate) fn amend(entry: Entry, update: VoiceUpdateFields, cx: &App) {
     let core = cx.global::<AppCore>().clone();
     cx.foreground_executor()
