@@ -386,3 +386,10 @@ the old one's status `Superseded by NNNN`.
 | [0400](0400-one-scripted-loopback-server.md) | Tests serve HTTP through one scripted loopback server, faults included |
 | [0401](0401-owner-pull-requests-kept-in-the-merge-queue.md) | The owner's pull requests are kept in the merge queue: main merged into them where only generated or append-only files conflict, and queued again once after a batch's failure |
 | [0402](0402-a-reqwest-client-is-never-made-by-default.md) | A reqwest client is never made by `Default`, which takes no TLS provider; a source check refuses it |
+| [0414](0414-own-broadcasts-organised-from-what-lichess-answered.md) | Your own broadcasts are organised only from what Lichess last answered for that account |
+| [0415](0415-repertoire-latest-misses-read.md) | Repertoire keeps only the latest read or write of its misses and schedule |
+| [0416](0416-puzzle-database-sample.md) | The puzzle database keeps a seeded reservoir sample per rating bucket, theme and opening family |
+| [0417](0417-gamedb-notes-format.md) | A game's headers and annotations are packed as numbers in a format that only grows, and a game the notes cannot hold exactly is kept as text |
+| [0418](0418-lichess-synced-play-time.md) | A Lichess account remembers its play time at the last sync, and a larger one means games to sync |
+| [0419](0419-lichess-team-writes-sent-once-and-settled.md) | Team writes are sent once, and a lost answer is settled from what Lichess holds |
+| [0420](0420-lichess-teams-read-as-lichess-answers.md) | Teams are read as Lichess answers them: logins where Lichess requires them, both leader fields, at most 5,000 members |

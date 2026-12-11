@@ -1,6 +1,3 @@
-//! The puzzle database sampler: reads Lichess's puzzle
-//! CSV as decompressed bytes and keeps a random sample spread over every rating, theme and opening.
-
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -13,27 +10,22 @@ const PER_BUCKET: usize = 1800;
 const PER_THEME: usize = 400;
 const MAX_LINE: usize = 16_000;
 const MAX_THEMES: usize = 256;
-/// Puzzles kept per opening family (the first of a row's `OpeningTags`), so each opening page
-/// can offer some offline.
 const PER_OPENING: usize = 120;
 const MAX_OPENINGS: usize = 512;
 pub(crate) const OVERSIZED: &str = "Puzzle database contains an oversized CSV line.";
 
-/// A puzzle theme, as Lichess keys and names it.
 #[derive(Deserialize, Debug, Clone, schemars::JsonSchema)]
 pub struct Theme {
     pub key: String,
     pub name: String,
 }
 
-/// The puzzle themes under a group's label.
 #[derive(Deserialize, Debug, Clone, schemars::JsonSchema)]
 pub struct ThemeGroup {
     pub label: String,
     pub themes: Vec<Theme>,
 }
 
-/// Lichess's puzzle themes, in its groups (`data/puzzle-themes.json`).
 pub fn theme_groups() -> &'static [ThemeGroup] {
     static GROUPS: OnceLock<Vec<ThemeGroup>> = OnceLock::new();
     GROUPS.get_or_init(|| {
@@ -41,7 +33,6 @@ pub fn theme_groups() -> &'static [ThemeGroup] {
     })
 }
 
-/// A lichess.org/training page that is not one puzzle: the daily puzzle's or a theme's.
 pub(crate) fn is_training_page(key: &str) -> bool {
     key == "daily"
         || theme_groups()
@@ -57,17 +48,12 @@ pub struct DbPuzzle {
     pub rating: f64,
     pub plays: f64,
     pub themes: String,
-    /// Lichess's `OpeningTags`: the opening family, then the family and variation, as keys
-    /// (`Kings_Gambit_Accepted Kings_Gambit_Accepted_Abbazia_Defense`). Empty when untagged.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub openings: String,
-    /// The Lichess game the puzzle comes from (from its `GameUrl`); empty when there is none.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub game_id: String,
 }
 
-/// The game id of a puzzle's `GameUrl` (`https://lichess.org/787zsVup/black#48`): eight letters
-/// and digits after the host, or nothing.
 fn game_id_of(url: &[u8]) -> &str {
     const HOST: &[u8] = b"https://lichess.org/";
     let Some(rest) = url.strip_prefix(HOST) else {
@@ -85,8 +71,6 @@ fn game_id_of(url: &[u8]) -> &str {
     }
 }
 
-/// A 32-bit mix of a Weyl sequence: a seeded sampler keeps exactly the rows the rules corpus
-/// recorded for that seed.
 #[derive(Debug, Clone)]
 pub struct Random(u32);
 
@@ -104,15 +88,12 @@ impl Random {
     }
 }
 
-/// Uniform random sample of a stream of unknown length. Rows are shared between the rating
-/// and theme reservoirs and freed once no reservoir keeps them.
 struct Reservoir {
     seen: u64,
     size: usize,
     rows: Vec<Rc<DbPuzzle>>,
 }
 
-/// Where a reservoir puts the row it was just offered.
 #[derive(Clone, Copy)]
 enum Place {
     Push,
@@ -128,8 +109,6 @@ impl Reservoir {
         }
     }
 
-    /// Count the row and decide where it goes, drawing one random number per row a full reservoir
-    /// sees; the row itself is only built when some reservoir keeps it.
     fn offer(&mut self, random: &mut Random) -> Option<Place> {
         self.seen += 1;
         if self.rows.len() < self.size {
@@ -147,7 +126,6 @@ impl Reservoir {
     }
 }
 
-/// FNV-1a: theme names and rating buckets are short, trusted keys.
 #[derive(Default, Clone, Copy)]
 struct Fnv(u64);
 
@@ -178,8 +156,6 @@ fn solid_for_theme(deviation: f64, popularity: f64, plays: f64) -> bool {
     deviation <= 110.0 && popularity >= 70.0 && plays >= 100.0
 }
 
-/// A CSV line's ten cells, the last keeping the rest of the line, or None when it has fewer
-/// than eight.
 fn split_cells(line: &[u8]) -> Option<[&[u8]; 10]> {
     let mut cells: [&[u8]; 10] = [&[]; 10];
     let mut rest = line;
@@ -189,7 +165,6 @@ fn split_cells(line: &[u8]) -> Option<[&[u8]; 10]> {
                 *cell = &rest[..at];
                 rest = &rest[at + 1..];
             }
-            // The last cell keeps the rest of the line, as the themes cell did.
             _ if i >= 7 => {
                 *cell = rest;
                 break;
@@ -200,10 +175,20 @@ fn split_cells(line: &[u8]) -> Option<[&[u8]; 10]> {
     Some(cells)
 }
 
-/// Sampler state; `push` the decompressed bytes as they arrive, then `finish`.
+fn opening_keys_or_untagged(tags: &[u8]) -> &str {
+    if tags.len() <= 256
+        && tags
+            .iter()
+            .all(|b| b.is_ascii_alphanumeric() || *b == b'_' || *b == b' ')
+    {
+        std::str::from_utf8(tags).unwrap_or_default().trim()
+    } else {
+        ""
+    }
+}
+
 pub struct Sampler {
     random: Random,
-    /// Reservoirs in creation order, which `kept()` follows.
     buckets: Vec<Reservoir>,
     bucket_index: FastMap<i64, usize>,
     themes: Vec<Reservoir>,
@@ -211,7 +196,6 @@ pub struct Sampler {
     openings: Vec<Reservoir>,
     opening_index: FastMap<String, usize>,
     tail: Vec<u8>,
-    /// The kept count once `release` has freed the rows.
     released: Option<usize>,
     pub lines: u64,
 }
@@ -232,15 +216,11 @@ impl Sampler {
         }
     }
 
-    /// One CSV line: `PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,
-    /// OpeningTags`; the last two may be missing.
     #[cfg(test)]
     pub(crate) fn add(&mut self, line: &str) -> Result<(), &'static str> {
         self.add_bytes(line.as_bytes())
     }
 
-    /// One line as raw bytes. Only cells whose text matters are decoded (invalid UTF-8 becoming
-    /// U+FFFD). A kept row's id and themes are ASCII, so rows with other bytes there are rejected.
     fn add_bytes(&mut self, line: &[u8]) -> Result<(), &'static str> {
         if line.len() > MAX_LINE && js::utf16_len(&String::from_utf8_lossy(line)) > MAX_LINE {
             return Err(OVERSIZED);
@@ -274,17 +254,7 @@ impl Sampler {
             std::str::from_utf8(cells[0]).unwrap_or_default(),
             std::str::from_utf8(cells[7]).unwrap_or_default(),
         );
-        // Opening keys are letters, digits and underscores; anything else leaves the row untagged.
-        let tags = cells[9];
-        let openings = if tags.len() <= 256
-            && tags
-                .iter()
-                .all(|b| b.is_ascii_alphanumeric() || *b == b'_' || *b == b' ')
-        {
-            std::str::from_utf8(tags).unwrap_or_default().trim()
-        } else {
-            ""
-        };
+        let openings = opening_keys_or_untagged(cells[9]);
         self.lines += 1;
         let popularity = number(cells[5]);
         let plays = number(cells[6]);
@@ -293,8 +263,6 @@ impl Sampler {
         if !is_solid && !is_solid_for_theme {
             return Ok(());
         }
-        // The row is built only once a reservoir keeps it; placing at once keeps each
-        // reservoir's length, and so its random draws, as if every row were built.
         let mut row: Option<Rc<DbPuzzle>> = None;
         let mut build = || {
             Rc::new(DbPuzzle {
@@ -343,7 +311,6 @@ impl Sampler {
         Ok(())
     }
 
-    /// The reservoir of a rating bucket, made when the bucket is first seen.
     fn bucket_reservoir(&mut self, bucket: i64) -> usize {
         *self.bucket_index.entry(bucket).or_insert_with(|| {
             self.buckets.push(Reservoir::new(PER_BUCKET));
@@ -351,8 +318,6 @@ impl Sampler {
         })
     }
 
-    /// The reservoir of a theme, made when the theme is first seen, or None once there are
-    /// `MAX_THEMES`.
     fn theme_reservoir(&mut self, theme: &str) -> Option<usize> {
         match self.theme_index.get(theme) {
             Some(&index) => Some(index),
@@ -366,8 +331,6 @@ impl Sampler {
         }
     }
 
-    /// The reservoir of an opening family, made when the family is first seen, or None once
-    /// there are `MAX_OPENINGS`.
     fn opening_reservoir(&mut self, family: &str) -> Option<usize> {
         match self.opening_index.get(family) {
             Some(&index) => Some(index),
@@ -381,7 +344,6 @@ impl Sampler {
         }
     }
 
-    /// Decompressed bytes as they arrive; lines may span chunks.
     pub fn push(&mut self, chunk: &[u8]) -> Result<(), &'static str> {
         let mut start = 0;
         for end in memchr::memchr_iter(b'\n', chunk) {
@@ -403,19 +365,16 @@ impl Sampler {
         Ok(())
     }
 
-    /// The last line, which has no newline after it.
     pub fn finish(&mut self) -> Result<(), &'static str> {
         let line = std::mem::take(&mut self.tail);
         self.add_bytes(&line)
     }
 
-    /// Puzzles kept so far, counted per rating bucket (a cheap progress figure).
     pub fn count(&self) -> usize {
         self.released
             .unwrap_or_else(|| self.buckets.iter().map(|r| r.rows.len()).sum())
     }
 
-    /// Free the sample once it has been taken, keeping the counts for progress reports.
     #[cfg(test)]
     pub(crate) fn release(&mut self) {
         self.released = Some(self.count());
@@ -428,7 +387,6 @@ impl Sampler {
         self.tail = Vec::new();
     }
 
-    /// Every puzzle kept, once: reservoirs in creation order, each in its own order.
     pub fn kept(&self) -> Vec<&DbPuzzle> {
         let mut order: Vec<&str> = Vec::new();
         let mut latest: HashMap<&str, &DbPuzzle> = HashMap::new();
@@ -491,15 +449,16 @@ mod tests {
         let mut csv = String::from(
             "PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,OpeningTags\n",
         );
-        // Solid only for themes (and so for openings): no rating bucket keeps them.
         for i in 0..200 {
-            csv.push_str(&format!(
-                "k{i},8/8 w - - 0 1,e2e4,1500,100,80,200,fork,https://lichess.org/x#1,Kings_Gambit_Accepted Kings_Gambit_Accepted_Abbazia_Defense\n"
+            csv.push_str(&themes_only_row(
+                &format!("k{i}"),
+                "fork",
+                "Kings_Gambit_Accepted Kings_Gambit_Accepted_Abbazia_Defense",
             ));
+            csv.push('\n');
         }
-        csv.push_str(
-            "bad1,8/8 w - - 0 1,e2e4,1500,100,80,200,pin,https://lichess.org/x#1,Bad-Tag\n",
-        );
+        csv.push_str(&themes_only_row("bad1", "pin", "Bad-Tag"));
+        csv.push('\n');
         sampler.push(csv.as_bytes()).unwrap();
         sampler.finish().unwrap();
         let kept = sampler.kept();
@@ -517,15 +476,13 @@ mod tests {
         assert_eq!(bad.openings, "");
     }
 
-    /// A solid row (solid for the rating bucket and for themes) with the given cells.
-    fn row(id: &str, rating: u32, themes: &str, tags: &str) -> String {
+    fn solid_row(id: &str, rating: u32, themes: &str, tags: &str) -> String {
         format!(
             "{id},8/8 w - - 0 1,e2e4,{rating},80,90,1000,{themes},https://lichess.org/x#1,{tags}"
         )
     }
 
-    /// A row solid for themes and openings only, so no rating bucket keeps it.
-    fn theme_row(id: &str, themes: &str, tags: &str) -> String {
+    fn themes_only_row(id: &str, themes: &str, tags: &str) -> String {
         format!("{id},8/8 w - - 0 1,e2e4,1500,100,80,200,{themes},https://lichess.org/x#1,{tags}")
     }
 
@@ -542,9 +499,7 @@ mod tests {
         let check = |line: String| Sampler::new(Random::new(1)).add(&line);
         assert_eq!(check("x".repeat(MAX_LINE)), Ok(()));
         assert_eq!(check("x".repeat(MAX_LINE + 1)), Err(OVERSIZED));
-        // More than 16000 bytes but only 8001 units.
         assert_eq!(check("\u{e9}".repeat(8001)), Ok(()));
-        // 16001 bytes, exactly 16000 units.
         assert_eq!(check(format!("\u{e9}{}", "x".repeat(MAX_LINE - 1))), Ok(()));
     }
 
@@ -565,7 +520,7 @@ mod tests {
 
     #[test]
     fn the_tags_cell_keeps_its_commas() {
-        let sampler = sampler_with(&[row("a", 1500, "fork", "Foo,Bar")]);
+        let sampler = sampler_with(&[solid_row("a", 1500, "fork", "Foo,Bar")]);
         assert_eq!(sampler.kept()[0].openings, "");
     }
 
@@ -587,7 +542,7 @@ mod tests {
 
     #[test]
     fn an_id_is_alphanumeric_and_at_most_sixty_four_long() {
-        let lines = |id: String| sampler_with(&[row(&id, 1500, "fork", "")]).lines;
+        let lines = |id: String| sampler_with(&[solid_row(&id, 1500, "fork", "")]).lines;
         assert_eq!(lines("a b".to_string()), 0);
         assert_eq!(lines(String::new()), 0);
         assert_eq!(lines("a".repeat(64)), 1);
@@ -596,7 +551,7 @@ mod tests {
 
     #[test]
     fn themes_are_alphanumeric_words_of_at_most_two_hundred_fifty_six_bytes() {
-        let lines = |themes: String| sampler_with(&[row("a", 1500, &themes, "")]).lines;
+        let lines = |themes: String| sampler_with(&[solid_row("a", 1500, &themes, "")]).lines;
         let words = |len: usize| "abcdefg ".repeat(len / 8 + 1)[..len].to_string();
         assert_eq!(lines(words(256)), 1);
         assert_eq!(lines(words(257)), 0);
@@ -614,7 +569,11 @@ mod tests {
 
     #[test]
     fn a_theme_word_is_kept_only_between_one_and_forty_bytes() {
-        let kept = |themes: &str| sampler_with(&[theme_row("a", themes, "")]).kept().len();
+        let kept = |themes: &str| {
+            sampler_with(&[themes_only_row("a", themes, "")])
+                .kept()
+                .len()
+        };
         assert_eq!(kept(""), 0);
         assert_eq!(kept("fork  "), 1);
         assert_eq!(kept(&"a".repeat(40)), 1);
@@ -623,7 +582,7 @@ mod tests {
 
     #[test]
     fn an_opening_family_is_between_one_and_eighty_bytes() {
-        let kept = |tags: &str| sampler_with(&[theme_row("a", "", tags)]).kept().len();
+        let kept = |tags: &str| sampler_with(&[themes_only_row("a", "", tags)]).kept().len();
         assert_eq!(kept(""), 0);
         assert_eq!(kept("  "), 0);
         assert_eq!(kept(&"A".repeat(80)), 1);
@@ -634,8 +593,8 @@ mod tests {
     fn counting_follows_the_kept_rows_and_release_frees_them() {
         let mut sampler = sampler_with(&[]);
         assert_eq!(sampler.count(), 0);
-        sampler.add(&row("a", 1500, "fork", "")).unwrap();
-        sampler.add(&row("b", 1700, "fork", "")).unwrap();
+        sampler.add(&solid_row("a", 1500, "fork", "")).unwrap();
+        sampler.add(&solid_row("b", 1700, "fork", "")).unwrap();
         assert_eq!(sampler.count(), 2);
         sampler.release();
         assert_eq!(sampler.count(), 2);
