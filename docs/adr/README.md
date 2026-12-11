@@ -396,3 +396,14 @@ the old one's status `Superseded by NNNN`.
 | [0400](0400-one-scripted-loopback-server.md) | Tests serve HTTP through one scripted loopback server, faults included |
 | [0401](0401-owner-pull-requests-kept-in-the-merge-queue.md) | The owner's pull requests are kept in the merge queue: main merged into them where only generated or append-only files conflict, and queued again once after a batch's failure |
 | [0402](0402-a-reqwest-client-is-never-made-by-default.md) | A reqwest client is never made by `Default`, which takes no TLS provider; a source check refuses it |
+| [0421](0421-microphone-access-per-platform.md) | Microphone access is read from each platform's own switches: macOS's authorization, Windows' three registry switches, none on Linux |
+| [0422](0422-microphone-access-read-before-drawing-and-pinned-in-tests.md) | The system's microphone access is read before drawing, never in a frame, and tests pin it |
+| [0423](0423-settings-revealed-row-pinned-until-scrolled.md) | A row revealed in Settings stays pinned in view until the person scrolls |
+| [0424](0424-settings-rows-and-options-keep-their-place.md) | Settings switches stay beside their title, and a chosen option keeps its size and corners |
+| [0425](0425-repertoire-lines-scheduled-by-sm2.md) | Repertoire lines are scheduled by SM-2, one card per named line, in a versioned document |
+| [0426](0426-challenge-event-read-to-lichess-schema.md) | A challenge event is read to Lichess's challenge schema, and a malformed one is no challenge |
+| [0427](0427-online-options-meanings.md) | A game asked for online leaves out what it does not set, and each absence has one meaning |
+| [0428](0428-language-model-only-phrases-the-facts.md) | A language model only phrases the facts it is given, and a reply that names anything else is refused |
+| [0429](0429-updater-tools-stand-ins.md) | An update runs each platform's programs through `Tools`, which tests replace |
+| [0430](0430-earlier-release-files-become-view-preferences.md) | A setting an earlier release kept in its own profile file becomes its view preference, and the file goes only once the profile kept it |
+| [0431](0431-view-preferences-written-through-and-shared.md) | The app shows its own view preference changes at once, saves them through one writer, and takes another app's changes unless it changed them since |
