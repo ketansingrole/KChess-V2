@@ -1,8 +1,3 @@
-//! View preferences (tabs, layouts, toggles): kept by the core (`viewPreferences`), so a page
-//! opens as it was left in any app on the profile. Read as fields (`get(cx).watch_tab`), changed
-//! one at a time (`set(cx, ViewPreference::WatchTab(…))`, `None` forgets it). Another app's change
-//! is taken when it is reported (`profile:changed`), unless this app changed that preference since.
-
 use kchess_contracts::calls;
 use kchess_ui::text;
 use std::collections::HashMap;
@@ -18,23 +13,15 @@ use crate::core::AppCore;
 use crate::quit::{BoxedSave, Saved};
 use crate::writer::{Store, Writer};
 
-/// The view preferences this app shows, and its writes of them on their way to the core.
 #[derive(Default)]
 pub struct Preferences {
     values: ViewPreferences,
-    /// Preferences whose latest write the core refused, with that write: retried as the app quits.
     failed: Failed,
-    /// Writes, sent in order by one writer off the UI thread (`Writer`).
     writes: Option<Writer<ViewPreference>>,
-    /// Writes of each preference the core has not answered yet.
     sending: Sending,
-    /// Local changes made so far, and the latest one of each preference, so an older read never
-    /// undoes it.
     changes: u64,
     changed_at: HashMap<&'static str, u64>,
-    /// Reads of the saved preferences started; only the newest one is taken.
     reads: u64,
-    /// Whether the profile held any preference when this start first read them (`used`).
     used: bool,
 }
 
@@ -44,7 +31,6 @@ type Sending = Arc<Mutex<HashMap<&'static str, usize>>>;
 impl Global for Preferences {}
 
 impl Preferences {
-    /// The preferences this start read from the core.
     fn read(values: ViewPreferences) -> Preferences {
         Preferences {
             used: values.any_kept,
@@ -53,7 +39,6 @@ impl Preferences {
         }
     }
 
-    /// The core refused the latest write of `key`: the shown value is not what the profile keeps.
     fn unsaved(&self, key: &str) -> bool {
         self.failed
             .lock()
@@ -72,8 +57,6 @@ impl Preferences {
         }
     }
 
-    /// Take the core's preferences read after `since` changes, leaving those this app changed
-    /// since then or has still to save. Returns whether any shown preference changed.
     fn adopt(&mut self, saved: ViewPreferences, since: u64) -> bool {
         let mut changed = false;
         for kept in saved.each() {
@@ -95,7 +78,6 @@ impl Preferences {
         changed
     }
 
-    /// Every write so far reached the profile, or why one did not.
     fn flushed(&self) -> BoxedSave {
         match &self.writes {
             Some(writes) => writes.flushed(),
@@ -104,8 +86,6 @@ impl Preferences {
     }
 }
 
-/// The preferences' writes (`Writer`): a refused one is kept until a later write of its
-/// preference succeeds, and tried again when the app quits, which reports it if it fails again.
 struct Saving<F> {
     failed: Failed,
     sending: Sending,
@@ -164,7 +144,6 @@ where
     }
 }
 
-/// Read the saved preferences before the window opens.
 #[cfg(any(test, feature = "test-support"))]
 pub fn init(cx: &mut App) {
     let values = cx
@@ -174,8 +153,6 @@ pub fn init(cx: &mut App) {
     start(values, cx);
 }
 
-/// Start from the saved preferences, as the app's startup read them (`startup::check`); ones
-/// that could not be read start from the defaults.
 pub fn start(values: Result<ViewPreferences, kchess_contracts::CoreError>, cx: &mut App) {
     let values = match values {
         Ok(values) => values,
@@ -220,7 +197,6 @@ pub fn start(values: Result<ViewPreferences, kchess_contracts::CoreError>, cx: &
     crate::core::on_profile_change(cx, &[ProfileArea::ViewPreferences], reload);
 }
 
-/// Read the saved preferences again: another app changed them, or this one reconnected.
 fn reload(cx: &mut App) {
     let prefs = cx.default_global::<Preferences>();
     prefs.reads += 1;
@@ -247,24 +223,17 @@ fn reload(cx: &mut App) {
     .detach();
 }
 
-/// The preferences: a field is `None` until it is chosen, or when what is kept is unreadable,
-/// where the page's default applies.
 pub fn get(cx: &App) -> &ViewPreferences {
     static NONE: LazyLock<ViewPreferences> = LazyLock::new(ViewPreferences::default);
     cx.try_global::<Preferences>()
         .map_or(&*NONE, |prefs| &prefs.values)
 }
 
-/// Whether any preference was saved on this profile: it was in use before this start. Read as
-/// this start first read them, so what it saves since (an earlier release's files moved in,
-/// where the window was left) does not count.
 pub fn used(cx: &App) -> bool {
     cx.try_global::<Preferences>()
         .is_some_and(|prefs| prefs.used)
 }
 
-/// Remember a preference for every KChess app on this profile, or forget it (`None`): its
-/// default applies again. Choosing the shown value again writes it again when the core refused it.
 pub fn set(cx: &mut App, change: ViewPreference) {
     let prefs = cx.default_global::<Preferences>();
     if change.current(&prefs.values) == change && !prefs.unsaved(change.key()) {
@@ -289,11 +258,6 @@ pub fn observe<V: 'static, K: PartialEq + 'static>(
     .detach();
 }
 
-/// Move a setting an earlier release kept in its own profile file into its preference, once:
-/// `read` turns the file's text into the change (`None` when it is damaged). A file there was
-/// written by an earlier release after the preference (one opened on the profile again), so it
-/// wins. Read before the window opens; the file goes once the profile kept the value. It went at
-/// once, while the value was only on its way: a quit before it arrived lost both.
 #[track_caller]
 pub fn take_file(cx: &mut App, file: &Path, read: impl FnOnce(&str) -> Option<ViewPreference>) {
     crate::slow_calls::call("an earlier release's profile file (prefs::take_file)");
@@ -318,7 +282,6 @@ pub fn take_file(cx: &mut App, file: &Path, read: impl FnOnce(&str) -> Option<Vi
         if let Some(kept) = kept
             && let Err(cause) = kept.await
         {
-            // Taken again at the next start.
             return crate::log::write(
                 Level::Warn,
                 "view-preferences",
@@ -349,9 +312,6 @@ mod tests {
     use futures::task::LocalSpawnExt as _;
     use std::sync::atomic::{AtomicBool, Ordering};
 
-    /// A refused write (a set, then a forget) was dropped: the core never heard of it again, and
-    /// quitting reported success. It is kept, tried again at quit once the core recovers, and a
-    /// later write of the key replaces it.
     #[test]
     fn refused_writes_are_retried_at_quit_until_the_profile_keeps_them() {
         let refuse = Arc::new(AtomicBool::new(true));
@@ -393,7 +353,6 @@ mod tests {
         assert!(quit.unwrap_err().contains("disk full"));
 
         refuse.store(false, Ordering::SeqCst);
-        // A later write of a key replaces its refused one.
         prefs.write(BookPage(Some(2)));
         pool.run_until_stalled();
         assert!(!prefs.unsaved("kchess:book-page"));
@@ -412,8 +371,6 @@ mod tests {
         prefs.writes = None;
     }
 
-    /// Another app's change stayed unseen until restart. It is taken, except where this app
-    /// changed the preference after the read began or has a write still unanswered.
     #[test]
     fn takes_another_apps_preferences_but_keeps_newer_local_changes() {
         let (writes, _queue) = Writer::queued("closed");
@@ -445,7 +402,6 @@ mod tests {
             Some(kchess_contracts::types::StudiesTab::Device)
         );
         assert_eq!(prefs.values.book_page, None);
-        // A read begun after the change still waits for the write's answer.
         assert!(!prefs.adopt(saved, prefs.changes));
         assert_eq!(
             prefs.values.studies_tab,
@@ -454,8 +410,6 @@ mod tests {
         prefs.writes = None;
     }
 
-    /// An earlier release's file becomes the preference, wins over one saved before it, and is
-    /// removed; a damaged one is removed without changing anything.
     #[gpui_kit::test]
     fn an_earlier_releases_file_becomes_the_preference_once(cx: &mut gpui_kit::TestAppContext) {
         let dir = tempfile::tempdir().expect("a folder");
@@ -519,8 +473,6 @@ mod tests {
         assert_eq!(notified.get(), 2, "another app's change");
     }
 
-    /// An earlier release's file stays until the profile kept its value: it was removed as the
-    /// value set off, and a quit before it arrived lost the setting. Taken again next start.
     #[gpui_kit::test]
     fn an_earlier_releases_file_stays_until_its_value_is_saved(cx: &mut gpui_kit::TestAppContext) {
         let dir = tempfile::tempdir().expect("a folder");

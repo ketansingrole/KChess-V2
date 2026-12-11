@@ -423,10 +423,21 @@ the old one's status `Superseded by NNNN`.
 | [0418](0418-lichess-synced-play-time.md) | A Lichess account remembers its play time at the last sync, and a larger one means games to sync |
 | [0419](0419-lichess-team-writes-sent-once-and-settled.md) | Team writes are sent once, and a lost answer is settled from what Lichess holds |
 | [0420](0420-lichess-teams-read-as-lichess-answers.md) | Teams are read as Lichess answers them: logins where Lichess requires them, both leader fields, at most 5,000 members |
-| [0420](0420-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
-| [0421](0421-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
-| [0422](0422-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |
-| [0423](0423-pages-relabel-themselves-when-the-language-changes.md) | Pages relabel themselves when the language changes |
-| [0424](0424-core-messages-carry-ids.md) | Core messages carry ids the app words |
-| [0425](0425-domain-sentences-and-kept-failures-are-said.md) | kchess-domain's sentences and the pages' kept failures are `Said` |
-| [0426](0426-argument-check-refusals-are-said.md) | The contracts' argument-check refusals are `Said` |
+| [0421](0421-microphone-access-per-platform.md) | Microphone access is read from each platform's own switches: macOS's authorization, Windows' three registry switches, none on Linux |
+| [0422](0422-microphone-access-read-before-drawing-and-pinned-in-tests.md) | The system's microphone access is read before drawing, never in a frame, and tests pin it |
+| [0423](0423-settings-revealed-row-pinned-until-scrolled.md) | A row revealed in Settings stays pinned in view until the person scrolls |
+| [0424](0424-settings-rows-and-options-keep-their-place.md) | Settings switches stay beside their title, and a chosen option keeps its size and corners |
+| [0425](0425-repertoire-lines-scheduled-by-sm2.md) | Repertoire lines are scheduled by SM-2, one card per named line, in a versioned document |
+| [0426](0426-challenge-event-read-to-lichess-schema.md) | A challenge event is read to Lichess's challenge schema, and a malformed one is no challenge |
+| [0427](0427-online-options-meanings.md) | A game asked for online leaves out what it does not set, and each absence has one meaning |
+| [0428](0428-language-model-only-phrases-the-facts.md) | A language model only phrases the facts it is given, and a reply that names anything else is refused |
+| [0429](0429-updater-tools-stand-ins.md) | An update runs each platform's programs through `Tools`, which tests replace |
+| [0430](0430-earlier-release-files-become-view-preferences.md) | A setting an earlier release kept in its own profile file becomes its view preference, and the file goes only once the profile kept it |
+| [0431](0431-view-preferences-written-through-and-shared.md) | The app shows its own view preference changes at once, saves them through one writer, and takes another app's changes unless it changed them since |
+| [0500](0500-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
+| [0501](0501-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
+| [0502](0502-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |
+| [0503](0503-pages-relabel-themselves-when-the-language-changes.md) | Pages relabel themselves when the language changes |
+| [0504](0504-core-messages-carry-ids.md) | Core messages carry ids the app words |
+| [0505](0505-domain-sentences-and-kept-failures-are-said.md) | kchess-domain's sentences and the pages' kept failures are `Said` |
+| [0506](0506-argument-check-refusals-are-said.md) | The contracts' argument-check refusals are `Said` |

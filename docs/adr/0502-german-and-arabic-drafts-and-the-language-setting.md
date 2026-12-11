@@ -1,9 +1,9 @@
-# 0422. German and Arabic ship as machine drafts, chosen from the system or in Settings
+# 0502. German and Arabic ship as machine drafts, chosen from the system or in Settings
 
 Status: Accepted, 2026-12-10.
 
 ## Context
-Stage 5 of localization (ADR 0084 for formats, ADR 0420 for the catalog, ADR 0421 for right to
+Stage 5 of localization (ADR 0084 for formats, ADR 0500 for the catalog, ADR 0501 for right to
 left): the catalog, the pseudo-locales and the right-to-left layout were in place, but English was
 still the only language a person could read. Two real languages test the parts a pseudo-locale
 cannot: German, whose words run long and whose nouns compound, and Arabic, which reads right to
@@ -30,7 +30,7 @@ machine-drafted catalogs on the condition that they say so.
   (`locale::system`), then English. Appearance › Language offers System, English (UK), Deutsch and
   العربية, each in its own name; the choice is a view preference (`kchess:interface-language`,
   a language tag), so every KChess app on the profile follows it. Changing it relabels the menus,
-  sets the layout direction (ADR 0421) and redraws every window at once.
+  sets the layout direction (ADR 0501) and redraws every window at once.
 - **Formats follow the words.** Dates and numbers are written in the chosen language in the
   system's region (`de-US` for German on an American system), and Arabic keeps Latin digits
   (`-u-nu-latn`) so the numbers the catalog writes as digits match the ones ICU formats.

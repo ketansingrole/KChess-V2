@@ -1,12 +1,3 @@
-//! Spaced repetition for repertoire lines: an SM-2 schedule per line of a repertoire.
-//!
-//! A repertoire (a study or an opening, and the side played: the trainer's miss key) has lines,
-//! each the moves from a tree's root to one of its leaves. Each line drilled gets a card: its
-//! interval in days, ease factor and due time. A line finished without a mistake is answered
-//! right, anything else wrong. The schedule is a versioned library document,
-//! `{ "version": 1, "lines": { key: { line: card } } }`; anything else reads as no schedule, so
-//! every line of an older profile is new.
-
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -15,36 +6,26 @@ use crate::js;
 use crate::keyed::Keyed;
 
 pub const DAY_MS: f64 = 86_400_000.0;
-/// A new line's ease, and the most it recovers to.
 pub(crate) const START_EASE: f64 = 2.5;
 pub(crate) const MIN_EASE: f64 = 1.3;
 pub(crate) const MAX_INTERVAL_DAYS: f64 = 365.0;
 pub const SCHEDULE_VERSION: u64 = 1;
-/// Repertoires (keys) kept, lines per repertoire, and a key's and a line's longest text.
 pub(crate) const MAX_KEYS: usize = 200;
 pub(crate) const MAX_LINES: usize = 2000;
 pub(crate) const MAX_KEY_CHARS: usize = 200;
 pub(crate) const MAX_LINE_CHARS: usize = 1300;
 
-/// Every repertoire's schedule: `key` → line → card.
 pub type RepertoireSchedule = Keyed<Keyed<Card>>;
 
-/// Every repertoire's missed positions: `key` (`studyId:color`) → FEN → times missed, a whole
-/// number in the form it was written.
 pub type RepertoireMisses = Keyed<Keyed<serde_json::Number>>;
 
-/// One line's place in the schedule.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Card {
-    /// Days until the next review after a right answer; 0 after a lapse.
     pub interval: f64,
     pub ease: f64,
-    /// When the line is next due, in milliseconds since the epoch.
     pub due: f64,
-    /// Right answers in a row.
     pub reps: u32,
-    /// Times the line was answered wrong after being learned or while new.
     pub lapses: u32,
 }
 
@@ -53,10 +34,6 @@ impl Card {
         self.due <= now
     }
 
-    /// The card after an answer. A wrong answer lapses the line: it is due again at once and its
-    /// ease falls. A right answer on a due (or new) line moves it out 1 day, then 6, then by its
-    /// ease; a right answer before the line is due leaves the schedule as it was, so drilling
-    /// at will does not push lines out.
     pub(crate) fn review(previous: Option<&Card>, correct: bool, now: f64) -> Card {
         let card = previous.copied().unwrap_or(Card {
             interval: 0.0,
@@ -112,7 +89,6 @@ impl Card {
     }
 }
 
-/// A card as stored: each number read when it is one (JSON's are always finite).
 #[derive(Deserialize)]
 struct StoredCard {
     #[serde(default)]
@@ -127,7 +103,6 @@ struct StoredCard {
     lapses: Loose<f64>,
 }
 
-/// The schedule document: version 1 and its lines, `key` → line → card, in their stored order.
 #[derive(Deserialize)]
 struct StoredSchedule {
     #[serde(default)]
@@ -136,17 +111,12 @@ struct StoredSchedule {
     lines: Loose<Keyed<Object<Keyed<Object<StoredCard>>>>>,
 }
 
-/// The card a drill's answers leave, `(right, at)` oldest first, each reviewed in turn: so a
-/// drill missed, then got right, comes back in a day, then in six, and so on. None without
-/// answers.
 pub fn replay(answers: impl IntoIterator<Item = (bool, f64)>) -> Option<Card> {
     answers.into_iter().fold(None, |card, (right, at)| {
         Some(Card::review(card.as_ref(), right, at))
     })
 }
 
-/// A line's name: the UCI moves from its root, space-separated, after `<8 hex digits>:` (the
-/// root position's [`root_tag`]) when the tree does not start from the standard position.
 pub fn valid_line(line: &str) -> bool {
     let moves = match line.split_once(':') {
         Some((tag, moves)) => {
@@ -168,7 +138,6 @@ pub fn valid_line(line: &str) -> bool {
     !moves.is_empty() && line.len() <= MAX_LINE_CHARS && moves.split(' ').all(uci)
 }
 
-/// The tag a line from a non-standard start carries: FNV-1a of the root FEN, as 8 hex digits.
 pub(crate) fn root_tag(fen: &str) -> String {
     let hash = fen.bytes().fold(0x811c_9dc5_u32, |hash, byte| {
         (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193)
@@ -176,7 +145,6 @@ pub(crate) fn root_tag(fen: &str) -> String {
     format!("{hash:08x}")
 }
 
-/// A line's name from its root position and its moves' path.
 pub(crate) fn line_id(root_fen: &str, standard: bool, path: &str) -> String {
     if standard {
         path.to_string()
@@ -185,7 +153,6 @@ pub(crate) fn line_id(root_fen: &str, standard: bool, path: &str) -> String {
     }
 }
 
-/// The stored schedule document's lines, `key` → line → card; anything unreadable is dropped.
 pub fn decode_schedule(raw: &Value) -> RepertoireSchedule {
     let mut result = Keyed::default();
     let Some(stored) = object::<StoredSchedule>(raw) else {
@@ -216,13 +183,10 @@ pub fn decode_schedule(raw: &Value) -> RepertoireSchedule {
     result
 }
 
-/// The schedule's lines as the document to store.
 pub fn encode_schedule(lines: &RepertoireSchedule) -> Value {
     json!({ "version": SCHEDULE_VERSION, "lines": lines })
 }
 
-/// The schedule after answering one line. A repertoire at [`MAX_LINES`] makes room by dropping
-/// the line due last; a new repertoire past [`MAX_KEYS`] is refused.
 pub fn record(
     schedule: &mut RepertoireSchedule,
     key: &str,
@@ -257,17 +221,13 @@ pub fn record(
     Ok(card)
 }
 
-/// How a repertoire's lines stand: how many are due, and when the next of the rest is due.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Summary {
     pub due: usize,
-    /// Lines never answered yet.
     pub new: usize,
     pub next_due: Option<f64>,
 }
 
-/// The cards of `lines` in one repertoire's table (line → card), none for a repertoire never
-/// drilled, as they stand at `now`.
 pub fn summary<'a>(
     lines: impl IntoIterator<Item = &'a str>,
     table: Option<&Keyed<Card>>,
@@ -286,7 +246,6 @@ pub fn summary<'a>(
     summary
 }
 
-/// The line to review first: the most overdue of `lines`, or None when none is due.
 pub fn most_overdue(lines: &[&str], table: Option<&Keyed<Card>>, now: f64) -> Option<usize> {
     let table = table?;
     lines
@@ -347,9 +306,6 @@ mod tests {
         let encoded = encode_schedule(&schedule);
         assert_eq!(decode_schedule(&encoded), schedule);
 
-        // A full repertoire drops the line due last for a new one. The first line written is the
-        // one due last, so a tie between every line (which picks the last written) would drop
-        // another.
         let mut full = RepertoireSchedule::default();
         let mut table = Keyed::default();
         let square = |i: usize| format!("{}{}", char::from(b'a' + (i % 8) as u8), 1 + i / 8);
@@ -417,8 +373,6 @@ mod tests {
         );
     }
 
-    /// The reader the records replaced, picking each key from the `Value`: the oracle that the
-    /// records read every stored schedule as it did.
     mod by_value {
         use super::super::*;
 
@@ -470,8 +424,6 @@ mod tests {
         }
     }
 
-    /// A stored schedule reads as before with each key, line and number removed or oddly
-    /// shaped.
     #[test]
     fn schedules_read_as_before() {
         let card = json!({ "interval": 6, "ease": 2.36, "due": 1_700_000_000_000_u64,
@@ -479,7 +431,6 @@ mod tests {
         let recorded = json!({ "version": 1, "lines": {
             "study1:white": { "e2e4 e7e5": card.clone(), "d2d4": card.clone() },
             "study2:black": { "0123abcd:e2e4": card.clone() },
-            // Not a repertoire, and not a line: left out.
             "": { "e2e4": card.clone() },
             "study3:white": { "not a line": card.clone(), "g1f3": card },
         } });

@@ -1,18 +1,7 @@
-//! Microphone access: whether the system lets KChess record, and
-//! the system's own request for it. On macOS this is AVCaptureDevice's authorization, one of the
-//! two places the app calls a platform API directly (and so an `unsafe` exception, below; the Dock
-//! icon in `dock_icon.rs` is the other).
-//! Windows keeps its switches in the registry (`windows`), and it never asks: a desktop app is
-//! allowed unless one of them is off. Linux always records.
-//!
-//! The app reads all of it through `host`, which a test answers in place of the machine
-//! (`Pinned`): Settings → Voice input showed another state on a Mac than on CI's runners, so a
-//! layout fault in one state passed CI.
 use kchess_ui::text;
 
 use gpui_kit::App;
 
-/// What the system says about recording (`MicrophoneStatus`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(
     not(any(target_os = "macos", target_os = "windows", test)),
@@ -26,13 +15,10 @@ pub enum Access {
     Unknown,
 }
 
-/// What the system says about the microphone, as Settings → Voice input shows it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Host {
     pub access: Access,
-    /// Whether the system asks on behalf of the app that started KChess (`launched_from_terminal`).
     pub from_terminal: bool,
-    /// The system's microphone privacy settings, where there are any to open.
     pub privacy_settings: Option<&'static str>,
 }
 
@@ -40,8 +26,6 @@ const MACOS_PRIVACY: &str =
     "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone";
 
 impl Host {
-    /// What a test sees unless it pins another: not asked yet, with the system's privacy settings
-    /// to open, which shows the most controls (`Allow microphone` beside `Privacy settings`).
     #[cfg(any(test, feature = "test-support"))]
     pub const TEST: Host = Host {
         access: Access::NotDetermined,
@@ -49,7 +33,6 @@ impl Host {
         privacy_settings: Some(MACOS_PRIVACY),
     };
 
-    /// What this machine says.
     #[cfg_attr(
         any(test, feature = "test-support"),
         allow(dead_code, reason = "tests never read the machine")
@@ -63,35 +46,25 @@ impl Host {
     }
 }
 
-/// The microphone as a test pins it, whatever the machine running the test says.
 #[cfg(any(test, feature = "test-support"))]
 pub struct Pinned(pub Host);
 
 #[cfg(any(test, feature = "test-support"))]
 impl gpui_kit::Global for Pinned {}
 
-/// What the test pinned, `Host::TEST` unless it pinned another.
 #[cfg(any(test, feature = "test-support"))]
-fn pinned(cx: &App) -> Host {
+fn pinned_or_test_host(cx: &App) -> Host {
     cx.try_global::<Pinned>()
         .map_or(Host::TEST, |pinned| pinned.0)
 }
 
-/// What the system says about the microphone: in a test, what it pinned (`Host::TEST` unless it
-/// pinned another), never the machine's.
-///
-/// On macOS this asks the privacy service, a round trip of about 6 ms: read it when Settings
-/// shows the microphone or the window comes back, never while drawing. A view drawn every frame
-/// that called it (the voice bar, for its Privacy settings link) took the analysis board's frames
-/// from 1.4 to 9 ms; `privacy_settings` answers that without asking. A test fails if a frame
-/// reads it (`slow_calls`).
 #[track_caller]
 pub fn host(cx: &App) -> Host {
     crate::slow_calls::call("the system's microphone access (microphone::host)");
     #[cfg(any(test, feature = "test-support"))]
     {
         HOST_READS.set(HOST_READS.get() + 1);
-        pinned(cx)
+        pinned_or_test_host(cx)
     }
     #[cfg(not(any(test, feature = "test-support")))]
     {
@@ -100,7 +73,6 @@ pub fn host(cx: &App) -> Host {
     }
 }
 
-/// How many times this thread read `host`, so a test can check that drawing never asks the system.
 #[cfg(any(test, feature = "test-support"))]
 pub fn host_reads() -> usize {
     HOST_READS.get()
@@ -111,11 +83,9 @@ thread_local! {
     static HOST_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-/// The system's microphone privacy settings, where there are any to open (`Host::privacy_settings`),
-/// without asking the system anything: cheap enough to read while drawing.
 pub(crate) fn privacy_settings(cx: &App) -> Option<&'static str> {
     #[cfg(any(test, feature = "test-support"))]
-    return pinned(cx).privacy_settings;
+    return pinned_or_test_host(cx).privacy_settings;
     #[cfg(not(any(test, feature = "test-support")))]
     {
         let _ = cx;
@@ -123,8 +93,6 @@ pub(crate) fn privacy_settings(cx: &App) -> Option<&'static str> {
     }
 }
 
-/// Ask the system for access when it has not asked yet; `done` hears the status after, perhaps on
-/// another thread. A test's pinned answer stands: no system request opens.
 pub fn ask(cx: &App, done: impl FnOnce(Access) + Send + 'static) {
     #[cfg(any(test, feature = "test-support"))]
     return done(host(cx).access);
@@ -135,7 +103,6 @@ pub fn ask(cx: &App, done: impl FnOnce(Access) + Send + 'static) {
     }
 }
 
-/// The system's microphone privacy settings, where there are any to open.
 fn privacy_settings_url() -> Option<&'static str> {
     if cfg!(target_os = "macos") {
         Some(MACOS_PRIVACY)
@@ -146,9 +113,6 @@ fn privacy_settings_url() -> Option<&'static str> {
     }
 }
 
-/// A development build is attributed to the app that started it (a terminal or editor), which is
-/// the one macOS asks about, even from the bundle `tooling/macos-dev-runner.sh` runs a debug build
-/// in: only a packaged app has its own entry.
 fn launched_from_terminal() -> bool {
     cfg!(target_os = "macos")
         && (cfg!(debug_assertions)
@@ -156,7 +120,6 @@ fn launched_from_terminal() -> bool {
                 .is_ok_and(|exe| exe.to_string_lossy().contains(".app/Contents/MacOS/")))
 }
 
-/// What the system says about recording now.
 fn status() -> Access {
     #[cfg(target_os = "macos")]
     return mac::status();
@@ -170,11 +133,6 @@ fn status() -> Access {
     }
 }
 
-/// What Windows' three microphone switches add up to, each `Allow`, `Deny` or not set (`None`,
-/// which Windows takes as allowed): `machine` is the device's, which only an administrator turns
-/// on again; `user` is "Microphone access" and `desktop` is "Let desktop apps access your
-/// microphone", the one switch every app installed outside the Store shares. Windows lists no
-/// switch of KChess's own, so the privacy page has nothing more to change while all three allow.
 #[cfg_attr(
     not(target_os = "windows"),
     allow(dead_code, reason = "only Windows keeps these switches")
@@ -200,33 +158,30 @@ mod win {
 
     const MICROPHONE: &str = r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone";
 
-    /// A switch's `Value`; `None` where it was never set (its key or value missing). Any other
-    /// failure to read it is `Err`, and the status is then unknown.
-    fn switch(root: &Key, path: &str) -> windows_registry::Result<Option<String>> {
+    fn switch_value_if_set(root: &Key, path: &str) -> windows_registry::Result<Option<String>> {
         let key = match root.open(path) {
             Ok(key) => key,
-            Err(error) if error.code().0 == NOT_FOUND => return Ok(None),
+            Err(error) if error.code().0 == ERROR_FILE_NOT_FOUND_HRESULT => return Ok(None),
             Err(error) => return Err(error),
         };
         match key.get_string("Value") {
             Ok(value) => Ok(Some(value)),
-            Err(error) if error.code().0 == NOT_FOUND => Ok(None),
+            Err(error) if error.code().0 == ERROR_FILE_NOT_FOUND_HRESULT => Ok(None),
             Err(error) => Err(error),
         }
     }
 
-    /// ERROR_FILE_NOT_FOUND as an HRESULT: the key or value was never set.
     #[allow(
         clippy::cast_possible_wrap,
         reason = "an HRESULT is the same bits, signed"
     )]
-    const NOT_FOUND: i32 = 0x8007_0002_u32 as i32;
+    const ERROR_FILE_NOT_FOUND_HRESULT: i32 = 0x8007_0002_u32 as i32;
 
     pub(super) fn status() -> Access {
         let read = || -> windows_registry::Result<Access> {
-            let machine = switch(LOCAL_MACHINE, MICROPHONE)?;
-            let user = switch(CURRENT_USER, MICROPHONE)?;
-            let desktop = switch(CURRENT_USER, &format!(r"{MICROPHONE}\NonPackaged"))?;
+            let machine = switch_value_if_set(LOCAL_MACHINE, MICROPHONE)?;
+            let user = switch_value_if_set(CURRENT_USER, MICROPHONE)?;
+            let desktop = switch_value_if_set(CURRENT_USER, &format!(r"{MICROPHONE}\NonPackaged"))?;
             Ok(super::windows_access(
                 machine.as_deref(),
                 user.as_deref(),
@@ -237,7 +192,6 @@ mod win {
     }
 }
 
-/// Ask the system for access when it has not asked yet; `done` hears the status after.
 #[cfg_attr(
     any(test, feature = "test-support"),
     allow(dead_code, reason = "tests never ask the machine")
@@ -280,8 +234,6 @@ mod mac {
         }
     }
 
-    /// Show the system's request when it has not asked yet; `done` hears
-    /// the status after it closes, on another thread.
     pub(super) fn request(done: impl FnOnce(Access) + Send + 'static) {
         if status() != Access::NotDetermined {
             return done(status());

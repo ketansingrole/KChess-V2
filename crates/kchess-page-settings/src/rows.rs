@@ -1,27 +1,17 @@
-//! The rows every category is built of (`Rows`): a title, its hint and control, a reset to the
-//! default, the pickers laid out in a grid, and the row a search revealed, lit.
-
 use super::*;
 use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::theme::font;
 
-/// How long a revealed row stays lit.
 pub(crate) const REVEAL_LIT: std::time::Duration = std::time::Duration::from_millis(2000);
-/// How long its light then takes to go, where the eye may still be on it.
 pub(crate) const REVEAL_FADE: std::time::Duration = kchess_ui::motion::LONG;
-/// The room left above a revealed row.
 pub(super) const REVEAL_ROOM: Pixels = px(16.);
 
-/// A row the page scrolls to and lights.
 pub(super) struct Reveal {
     pub(super) title: &'static str,
-    /// Where the page keeps the row while it is lit.
     pub(super) pin: std::rc::Rc<std::cell::Cell<Pin>>,
     pub(super) scroll: ScrollHandle,
-    /// Which reveal this is on the page, so a row revealed again fades from the start.
     pub(super) serial: u64,
-    /// Whether the light fades out (motion is not reduced) rather than going at once.
     pub(super) fade: bool,
     pub(super) _fade: Task<()>,
 }
@@ -37,22 +27,13 @@ impl Reveal {
     }
 }
 
-/// How the page keeps a revealed row in view while it is lit: the pictures above it (piece sets,
-/// boards) can still be loading, so the page keeps the row where it scrolled it until they are,
-/// and lets go once the person scrolls.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Pin {
-    /// Not scrolled yet.
     Start,
-    /// Scrolled to this offset.
     At(Pixels),
-    /// The person scrolled: the page leaves the scroll to them.
     Left,
 }
 
-/// The scroll offset that puts a row at `row_top` (in the window, as the page is scrolled now)
-/// `REVEAL_ROOM` below the top of a page whose view starts at `view_top`, as far as `max` allows;
-/// `None` once the person has scrolled away from where the page put it.
 pub(super) fn pin_scroll(
     pin: Pin,
     offset: Pixels,
@@ -69,18 +50,14 @@ pub(super) fn pin_scroll(
     }
 }
 
-/// What `Rows` needs to scroll to and light the revealed row.
 #[derive(Clone)]
 pub(super) struct RowMark {
     pub(super) title: &'static str,
     pin: std::rc::Rc<std::cell::Cell<Pin>>,
     scroll: ScrollHandle,
-    /// The reveal's serial when its light fades out.
     fade: Option<u64>,
 }
 
-/// How much of a revealed row's light has gone at `t` (0 to 1) of `REVEAL_LIT` and `REVEAL_FADE`
-/// together: none while it is lit, then all of it, easing in and out.
 pub(super) fn reveal_faded(t: f32) -> f32 {
     let lit = REVEAL_LIT.as_secs_f32() / (REVEAL_LIT + REVEAL_FADE).as_secs_f32();
     if t <= lit {
@@ -91,7 +68,6 @@ pub(super) fn reveal_faded(t: f32) -> f32 {
 }
 
 impl RowMark {
-    /// The row lit, with a probe that scrolls the page to it on its first frame.
     fn light(&self, row: AnyElement, palette: &Palette) -> AnyElement {
         let (pin, scroll) = (self.pin.clone(), self.scroll.clone());
         let probe = canvas(
@@ -144,7 +120,6 @@ impl RowMark {
     }
 }
 
-/// A row's title and its optional hint.
 pub(super) fn info(
     title: impl Into<SharedString>,
     hint: Option<SharedString>,
@@ -153,18 +128,14 @@ pub(super) fn info(
     widgets::setting_info(title, hint, palette)
 }
 
-/// The category's rows, with dividers between them.
 pub(super) struct Rows {
     pub(super) narrow: bool,
-    /// The row being revealed, lit when it is added.
     pub(super) reveal: Option<RowMark>,
     pub(super) rows: Vec<AnyElement>,
-    /// The settings as shown, read once for the rows' reset buttons.
     pub(super) shown: std::cell::OnceCell<defaults::Shown>,
 }
 
 impl Rows {
-    /// Add a row titled `title`, lit if it is the one being revealed.
     fn push(&mut self, title: &str, row: AnyElement, palette: &Palette) {
         let row = match &self.reveal {
             Some(mark) if mark.title == title => mark.light(row, palette),
@@ -173,7 +144,6 @@ impl Rows {
         self.rows.push(row);
     }
 
-    /// The reset button of the row titled `title`, while its setting differs from its default.
     fn reset(&self, title: &str, reset: Option<defaults::Reset<'_>>) -> Option<AnyElement> {
         let reset = reset?;
         self.shown
@@ -181,8 +151,6 @@ impl Rows {
             .reset(title, reset)
     }
 
-    /// A setting row: the title and its hint on the left, the control at the right edge, then
-    /// its reset (`defaults::Reset`) while the setting differs from its default.
     pub(super) fn row(
         self,
         title: impl Into<SharedString>,
@@ -201,7 +169,6 @@ impl Rows {
         )
     }
 
-    /// A row whose title column says more than a title and a hint (a level meter).
     pub(super) fn row_with(
         mut self,
         title: &str,
@@ -229,7 +196,6 @@ impl Rows {
         self
     }
 
-    /// A yes/no row (`toggles`): the switch sits at the start of the control column.
     pub(super) fn switch(
         mut self,
         id: &'static str,
@@ -254,7 +220,6 @@ impl Rows {
             toggle.title.as_str(),
             defaults::Reset::toggle(toggle, settings),
         );
-        // A switch is small enough to stay beside its title in the narrowest window.
         let row = widgets::resettable_row(
             info(toggle.title, toggle.hint.map(SharedString::from), palette).min_w_0(),
             control,
@@ -265,8 +230,6 @@ impl Rows {
         self
     }
 
-    /// A control that needs the full width goes under its title, and its reset at the end of the
-    /// title's line.
     pub(super) fn stacked(
         mut self,
         title: &'static str,
@@ -294,9 +257,7 @@ impl Rows {
         self.card_under(None, palette)
     }
 
-    /// The rows in a card that opens with `header` (a title and its status).
     pub(super) fn card_under(self, header: Option<AnyElement>, palette: &Palette) -> Div {
-        // 4px above and below: the rows bring their own padding.
         widgets::card(palette)
             .py(space::XS)
             .children(
@@ -314,7 +275,6 @@ impl Rows {
     }
 }
 
-/// A segmented choice that changes one setting.
 pub(super) fn choice<T: Copy + PartialEq + 'static>(
     id: &'static str,
     items: &[(T, kchess_ui::text::Message, Option<Icon>)],
@@ -344,11 +304,8 @@ pub(super) fn choice<T: Copy + PartialEq + 'static>(
     )
 }
 
-/// How far an option's picture sits in from its outer edge (border and padding), on top and at
-/// the sides: `radii::BOX` less this is the picture's corner (`radii::SMALL`).
 pub(super) const OPTION_INSET: Pixels = px(4.);
 
-/// A picture and its name; the chosen one is ringed in the primary color.
 #[expect(
     clippy::too_many_arguments,
     reason = "one argument per part of the option"
@@ -373,8 +330,6 @@ pub(super) fn option(
         .w(width)
         .items_center()
         .gap(space::XS)
-        // The picture sits `OPTION_INSET` in from the option's top and sides, its corner the
-        // option's less that, so the two stay concentric.
         .pt(OPTION_INSET - px(1.))
         .px(OPTION_INSET - px(1.))
         .pb(space::XS + px(1.))
@@ -384,9 +339,6 @@ pub(super) fn option(
         .font_weight(FontWeight::MEDIUM)
         .cursor_pointer()
         .when(chosen, |option| {
-            // The thicker border takes its extra pixel from the padding, so the chosen option is
-            // the size of the others and its picture where it was: with 2 px less padding it
-            // was 2 px shorter, and choosing one nudged the grid under the pointer.
             option
                 .border_2()
                 .border_color(palette.primary)
@@ -422,7 +374,6 @@ pub(super) fn option(
         }))
 }
 
-/// Lay pickers out in rows of `count`, `OPTION_GAP` apart.
 pub(super) fn grid(count: usize, options: Vec<AnyElement>) -> impl IntoElement {
     let mut rows = Vec::new();
     let mut options = options.into_iter().peekable();
