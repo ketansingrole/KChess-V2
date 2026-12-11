@@ -6,6 +6,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use gpui_kit::test::TestQueryExt as _;
 use kchess_contracts::calls;
 use kchess_contracts::types::{
     Account, AppData, CachedProfile, ChesscomPlayer, Crosstable, FidePlayer, FideRatingHistory,
@@ -308,4 +309,30 @@ fn block_asks_first_and_unblock_does_not(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(set.len(), 2, "no question");
     assert_eq!(set[1][2].as_str(), Some("unblock"));
     assert!(players.read(|page| page.relation.is_some_and(|relation| !relation.blocking)));
+}
+
+impl Players {
+    fn titles_shown(&mut self) -> Option<String> {
+        let titles = kchess_ui::text::players::LEADERBOARD_TITLES.text();
+        self.drawn(|window, _| {
+            window
+                .try_find_by_label(&titles)
+                .and_then(|element| element.value().map(str::to_string))
+        })
+    }
+}
+
+#[gpui_kit::test]
+fn the_title_filter_relabels_itself_when_the_language_changes(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_ui::text::{Language, use_language_on_this_thread};
+    use_language_on_this_thread(Some(Language::English));
+    let mut players = open(cx);
+    let english = players.titles_shown();
+    use_language_on_this_thread(Some(Language::German));
+    players.in_window(|_, cx| kchess_ui::relabel::announce(cx));
+    players.settle();
+    let german = players.titles_shown();
+    use_language_on_this_thread(None);
+    assert_eq!(english.as_deref(), Some("All players"));
+    assert_eq!(german.as_deref(), Some("Alle Spieler"));
 }

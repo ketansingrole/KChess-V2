@@ -111,11 +111,16 @@ pub(crate) fn is_test_file(path: &str) -> bool {
 /// The shipped part of a source file: what comes before its inline test module, which is last
 /// (`every_test_module_comes_after_the_code`). A Windows checkout ends its lines with CRLF.
 pub(crate) fn shipped(text: &str) -> &str {
-    ["#[cfg(test)]\nmod tests", "#[cfg(test)]\r\nmod tests"]
-        .iter()
-        .filter_map(|marker| text.find(marker))
-        .min()
-        .map_or(text, |at| &text[..at])
+    [
+        "#[cfg(test)]\nmod tests",
+        "#[cfg(test)]\r\nmod tests",
+        "#[cfg(test)]\npub(crate) mod tests",
+        "#[cfg(test)]\r\npub(crate) mod tests",
+    ]
+    .iter()
+    .filter_map(|marker| text.find(marker))
+    .min()
+    .map_or(text, |at| &text[..at])
 }
 
 /// Each use of a rule's needle outside its allowed files, as `path:line: why`.
@@ -193,6 +198,20 @@ fn the_app_names_the_service_only_where_it_starts_the_core() {
         found[0].starts_with("apps/gpui/src/profile.rs:2: names `kchess_service`"),
         "{found:?}"
     );
+}
+
+#[test]
+fn a_test_module_ends_the_shipped_code_with_either_line_ending() {
+    for module in ["mod tests", "pub(crate) mod tests"] {
+        for newline in ["\n", "\r\n"] {
+            let text = format!("fn a() {{}}{newline}#[cfg(test)]{newline}{module} {{}}{newline}");
+            assert_eq!(
+                shipped(&text),
+                format!("fn a() {{}}{newline}"),
+                "{module} {newline:?}"
+            );
+        }
+    }
 }
 
 #[test]

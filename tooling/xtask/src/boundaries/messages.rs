@@ -328,12 +328,6 @@ fn reads_as_a_sentence(literal: &str) -> bool {
             .is_some_and(|rest| rest.chars().any(|c| c.is_ascii_lowercase()))
 }
 
-fn domain_code(text: &str) -> &str {
-    let code = shipped(text);
-    code.find("#[cfg(test)]\npub(crate) mod tests")
-        .map_or(code, |at| &code[..at])
-}
-
 fn sentences_in(files: &[(String, String)], under: &str) -> Vec<(String, usize, String)> {
     let mut found = Vec::new();
     for (path, text) in files.iter().filter(|(path, _)| !is_test_file(path)) {
@@ -343,7 +337,7 @@ fn sentences_in(files: &[(String, String)], under: &str) -> Vec<(String, usize, 
         if within.starts_with("said/") {
             continue;
         }
-        let code = domain_code(text);
+        let code = shipped(text);
         for (line, literal) in string_literals(code) {
             let documented = code
                 .lines()

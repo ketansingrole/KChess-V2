@@ -238,6 +238,8 @@ impl PlayersPage {
         self.board_select.update(cx, |select, cx| {
             kchess_ui::relabel::relabel_select(select, board_choices(), window, cx)
         });
+        self.title_choices_for = None;
+        self.sync_title_choices(window, cx);
     }
 
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> PlayersPage {
