@@ -1,7 +1,3 @@
-//! Where a profile's core is found (`docs/shared-core.md`, "Where it lives"): its socket, the
-//! `core.json` that names it, the `core.token` a client proves itself with, and the per-release
-//! folder the service binary runs from.
-
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -9,26 +5,20 @@ use sha2::{Digest, Sha256};
 
 use kchess_delta::hex;
 
-/// The file in the profile that names the running core.
 pub const INFO_FILE: &str = "core.json";
-/// The file in the profile with the token clients send in `hello`.
 pub const TOKEN_FILE: &str = "core.token";
 pub const START_LOCK: &str = "core.start.lock";
 
-/// What `core.json` says about the running core.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct CoreInfo {
     pub pid: u32,
-    /// The socket path (Unix) or pipe name (Windows).
     pub socket: String,
     pub release: String,
     pub protocol: String,
-    /// Milliseconds since the epoch.
     pub started_at: u64,
 }
 
-/// The profile's real path, which names its socket: two spellings of one folder share a core.
 pub fn canonical(profile: &Path) -> std::io::Result<PathBuf> {
     let real = std::fs::canonicalize(profile)?;
     if cfg!(windows) {
@@ -37,11 +27,6 @@ pub fn canonical(profile: &Path) -> std::io::Result<PathBuf> {
     Ok(real)
 }
 
-/// The usual spelling of a verbatim Windows path (`\\?\D:\x` → `D:\x`, `\\?\UNC\s\x` →
-/// `\\s\x`), which Windows answers `canonicalize` with. Every path in the profile derives from
-/// this one, and a verbatim path takes `/` literally, so the voice helper's speech library, which
-/// joins `/am/final.mdl` onto the model folder, could not open it. None when it is not verbatim
-/// or too long for the usual spelling.
 fn plain_windows(path: &str) -> Option<String> {
     let rest = path.strip_prefix(r"\\?\")?;
     let plain = match rest.strip_prefix(r"UNC\") {
@@ -54,7 +39,6 @@ fn plain_windows(path: &str) -> Option<String> {
     (plain.len() < 260).then_some(plain)
 }
 
-/// A short, stable name for a profile (Windows pipes hash the user with it instead).
 #[cfg(unix)]
 fn profile_hash(profile: &Path) -> String {
     let mut hash = Sha256::new();
@@ -62,8 +46,6 @@ fn profile_hash(profile: &Path) -> String {
     hex(&hash.finalize()[..8])
 }
 
-/// `dir`, made if needed as a `0700` folder only this user may enter; refused when it belongs to
-/// someone else or is not a folder.
 #[cfg(unix)]
 fn private_dir(dir: &Path) -> std::io::Result<()> {
     use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
@@ -85,9 +67,6 @@ fn private_dir(dir: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// The socket of `profile`'s core, in this user's private `kchess-<uid>` folder under the
-/// user's runtime directory (else the temporary one). Unix socket paths are limited to about
-/// 104 bytes, so a long runtime directory falls back to `/tmp`.
 #[cfg(unix)]
 pub fn socket_path(profile: &Path) -> std::io::Result<PathBuf> {
     let uid = rustix::process::getuid().as_raw();
@@ -100,10 +79,6 @@ pub fn socket_path(profile: &Path) -> std::io::Result<PathBuf> {
     Ok(dir.join(name))
 }
 
-/// The folder `name` goes in. The App Sandbox (the Mac App Store's KChess) may use only its own
-/// container, whose temporary folder already belongs to this user and app alone, so the socket
-/// goes straight in it: `/tmp` is refused there, and the extra folder could push the container's
-/// long path past the limit.
 #[cfg(unix)]
 fn socket_dir(base: &Path, uid: u32, name: &str, sandboxed: bool) -> PathBuf {
     if sandboxed {
@@ -116,7 +91,6 @@ fn socket_dir(base: &Path, uid: u32, name: &str, sandboxed: bool) -> PathBuf {
     dir
 }
 
-/// The pipe of `profile`'s core, per user.
 #[cfg(windows)]
 #[expect(
     clippy::disallowed_methods,
@@ -135,14 +109,12 @@ pub fn socket_path(profile: &Path) -> std::io::Result<PathBuf> {
 
 pub use kchess_host::disk::write_private;
 
-/// A new token for `core.token`: 32 random bytes, as hex.
 pub fn new_token() -> std::io::Result<String> {
     let mut bytes = [0u8; 32];
     getrandom::fill(&mut bytes).map_err(|error| std::io::Error::other(error.to_string()))?;
     Ok(hex(&bytes))
 }
 
-/// The token clients of `profile`'s core send.
 #[doc(hidden)]
 pub fn read_token(profile: &Path) -> std::io::Result<String> {
     Ok(std::fs::read_to_string(profile.join(TOKEN_FILE))?
@@ -150,14 +122,12 @@ pub fn read_token(profile: &Path) -> std::io::Result<String> {
         .to_string())
 }
 
-/// What `core.json` says, when there is one.
 #[doc(hidden)]
 pub fn read_info(profile: &Path) -> Option<CoreInfo> {
     let text = std::fs::read_to_string(profile.join(INFO_FILE)).ok()?;
     serde_json::from_str(&text).ok()
 }
 
-/// Whether two tokens are equal, in time that does not depend on where they differ.
 pub fn same_token(given: &str, expected: &str) -> bool {
     let (given, expected) = (given.as_bytes(), expected.as_bytes());
     given.len() == expected.len()
@@ -168,10 +138,7 @@ pub fn same_token(given: &str, expected: &str) -> bool {
             == 0
 }
 
-/// The user's KChess runtime folder: the service binary of each release runs from here, outside
-/// any app and any profile (`docs/shared-core.md`, "Where the service runs from").
 pub fn runtime_dir() -> Option<PathBuf> {
-    // Tests and development runs keep their copies elsewhere.
     if let Some(dir) = kchess_host::dev_override("KCHESS_RUNTIME_DIR") {
         return Some(PathBuf::from(dir).join("core"));
     }
@@ -195,7 +162,6 @@ pub fn runtime_dir() -> Option<PathBuf> {
 mod tests {
     use super::*;
 
-    /// A leftover world-readable temporary file never lends its mode to the token.
     #[cfg(unix)]
     #[test]
     fn private_files_are_owner_only_whatever_was_left() {
@@ -230,7 +196,6 @@ mod tests {
 
     #[test]
     fn windows_profiles_keep_their_usual_spelling() {
-        // Verbatim paths broke the voice model on Windows: it could not load from the profile.
         assert_eq!(
             plain_windows(r"\\?\D:\a\profile").as_deref(),
             Some(r"D:\a\profile")
@@ -241,7 +206,6 @@ mod tests {
         );
         assert_eq!(plain_windows(r"D:\a\profile"), None);
         assert_eq!(plain_windows(r"\\?\Volume{1234}\profile"), None);
-        // The usual spelling is limited to 259 characters.
         let longest = format!(r"D:\{}", "a".repeat(256));
         assert_eq!(
             plain_windows(&format!(r"\\?\{longest}")).as_deref(),
@@ -279,7 +243,6 @@ mod tests {
         let name = "core-0123456789abcdef.sock";
         assert_eq!(socket_dir(container, 501, name, true), container);
         assert!(container.join(name).as_os_str().len() < 104);
-        // Outside the sandbox the same long folder falls back to /tmp, which the sandbox refuses.
         assert_eq!(
             socket_dir(container, 501, name, false),
             Path::new("/tmp/kchess-501")
@@ -290,7 +253,6 @@ mod tests {
         );
     }
 
-    /// A folder others could enter is closed to them; anything but a folder is refused.
     #[cfg(unix)]
     #[test]
     fn a_private_folder_is_this_users_alone() {

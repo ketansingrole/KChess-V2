@@ -497,6 +497,16 @@ the old one's status `Superseded by NNNN`.
 | [0500](0500-visualise-board-names-squares.md) | The Visualise board always names its squares |
 | [0501](0501-practice-tab-trainers-made-when-chosen.md) | Practice makes a tab's trainer when the tab is chosen, and the page holds the keys |
 | [0502](0502-opening-description-and-popularity.md) | An opening's Wikibooks description and popularity are fetched when asked, read loosely and saved for a week |
+| [0503](0503-sound-device-reopened-after-its-stream-ends.md) | The sound device is opened at the first sound and opened again once its stream ends |
+| [0504](0504-game-end-sounds-once-as-it-happens.md) | A game's end sounds once, as it happens, and as a win when both sides play at the board |
+| [0505](0505-played-games-one-writer-retries-refused-saves.md) | The played games are written in order by one writer, which keeps refused writes for the quit and tracks each session's base |
+| [0506](0506-game-sessions-are-state-machines-driven-by-the-host.md) | Game sessions are typed state machines the frontend drives with what it knows now |
+| [0507](0507-game-clock-units-and-range.md) | A game clock is minutes plus an increment in seconds, each 0 to 180, and times are milliseconds |
+| [0508](0508-game-board-worked-out-once-and-resumes-from-legal-moves.md) | A game's board is worked out once per change of its moves, and a saved game resumes from its last legal move |
+| [0509](0509-lichess-game-sync-walks-back-from-the-cursor.md) | The Lichess game sync walks back from its cursor a page at a time, and re-reads unfinished games by ID |
+| [0510](0510-core-socket-location.md) | A profile's core is named by its plain canonical path, and its socket sits in a short private folder |
+| [0511](0511-core-token-compared-in-constant-time.md) | The core's token is compared in time that does not depend on where it differs |
+| [0512](0512-game-pictures-opaque-with-lichess-pockets.md) | A game picture is drawn opaque, with Crazyhouse pockets in Lichess's order on light tiles |
 | [0513](0513-watch-page-streams-only-while-shown.md) | The Watch page streams only while it is shown, and opens its streams again after a reconnect |
 | [0514](0514-watch-clock-ticks-every-half-second.md) | The Watch page looks at its clocks every 500 ms and redraws only the clock face that changed |
 | [0515](0515-variants-follow-lichess.md) | Variants are Lichess's: its keys, its picker order and its draw rules |

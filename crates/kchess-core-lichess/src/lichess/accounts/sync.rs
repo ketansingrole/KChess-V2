@@ -1,21 +1,11 @@
-//! The game sync: each connected account's games, page by page from where the last sync
-//! stopped, the games still waiting on Lichess's analysis looked at again, and the analysis
-//! saved with them.
-
 use super::*;
 use crate::lichess::decode::{object, present};
 
-/// Lichess returns at most this many games per page of a sync.
 const SYNC_PAGE: usize = 1000;
-/// Overlap of the incremental sync window, for clock skew.
 const SYNC_OVERLAP_MS: i64 = 60_000;
 
 impl Lichess {
-    /// Syncs the connected accounts (or one of them), in turn. Every account still
-    /// syncs when one fails; the first failure is reported afterwards.
     pub async fn sync_games(&self, username: Option<&str>) -> CoreResult<()> {
-        // Taken before the accounts are read: data cleared after this resets a cursor read here,
-        // and that account's sync stops rather than going on from the old one.
         let epochs = lock(&self.account_epochs).clone();
         let rows = self.store.accounts().await?;
         let rows: Vec<&AccountRow> = rows
@@ -45,9 +35,6 @@ impl Lichess {
         }
     }
 
-    /// Each player's Lichess play time, read before their games are: it grows with every
-    /// finished game, so a profile with more than the one saved at the sync has games to sync.
-    /// One request covers 300 players; without an answer the sync goes ahead and saves none.
     async fn play_times(&self, rows: &[&AccountRow]) -> HashMap<String, i64> {
         let names: Vec<String> = rows.iter().map(|row| row.username.clone()).collect();
         match self.profiles(&names).await {
@@ -69,12 +56,6 @@ impl Lichess {
         }
     }
 
-    /// One sync per account at a time: a second request joins the running one.
-    /// A logout removes the entry without notifying the waiter; the waiter stays until
-    /// the in-flight run finishes and sends. A new generation started after cancel may
-    /// briefly run concurrently with the old one, but both recheck the account epoch
-    /// before every write (`current()`), so stale writes are skipped and only the
-    /// current generation advances the cursor.
     async fn sync_account(
         &self,
         row: &AccountRow,
@@ -95,7 +76,6 @@ impl Lichess {
         self.syncs.run(&row.username.to_lowercase(), run).await
     }
 
-    /// `row` as read under the account's `epoch`.
     async fn run_sync(
         &self,
         row: &AccountRow,
@@ -107,9 +87,6 @@ impl Lichess {
         let started_at = now_ms();
         async {
             self.refresh_pending_games(name, &current).await?;
-            // Incremental sync: Lichess filters by `since` (ms), overlapping 60 s for skew.
-            // It returns newest first and caps each page, so the walk pages backwards with
-            // `until`; a long gap between syncs must not silently lose games.
             let since = row.last_synced_at.map(|at| at - SYNC_OVERLAP_MS);
             let mut fetched = 0usize;
             let mut until: Option<i64> = None;
@@ -140,10 +117,6 @@ impl Lichess {
                 }
                 until = Some(oldest);
             }
-            // A 401-downgraded sync yields a successful partial (public games only):
-            // do not advance the cursor, so the gap is backfilled after reconnect. A tracked
-            // player has no login, so public games are the whole sync: holding its cursor
-            // back re-downloaded its full history every time.
             if !downgraded || !row.connected {
                 self.store
                     .save_games_cursor(name, started_at, &current)
@@ -166,8 +139,6 @@ impl Lichess {
         .await
     }
 
-    /// One page of the sync: its games, Lichess's reviews of them, and the finished games it
-    /// has settled (reviewed, or old enough that Lichess has had its chance to analyse them).
     async fn fetch_games_page(
         &self,
         account: &str,
@@ -216,7 +187,6 @@ impl Lichess {
         Ok((games, reviews, settled, downgraded))
     }
 
-    /// Unfinished games are re-fetched by ID, even when their creation predates the next window.
     async fn refresh_pending_games(
         &self,
         account: &str,
@@ -255,7 +225,6 @@ impl Lichess {
                     reviews.extend(review_from_lichess(value));
                 }
             }
-            // A missing ID stays pending; a failed request never moves the cursor.
             self.store
                 .save_games_page(account, &games, &reviews, current)
                 .await?;
@@ -263,9 +232,6 @@ impl Lichess {
         Ok(())
     }
 
-    /// The game records of an NDJSON response for `account`, read with its own token when it
-    /// has one. Returns whether the request was downgraded to
-    /// anonymous (missing/refused login).
     async fn collect_records(
         &self,
         account: &str,
@@ -299,11 +265,8 @@ fn sync_cancelled() -> CoreError {
     CoreError::new("Sync was cancelled.")
 }
 
-/// Games that ended this long ago have had their chance to be analysed on Lichess.
 const ANALYSIS_SETTLED_MS: i64 = 86_400_000;
 
-/// A game record's `status`, kept as Lichess sent it: whether the game is still being played
-/// follows JavaScript's truth of it (`records::games::is_game_in_progress`), so any shape counts.
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct StatusField {
@@ -311,7 +274,6 @@ struct StatusField {
     status: Option<Value>,
 }
 
-/// Whether a game record is still being played, by its `status`.
 fn is_game_in_progress(raw: &Value) -> bool {
     let game: StatusField = object(raw).unwrap_or_default();
     kchess_domain::records::games::is_game_in_progress(game.status.as_ref())
