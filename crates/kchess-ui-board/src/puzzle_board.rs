@@ -1,7 +1,3 @@
-//! One puzzle on a board: the player finds the moves, the board plays the
-//! opponent's replies. It reports what happened and leaves everything else (scores, Lichess, the
-//! next puzzle) to its page: Puzzles' Train tab and Practice's mistakes.
-
 use crate::loading::Epoch;
 use kchess_ui::space;
 use kchess_ui::text;
@@ -27,26 +23,22 @@ use kchess_domain::voice::PuzzleCommand;
 
 const WRONG_MOVE_FRAME: Pixels = px(3.);
 
-/// Before the opponent replies, and the solution's pace when it plays itself.
 const REPLY_DELAY: Duration = Duration::from_millis(350);
 const SOLUTION_STEP: Duration = Duration::from_millis(650);
 const SOLUTION_REPLY: Duration = Duration::from_millis(450);
 const FLASH: Duration = Duration::from_millis(900);
 
-/// What the board tells its page.
 pub enum PuzzleBoardEvent {
-    /// Every attempted move, right or wrong, with its number among the player's moves of the
-    /// solution, and the move itself (UCI).
     Move {
         index: usize,
         correct: bool,
         uci: String,
     },
-    /// The first verdict on the puzzle: solved cleanly or not, and how far it got. Sent once.
-    Outcome { win: bool, detail: Detail },
-    /// The puzzle is over: solved, or its solution played out.
+    Outcome {
+        win: bool,
+        detail: Detail,
+    },
     Done,
-    /// “Next” was said once the puzzle was over (`take_next`): go on as the page's Next does.
     Next,
 }
 
@@ -61,44 +53,27 @@ pub struct PuzzleBoard {
     on_board: Option<OnBoard>,
     board: Entity<ChessBoard>,
     move_box: crate::game::surface::MoveBox,
-    /// Each side's captured material above and below the board (the Train tab's look).
     material: bool,
     waiting: bool,
     mistakes: u32,
     outcome: Option<bool>,
     revealed: bool,
     hinted: bool,
-    /// The player's last wrong move here (UCI), until the next try.
     last_wrong: Option<String>,
-    /// The first wrong try at each of the player's moves, as the attempt log keeps them
-    /// (`index` along the solution), so the finished puzzle opens on the analysis board with them.
     tried: Vec<PuzzleWrongMove>,
-    /// Explanations of this board's puzzle.
     explainer: Entity<crate::ai::Explainer>,
-    /// A hint was shown at some point: `hinted` itself clears after each move.
     hint_used: bool,
-    /// A coach was asked mid-puzzle: a heavier help than a hint, so a solve no longer counts.
     nudged: bool,
     feedback: Feedback,
-    /// The board's red outline: a brief flash on a wrong move, while the panel keeps the message.
     flash: bool,
     flipped: bool,
-    /// A wrong move may be tried again (Train); without it the puzzle fails at once (runs).
     retry: bool,
-    /// No moves for now (a run between puzzles, or over).
     frozen: bool,
     reply_delay: Duration,
-    /// Spoken moves: kept with the board, which outlives each puzzle, so
-    /// the speech model is not reloaded for every one.
     voice: VoiceMoves,
-    /// The page has a next puzzle to go on to: voice keeps listening once a puzzle is over, for
-    /// “next”.
     next: bool,
-    /// Each position the puzzle reached and the move into it, to step back through once it is
-    /// over; and the one shown then, when not the last.
     seen: Vec<(String, Option<(shakmaty::Square, shakmaty::Square)>)>,
     viewing: Option<usize>,
-    /// Bumped when the puzzle changes, so a late timer from the old one does nothing.
     generation: Epoch,
     timers: Vec<Task<()>>,
     _subscriptions: Vec<Subscription>,
@@ -106,14 +81,11 @@ pub struct PuzzleBoard {
 
 impl EventEmitter<PuzzleBoardEvent> for PuzzleBoard {}
 
-/// Whether a finished puzzle was the player's own work. A hint still counts; a coach does not.
 fn counts_as_solved(mistakes: u32, revealed: bool, nudged: bool) -> bool {
     mistakes == 0 && !revealed && !nudged
 }
 
 impl PuzzleBoard {
-    /// What the board's column holds besides the board: the material row above and the move box
-    /// below, or the move box alone.
     pub fn around(&self) -> Pixels {
         if self.material {
             px(18.) + px(4.) * 2. + px(36.)
@@ -169,7 +141,6 @@ impl PuzzleBoard {
         }
     }
 
-    /// A puzzle, from its start; `outcome` is a verdict its page kept from before.
     pub fn start(&mut self, puzzle: Puzzle, outcome: Option<bool>, cx: &mut Context<Self>) {
         self.generation.invalidate();
         self.timers.clear();
@@ -191,7 +162,6 @@ impl PuzzleBoard {
         self.redraw(cx);
     }
 
-    /// No puzzle on the board.
     pub fn clear(&mut self, cx: &mut Context<Self>) {
         self.generation.invalidate();
         self.timers.clear();
@@ -203,7 +173,6 @@ impl PuzzleBoard {
         self.on_board.as_ref()
     }
 
-    /// The board's status, `Revealed` once the solution was shown.
     pub fn status(&self) -> PuzzleStatus {
         match &self.on_board {
             Some(_) if self.revealed => PuzzleStatus::Revealed,
@@ -228,7 +197,6 @@ impl PuzzleBoard {
         self.hinted
     }
 
-    /// A hint was shown at some point in this attempt, even if it is hidden again.
     pub fn hint_used(&self) -> bool {
         self.hint_used
     }
@@ -241,12 +209,10 @@ impl PuzzleBoard {
         self.last_wrong.as_deref()
     }
 
-    /// The first wrong try at each of the player's moves.
     pub fn wrong_moves(&self) -> &[PuzzleWrongMove] {
         &self.tried
     }
 
-    /// Asking a coach for a nudge costs more than a hint: the solve is not counted.
     pub fn nudged(&mut self) {
         self.hint_used = true;
         self.nudged = true;
@@ -256,7 +222,6 @@ impl PuzzleBoard {
         self.nudged
     }
 
-    /// The player may move: not while the opponent replies or the solution plays itself out.
     pub fn playing(&self) -> bool {
         self.on_board.as_ref().is_some_and(OnBoard::playing)
             && !self.waiting
@@ -264,7 +229,6 @@ impl PuzzleBoard {
             && !self.frozen
     }
 
-    /// Whether the keys are with the typed-move field.
     pub fn move_field_focused(&self, window: &Window, cx: &App) -> bool {
         self.move_box
             .input
@@ -273,7 +237,6 @@ impl PuzzleBoard {
             .is_focused(window)
     }
 
-    /// Solved, failed or its solution shown: what is left is the next puzzle.
     pub fn over(&self) -> bool {
         self.on_board.is_some() && self.status().is_over()
     }
@@ -304,25 +267,20 @@ impl PuzzleBoard {
         })
     }
 
-    /// The position shown while stepping back, counted from the puzzle's start.
     #[cfg(any(test, feature = "test-support"))]
     pub fn viewing(&self) -> Option<usize> {
         self.viewing
     }
 
-    /// Runs: a wrong move fails the puzzle, replies come faster.
     pub fn for_runs(&mut self, reply_delay: Duration) {
         self.retry = false;
         self.reply_delay = reply_delay;
     }
 
-    /// The page goes on to a next puzzle and has a Hint button: “next” said once a puzzle is over
-    /// asks for it (`PuzzleBoardEvent::Next`), and “hint” shows the piece to move.
     pub fn take_next(&mut self) {
         self.next = true;
     }
 
-    /// Stop or allow moves (`frozen`).
     pub fn set_frozen(&mut self, frozen: bool, cx: &mut Context<Self>) {
         if self.frozen != frozen {
             self.frozen = frozen;
@@ -357,7 +315,6 @@ impl PuzzleBoard {
             self.seen
                 .push((on_board.fen().to_string(), on_board.last_move()));
         }
-        // A position stepped back to, once the puzzle is over.
         let (fen, last_move) = match self.viewing.filter(|_| self.over()) {
             Some(index) => self.seen[index].clone(),
             None => (on_board.fen().to_string(), on_board.last_move()),
@@ -380,7 +337,6 @@ impl PuzzleBoard {
         cx.notify();
     }
 
-    /// The first verdict on the puzzle, sent once.
     fn decide(&mut self, win: bool, cx: &mut Context<Self>) {
         if self.outcome.is_some() {
             return;
@@ -397,7 +353,6 @@ impl PuzzleBoard {
     fn on_move(&mut self, uci: &str, cx: &mut Context<Self>) {
         if !self.playing() {
             self.redraw(cx);
-            // With no puzzle on the board the redraw sends nothing, so the move goes back here.
             self.board.update(cx, |board, cx| board.undo_move(cx));
             return;
         }
@@ -407,17 +362,14 @@ impl PuzzleBoard {
         let index = board.index() / 2;
         let (correct, reply) = board.player_move(uci);
         self.last_wrong = (!correct).then(|| uci.to_string());
-        // The player moves first, so their move `index` is the solution's `2 × index`.
-        let ply = 2 * index as u32;
-        if !correct && !self.tried.iter().any(|tried| tried.index == ply) {
+        let solution_ply = 2 * index as u32;
+        if !correct && !self.tried.iter().any(|tried| tried.index == solution_ply) {
             self.tried.push(PuzzleWrongMove {
-                index: ply,
+                index: solution_ply,
                 uci: uci.to_string(),
             });
         }
         if !correct {
-            // The board lands a dragged or clicked piece at once and waits for the next position;
-            // a wrong move leaves the position as it was, so only this puts the piece back.
             self.board.update(cx, |board, cx| board.undo_move(cx));
             self.mistakes += 1;
             self.feedback = Feedback::Wrong;
@@ -484,7 +436,6 @@ impl PuzzleBoard {
             }));
     }
 
-    /// Light up the piece to move, or hide it again.
     pub fn hint(&mut self, cx: &mut Context<Self>) {
         if self.status() != PuzzleStatus::Playing {
             return;
@@ -496,7 +447,6 @@ impl PuzzleBoard {
         self.redraw(cx);
     }
 
-    /// Play out the rest of the solution; the puzzle then counts as failed.
     pub fn show_solution(&mut self, cx: &mut Context<Self>) {
         if self.status() != PuzzleStatus::Playing {
             return;
@@ -519,8 +469,6 @@ impl PuzzleBoard {
                         if !board.playing() {
                             return Err(());
                         }
-                        // The opponent's reply to the last move is still on its way: the
-                        // solution goes on from the position it leads to, a step later.
                         if this.waiting {
                             return Ok(None);
                         }
@@ -558,14 +506,12 @@ impl PuzzleBoard {
         }));
     }
 
-    /// `text` said clearly, with voice on: as the recognizer's phrase reaches the board.
     #[cfg(any(test, feature = "test-support"))]
     pub fn hear(&mut self, text: &str, cx: &mut Context<Self>) {
         let heard = self.voice.control.hear_clearly(text);
         self.voice_heard(&heard, cx);
     }
 
-    /// What voice answered to the last phrase.
     #[cfg(any(test, feature = "test-support"))]
     pub fn voice_feedback(&self) -> Option<String> {
         self.voice
@@ -575,14 +521,11 @@ impl PuzzleBoard {
             .map(ToString::to_string)
     }
 
-    /// Voice takes a phrase now: a move while playing, or “next” once the puzzle is over.
     #[doc(hidden)]
     pub fn voice_listening(&self) -> bool {
         self.playing() || (self.next && self.over())
     }
 
-    /// On a page with Next and Hint buttons (`take_next`): “next” once the puzzle is over (mid-puzzle
-    /// a misheard “next” would throw it away: the button skips), and “hint” while it is played.
     fn voice_offers(&self) -> Vec<Offer> {
         if !self.next {
             return Vec::new();
@@ -612,7 +555,6 @@ impl PuzzleBoard {
         offered_grammar(&self.voice_offers())
     }
 
-    /// A spoken move belongs to this puzzle at this point of it; another drops a choice waiting.
     fn sync_voice(&mut self, cx: &mut Context<Self>) {
         let index = self.on_board.as_ref().map_or(0, OnBoard::index);
         let context = format!("{}:{index}", self.generation.current());
@@ -620,7 +562,6 @@ impl PuzzleBoard {
         self.voice.sync(&context, None, grammar, listening, cx);
     }
 
-    /// The position on the board, where moves are typed and said.
     fn setup(&self) -> Option<Setup> {
         self.on_board.as_ref().map(|board| Setup {
             variant: board.variant(),
@@ -698,7 +639,6 @@ impl Render for PuzzleBoard {
             },
             cx,
         );
-        // The wrong-move frame hugs the board, its corners concentric with the board's.
         let board = div()
             .rounded(radii::BOARD + WRONG_MOVE_FRAME)
             .border_3()
@@ -709,7 +649,6 @@ impl Render for PuzzleBoard {
             })
             .m(-WRONG_MOVE_FRAME)
             .child(crate::board::resizable(&self.board));
-        // Crazyhouse drills (a mistake from a Crazyhouse game) show the pockets to drop from.
         let [top_pocket, bottom_pocket] =
             [!orientation, orientation].map(|color| crate::board::pocket(&self.board, color, cx));
         let board = v_flex()

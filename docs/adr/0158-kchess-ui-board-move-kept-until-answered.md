@@ -7,6 +7,10 @@ Chessground shows the player's own move at once, before the server's next state.
 draw again before it has the player's move (an engine's arrows change, say), handing the board
 the position the move was made on; taking the move back then makes it flicker off and on.
 
+A wrong puzzle move leaves the position as it was, so `set_state` sees no change and only
+`ChessBoard::undo_move` puts the landed piece back; with no puzzle on the board the redraw sends
+no state at all, so the move is taken back the same way.
+
 ## Decision
 `ChessBoard` keeps what it shows (`state`) apart from the page's last state (`given`) and the
 move it played and the page has not answered (`landed`). `ChessBoard::set_state` ignores a state
@@ -21,3 +25,4 @@ Comparing states must cover every field a page uses to refuse a move.
 
 ## Where
 - `crates/kchess-ui-board/src/board/mod.rs`: `ChessBoard::set_state`, `ChessBoard::undo_move`
+- `crates/kchess-ui-board/src/puzzle_board.rs`: `PuzzleBoard::on_move`

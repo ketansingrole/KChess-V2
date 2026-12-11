@@ -22,6 +22,11 @@ A lookup is refused while help is held back. Just after an account is connected,
 lookup can go before the check for a game in progress has answered, so it is refused although no
 game is running.
 
+Lichess may pair an account in an arena at any moment, and its event stream can take a minute to
+say so, so help stays locked from a join that succeeded until a pause that did, not only while a
+pairing is known. Once the arena stops pairing, the lock lasts until it finishes (`finishesAt`),
+whether or not the finished event is looked up.
+
 ## Decision
 The online state keeps the help the core last reported (`OnlineState::assistance`), starting
 locked (`Assistance::Unverified`), and treats the core's lock as the one that counts, not its own
