@@ -1,12 +1,3 @@
-//! The player's own games as `kchess.db` holds them, for the game database the core keeps of
-//! them ("Your games", `gamedb::own`): the synced Lichess and Chess.com games (`games`) and the
-//! finished games of Game history (`archived_games`), read as one PGN text.
-//!
-//! The connection counts every change to those games in a temporary table its triggers keep
-//! (`watch`), whichever store function wrote them, and `Database` tells the game database after
-//! each write that changed one (`Database::own_games_changes`). Nothing of it is stored: the
-//! table and triggers live with the connection.
-
 use rusqlite::Connection;
 use sha2::{Digest as _, Sha256};
 
@@ -18,16 +9,10 @@ use kchess_domain::misc::constants::HistoryKind;
 use kchess_domain::pgn::{Game, PgnNode, make_pgn};
 use kchess_domain::result::GameResult;
 
-/// Whether a played game is finished: a game still being played changes with every move, and
-/// joins the database when it ends. A body that is not JSON counts as unfinished rather than
-/// failing the write that stores it.
 const FINISHED: &str = "CASE WHEN json_valid(body) THEN json_extract(body, '$.finished') END";
 
-/// Changes the next fingerprint whatever the games hold: raise it when the PGN they are written
-/// as changes, so every database is written again.
 const FORMAT: &str = "own-games 1";
 
-/// The triggers that count changes to the own games in `own_games_changes`.
 pub(crate) fn watch(db: &Connection) -> Result<()> {
     let finished = |row: &str| FINISHED.replace("body", &format!("{row}.body"));
     let bump = "BEGIN UPDATE own_games_changes SET n = n + 1; END;";
@@ -50,7 +35,6 @@ pub(crate) fn watch(db: &Connection) -> Result<()> {
     .sql()
 }
 
-/// Whether the own games changed since the last time this was asked.
 pub(crate) fn take_changes(db: &Connection) -> Result<bool> {
     let changed = db
         .execute("UPDATE own_games_changes SET n = 0 WHERE n != 0", [])
@@ -58,18 +42,12 @@ pub(crate) fn take_changes(db: &Connection) -> Result<bool> {
     Ok(changed > 0)
 }
 
-/// The own games, read when they differ from those a database was written from.
 pub enum OwnGames {
-    /// There are none.
     Empty,
-    /// The same as the fingerprint the database was written from.
     Unchanged,
-    /// Their PGN text, and the fingerprint the database written from it keeps.
     Changed { fingerprint: String, pgn: String },
 }
 
-/// The names you play under in the own games: each synced account's (a Chess.com one by its
-/// Chess.com name too, as its games' text names it) and the computer games' player.
 pub fn your_names(db: &Connection) -> Result<Vec<String>> {
     let mut names = vec![kchess_domain::games::computer::PLAYER.to_string()];
     let mut statement = db.prepare("SELECT DISTINCT account FROM games").sql()?;
@@ -85,8 +63,6 @@ pub fn your_names(db: &Connection) -> Result<Vec<String>> {
     Ok(names)
 }
 
-/// The own games, unless their fingerprint is `stored`: the database written from them is
-/// still theirs.
 pub fn own_games(host: &dyn Host, db: &Connection, stored: Option<&str>) -> Result<OwnGames> {
     let (fingerprint, count) = fingerprint(db)?;
     if count == 0 {
@@ -115,14 +91,13 @@ pub fn own_games(host: &dyn Host, db: &Connection, stored: Option<&str>) -> Resu
         let text: Option<String> = row.get(9).sql()?;
         match text.filter(|text| !text.trim().is_empty()) {
             Some(text) => add(&text),
-            None => add(&written(row)?),
+            None => add(&pgn_from_columns(row)?),
         }
     }
-    let mut played = super::library_import::read_games(host, db)?;
-    // Oldest first, as the synced games are.
-    played.reverse();
-    for game in played
+    let played_newest_first = super::library_import::read_games(host, db)?;
+    for game in played_newest_first
         .iter()
+        .rev()
         .filter(|game| game.finished && !game.moves.is_empty())
     {
         if let Some(text) = played_pgn(game) {
@@ -135,9 +110,6 @@ pub fn own_games(host: &dyn Host, db: &Connection, stored: Option<&str>) -> Resu
     Ok(OwnGames::Changed { fingerprint, pgn })
 }
 
-/// What the own games are, in brief: each synced game's identity, its last move and the size of
-/// its text, and each finished played game's identity and save. A cheap read that changes when
-/// any of them does; and how many games there are.
 fn fingerprint(db: &Connection) -> Result<(String, u64)> {
     let mut hasher = Sha256::new();
     hasher.update(FORMAT.as_bytes());
@@ -180,9 +152,7 @@ fn fingerprint(db: &Connection) -> Result<(String, u64)> {
     Ok((kchess_delta::hex(&hasher.finalize()), count))
 }
 
-/// A synced game stored without its PGN, written from its columns: its players, result, date,
-/// ratings and moves.
-fn written(row: &rusqlite::Row<'_>) -> Result<String> {
+fn pgn_from_columns(row: &rusqlite::Row<'_>) -> Result<String> {
     let account: String = row.get(0).sql()?;
     let color: Option<String> = row.get(1).sql()?;
     let opponent: Option<String> = row.get(2).sql()?;
@@ -232,13 +202,11 @@ fn written(row: &rusqlite::Row<'_>) -> Result<String> {
     Ok(make_pgn(&game))
 }
 
-/// PGN's `Date` of a time in milliseconds: the UTC day, "2026.10.22".
 fn pgn_date(millis: i64) -> Option<String> {
     let iso = kchess_domain::calendar::iso_millis(millis)?;
     Some(iso.get(..10)?.replace('-', "."))
 }
 
-/// A game of Game history as PGN, with the headers Game history exports it with.
 fn played_pgn(game: &PlayedGame) -> Option<String> {
     let event = if game.source == HistoryKind::Computer {
         "KChess computer game"
