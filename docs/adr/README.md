@@ -515,6 +515,9 @@ the old one's status `Superseded by NNNN`.
 | [0510](0510-core-socket-location.md) | A profile's core is named by its plain canonical path, and its socket sits in a short private folder |
 | [0511](0511-core-token-compared-in-constant-time.md) | The core's token is compared in time that does not depend on where it differs |
 | [0512](0512-game-pictures-opaque-with-lichess-pockets.md) | A game picture is drawn opaque, with Crazyhouse pockets in Lichess's order on light tiles |
+| [0513](0513-watch-page-streams-only-while-shown.md) | The Watch page streams only while it is shown, and opens its streams again after a reconnect |
+| [0514](0514-watch-clock-ticks-every-half-second.md) | The Watch page looks at its clocks every 500 ms and redraws only the clock face that changed |
+| [0515](0515-variants-follow-lichess.md) | Variants are Lichess's: its keys, its picker order and its draw rules |
 | [0516](0516-puzzle-auto-next-keeps-one-countdown.md) | Train's automatic next puzzle keeps one countdown and moves on only from its own puzzle |
 | [0517](0517-domain-wire-unions-and-lichess-tables.md) | The domain's wire unions carry fixed meanings, and its Lichess tables are Lichess's own |
 | [0518](0518-stored-review-wire-meanings.md) | A stored review's fields and key carry meanings their names do not show |

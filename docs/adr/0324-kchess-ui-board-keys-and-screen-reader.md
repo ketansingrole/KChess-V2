@@ -25,11 +25,25 @@ An arrow that tells the player a move carries what a screen reader hears
 (`Arrow::spoken`: "Solution", "Hint"); a lesson's drawings and the engine's lines carry none,
 being seen, not said.
 
+Every game page's root is a board surface (`surface::keys`): a left click anywhere in it gives the
+keys back to the page in the capture phase (`TakesKeys::takes_keys`), before a text field such as
+the move box takes them for itself, as a click outside a text field does in a browser. With no
+text field holding the keys, the arrows, Home and End step through the moves. The mouse wheel over
+the board's column steps through the moves too (`surface::wheel`), as on Lichess; the analysis
+board steps its tree with the same wheel. F turns the board through the app's keymap
+(`FlipBoard`, bound outside text inputs), so every page that turns its board handles that action
+rather than binding F itself.
+
 ## Consequences
 The board must never take focus on a press. Anything drawn on the board that tells the player
 what to play must be added to `spoken_summary`. A preview board has no keys and no description.
+
+A page with a board answers `FlipBoard`; a new game page wraps its root in `surface::keys` and its
+board column in `surface::wheel` rather than handling the keys or wheel itself.
 
 ## Where
 - `crates/kchess-ui-board/src/board/view.rs`: `spoken_summary`, `shown_state`, `on_pointer`, `render`, `render_squares`
 - `crates/kchess-ui-board/src/board/keyboard.rs`: `CONTEXT`, `square_name`
 - `crates/kchess-ui-board/src/board/state.rs`: `Arrow::spoken`, `Arrow::solution`, `Arrow::hint`
+- `crates/kchess-ui-board/src/game/surface.rs`: `TakesKeys`, `keys`, `wheel`, `Steps`
+- `apps/gpui/src/menu.rs`: the `FlipBoard` key binding

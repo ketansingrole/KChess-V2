@@ -20,6 +20,9 @@ Several of Lichess's watch listings behave in ways the requests cannot show:
 - `game_chat` answers a "not found" as an empty chat, not an error.
 - `current_simuls` keeps Lichess's selection and applies no filter of its own.
 
+`WatchPage::open_broadcast` opens a round link by asking Lichess which tournament the round is in
+(`BroadcastRound`), then opens that tournament at the round and board.
+
 ## Consequences
 A change to the player id must keep it a value Lichess's player page accepts. A game's chat that
 nobody has spoken in must not show as a failure. A simul missing from the list is Lichess's
@@ -28,3 +31,4 @@ choice, not a decoding loss.
 ## Where
 - `crates/kchess-core-lichess/src/lichess/watch/listings.rs`: `PlayerRaw::player`,
   `broadcast_player_games`, `broadcast_round`, `game_chat`, `current_simuls`
+- `crates/kchess-page-watch/src/page.rs`: `WatchPage::open_broadcast`

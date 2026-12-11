@@ -48,3 +48,7 @@ Only reads are held. A write must finish, so its wait is detached, never held.
   the earlier lookup in the core), `Live::edit` (a read under way before a local change is read
   again)
 - `crates/kchess-page-practice/src/endgames.rs`: `Endgames::reads`, `Endgames::load` (each load starts a turn of the `Epoch`; an answer from an older turn is dropped)
+- `crates/kchess-page-watch/src/lib.rs`: `WatchPage::channel_reads`, `WatchPage::presence_polls`,
+  `WatchPage::epoch` (the core answers the channel list and presence reads on its own threads, in
+  any order: only the latest turn's answer is shown, and an answer to an older feed request is
+  dropped)
