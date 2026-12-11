@@ -73,10 +73,8 @@ impl ComputerPage {
             return;
         }
         let host = self.host();
-        let request = match self.game.search_start(&host) {
-            Ok(Some(request)) => request,
-            Ok(None) => return,
-            Err(cause) => return self.log_warn(&cause),
+        let Some(request) = self.game.search_start(&host) else {
+            return;
         };
         let opening = self.game.setup().is_standard_start()
             && self.out_of_games.is_none_or(|at| request.count < at);

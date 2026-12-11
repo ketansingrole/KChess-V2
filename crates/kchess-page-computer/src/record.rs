@@ -51,9 +51,7 @@ impl Resumes for ComputerPage {
 impl ComputerPage {
     /// The game keeps its place in Game history from `identity` (none: a place of its own).
     pub(crate) fn keep_history(&mut self, identity: Option<Identity>, cx: &mut Context<Self>) {
-        let Some(source) = self.archive_source() else {
-            return;
-        };
+        let source = self.game.archive_snapshot();
         let has_play = !self.game.moves().is_empty();
         self.history = Some(HistoryPlace::new(
             HistoryKind::Computer,
@@ -63,19 +61,6 @@ impl ComputerPage {
             has_play,
             cx,
         ));
-    }
-
-    /// The game as Game history keeps it; none, and a warning, when it cannot be described.
-    pub(crate) fn archive_source(&self) -> Option<Snapshot> {
-        match self.game.archive_snapshot() {
-            Ok(archived) => Some(archived),
-            Err(cause) => {
-                self.log_warn(&format!(
-                    "The game could not be kept in Your games: {cause}"
-                ));
-                None
-            }
-        }
     }
 
     /// The game as its Export saves it and the analysis board opens it: "You" against

@@ -92,7 +92,7 @@ fn check_whole(tree: &TreeNode) {
         }
     }
     sound(tree);
-    let pgn = tree.to_pgn().expect("the tree writes as PGN");
+    let pgn = tree.to_pgn();
     let read = TreeNode::from_pgn(&pgn).expect("its PGN reads back");
     assert_eq!(
         kept(&read),

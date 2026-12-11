@@ -75,16 +75,16 @@ pub fn with_piece(
     board: &str,
     square: &str,
     piece: Option<(&str, &str)>,
-) -> Result<String, String> {
+) -> Result<String, crate::refusal::Refusal> {
     let mut rows: Vec<String> = board.split('/').map(expand_digits).collect();
     let units: Vec<u16> = square.encode_utf16().collect();
     let rank =
-        at_index(8.0 - unit_number(units.get(1)), rows.len()).ok_or("the board has no such row")?;
+        at_index(8.0 - unit_number(units.get(1)), rows.len()).ok_or(crate::refusal::Refusal::NoSuchBoardRow)?;
     let letter = match piece {
         None => '.',
         Some((color, role)) => {
             let letter = crate::material::from_name(role)
-                .ok_or("unknown piece role")?
+                .ok_or(crate::refusal::Refusal::UnknownPieceRole)?
                 .char();
             if color == "white" {
                 letter.to_ascii_uppercase()

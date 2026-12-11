@@ -212,21 +212,13 @@ impl Session<'_> {
         }
     }
 
-    /// The game as Game history keeps it and whether it has play; none, said, when it cannot be
-    /// described.
-    fn archive_host(&self) -> Option<(Snapshot, bool)> {
+    fn archive_host(&self) -> (Snapshot, bool) {
         let source = match &self.game {
             Game::Computer(game) => game.archive_snapshot(),
-            Game::Local(game) => Ok(game.archive_snapshot()),
+            Game::Local(game) => game.archive_snapshot(),
         };
         let has_play = !self.moves().is_empty() || self.result().is_some();
-        match source {
-            Ok(source) => Some((source, has_play)),
-            Err(cause) => {
-                eprintln!("[cli] Game history: {cause}");
-                None
-            }
-        }
+        (source, has_play)
     }
 
     /// The session and its Game history entry, saved as the app saves them.
@@ -242,9 +234,7 @@ impl Session<'_> {
             ),
         };
         self.save_session(kind, session).await;
-        let Some((source, has_play)) = self.archive_host() else {
-            return;
-        };
+        let (source, has_play) = self.archive_host();
         let finished = self.over();
         let writes = self
             .history
@@ -317,9 +307,7 @@ impl Session<'_> {
 
     /// A new game gets its own Game history entry.
     async fn reset_history(&mut self) {
-        let Some((source, has_play)) = self.archive_host() else {
-            return;
-        };
+        let (source, has_play) = self.archive_host();
         let writes = self.history.reset(Some(source), has_play, &self.games);
         self.written(writes).await;
     }
@@ -357,13 +345,8 @@ impl Session<'_> {
             let Game::Computer(game) = &mut self.game else {
                 return;
             };
-            let request: SearchRequest = match game.search_start(&host) {
-                Ok(Some(request)) => request,
-                Ok(None) => return,
-                Err(cause) => {
-                    eprintln!("Engine: {cause}");
-                    return;
-                }
+            let Some(request): Option<SearchRequest> = game.search_start(&host) else {
+                return;
             };
             let search = self.core.request(calls::build(|| {
                 Ok(calls::BestMove {

@@ -37,6 +37,7 @@ pub mod pgn;
 pub mod position;
 pub mod puzzle;
 pub mod records;
+pub mod refusal;
 pub mod replay;
 pub mod result;
 pub mod review;

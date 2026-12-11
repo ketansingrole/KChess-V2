@@ -57,7 +57,6 @@ fn saved_game(plies: usize) -> SessionDocument {
         } else {
             let request = game
                 .search_start(&host)
-                .expect("a search")
                 .expect("the computer's turn");
             game.search_reply(&request, uci, &host);
         }

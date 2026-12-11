@@ -11,6 +11,7 @@ use shakmaty::{Board, Chess, Color, File, Move, Position, Role, Square, variant:
 use std::sync::OnceLock;
 
 use crate::material;
+use crate::refusal::Refusal;
 use crate::rules;
 
 const LESSONS_JSON: &str = include_str!("../../data/lessons.json");
@@ -164,12 +165,10 @@ pub struct Status {
     pub targets: Vec<String>,
 }
 
-const INVALID: &str = "Invalid lesson position.";
-
-fn chess(fen: &str) -> Result<Chess, String> {
+fn chess(fen: &str) -> Result<Chess, Refusal> {
     match rules::standard_from_fen(fen) {
         Some(VariantPosition::Chess(pos)) => Ok(pos),
-        _ => Err(INVALID.into()),
+        _ => Err(Refusal::InvalidLessonPosition),
     }
 }
 
@@ -317,7 +316,7 @@ struct Replay {
 
 /// The step's position after `moves`, those that are legal. With `passive` the other side never
 /// moves: each of your moves hands the move back to you (`visit`).
-fn replay<S: AsRef<str>>(fen: &str, moves: &[S], passive: bool) -> Result<Replay, String> {
+fn replay<S: AsRef<str>>(fen: &str, moves: &[S], passive: bool) -> Result<Replay, Refusal> {
     let start = chess(fen)?;
     let player = start.turn();
     let balance =
@@ -370,7 +369,7 @@ fn finish(success: bool, reason: Reason) -> (bool, Option<bool>, Option<Reason>)
 }
 
 /// Where `task`, from `fen`, stands after `moves` (UCI).
-pub fn status<S: AsRef<str>>(fen: &str, task: &Task, moves: &[S]) -> Result<Status, String> {
+pub fn status<S: AsRef<str>>(fen: &str, task: &Task, moves: &[S]) -> Result<Status, Refusal> {
     let r = replay(fen, moves, matches!(task, Task::Visit { .. }))?;
     let pos = &r.pos;
     let turn = pos.turn();
@@ -643,7 +642,7 @@ pub fn try_move<S: AsRef<str>>(
     task: &Task,
     moves: &[S],
     uci: &str,
-) -> Result<Verdict, String> {
+) -> Result<Verdict, Refusal> {
     let r = replay(fen, moves, matches!(task, Task::Visit { .. }))?;
     let rejected = Verdict {
         accepted: false,
@@ -683,7 +682,7 @@ pub fn try_move<S: AsRef<str>>(
 
 /// The move a line, mate or visit task wants next; None for read and play tasks (the
 /// engine hints those) or when it is not your move.
-pub fn hint<S: AsRef<str>>(fen: &str, task: &Task, moves: &[S]) -> Result<Option<String>, String> {
+pub fn hint<S: AsRef<str>>(fen: &str, task: &Task, moves: &[S]) -> Result<Option<String>, Refusal> {
     let r = replay(fen, moves, matches!(task, Task::Visit { .. }))?;
     if r.pos.turn() != r.player {
         return Ok(None);
@@ -823,7 +822,7 @@ fn step_problems(step: &Step) -> Vec<String> {
         }
     }
     if let Err(e) = begun {
-        out.push(e);
+        out.push(e.into());
     }
     out
 }

@@ -1084,15 +1084,15 @@ pub fn pgn_from_uci<S: AsRef<str>>(moves: &[S]) -> String {
 
 /// UCI moves from a setup, as far as they are legal, with the headers another program needs to
 /// replay them after `headers`. A setup that is not a legal position is refused
-/// (`games::ILLEGAL_SETUP`).
+/// (`Refusal::IllegalSetup`).
 pub fn setup_pgn<S: AsRef<str>>(
     variant: crate::variant::Variant,
     fen: &str,
     moves: &[S],
     headers: &[(&str, &str)],
-) -> Result<String, String> {
+) -> Result<String, crate::refusal::Refusal> {
     let replay = crate::replay::replay_setup(variant, fen, moves)
-        .ok_or_else(|| crate::games::ILLEGAL_SETUP.to_string())?;
+        .ok_or(crate::refusal::Refusal::IllegalSetup)?;
     let mut game = Game::empty();
     for (key, value) in headers {
         game.put_header(key, (*value).to_string());
