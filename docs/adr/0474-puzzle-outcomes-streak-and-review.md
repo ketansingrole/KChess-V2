@@ -31,6 +31,10 @@ straight back in the same sitting.
   answer was wrong, the card is due one day later rather than at once; solved then, it comes back
   a day later, then six, then further apart.
 
+Choosing a new puzzle on the Train tab (`PuzzlesPage::load_next`) drops the queue of missed
+puzzles being reviewed; they stay due, and Home offers them again (`Link::ReviewPuzzles`,
+`PuzzlesPage::review`).
+
 ## Consequences
 Changing `classify` changes both the session tally and what the log stores, and must keep the two
 on the one function. Dropping the extra day after a miss brings missed puzzles straight back in
@@ -41,3 +45,4 @@ extend a streak.
 - `crates/kchess-domain/src/trainer/puzzle_progress.rs`: `Outcome`, `Verdict`, `classify`, `moves`, `DayStreak`, `day_streak`, `review_card`
 - `crates/kchess-domain/src/trainer/puzzle_session.rs`
 - `crates/kchess-core/src/puzzles/attempts.rs`
+- `crates/kchess-page-puzzles/src/train.rs`: `PuzzlesPage::review`, `PuzzlesPage::load_next`
