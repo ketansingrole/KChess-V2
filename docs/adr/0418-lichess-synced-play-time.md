@@ -14,6 +14,9 @@ is larger than the stored one has games to sync (`LichessUser::has_games_since`)
 Friends page shows as new games. Without a stored play time, or without the profile's, nothing
 is claimed.
 
+The play times are read in one profiles request per 300 players (`Lichess::profiles`). When that
+request fails the sync goes ahead and stores no play time.
+
 ## Consequences
 `syncedPlayTime` must be saved only when the games up to that play time were saved too, and
 cleared with the cursor when an account's games are dropped; otherwise a player shows no new

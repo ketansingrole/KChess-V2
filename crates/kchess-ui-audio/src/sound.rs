@@ -1,9 +1,3 @@
-//! Move and game sounds: the move, capture, low-time and notification clips, and the ones KChess
-//! makes itself (`synth`) for a game's end, a berserk and an Atomic explosion. A sound thread
-//! owns the output device, opened at the first sound and again after its stream ends, and
-//! decodes each clip once. On Windows it also tells a Bluetooth speaker that KChess is playing
-//! (`playing`).
-
 #[cfg(windows)]
 mod playing;
 mod synth;
@@ -31,18 +25,13 @@ pub enum Sound {
     Capture,
     LowTime,
     GenericNotify,
-    /// A game won.
     Victory,
-    /// A game lost.
     Defeat,
-    /// A game drawn.
     Draw,
     Berserk,
-    /// A capture in Atomic, where the pieces around it blow up too.
     Explosion,
 }
 
-/// Where a clip comes from: a recording in the app's assets, or drawn in code.
 enum Clip {
     File(&'static str),
     Made(fn() -> Vec<f32>),
@@ -76,8 +65,6 @@ impl Sound {
         }
     }
 
-    /// The clip for a game's end as `player` saw it; with no player (both sides played at this
-    /// board), a decisive end sounds as a win.
     pub fn ending(outcome: Outcome, player: Option<Color>) -> Sound {
         match outcome {
             Outcome::Draw => Sound::Draw,
@@ -87,7 +74,6 @@ impl Sound {
     }
 }
 
-/// The sound thread's queue: a clip and its volume.
 struct Player(mpsc::Sender<(Sound, f32)>);
 
 impl Global for Player {}
@@ -120,7 +106,6 @@ pub fn init(cx: &mut App) {
                         None => continue,
                     },
                 };
-                // A Bluetooth speaker that waits for "playing" opens before the first sound.
                 #[cfg(windows)]
                 if let Some(playing) = &playing {
                     let wait = playing.before_sound(playing::default_is_bluetooth());
@@ -141,14 +126,8 @@ pub fn init(cx: &mut App) {
     }
 }
 
-/// The device the clips play on, and whether its stream has ended.
-///
-/// A stream ends for good when its device goes away or, on Windows, whenever the default output
-/// changes (a Bluetooth speaker reconnecting, another device chosen): the stream never follows
-/// it. The next sound then opens the default device again instead of mixing into a dead stream.
 struct Output<D> {
     device: Option<(D, Arc<AtomicBool>)>,
-    /// Opening failed since the last success; said once, tried again at each sound.
     failed: bool,
 }
 
@@ -162,8 +141,6 @@ impl<D> Default for Output<D> {
 }
 
 impl<D> Output<D> {
-    /// The device to play on, opened with `open` when there is none or its stream ended. `open`
-    /// gets the flag its stream's errors set through [`stream_error`].
     fn ready<E: Display>(
         &mut self,
         open: impl FnOnce(Arc<AtomicBool>) -> Result<D, E>,
@@ -182,7 +159,6 @@ impl<D> Output<D> {
                     self.failed = false;
                     self.device = Some((device, ended));
                 }
-                // Sound is optional: say so once, and try again at the next sound.
                 Err(cause) => {
                     if !self.failed {
                         self.failed = true;
@@ -200,8 +176,6 @@ impl<D> Output<D> {
     }
 }
 
-/// A stream's error: one that stops it marks it ended (said once); a glitch or a reroute the
-/// stream survives changes nothing.
 fn stream_error(ended: &AtomicBool, cause: &cpal::Error) {
     use cpal::ErrorKind;
     if matches!(
@@ -219,8 +193,6 @@ fn stream_error(ended: &AtomicBool, cause: &cpal::Error) {
     }
 }
 
-/// The default output device, or failing that the first other one that opens (as
-/// `DeviceSinkBuilder::open_default_sink`), with its stream's errors reported to `ended`.
 fn open_default(ended: Arc<AtomicBool>) -> Result<MixerDeviceSink, DeviceSinkError> {
     let on_error = move |cause: cpal::Error| stream_error(&ended, &cause);
     let open = |builder: DeviceSinkBuilder| {
@@ -278,12 +250,10 @@ fn decode(sound: Sound) -> Option<SamplesBuffer> {
     ))
 }
 
-/// The clip for a move: a capture sounds different from a quiet move.
 pub fn move_sound(san: &str, cx: &mut App) {
     move_sound_in(san, Variant::Standard, cx);
 }
 
-/// The clip for a move in a game of `variant`: a capture in Atomic explodes.
 pub fn move_sound_in(san: &str, variant: Variant, cx: &mut App) {
     play(move_clip(san, variant), cx);
 }
@@ -296,21 +266,16 @@ fn move_clip(san: &str, variant: Variant) -> Sound {
     }
 }
 
-/// A game's end, sounded once as it happens: a page keeps one and tells it the game after each
-/// change. A game opened already over (`opened`) stays quiet.
 #[derive(Debug, Default)]
 pub struct EndSound {
     over: bool,
 }
 
 impl EndSound {
-    /// For a game opened as it is: an end it already had is not sounded.
     pub fn opened(over: bool) -> Self {
         Self { over }
     }
 
-    /// The game changed: its result now (none while it goes on), as `player` sees it (none when
-    /// both sides play at this board). Sounds when the game has just ended.
     pub fn changed(&mut self, outcome: Option<Outcome>, player: Option<Color>, cx: &mut App) {
         let ended = outcome.is_some() && !self.over;
         self.over = outcome.is_some();
@@ -320,12 +285,10 @@ impl EndSound {
     }
 }
 
-/// Play a clip at the volume Settings chose, unless sound is off.
 pub fn play(sound: Sound, cx: &mut App) {
     play_at(sound, 1., cx);
 }
 
-/// The clips asked for, in order, once a test sets it.
 #[cfg(any(test, feature = "test-support"))]
 #[derive(Default)]
 pub struct Played(pub Vec<Sound>);
@@ -333,7 +296,6 @@ pub struct Played(pub Vec<Sound>);
 #[cfg(any(test, feature = "test-support"))]
 impl Global for Played {}
 
-/// Play a clip at `gain` times the chosen volume (the trainers' quieter low-time beep).
 pub fn play_at(sound: Sound, gain: f64, cx: &mut App) {
     #[cfg(any(test, feature = "test-support"))]
     if cx.has_global::<Played>() {

@@ -1,6 +1,3 @@
-//! Pictures of a game: a PNG of one position, or an animated GIF of the
-//! whole game, on the player's board and pieces with the players' names above and below.
-
 use kchess_ui::text;
 use std::collections::HashMap;
 use std::io::Cursor;
@@ -15,14 +12,10 @@ use shakmaty::{Board, ByColor, ByRole, Color, Piece, Position as _, Role, Square
 
 use crate::board::looks;
 
-/// The bars above and below the board that carry the players' names.
-const BAR: u32 = 28;
-/// The longest game a GIF is made of (300 moves).
-const MAX_FRAMES: usize = 600;
-/// A Crazyhouse pocket piece in a name bar, and the most a count is drawn up to.
-const POCKET_PIECE: u32 = BAR - 4;
-const MAX_COUNT: u8 = 30;
-/// The droppable roles, in Lichess's pocket order.
+const NAME_BAR: u32 = 28;
+const MAX_GIF_FRAMES: usize = 600;
+const POCKET_PIECE: u32 = NAME_BAR - 4;
+const MAX_POCKET_COUNT: u8 = 30;
 const POCKET_ROLES: [Role; 5] = [
     Role::Pawn,
     Role::Knight,
@@ -31,15 +24,12 @@ const POCKET_ROLES: [Role; 5] = [
     Role::Queen,
 ];
 
-/// One position of the game: its board, the move that led to it, and a Crazyhouse game's
-/// pockets.
 struct Shown {
     board: Board,
     last: Option<String>,
     pockets: Option<ByColor<ByRole<u8>>>,
 }
 
-/// What to draw (`ImageOptions`).
 #[derive(Clone)]
 #[doc(hidden)]
 pub struct ImageOptions {
@@ -50,11 +40,9 @@ pub struct ImageOptions {
     pub piece_set: String,
     pub white: String,
     pub black: String,
-    /// Board width in pixels.
     pub size: u32,
 }
 
-/// The system's fonts, read once, for the players' names.
 fn fonts() -> Arc<usvg::fontdb::Database> {
     static FONTS: OnceLock<Arc<usvg::fontdb::Database>> = OnceLock::new();
     FONTS
@@ -79,7 +67,6 @@ fn escape(text: &str) -> String {
         .collect()
 }
 
-/// An SVG drawn `width` × `height` pixels.
 fn rasterize(svg: &[u8], width: u32, height: u32) -> Result<Pixmap, String> {
     let options = usvg::Options {
         fontdb: fonts(),
@@ -98,31 +85,26 @@ fn rasterize(svg: &[u8], width: u32, height: u32) -> Result<Pixmap, String> {
 }
 
 struct Painter {
-    /// The board and the names, drawn once.
     base: Pixmap,
     pieces: HashMap<Piece, Pixmap>,
-    /// Crazyhouse only: the pocket pieces, and the counts beside them, drawn once.
     pocket_pieces: HashMap<Piece, Pixmap>,
     counts: HashMap<u8, Pixmap>,
     square: u32,
     flipped: bool,
 }
 
-/// A pocket count ("2") as the name bar writes it.
 fn count_image(count: u8) -> Result<Pixmap, String> {
-    let font = BAR / 2;
+    let font = NAME_BAR / 2;
     let width = font * 3 / 2;
     let svg = format!(
-        "<svg xmlns='http://www.w3.org/2000/svg' width='{width}' height='{BAR}'>\
+        "<svg xmlns='http://www.w3.org/2000/svg' width='{width}' height='{NAME_BAR}'>\
          <text x='0' y='{}' font-family='Helvetica, Arial, sans-serif' font-weight='600' \
          font-size='{font}' fill='#e8e6e3'>{count}</text></svg>",
-        BAR / 2 + font * 7 / 20,
+        NAME_BAR / 2 + font * 7 / 20,
     );
-    rasterize(svg.as_bytes(), width, BAR)
+    rasterize(svg.as_bytes(), width, NAME_BAR)
 }
 
-/// The board's squares at `size` pixels: a drawn board's two colours filled square by square, or
-/// a textured board's image scaled.
 fn board_pixmap(surface: &looks::Surface, size: u32) -> Result<Pixmap, String> {
     let made = || text::board::THE_IMAGE_COULD_NOT_BE_MADE.to_string();
     let image = match surface {
@@ -172,9 +154,9 @@ fn painter(options: &ImageOptions) -> Result<Painter, String> {
     } else {
         (&options.black, &options.white)
     };
-    let height = size + 2 * BAR;
-    let font = BAR / 2;
-    let baseline = |bar_top: u32| bar_top + BAR / 2 + font * 7 / 20;
+    let height = size + 2 * NAME_BAR;
+    let font = NAME_BAR / 2;
+    let baseline = |bar_top: u32| bar_top + NAME_BAR / 2 + font * 7 / 20;
     let names = format!(
         "<svg xmlns='http://www.w3.org/2000/svg' width='{size}' height='{height}'>\
          <rect width='{size}' height='{height}' fill='#262421'/>\
@@ -182,13 +164,13 @@ fn painter(options: &ImageOptions) -> Result<Painter, String> {
          <text x='8' y='{}'>{}</text><text x='8' y='{}'>{}</text></g></svg>",
         baseline(0),
         escape(top),
-        baseline(size + BAR),
+        baseline(size + NAME_BAR),
         escape(bottom),
     );
     let mut base = rasterize(names.as_bytes(), size, height)?;
     base.draw_pixmap(
         0,
-        BAR as i32,
+        NAME_BAR as i32,
         board.as_ref(),
         &PixmapPaint::default(),
         Transform::identity(),
@@ -209,7 +191,7 @@ fn painter(options: &ImageOptions) -> Result<Painter, String> {
         }
     }
     if crazyhouse {
-        for count in 2..=MAX_COUNT {
+        for count in 2..=MAX_POCKET_COUNT {
             counts.insert(count, count_image(count)?);
         }
     }
@@ -227,29 +209,27 @@ impl Painter {
     fn at(&self, square: Square) -> (u32, u32) {
         let (file, rank) = (u32::from(square.file()), u32::from(square.rank()));
         if self.flipped {
-            ((7 - file) * self.square, rank * self.square + BAR)
+            ((7 - file) * self.square, rank * self.square + NAME_BAR)
         } else {
-            (file * self.square, (7 - rank) * self.square + BAR)
+            (file * self.square, (7 - rank) * self.square + NAME_BAR)
         }
     }
 
-    /// Each side's pocket at the right of its name bar: the pieces it holds, a count beside any
-    /// it holds more than one of.
     fn draw_pockets(&self, frame: &mut Pixmap, pockets: &ByColor<ByRole<u8>>) {
         let width = frame.width();
-        let mut tile_paint = resvg::tiny_skia::Paint::default();
-        tile_paint.set_color(paint_of(kchess_ui::theme::chess::pocket_tile()));
+        let mut light_tile = resvg::tiny_skia::Paint::default();
+        light_tile.set_color(paint_of(kchess_ui::theme::chess::pocket_tile()));
         for color in Color::ALL {
             let top = (color == Color::White) == self.flipped;
-            let bar_top = if top { 0 } else { BAR + 8 * self.square };
-            let y = (bar_top + (BAR - POCKET_PIECE) / 2) as i32;
+            let bar_top = if top { 0 } else { NAME_BAR + 8 * self.square };
+            let y = (bar_top + (NAME_BAR - POCKET_PIECE) / 2) as i32;
             let mut x = width.saturating_sub(4) as i32;
             for role in POCKET_ROLES.into_iter().rev() {
                 let held = *pockets.get(color).get(role);
                 if held == 0 {
                     continue;
                 }
-                if let Some(count) = self.counts.get(&held.min(MAX_COUNT)) {
+                if let Some(count) = self.counts.get(&held.min(MAX_POCKET_COUNT)) {
                     x -= count.width() as i32;
                     frame.draw_pixmap(
                         x,
@@ -262,14 +242,13 @@ impl Painter {
                 }
                 if let Some(image) = self.pocket_pieces.get(&Piece { color, role }) {
                     x -= POCKET_PIECE as i32;
-                    // A light tile, so a black piece reads on the dark bar.
                     if let Some(tile) = Rect::from_xywh(
                         x as f32,
                         y as f32,
                         POCKET_PIECE as f32,
                         POCKET_PIECE as f32,
                     ) {
-                        frame.fill_rect(tile, &tile_paint, Transform::identity(), None);
+                        frame.fill_rect(tile, &light_tile, Transform::identity(), None);
                     }
                     frame.draw_pixmap(
                         x,
@@ -323,8 +302,6 @@ impl Painter {
     }
 }
 
-/// Each position of the game from the start, with the move that led to it; `up_to` stops after
-/// that many moves. The line stops at the first illegal move.
 fn positions(options: &ImageOptions, up_to: usize) -> Result<Vec<Shown>, String> {
     let mut position = options
         .setup
@@ -358,12 +335,10 @@ fn paint_of(color: gpui_kit::Hsla) -> Paint {
 
 fn rgba_image(frame: Pixmap) -> Result<RgbaImage, String> {
     let (width, height) = (frame.width(), frame.height());
-    // The frames are opaque, so their premultiplied pixels are the plain ones.
     RgbaImage::from_raw(width, height, frame.take())
         .ok_or_else(|| text::board::THE_IMAGE_COULD_NOT_BE_MADE.into())
 }
 
-/// One line of rotated text: what it says, its size and weight, and how strongly it shows.
 pub struct TextLine {
     pub text: String,
     pub size: f32,
@@ -371,11 +346,6 @@ pub struct TextLine {
     pub opacity: f32,
 }
 
-/// Lines of text, centred and turned `rotation` degrees (a multiple of 90), `scale` times their
-/// size, ready to draw: GPUI cannot rotate text, so a turned clock face is shown as a picture
-/// of it. A picture to draw rather than a PNG: GPUI keeps every PNG it decodes for the rest of the
-/// session, and a running clock makes a new face every second. Whoever replaces one releases its
-/// texture (`App::drop_image`).
 pub fn rotated_text_image(
     lines: &[TextLine],
     color: &str,
@@ -385,11 +355,9 @@ pub fn rotated_text_image(
     render_image(rotated_text(lines, color, rotation, scale)?)
 }
 
-/// `pixmap` as GPUI draws a picture.
 fn render_image(pixmap: Pixmap) -> Result<Arc<gpui_kit::RenderImage>, String> {
     let (width, height) = (pixmap.width(), pixmap.height());
     let mut pixels = pixmap.take();
-    // GPUI draws straight-alpha BGRA; the pixmap is premultiplied RGBA.
     for pixel in pixels.as_chunks_mut::<4>().0 {
         gpui_kit::swap_rgba_pa_to_bgra(pixel);
     }
@@ -431,7 +399,6 @@ fn rotated_text(
         ));
         y += GAP;
     }
-    // Turned about the block's centre, then moved to the middle of the (maybe swapped) canvas.
     let svg = format!(
         "<svg xmlns='http://www.w3.org/2000/svg' width='{outer_w}' height='{outer_h}'>\
          <g font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif' fill='{color}' \
@@ -448,7 +415,6 @@ fn rotated_text(
     )
 }
 
-/// The picture of the position after `ply` moves, as `position_png` encodes it.
 #[doc(hidden)]
 pub fn position_image(options: &ImageOptions, ply: usize) -> Result<RgbaImage, String> {
     let paint = painter(options)?;
@@ -458,7 +424,6 @@ pub fn position_image(options: &ImageOptions, ply: usize) -> Result<RgbaImage, S
     rgba_image(paint.draw(&shown))
 }
 
-/// A PNG of the position after `ply` moves.
 #[doc(hidden)]
 pub fn position_png(options: &ImageOptions, ply: usize) -> Result<Vec<u8>, String> {
     let frame = position_image(options, ply)?;
@@ -474,17 +439,15 @@ pub fn position_png(options: &ImageOptions, ply: usize) -> Result<Vec<u8>, Strin
     Ok(out)
 }
 
-/// An animated GIF of the whole game; `delay` is the time per move in hundredths of a second.
-/// `progress` hears each frame drawn; setting `cancel` stops it.
 pub(crate) fn game_gif(
     options: &ImageOptions,
-    delay: u32,
+    hundredths_per_move: u32,
     cancel: &AtomicBool,
     progress: impl Fn(usize, usize),
 ) -> Result<Vec<u8>, String> {
     let paint = painter(options)?;
     let list = positions(options, options.moves.len())?;
-    if list.len() > MAX_FRAMES {
+    if list.len() > MAX_GIF_FRAMES {
         return Err(text::board::THAT_GAME_IS_TOO_LONG_FOR.into());
     }
     let mut out = Cursor::new(Vec::new());
@@ -499,11 +462,11 @@ pub(crate) fn game_gif(
                 return Err(text::board::CANCELLED.into());
             }
             let hundredths = if index == 0 {
-                delay * 2
+                hundredths_per_move * 2
             } else if index == count - 1 {
                 300
             } else {
-                delay
+                hundredths_per_move
             };
             let frame = Frame::from_parts(
                 rgba_image(paint.draw(shown))?,

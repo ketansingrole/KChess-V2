@@ -1,8 +1,3 @@
-//! The games played in this app, as Game history lists them: one list for
-//! every page, changed at once and written to the profile in order by one writer, off the UI
-//! thread so the app can wait for it while it quits. A write the core refuses shows what the
-//! profile keeps again, and is tried again before the app quits.
-
 use crate::log::ResultExt as _;
 use futures::StreamExt as _;
 use futures::channel::mpsc;
@@ -20,16 +15,11 @@ use crate::writer::{Store, Writer};
 enum Write {
     Game(PlayedGame),
     Remove(String),
-    /// A page's session, or its place in history, kept with the games it names.
     Session(SessionKind, SessionDocument),
-    /// The page read the profile's session of this kind (inside, none when there was none): its
-    /// saves from now on are made over it, and refused once it changed elsewhere. `None` when
-    /// the read failed: the player's own new game is saved over whatever the profile has.
     Read(SessionKind, Option<Option<SessionDocument>>),
 }
 
 impl Write {
-    /// What a later write replaces: a game (saved or removed), or a page's session.
     fn key(&self) -> String {
         match self {
             Self::Game(game) => format!("game:{}", game.id),
@@ -40,26 +30,20 @@ impl Write {
 }
 
 pub struct PlayedGames {
-    /// Newest saved first, as the core lists them.
     games: Vec<PlayedGame>,
-    /// Counts the changes to `games`, so a page can keep what it works out of them until the next.
     revision: u64,
-    /// Why the last write failed, until one succeeds.
     pub error: Option<String>,
     writes: Writer<Write>,
     reads: Reads,
 }
 
-/// How views reach the played games: `cx.global::<PlayedHandle>().0`.
 #[derive(Clone)]
 pub struct PlayedHandle(pub Entity<PlayedGames>);
 
 impl Global for PlayedHandle {}
 
-/// Start from the games of the library read before the first page opens, and start the writer.
 pub fn init(library: &Library, cx: &mut App) {
     let games = library.games.clone();
-    // A failure, and the first success after one (`None`), for the page to show.
     let (outcomes, mut failed) = mpsc::unbounded::<Option<String>>();
     let saving = Saving {
         core: cx.global::<AppCore>().clone(),
@@ -101,7 +85,6 @@ pub fn init(library: &Library, cx: &mut App) {
         let entity = entity.clone();
         move |cx| Some(entity.read(cx).flushed())
     });
-    // Another window saved or removed a game: show the profile's.
     crate::core::on_profile_change(cx, &[ProfileArea::PlayedGames], {
         let entity = entity.downgrade();
         move |cx| {
@@ -111,25 +94,15 @@ pub fn init(library: &Library, cx: &mut App) {
     cx.set_global(PlayedHandle(entity));
 }
 
-/// The games' writes (`Writer`): a refused one is kept, the newest of each game and session, and
-/// tried again before the app quits; a failure, and the first success after one, reach the page.
 struct Saving {
     core: AppCore,
-    /// Writes the core refused, the newest of each game and session, with why.
     refused: Vec<(Write, String)>,
-    /// Whether the last write failed.
     failing: bool,
     outcomes: mpsc::UnboundedSender<Option<String>>,
-    /// Each session kind a page read, as the profile holds it as far as this app knows: as read,
-    /// then as last saved. A save that failed leaves it, so the next is made over what the
-    /// profile still has; one refused as stale stays refused until the page reads again.
     read: std::collections::BTreeMap<&'static str, Option<SessionDocument>>,
 }
 
 impl Saving {
-    /// Send `write`, and note how it went: a refused write is kept (replacing an older one for
-    /// the same game or session) and reported; the first success after a failure clears the
-    /// page's error.
     async fn send(&mut self, write: Write) {
         let based_on = match &write {
             Write::Read(kind, read) => {
@@ -194,7 +167,6 @@ impl Store for Saving {
     }
 }
 
-/// Sends a write; what the core answers is not read, only whether it went through.
 async fn send(
     core: &AppCore,
     write: &Write,
@@ -232,7 +204,6 @@ impl PlayedGames {
         &self.games
     }
 
-    /// Changes with every change to the games.
     pub fn revision(&self) -> u64 {
         self.revision
     }
@@ -241,7 +212,6 @@ impl PlayedGames {
         self.revision += 1;
     }
 
-    /// Save a game: it shows at once, ahead of the rest.
     pub fn save(&mut self, game: PlayedGame, cx: &mut Context<Self>) {
         self.games.retain(|entry| entry.id != game.id);
         self.games.insert(0, game.clone());
@@ -251,7 +221,6 @@ impl PlayedGames {
         cx.notify();
     }
 
-    /// Remove a game: the game and where it was listed, for `restore`, if it was listed.
     pub fn remove(&mut self, id: &str, cx: &mut Context<Self>) -> Option<(usize, PlayedGame)> {
         let index = self.games.iter().position(|entry| entry.id == id)?;
         let game = self.games.remove(index);
@@ -262,7 +231,6 @@ impl PlayedGames {
         Some((index, game))
     }
 
-    /// Put a removed game back where it was listed (Undo).
     pub fn restore(&mut self, index: usize, game: PlayedGame, cx: &mut Context<Self>) {
         self.games.retain(|entry| entry.id != game.id);
         self.games.insert(index.min(self.games.len()), game.clone());
@@ -272,24 +240,18 @@ impl PlayedGames {
         cx.notify();
     }
 
-    /// Keep a page's session after the game writes sent before it.
     pub fn save_session(&self, kind: SessionKind, session: SessionDocument) {
         self.writes.send(Write::Session(kind, session));
     }
 
-    /// A page read the profile's session of `kind` (`None` when the read failed): its saves are
-    /// made over it from now on.
     pub fn read_session(&self, kind: SessionKind, read: Option<Option<SessionDocument>>) {
         self.writes.send(Write::Read(kind, read));
     }
 
-    /// Wait for every write sent so far, trying refused ones again: with why one still failed.
     pub fn flushed(&self) -> BoxedSave {
         self.writes.flushed()
     }
 
-    /// Show the profile's games: read once this window's writes are done, and never over a
-    /// game saved or removed here after the read started (a deleted game would come back).
     fn reload(&mut self, cx: &mut Context<Self>) {
         let read = self.reads.start();
         let written = self.writes.written();
