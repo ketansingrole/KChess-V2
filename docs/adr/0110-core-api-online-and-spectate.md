@@ -59,6 +59,9 @@ players the spectators' chat only once their game is over.
 - The chat of the game that last ended on the board stays open after it is over (`chat_login`).
 - "+15 seconds" sends `ADDED_SECONDS` (15) to `/api/round/{id}/add-time/{seconds}`, the time
   Lichess's own button gives.
+- A watched game that finishes reports `watch:state` `Ended` for its session; `kchess-cli watch`
+  ends on it (or on a broadcast round's end, an error or Ctrl-C). Without it a script reading the
+  lines would wait for ever, so the core keeps reporting it.
 
 ## Consequences
 A retry added to a move, a correspondence reply or a chat line must first learn whether the
@@ -73,3 +76,4 @@ watch.
 - `crates/kchess-core-lichess/src/lichess/online/session/play.rs`: `MoveInFlight`, `OnlineSession::move_uci`, `OnlineSession::turn_at`, `OnlineSession::chat`, `OnlineSession::chat_login`, `OnlineSession::send_chat`, `ADDED_SECONDS`
 - `crates/kchess-domain/src/online_game.rs`: `move_uci`, `settle_move`, `an_unconfirmed_move_fails_and_is_not_retried`
 - `crates/kchess-core/tests/core/simulation/chat.rs`: `simulate`
+- `apps/cli/src/main.rs`: `watch_frames`
