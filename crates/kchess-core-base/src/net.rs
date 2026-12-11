@@ -1,13 +1,3 @@
-//! The core's network: every HTTP request the core makes goes through an [`Http`], which sends
-//! it with reqwest, or through the [`Transport`] its host gives (`Host::transport`) when there is
-//! one. A simulation gives one: requests then never leave the process, and a test decides when
-//! and how each is answered, on the paused clock (`time.rs`), the same way every run.
-//!
-//! Requests are still built with reqwest (`Http::get`, `post`, …), so every header, body and
-//! query is written the one way; only sending them changes. An answer is a reqwest `Response`
-//! either way, made from an `http::Response` when a transport answers, so reading its status,
-//! headers and body does not change.
-
 use reqwest::ResponseBuilderExt as _;
 use std::fmt;
 use std::future::Future;
@@ -15,27 +5,19 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-/// An answer on its way.
 pub type Answer = Pin<Box<dyn Future<Output = Result<reqwest::Response, NetError>> + Send>>;
 
-/// What sends the core's requests in place of the network: a simulated Lichess, say.
 pub trait Transport: Send + Sync + 'static {
-    /// Answer `request`. A transport that cannot (no such server, the connection failed) says
-    /// why with a [`NetError`].
     fn execute(&self, request: reqwest::Request) -> Answer;
 }
 
-/// Why a request got no answer.
 #[derive(Debug)]
 pub enum NetError {
-    /// reqwest's own, from the network.
     Http(reqwest::Error),
-    /// A transport's: no connection, or none in time.
     Transport { timeout: bool, message: String },
 }
 
 impl NetError {
-    /// The request ran out of time.
     pub fn is_timeout(&self) -> bool {
         match self {
             NetError::Http(cause) => cause.is_timeout(),
@@ -43,8 +25,6 @@ impl NetError {
         }
     }
 
-    /// The request failed before any answer came: no connection, or it was lost before the
-    /// headers (reqwest's `is_request`).
     pub(crate) fn is_request(&self) -> bool {
         match self {
             NetError::Http(cause) => cause.is_request(),
@@ -73,7 +53,6 @@ impl NetError {
         false
     }
 
-    /// The same failure without its URL, for a message a person reads.
     pub fn without_url(self) -> NetError {
         match self {
             NetError::Http(cause) => NetError::Http(cause.without_url()),
@@ -81,8 +60,6 @@ impl NetError {
         }
     }
 
-    /// The same failure without the URL's query, which can hold a login; a transport's names
-    /// none.
     pub fn without_query(mut self) -> NetError {
         if let NetError::Http(cause) = &mut self
             && let Some(url) = cause.url_mut()
@@ -117,7 +94,6 @@ impl From<reqwest::Error> for NetError {
     }
 }
 
-/// A client of the core's: reqwest's, sending through the host's transport when it has one.
 #[derive(Clone, Default)]
 pub struct Route {
     pub transport: Option<Arc<dyn Transport>>,
@@ -147,10 +123,7 @@ pub struct Http {
     client: reqwest::Client,
     transport: Option<Arc<dyn Transport>>,
     connectivity: Option<Arc<crate::connectivity::Connectivity>>,
-    /// The deadline the client was built with, which a transport's answer is held to too.
     timeout: Option<Duration>,
-    /// How long a body may go without a chunk (reqwest's `read_timeout`), held to a
-    /// transport's body too.
     silence: Option<Duration>,
 }
 
@@ -171,10 +144,6 @@ impl From<reqwest::Client> for Http {
 }
 
 impl Http {
-    /// A client that sends through `transport` when there is one, else over the network with
-    /// `builder`'s settings. Give it its deadlines here (`timeout` for a whole request,
-    /// `silence` between a body's chunks), not on `builder`, so a transport's answers are held
-    /// to them too.
     pub fn build(
         mut builder: reqwest::ClientBuilder,
         timeout: Option<Duration>,
@@ -200,7 +169,6 @@ impl Http {
         })
     }
 
-    /// Over the network, with `client`: for tests and code that has no host.
     pub fn direct(client: reqwest::Client) -> Http {
         Http {
             client,
@@ -230,7 +198,6 @@ impl Http {
         self.request(reqwest::Method::HEAD, url)
     }
 
-    /// Send `request`, with the client's deadline, or the request's own.
     pub fn execute(&self, request: reqwest::Request) -> Answer {
         let answer = self.sent(request);
         let Some(connectivity) = self.connectivity.clone() else {
@@ -283,8 +250,6 @@ fn timed_out() -> NetError {
     }
 }
 
-/// `response` with its body cut short once it sends nothing for `silence`, as reqwest's
-/// `read_timeout` cuts a socket's.
 fn quiet_ends(
     response: reqwest::Response,
     silence: Duration,
@@ -316,7 +281,6 @@ fn quiet_ends(
     built(rebuilt, chunks)
 }
 
-/// A request being written: reqwest's builder, sent through its [`Http`].
 #[must_use]
 pub struct Builder {
     http: Http,
@@ -371,9 +335,6 @@ impl Builder {
     }
 }
 
-/// An answer a transport makes: `status`, `headers` and a body that arrives as `chunks` send it,
-/// ending when they end (an `Err` cuts it short, as a dropped connection does). A status or header
-/// HTTP has no place for is the transport's error.
 pub fn answer(
     url: reqwest::Url,
     status: u16,
@@ -400,9 +361,6 @@ fn built(
     Ok(reqwest::Response::from(response))
 }
 
-/// Reads `response`'s whole body, up to `limit` bytes: `None` once it sends more, without
-/// reading the rest. Every body the core reads whole is read this way (`Lichess`'s client has its
-/// own, and streams read line by line), so a server cannot make it hold more than it asked for.
 pub async fn read_bounded(
     response: &mut reqwest::Response,
     limit: usize,
@@ -417,16 +375,6 @@ pub async fn read_bounded(
     Ok(Some(body))
 }
 
-/// How long an answer's `Retry-After` asks to be waited, in seconds; `None` when it has none or
-/// it is not a number of seconds. Each caller decides what to do with it: how long it waits at
-/// most, and how long when there is no number. Every `Retry-After` the core reads is read here.
-///
-/// The number may have spaces around it and a fraction ("1.5"): the core's three readers of
-/// the header (downloads, Lichess, Chess.com) read it three ways, and Lichess's, the one the
-/// most requests go through, read a fraction. A negative, endless or not-a-number value is
-/// none; one too large for a `Duration` is the longest there is, for the caller's cap. The date
-/// form (RFC 9110 allows `Retry-After: <HTTP-date>`) is not read: none of the services the core
-/// calls sends it.
 pub fn retry_after(headers: &reqwest::header::HeaderMap) -> Option<Duration> {
     let seconds: f64 = headers
         .get(reqwest::header::RETRY_AFTER)?
@@ -443,9 +391,6 @@ pub fn retry_after(headers: &reqwest::header::HeaderMap) -> Option<Duration> {
 mod tests {
     use super::*;
 
-    /// Every request of the core goes through an `Http` that has its host's transport: no source
-    /// outside this file holds a reqwest client of its own or builds an `Http` without one. A
-    /// client that did would reach the real network from a simulated core.
     #[test]
     fn the_core_sends_only_through_its_hosts_transport() {
         let found = crate::source_scan::lines_matching(&["net.rs"], |line| {
@@ -457,9 +402,6 @@ mod tests {
         assert!(found.is_empty(), "a client of its own: {found:#?}");
     }
 
-    /// No source of the core reads a body whole without a limit (`text()`, `bytes()`, `json()`
-    /// on a response): a server, or anything posing as one, could send it gigabytes. Use
-    /// `read_bounded`.
     #[test]
     fn the_core_reads_a_body_only_within_a_limit() {
         let found = crate::source_scan::lines_matching(&["net.rs"], |line| {
@@ -475,9 +417,6 @@ mod tests {
         assert!(found.is_empty(), "a body read without a limit: {found:#?}");
     }
 
-    /// No source of the core reads `Retry-After` itself: three did, three ways (an integer with
-    /// spaces trimmed, one without, a fraction), so one server's answer waited three lengths.
-    /// Use `retry_after`.
     #[test]
     fn the_core_reads_retry_after_only_through_retry_after() {
         let found = crate::source_scan::lines_matching(&["net.rs"], |line| {
@@ -489,7 +428,6 @@ mod tests {
         assert!(found.is_empty(), "Retry-After read by hand: {found:#?}");
     }
 
-    /// A body is read whole up to its limit, and refused past it.
     #[tokio::test]
     async fn a_body_is_read_up_to_its_limit() {
         let answered = |text: &'static str| {

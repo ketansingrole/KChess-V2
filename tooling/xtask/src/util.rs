@@ -1,5 +1,3 @@
-//! Running commands and reading the repository.
-
 use std::io::{IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -11,7 +9,6 @@ use kchess_delta::REPOSITORY;
 
 pub type Result<T = ()> = std::result::Result<T, String>;
 
-/// The repository's root (this crate lives in `tooling/xtask`).
 pub fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
@@ -19,8 +16,6 @@ pub fn root() -> PathBuf {
         .unwrap_or_else(|_| Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
 }
 
-/// The repository the release tooling works on: `GH_REPO` (CI sets it to the one it runs in, so
-/// `gh` and these agree), else KChess's.
 pub fn repository() -> String {
     repository_from(std::env::var("GH_REPO").ok())
 }
@@ -35,14 +30,12 @@ pub fn say(message: &str) {
     eprintln!("[xtask] {message}");
 }
 
-/// When the file or folder at `path` last changed, if it is there.
 pub fn modified(path: &Path) -> Option<std::time::SystemTime> {
     std::fs::metadata(path)
         .and_then(|file| file.modified())
         .ok()
 }
 
-/// The folders right inside `folder`; none when it cannot be read.
 pub fn subfolders(folder: &Path) -> Vec<PathBuf> {
     std::fs::read_dir(folder)
         .map(|entries| {
@@ -55,9 +48,6 @@ pub fn subfolders(folder: &Path) -> Vec<PathBuf> {
         .unwrap_or_default()
 }
 
-/// Runs `program` in the repository, its output going to this terminal and nothing for its
-/// input: a tool that asks a question (cargo-llvm-cov offering to install llvm-tools) then fails
-/// at once rather than wait for an answer, as a local `check` once did for hours.
 pub fn run(program: &str, args: &[&str]) -> Result {
     run_with(Command::new(program).args(args))
 }
@@ -66,30 +56,17 @@ pub fn run_with(command: &mut Command) -> Result {
     run_shown(command, &[])
 }
 
-/// Runs `command` like `run_with`, letting it print nothing for `quiet` (or the longer limit
-/// `KCHESS_QUIET_MINUTES` sets): for a step known to be quieter than any other.
 pub fn run_quiet_for(command: &mut Command, quiet: Duration) -> Result {
     run_watched(command, &[], quiet_limit().max(quiet))
 }
 
-/// Runs `program` with `args` like `run`, but never shows the `secrets` among them: a failure
-/// message (printed and kept in build logs) names them `<redacted>`.
-// Only notarization (macOS) passes secrets; its test runs on any Unix.
 #[cfg(any(target_os = "macos", all(test, unix)))]
 pub fn run_redacted(program: &str, args: &[&str], secrets: &[&str]) -> Result {
     run_shown(Command::new(program).args(args), secrets)
 }
 
-/// How long a command may print nothing before it is taken for hung and stopped: longer than the
-/// quietest step xtask runs but the release build's (`RELEASE_BUILD_QUIET`), far shorter than the
-/// hours a stuck one cost. `KCHESS_QUIET_MINUTES` sets another limit for a step known to be slower.
 const QUIET: Duration = Duration::from_secs(20 * 60);
 
-/// The release build's: its link optimises the whole program as one (fat LTO, one codegen unit),
-/// printing nothing until it ends. On CI's macOS runner that took 8 minutes for 2026.11.9's
-/// package (2026-11-22); five days later 2026.11.10's took 20, then more than 20 (stopped by
-/// the 20-minute limit), then 29.5: twice the slowest. The job's own `timeout-minutes` still
-/// ends a real hang.
 pub const RELEASE_BUILD_QUIET: Duration = Duration::from_secs(60 * 60);
 
 fn quiet_limit() -> Duration {
@@ -103,16 +80,11 @@ fn run_shown(command: &mut Command, secrets: &[&str]) -> Result {
     run_watched(command, secrets, quiet_limit())
 }
 
-/// Runs `command` like `run_shown`, its output passed through as it comes, and stops it once it
-/// has printed nothing for `quiet`: a tool that hangs without a word (a download from a server
-/// that stopped sending, a process waiting on another) fails with its name instead of holding
-/// the run for hours.
 fn run_watched(command: &mut Command, secrets: &[&str], quiet: Duration) -> Result {
     let mut shown = format!("{command:?}");
     for secret in secrets.iter().filter(|secret| !secret.is_empty()) {
         shown = shown.replace(secret, "<redacted>");
     }
-    // Piped, cargo and its tools would print without colour; keep it when this terminal shows it.
     if std::io::stderr().is_terminal() && std::env::var_os("CARGO_TERM_COLOR").is_none() {
         command.env("CARGO_TERM_COLOR", "always");
     }
@@ -146,7 +118,6 @@ fn run_watched(command: &mut Command, secrets: &[&str], quiet: Duration) -> Resu
             .elapsed()
             .saturating_sub(Duration::from_millis(last.load(Ordering::Relaxed)));
         if silent >= quiet {
-            // Only the command itself: what it started, it is left to stop as its parent goes.
             child.kill().ok();
             child.wait().ok();
             return Err(format!(
@@ -158,7 +129,6 @@ fn run_watched(command: &mut Command, secrets: &[&str], quiet: Duration) -> Resu
     }
 }
 
-/// Copies `from` to `to` as it arrives, noting in `last` when (since `started`) it last did.
 fn pass_through(
     mut from: impl Read + Send + 'static,
     mut to: impl Write + Send + 'static,
@@ -183,7 +153,6 @@ fn pass_through(
     });
 }
 
-/// Runs `program` and answers its standard output.
 pub fn output(program: &str, args: &[&str]) -> Result<String> {
     let out = Command::new(program)
         .args(args)
@@ -206,10 +175,12 @@ pub fn unix_now() -> i64 {
         .map_or(0, |elapsed| elapsed.as_secs()) as i64
 }
 
-/// The UTC calendar date of `seconds` since 1970: (year, month, day), by Howard Hinnant's
-/// civil_from_days.
 pub fn civil_date(seconds: i64) -> (i64, u32, u32) {
-    let z = seconds.div_euclid(86_400) + 719_468;
+    civil_from_days(seconds.div_euclid(86_400))
+}
+
+fn civil_from_days(days: i64) -> (i64, u32, u32) {
+    let z = days + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z - era * 146_097;
     let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
@@ -221,8 +192,6 @@ pub fn civil_date(seconds: i64) -> (i64, u32, u32) {
     (year, month as u32, day as u32)
 }
 
-/// Seconds since 1970 of a UTC timestamp as GitHub writes them (`2026-12-01T22:07:34Z`, with or
-/// without a fraction), by Howard Hinnant's days_from_civil.
 pub fn unix_seconds(iso: &str) -> Option<i64> {
     let (date, time) = iso.strip_suffix('Z')?.split_once('T')?;
     let time = time.split_once('.').map_or(time, |(whole, _)| whole);
@@ -248,16 +217,18 @@ pub fn unix_seconds(iso: &str) -> Option<i64> {
     {
         return None;
     }
+    Some(days_from_civil(year, month, day) * 86_400 + hour * 3600 + minute * 60 + second)
+}
+
+fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
     let year = year - i64::from(month <= 2);
     let era = year.div_euclid(400);
     let yoe = year - era * 400;
     let doy = (153 * (if month > 2 { month - 3 } else { month + 9 }) + 2) / 5 + day - 1;
     let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    let days = era * 146_097 + doe - 719_468;
-    Some(days * 86_400 + hour * 3600 + minute * 60 + second)
+    era * 146_097 + doe - 719_468
 }
 
-/// `seconds` since 1970 as an ISO 8601 UTC timestamp with milliseconds.
 pub fn iso_timestamp(seconds: i64) -> String {
     let (year, month, day) = civil_date(seconds);
     let rest = seconds.rem_euclid(86_400);
@@ -269,12 +240,10 @@ pub fn iso_timestamp(seconds: i64) -> String {
     )
 }
 
-/// Whether `program <args>` runs and succeeds, its output hidden: whether a tool is installed.
 pub fn available(program: &str, args: &[&str]) -> bool {
     succeeds(Command::new(program).args(args))
 }
 
-/// Whether `command` runs and succeeds, its output hidden.
 pub fn succeeds(command: &mut Command) -> bool {
     command
         .stdout(std::process::Stdio::null())
@@ -283,10 +252,6 @@ pub fn succeeds(command: &mut Command) -> bool {
         .is_ok_and(|status| status.success())
 }
 
-/// The variables that tell Git which repository to use. A Git hook sets them for its own
-/// repository: from a worktree, `GIT_DIR` is the absolute path of the shared one, so a test's
-/// `git init` in a temporary folder, run by the pre-push hook, re-initialized the real repository
-/// as bare (2026-11-10).
 const GIT_LOCATION: [&str; 6] = [
     "GIT_DIR",
     "GIT_WORK_TREE",
@@ -296,8 +261,6 @@ const GIT_LOCATION: [&str; 6] = [
     "GIT_ALTERNATE_OBJECT_DIRECTORIES",
 ];
 
-/// `command` without the variables a hook's Git set (`GIT_LOCATION`), so it, and any Git it runs,
-/// finds the repository from its own folder.
 pub fn without_git_location(command: &mut Command) -> &mut Command {
     for variable in GIT_LOCATION {
         command.env_remove(variable);
@@ -305,7 +268,6 @@ pub fn without_git_location(command: &mut Command) -> &mut Command {
     command
 }
 
-/// Git run in `repo`, finding the repository from there whatever its caller's Git set.
 fn git_in(repo: &Path) -> Command {
     let mut command = Command::new("git");
     command.current_dir(repo);
@@ -313,7 +275,6 @@ fn git_in(repo: &Path) -> Command {
     command
 }
 
-/// Git's output in `repo`, when it exits with one of the `accepted` statuses.
 pub fn git(repo: &Path, args: &[&str], accepted: &[i32]) -> Result<String> {
     let out = git_in(repo)
         .args(args)
@@ -331,8 +292,6 @@ pub fn git(repo: &Path, args: &[&str], accepted: &[i32]) -> Result<String> {
     }
 }
 
-/// Where `repo`'s HEAD left `origin/main`: what "changed since main" is measured from. Without
-/// `origin/main` there is no telling, which is refused rather than taken as "nothing changed".
 pub fn merge_base(repo: &Path) -> Result<String> {
     git(repo, &["merge-base", "HEAD", "origin/main"], &[0])
         .map(|text| text.trim().to_string())
@@ -344,7 +303,6 @@ pub fn merge_base(repo: &Path) -> Result<String> {
         })
 }
 
-/// The workspace's release version (`[workspace.package] version` in Cargo.toml).
 pub fn version() -> Result<String> {
     let text = std::fs::read_to_string(root().join("Cargo.toml"))
         .map_err(|cause| format!("Cannot read Cargo.toml: {cause}"))?;
@@ -369,7 +327,6 @@ pub fn workspace_version(manifest: &str) -> Option<String> {
     None
 }
 
-/// Downloads `url` to `path` with curl (on every CI image and developer machine).
 pub fn download(url: &str, path: &Path) -> Result {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|cause| cause.to_string())?;
@@ -378,11 +335,6 @@ pub fn download(url: &str, path: &Path) -> Result {
     run_with(Command::new("curl").args(curl_args(url, &target, 60)))
 }
 
-/// curl's arguments for `download`: it gives up on a server that does not answer in 30 s or
-/// sends under 1 KB/s for `stall_seconds`, which a slow but working connection never does, rather
-/// than wait on it for ever. Each try is retried up to three times, whatever the failure: GitHub's
-/// release downloads have answered with a passing, non-standard HTTP 618, which plain `--retry`
-/// takes for final, and the pin's digest still checks the bytes that arrive.
 fn curl_args(url: &str, target: &str, stall_seconds: u32) -> Vec<String> {
     [
         "-fsSL",
@@ -406,9 +358,6 @@ fn curl_args(url: &str, target: &str, stall_seconds: u32) -> Vec<String> {
     .collect()
 }
 
-/// Makes `path` hold the file pinned by `sha256`: a cached copy that matches is kept, anything
-/// else is fetched from `url` with `fetch` (`download`) and checked. A fetched file that does not
-/// match is removed and refused, so a tampered or changed upstream file never gets used.
 pub fn pinned(
     what: &str,
     url: &str,
@@ -432,7 +381,6 @@ pub fn pinned(
     ))
 }
 
-/// The Rust sources under `dir` of `repo`, as (path from `repo`, text), in path order.
 pub fn sources_under(repo: &Path, dir: &str, into: &mut Vec<(String, String)>) -> Result {
     let full = repo.join(dir);
     let entries =
@@ -510,8 +458,6 @@ mod tests {
         assert!(error.contains(&format!("not the pinned {HELLO_SHA256}")));
     }
 
-    /// A clone without `origin/main` made `check-fast` diff only the uncommitted changes, say
-    /// "No Rust changes since main." and pass without a test: no base is an error.
     #[test]
     fn changes_are_measured_from_origin_main_or_refused() {
         let dir = tempfile::tempdir().unwrap();
@@ -539,7 +485,6 @@ mod tests {
         );
     }
 
-    /// A failed notarization must not print the app-specific password.
     #[cfg(unix)]
     #[test]
     fn a_failed_command_does_not_show_its_secret() {

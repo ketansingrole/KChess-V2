@@ -283,6 +283,19 @@ the old one's status `Superseded by NNNN`.
 | [0273](0273-spawned-panics-end-as-failures.md) | Spawned work that panics ends the way failed work does |
 | [0274](0274-started-keeps-call-order.md) | Work that must keep its caller's order starts before it is spawned |
 | [0275](0275-xtask-sweep-other-worktrees.md) | Every sweep also deletes the idle build folders of the repository's other worktrees |
+| [0276](0276-app-updates-checked-staged-and-installed-after-saving.md) | The app checks for updates itself, retries soon after a failed check, and installs a staged update only once every document is saved |
+| [0277](0277-update-release-page-own-repository.md) | An update's release page opens only on KChess's own repository |
+| [0278](0278-update-patches-rebuild-installed-files.md) | An update patch rebuilds the new release's files from the installed ones, each checked by its digest |
+| [0279](0279-lichess-failed-answers-worded.md) | A failed Lichess answer reaches people as a worded error of a kind, and its technical form only the log |
+| [0280](0280-lichess-web-page-answers.md) | Lichess requests name KChess and ask for JSON, and a redirect to a web page is a failure |
+| [0281](0281-database-room-three-times-download.md) | A download or import needs free disk space of three times its size |
+| [0282](0282-game-db-list-read-again-after-every-change.md) | The game database list is read again whenever an import, download or edit ends, and deletes and renames go through `Live::write` |
+| [0283](0283-game-list-reads-through-indexes.md) | The game list and its overview read through indexes, and keep their counts until the games change |
+| [0284](0284-store-keeps-logins-sealed.md) | kchess.db stores Lichess logins only sealed; the caller seals them with the system's credential store |
+| [0285](0285-account-removal-deletes-what-was-downloaded.md) | Removing or clearing an account deletes what was downloaded for it, and only a removed friend is remembered |
+| [0286](0286-kchess-updater-bridge-folder.md) | An installation left in the Electron bridge's folder moves to KChess.app |
+| [0287](0287-kchess-updater-install-lock.md) | One installer at a time holds an installation, until the install is done |
+| [0288](0288-kchess-updater-replacing-an-installation.md) | An update replaces only a packaged installation, never leaving no app to open |
 | [0289](0289-stored-game-encodings-outlive-shakmaty.md) | A database's move, line and position encodings depend on nothing a shakmaty upgrade could change |
 | [0290](0290-stored-game-columns-and-extra.md) | A stored game keeps its kept headers as columns and only what they cannot hold in `extra` |
 | [0291](0291-kchess-contracts-tournament-wire-meanings.md) | The tournament wire types carry fixed units, Lichess's keys and meanings of absence |
@@ -334,6 +347,20 @@ the old one's status `Superseded by NNNN`.
 | [0337](0337-puzzle-board-reports-and-its-page-decides.md) | The puzzle board plays one puzzle and reports it; its page keeps score |
 | [0338](0338-watch-feeds-decoded-strictly-without-panics.md) | Lichess's watch feeds are decoded without panicking, keeping only the shapes Lichess sends |
 | [0339](0339-domain-failures-are-a-refusal.md) | A rule of the domain that refuses answers a `Refusal`, and what cannot fail returns no `Result` |
+| [0340](0340-online-start-checked-before-anything-ends.md) | A game asked for is refused by Lichess's rules before anything running ends, and a correspondence game is left to the idle stream |
+| [0341](0341-online-start-withdraws-its-challenge.md) | A challenge a start created is withdrawn when the start is cancelled or dropped |
+| [0342](0342-protocol-fingerprint.md) | Two builds share a core only when their protocol fingerprints match, and the fingerprint covers every shape that crosses |
+| [0343](0343-shared-core-frames.md) | Shared-core frames are length-prefixed JSON within fixed limits, and a failure crosses as its words |
+| [0344](0344-xtask-commands-run-without-input-and-stop-when-silent.md) | xtask runs commands with no input and stops one that prints nothing for too long |
+| [0345](0345-xtask-downloads-give-up-retry-and-check-a-pin.md) | xtask downloads with curl, gives up on a stalled server, retries any failure and checks a pinned digest |
+| [0346](0346-xtask-git-ignores-a-hooks-location.md) | Git run by xtask finds its repository from its own folder, not a hook's variables |
+| [0347](0347-xtask-repository-from-gh-repo.md) | xtask's release tooling works on the repository `GH_REPO` names |
+| [0348](0348-gamedb-player-insights-from-headers.md) | A downloaded player's insights are made from their database's PGN headers into an account's report rows, without an engine |
+| [0349](0349-fake-uci-scripted-engine.md) | The engine tests run one scripted UCI engine whose modes reproduce what real engines and the tests rely on |
+| [0350](0350-core-requests-through-http-and-transport.md) | Every request of the core goes through an Http, which sends through its host's transport when there is one |
+| [0351](0351-retry-after-read-once.md) | Every Retry-After the core reads is read by one function, as seconds that may hold a fraction |
+| [0352](0352-settings-wire-meanings.md) | The settings' wire types carry meanings their names do not show |
+| [0372](0372-online-accepted-challenge-opens-by-its-id.md) | An accepted real-time challenge opens by its id at once, and challenge answers are read as JSON |
 | [0400](0400-one-scripted-loopback-server.md) | Tests serve HTTP through one scripted loopback server, faults included |
 | [0401](0401-owner-pull-requests-kept-in-the-merge-queue.md) | The owner's pull requests are kept in the merge queue: main merged into them where only generated or append-only files conflict, and queued again once after a batch's failure |
 | [0402](0402-a-reqwest-client-is-never-made-by-default.md) | A reqwest client is never made by `Default`, which takes no TLS provider; a source check refuses it |
