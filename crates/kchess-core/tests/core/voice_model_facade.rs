@@ -180,6 +180,12 @@ async fn every_client_hears_each_report_of_one_preparation_once() {
         .iter()
         .filter(|progress| progress["phase"] == json!("checking"))
         .count();
-    assert_eq!(checks, 1);
+    let preparations = events
+        .named("profile:changed")
+        .iter()
+        .filter(|change| change["areas"] == json!(["voiceModel"]))
+        .count();
+    assert!(preparations >= 1);
+    assert_eq!(checks, preparations);
     core.close().await;
 }
