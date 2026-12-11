@@ -196,7 +196,6 @@ crates/kchess-core-gamedb/src/gamedb/references.rs 32
 crates/kchess-core-gamedb/src/gamedb/report.rs 12
 crates/kchess-core-gamedb/src/gamedb/runs.rs 8
 crates/kchess-core-gamedb/src/gamedb/scan.rs 14
-crates/kchess-core-gamedb/src/gamedb/schema.rs 47
 crates/kchess-core-gamedb/src/gamedb/search.rs 28
 crates/kchess-core-gamedb/src/gamedb/tcec.rs 35
 crates/kchess-core-gamedb/src/gamedb/tournament.rs 11
@@ -377,7 +376,6 @@ crates/kchess-domain/src/calendar.rs 18
 crates/kchess-domain/src/chesscom.rs 17
 crates/kchess-domain/src/color.rs 6
 crates/kchess-domain/src/decode.rs 29
-crates/kchess-domain/src/editor.rs 47
 crates/kchess-domain/src/embedded.rs 5
 crates/kchess-domain/src/gamedb/names.rs 11
 crates/kchess-domain/src/gamedb/standings.rs 28
@@ -423,7 +421,6 @@ crates/kchess-domain/src/training/clock.rs 12
 crates/kchess-domain/src/training/data.rs 2
 crates/kchess-domain/src/training/endgames.rs 12
 crates/kchess-domain/src/training/engine_levels.rs 10
-crates/kchess-domain/src/training/openings.rs 47
 crates/kchess-domain/src/training/repertoire_check.rs 17
 crates/kchess-domain/src/training/repertoire_lines.rs 10
 crates/kchess-domain/src/training/rush.rs 20
@@ -453,7 +450,6 @@ crates/kchess-page-analysis/src/evaluations.rs 9
 crates/kchess-page-analysis/src/follow.rs 15
 crates/kchess-page-analysis/src/import.rs 18
 crates/kchess-page-analysis/src/input.rs 7
-crates/kchess-page-analysis/src/load.rs 46
 crates/kchess-page-analysis/src/moves.rs 41
 crates/kchess-page-analysis/src/notes.rs 17
 crates/kchess-page-analysis/src/novelty.rs 12
@@ -549,7 +545,6 @@ crates/kchess-page-players/src/rating_speeds.rs 34
 crates/kchess-page-players/src/tests.rs 24
 crates/kchess-page-players/src/tournaments.rs 6
 crates/kchess-page-practice/src/classics.rs 34
-crates/kchess-page-practice/src/coordinates.rs 47
 crates/kchess-page-practice/src/courses.rs 16
 crates/kchess-page-practice/src/endgame_board.rs 28
 crates/kchess-page-practice/src/endgame_drills.rs 30
@@ -667,7 +662,6 @@ crates/kchess-standin/src/lichess/watch.rs 38
 crates/kchess-ui-app/src/accounts/chesscom.rs 6
 crates/kchess-ui-app/src/accounts/details.rs 22
 crates/kchess-ui-app/src/accounts/login.rs 13
-crates/kchess-ui-app/src/accounts/mod.rs 47
 crates/kchess-ui-app/src/accounts/online.rs 7
 crates/kchess-ui-app/src/accounts/picker.rs 5
 crates/kchess-ui-app/src/accounts/players.rs 11
@@ -709,7 +703,6 @@ crates/kchess-ui-board/src/board/input/mod.rs 2
 crates/kchess-ui-board/src/board/input/moves.rs 19
 crates/kchess-ui-board/src/board/input/pointer.rs 38
 crates/kchess-ui-board/src/board/keyboard.rs 15
-crates/kchess-ui-board/src/board/looks.rs 46
 crates/kchess-ui-board/src/board/paint.rs 35
 crates/kchess-ui-board/src/board/pocket.rs 7
 crates/kchess-ui-board/src/board/premove.rs 21
