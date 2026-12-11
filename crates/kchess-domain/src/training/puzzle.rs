@@ -1,6 +1,3 @@
-//! Puzzles: turning Lichess puzzles from the API or the database
-//! into one shape, and the move rules of solving them.
-
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
@@ -20,7 +17,6 @@ crate::wire_enum!(#[doc = "How far from your Lichess puzzle rating the next puzz
 });
 
 impl PuzzleDifficulty {
-    /// How far from the player's rating a downloaded puzzle is drawn.
     pub const fn offset(self) -> f64 {
         match self {
             PuzzleDifficulty::Easiest => -600.0,
@@ -39,7 +35,6 @@ crate::wire_enum!(#[doc = "Where a training puzzle came from: Lichess unrated, t
 });
 
 crate::union!(
-    /// The side a training puzzle is asked for: either, or the one named.
     PuzzleColor {
         Random = "random",
         White = "white",
@@ -48,7 +43,6 @@ crate::union!(
 );
 
 impl PuzzleColor {
-    /// The side asked for; none when either will do.
     pub const fn side(self) -> Option<shakmaty::Color> {
         match self {
             PuzzleColor::Random => None,
@@ -58,17 +52,13 @@ impl PuzzleColor {
     }
 }
 
-/// One puzzle, whichever source it came from.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Puzzle {
     pub id: String,
-    /// The position the player starts from: it is the player's move, after the opponent's `lastMove`.
     pub fen: String,
-    /// UCI of the opponent's move that led here (for the board highlight).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_move: Option<String>,
-    /// UCI moves, alternating player, opponent, … and ending with the player's move.
     pub solution: Vec<String>,
     #[serde(with = "crate::js::number")]
     #[schemars(with = "f64")]
@@ -81,16 +71,12 @@ pub struct Puzzle {
     )]
     #[schemars(with = "Option<f64>")]
     pub plays: Option<f64>,
-    /// Lichess game the position came from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub game_id: Option<String>,
-    /// A drill's variant (a mistake from a Crazyhouse game); every Lichess puzzle is standard
-    /// chess.
     #[serde(default, skip_serializing_if = "Variant::is_standard")]
     pub variant: Variant,
 }
 
-/// How a solve stands: still being played, solved, failed, or given up with its solution shown.
 #[derive(
     Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema,
 )]
@@ -104,13 +90,11 @@ pub enum PuzzleStatus {
 }
 
 impl PuzzleStatus {
-    /// Solved, failed or revealed: what is left is the next puzzle.
     pub fn is_over(self) -> bool {
         self != PuzzleStatus::Playing
     }
 }
 
-/// Where a solve stands. `index` is the solution move the player must make next.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PuzzleState {
@@ -120,18 +104,14 @@ pub struct PuzzleState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_move: Option<Vec<String>>,
     pub sans: Vec<String>,
-    /// A drill's variant (a mistake from a Crazyhouse game); every Lichess puzzle is standard
-    /// chess.
     #[serde(default, skip_serializing_if = "Variant::is_standard")]
     pub variant: Variant,
 }
 
-/// The state's position, by its variant's rules.
 fn position_of(state: &PuzzleState) -> Option<VariantPosition> {
     rules::setup_start(state.variant, &state.fen)
 }
 
-/// The state after the player's move, whether it was right, and the opponent's reply.
 #[derive(Debug, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PlayerMove {
@@ -141,7 +121,6 @@ pub struct PlayerMove {
     pub reply: Option<String>,
 }
 
-/// A list's strings; anything else in it is left out, and anything but a list is empty.
 type Strings = Loose<Vec<Loose<String>>>;
 
 fn strings_of(strings: Strings) -> Vec<String> {
@@ -153,8 +132,6 @@ fn strings_of(strings: Strings) -> Vec<String> {
         .collect()
 }
 
-/// A puzzle as Lichess's API answers it. Every key is read as it was picked before: texts and
-/// lists of texts when they are, the id and rating copied as they are.
 #[derive(Deserialize)]
 struct ApiAnswer {
     puzzle: Object<ApiPuzzle>,
@@ -171,7 +148,6 @@ struct ApiPuzzle {
     fen: Loose<String>,
     #[serde(default)]
     last_move: Loose<String>,
-    /// Read by JavaScript's `Number(…)`: absent is NaN, null is 0.
     #[serde(default, deserialize_with = "present")]
     initial_ply: Option<Value>,
     #[serde(default)]
@@ -180,7 +156,6 @@ struct ApiPuzzle {
     rating: Value,
     #[serde(default)]
     themes: Strings,
-    /// Null is none.
     #[serde(default)]
     plays: Option<Value>,
 }
@@ -189,18 +164,15 @@ struct ApiPuzzle {
 struct ApiGame {
     #[serde(default)]
     pgn: Loose<String>,
-    /// Null is none.
     #[serde(default)]
     id: Option<Value>,
 }
 
-/// `/^\d+\.+$/`: a move number such as `12.` or `3...`.
 fn is_move_number(token: &str) -> bool {
     let digits = token.trim_start_matches(|c: char| c.is_ascii_digit());
     digits.len() < token.len() && !digits.is_empty() && digits.bytes().all(|b| b == b'.')
 }
 
-/// The solution move at `index` when it is a non-empty one.
 fn expected_at<S: AsRef<str>>(solution: &[S], index: f64) -> Option<&str> {
     if index < 0.0 || index.fract() != 0.0 {
         return None;
@@ -211,11 +183,8 @@ fn expected_at<S: AsRef<str>>(solution: &[S], index: f64) -> Option<&str> {
         .filter(|uci| !uci.is_empty())
 }
 
-/// A Lichess API puzzle in KChess's shape. Current responses carry the starting `fen` and
-/// `lastMove`; older ones only the game's moves, of which the first `initialPly + 1` lead to it.
 pub fn from_api(raw: &Value) -> Option<Value> {
     let answer: ApiAnswer = object(raw)?;
-    // A puzzle that is not an object has no solution.
     let puzzle = answer.puzzle.0?;
     let game = answer.game.0;
     let mut fen = puzzle.fen.0;
@@ -227,7 +196,6 @@ pub fn from_api(raw: &Value) -> Option<Value> {
             .split(js::is_space)
             .filter(|token| !token.is_empty() && !is_move_number(token))
             .collect();
-        // An absent `initialPly` reads as NaN, which slices nothing.
         let initial_ply = js::to_number(puzzle.initial_ply.as_ref());
         let end = super::js_slice_end(sans.len(), initial_ply + 1.0);
         let wanted = &sans[..end];
@@ -263,7 +231,6 @@ pub fn from_api(raw: &Value) -> Option<Value> {
     Some(Value::Object(out))
 }
 
-/// The squares of a UCI move as UCI notation gives them.
 fn uci_squares(uci: &str) -> Option<(&str, &str)> {
     let b = uci.as_bytes();
     let square_ok =
@@ -277,7 +244,6 @@ fn uci_squares(uci: &str) -> Option<(&str, &str)> {
     Some((&uci[0..2], &uci[2..4]))
 }
 
-/// `(file, rank)` of a square, both counted from zero.
 fn coords(square: &str) -> (i32, i32) {
     let mut bytes = square.bytes();
     let file = bytes.next().unwrap_or(b'a');
@@ -288,7 +254,6 @@ fn coords(square: &str) -> (i32, i32) {
     )
 }
 
-/// `'h'` or `'a'` when a king's move from `from` to `to` castles, else None.
 fn castling_side(pos: &VariantPosition, from: &str, to: &str) -> Option<char> {
     let board = pos.board();
     let piece = |square: &str| rules::parse_square(square).and_then(|sq| board.piece_at(sq));
@@ -304,8 +269,6 @@ fn castling_side(pos: &VariantPosition, from: &str, to: &str) -> Option<char> {
     Some(if delta > 0 { 'h' } else { 'a' })
 }
 
-/// The squares to highlight for a UCI move. Castling shows the king's two-square
-/// step, not "king takes rook".
 fn squares_for(pos: Option<&VariantPosition>, uci: &str) -> Option<Vec<String>> {
     let (from, to) = uci_squares(uci)?;
     match pos.and_then(|pos| castling_side(pos, from, to)) {
@@ -317,7 +280,6 @@ fn squares_for(pos: Option<&VariantPosition>, uci: &str) -> Option<Vec<String>> 
     }
 }
 
-/// A drill's move squares: a Crazyhouse drop (`N@f3`) marks the square it lands on.
 fn drill_squares(
     state: &PuzzleState,
     pos: Option<&VariantPosition>,
@@ -331,15 +293,11 @@ fn drill_squares(
     }
 }
 
-/// The squares to highlight for a UCI move from `fen`. An unreadable FEN still highlights them:
-/// only castling detection needs the position.
 pub fn move_squares(fen: &str, uci: &str) -> Option<Vec<String>> {
     let pos = rules::standard_from_fen(fen);
     squares_for(pos.as_ref(), uci)
 }
 
-/// A puzzle's state before the first move: its position, the squares of the opponent's move
-/// that led there (UCI), and the variant it is played in.
 pub fn start_puzzle(fen: &str, last_move: Option<&str>, variant: Variant) -> PuzzleState {
     PuzzleState {
         fen: fen.to_string(),
@@ -353,13 +311,11 @@ pub fn start_puzzle(fen: &str, last_move: Option<&str>, variant: Variant) -> Puz
     }
 }
 
-/// `uci` played from the state's position, or None when it is illegal.
 fn apply_move(state: &PuzzleState, uci: &str) -> Option<PuzzleState> {
     let pos = position_of(state)?;
     apply_move_at(&pos, state, uci)
 }
 
-/// The same, reusing the position the caller already parsed.
 fn apply_move_at(pos: &VariantPosition, state: &PuzzleState, uci: &str) -> Option<PuzzleState> {
     let played = position::play_uci(pos, uci)?;
     let mut sans = state.sans.clone();
@@ -374,8 +330,6 @@ fn apply_move_at(pos: &VariantPosition, state: &PuzzleState, uci: &str) -> Optio
     })
 }
 
-/// The player moves. The solution's move is right, and so is any other move that checkmates.
-/// The puzzle is solved once the last solution move, or a mate, is played.
 pub fn player_move(solution: &[String], state: PuzzleState, uci: &str) -> PlayerMove {
     let wrong = |state| PlayerMove {
         state,
@@ -385,8 +339,6 @@ pub fn player_move(solution: &[String], state: PuzzleState, uci: &str) -> Player
     let Some(expected) = expected_at(solution, state.index) else {
         return wrong(state);
     };
-    // The player moves first, so theirs are the solution's even moves: at an odd one the
-    // opponent's scripted reply is due (or could not be played), and typing it is no answer.
     if state.status != PuzzleStatus::Playing || state.index % 2.0 != 0.0 {
         return wrong(state);
     }
@@ -423,7 +375,6 @@ pub fn player_move(solution: &[String], state: PuzzleState, uci: &str) -> Player
     }
 }
 
-/// The opponent's scripted reply. The state is unchanged when the move is illegal.
 pub fn opponent_reply(state: PuzzleState, uci: &str) -> PuzzleState {
     match apply_move(&state, uci) {
         Some(next) => PuzzleState {
@@ -434,7 +385,6 @@ pub fn opponent_reply(state: PuzzleState, uci: &str) -> PuzzleState {
     }
 }
 
-/// The squares of the next solution move (the hint, and the solution's arrow).
 pub fn next_solution_squares(solution: &[String], state: &PuzzleState) -> Option<Vec<String>> {
     expected_at(solution, state.index)
         .and_then(|uci| drill_squares(state, position_of(state).as_ref(), uci))
@@ -465,7 +415,6 @@ mod tests {
 
     #[test]
     fn a_variant_drill_is_solved_by_its_rules() {
-        // Crazyhouse, a pawn in each pocket: the drop is the answer, which standard rules refuse.
         let state = start_puzzle(
             "rnb1kbnr/ppp1pppp/8/q7/8/2N5/PPPP1PPP/R1BQKBNR[Pp] w KQkq - 2 4",
             None,
@@ -483,7 +432,6 @@ mod tests {
             ..state
         };
         assert!(!player_move(&["P@d4".to_string()], standard.clone(), "P@d4").correct);
-        // A standard puzzle's state has no variant field, as before.
         assert!(json!(standard).get("variant").is_none());
     }
 
@@ -521,8 +469,4 @@ mod tests {
             Some(vec!["e8".to_string(), "c8".to_string()])
         );
     }
-
-    /// The reader the records replaced, picking each key from the `Value`: the oracle that the
-    /// records read every answer as it did.
-    mod by_value {}
 }

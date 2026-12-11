@@ -19,6 +19,14 @@ destination under the dragged piece, or under the pointer while a piece is selec
 auto shape). With Highlight off Lichess draws no last move, no check and no ghost, and in
 blindfold play it hides the move dots too (`showDests`).
 
+Lichess marks a checkmated king with a red "#" badge over its square's corner.
+Chessground's arrows take a brush colour and opacity and a line width in 64ths of a square; on
+the analysis board the best line is pale blue and bold (opacity 0.4, width 12) and the others
+pale grey and thinner (opacity 0.35, width 9 less 2 per rank, at least 4).
+
+Lichess marks a move glyph a player gives with "!" in green and "!?" in pink; the
+glyphs a review also gives ("!!", "?!", "?", "??") take the review's own mark colours.
+
 ## Decision
 `ChessBoard` copies these: `coordinate_size`, `render_coordinates` and `render_square_names`
 place and size the labels; `render_promotion` draws the picker; `render_check` uses
@@ -26,6 +34,14 @@ place and size the labels; `render_promotion` draws the picker; `render_check` u
 promotion premove and the arrow being drawn (opacity 0.9, width 0.85 of a normal arrow); `render`
 works out the hovered square and turns the dots off with Highlight off or in blindfold play.
 Outside coordinates are centred on their squares in the board's gutter (see 0159).
+
+`BoardState::of` puts the checkmate badge on the mated king; `Arrow` keeps
+Chessground's colour, opacity and width in 64ths of a square, and `Arrow::brush` and
+`Arrow::engine` use its brushes and the analysis board's sizes.
+
+`glyph_look` shows "!" in `chess::good_move` and "!?" in Lichess's pink
+`chess::interesting_move`, and the other glyphs as `classification_look` shows the review's
+classification; any other glyph gets no badge.
 
 ## Consequences
 A change to how the board looks must be checked against Chessground and lila, not designed
@@ -35,3 +51,5 @@ afresh. Its sizes and fractions are Lichess's, not KChess's spacing scale.
 - `crates/kchess-ui-board/src/board/view.rs`: `coordinate_size`, `render_coordinates`, `render_square_names`, `render_promotion`, `render_check`, `render_ghost`, `render_pre_promotion`, `shown_state`, `render`
 - `crates/kchess-ui-board/src/board/paint.rs`: `check_rings`
 - `crates/kchess-ui/src/theme/chess.rs`: `promotion_disc`
+- `crates/kchess-ui-board/src/board/state.rs`: `Arrow`, `Arrow::brush`, `Arrow::engine`, `BoardState::of`
+- `crates/kchess-ui-board/src/analysis.rs`: `glyph_look`
