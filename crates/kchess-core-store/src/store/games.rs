@@ -1,7 +1,3 @@
-//! Settings, accounts, the game library, the Lichess API cache and the account lifecycle in
-//! `kchess.db`. Logins arrive already encrypted: the caller seals them with the operating system's
-//! credential store.
-
 use crate::time::now_ms;
 use std::collections::BTreeMap;
 
@@ -24,14 +20,11 @@ use kchess_contracts::types::{
 use kchess_domain::color::Color;
 use kchess_domain::records::ratings::{RatedGame, rating_series};
 
-/// Games kept per account.
 pub const MAX_GAMES: i64 = 5000;
 
-/// Must match the indexed expression in `migrations.rs` verbatim, or SQLite falls back to a scan.
 pub(crate) const RESULT_SQL: &str =
     "CASE WHEN winner IS NULL THEN 'draw' WHEN winner = color THEN 'win' ELSE 'loss' END";
 
-/// Every persisted game field, in column order (`GAME_KEYS`).
 pub(super) const GAME_KEYS: [&str; 17] = [
     "account",
     "id",
@@ -52,8 +45,7 @@ pub(super) const GAME_KEYS: [&str; 17] = [
     "pgn",
 ];
 
-/// The list view never shows the PGN; it is fetched per game when reviewed.
-fn list_columns() -> String {
+fn columns_without_pgn() -> String {
     GAME_KEYS
         .iter()
         .filter(|key| **key != "pgn")
@@ -67,7 +59,6 @@ pub fn as_json<T: Serialize>(value: T) -> Result<Value> {
         .map_err(|cause| CoreError::caused_by("Could not save the game.", cause))
 }
 
-/// A legacy token that could not be sealed again: the token goes, the account and games stay.
 #[cfg(any(test, feature = "test-support"))]
 #[doc(hidden)]
 pub fn disconnect_account(db: &Connection, username: &str) -> Result<()> {
@@ -86,7 +77,6 @@ pub fn disconnect_account(db: &Connection, username: &str) -> Result<()> {
     })
 }
 
-/// Stores a sealed token from the one-time import, without touching its account.
 pub fn import_token_ciphertext(
     db: &Connection,
     username: Option<&str>,
@@ -100,10 +90,6 @@ pub fn import_token_ciphertext(
     Ok(())
 }
 
-// ---- Stored values --------------------------------------------------------------------------
-
-/// A JSON value bound as SQL: null and absent as NULL, booleans as 1/0,
-/// lists joined with commas, numbers as doubles.
 pub(super) fn to_sql(value: Option<&Value>) -> Result<SqlValue> {
     Ok(match value {
         None | Some(Value::Null) => SqlValue::Null,
@@ -124,18 +110,13 @@ pub(super) fn to_sql(value: Option<&Value>) -> Result<SqlValue> {
     })
 }
 
-// ---- Settings -------------------------------------------------------------------------------
-
-/// The settings as `default_settings` serializes them: the one list of stored settings, each a
-/// `settings` column of the same name, with its default value.
-fn default_object() -> Map<String, Value> {
+fn default_settings_by_column() -> Map<String, Value> {
     match serde_json::to_value(default_settings()) {
         Ok(Value::Object(object)) => object,
         _ => unreachable!("the settings serialize as an object"),
     }
 }
 
-/// A stored number: a number, or text that reads as one (blank text is 0).
 fn stored_number(value: &Value) -> Option<f64> {
     match value {
         Value::Number(number) => number.as_f64(),
@@ -145,8 +126,6 @@ fn stored_number(value: &Value) -> Option<f64> {
     }
 }
 
-/// One stored setting as its wire value, converted from how it is stored: flags as 1 or 0, the
-/// computer levels as comma-separated text, a volume as a percentage. `None` keeps the default.
 fn stored_setting(key: &str, default: &Value, value: &Value) -> Option<Value> {
     match (key, default) {
         ("engineLevels", _) => {
@@ -190,10 +169,8 @@ fn stored_setting(key: &str, default: &Value, value: &Value) -> Option<Value> {
     }
 }
 
-/// Settings from what was stored, by key (the `settings` row, or a backup's settings object):
-/// a setting missing, of the wrong kind or no longer offered keeps its default.
 pub(super) fn settings_from_stored(stored: &Map<String, Value>) -> Settings {
-    let defaults = default_object();
+    let defaults = default_settings_by_column();
     let mut settings = defaults.clone();
     for (key, default) in &defaults {
         let Some(value) = stored
@@ -211,7 +188,6 @@ pub(super) fn settings_from_stored(stored: &Map<String, Value>) -> Settings {
     serde_json::from_value(Value::Object(settings)).unwrap_or_else(|_| default_settings())
 }
 
-/// A SQLite value as JSON; a blob is null, and so is a number JSON cannot hold.
 pub(super) fn sql_json(value: SqlValue) -> Value {
     match value {
         SqlValue::Null | SqlValue::Blob(_) => Value::Null,
@@ -224,7 +200,10 @@ pub(super) fn sql_json(value: SqlValue) -> Value {
 }
 
 fn read_settings(db: &Connection) -> Result<Option<Settings>> {
-    let keys: Vec<String> = default_object().into_iter().map(|(key, _)| key).collect();
+    let keys: Vec<String> = default_settings_by_column()
+        .into_iter()
+        .map(|(key, _)| key)
+        .collect();
     let stored: Option<Map<String, Value>> = db
         .query_row(
             &format!("SELECT {} FROM settings WHERE id = 1", keys.join(", ")),
@@ -241,7 +220,6 @@ fn read_settings(db: &Connection) -> Result<Option<Settings>> {
     Ok(stored.map(|stored| settings_from_stored(&stored)))
 }
 
-/// Stores every setting, each bound as `to_sql` binds it; the settings as stored.
 pub fn save_settings(db: &Connection, settings: &Settings) -> Result<Settings> {
     let Value::Object(object) = as_json(settings)? else {
         return Err(CoreError::new("The settings are not an object."));
@@ -296,8 +274,6 @@ pub fn load_app_data(db: &Connection) -> Result<AppData> {
     })
 }
 
-/// The stored login and its connected account, in one transaction. The token
-/// arrives already encrypted; the caller encrypts it with the operating system's credential store.
 pub fn save_login(db: &Connection, username: &str, encrypted: &str) -> Result<AppData> {
     transaction(db, || {
         db.execute(
@@ -328,7 +304,6 @@ pub fn save_login(db: &Connection, username: &str, encrypted: &str) -> Result<Ap
     load_app_data(db)
 }
 
-/// The sealed token stored for an account.
 pub fn token_ciphertext(db: &Connection, username: &str) -> Result<Option<String>> {
     db.query_row(
         "SELECT encrypted FROM tokens WHERE username = ? COLLATE NOCASE",
@@ -339,7 +314,16 @@ pub fn token_ciphertext(db: &Connection, username: &str) -> Result<Option<String
     .sql()
 }
 
-// ---- Games ----------------------------------------------------------------------------------
+fn like_escaped(text: &str) -> String {
+    let mut escaped = String::new();
+    for character in text.chars() {
+        if matches!(character, '\\' | '%' | '_') {
+            escaped.push('\\');
+        }
+        escaped.push(character);
+    }
+    escaped
+}
 
 fn game_from_row(row: &Row<'_>) -> rusqlite::Result<LichessGame> {
     Ok(LichessGame {
@@ -370,7 +354,6 @@ fn game_from_row(row: &Row<'_>) -> rusqlite::Result<LichessGame> {
     })
 }
 
-/// A bounded page of list rows, with the total for the same filters.
 pub fn game_page(ctx: &StoreContext, query: &GamePageQuery) -> Result<GamePage> {
     let db = ctx.db;
     let mut clauses: Vec<String> = Vec::new();
@@ -392,12 +375,7 @@ pub fn game_page(ctx: &StoreContext, query: &GamePageQuery) -> Result<GamePage> 
         params.push(SqlValue::Integer(i64::from(rated)));
     }
     if let Some(search) = &query.search {
-        // Any part of the opponent's name or the opening's, any case; `%` and `_` are literal.
-        let escaped = search
-            .replace('\\', "\\\\")
-            .replace('%', "\\%")
-            .replace('_', "\\_");
-        let pattern = format!("%{escaped}%");
+        let pattern = format!("%{}%", like_escaped(search));
         clauses.push(
             "(opponent LIKE ? ESCAPE '\\' OR COALESCE(opening, '') LIKE ? ESCAPE '\\')".into(),
         );
@@ -409,9 +387,6 @@ pub fn game_page(ctx: &StoreContext, query: &GamePageQuery) -> Result<GamePage> 
     } else {
         format!("WHERE {}", clauses.join(" AND "))
     };
-    // Counting the filter walks the whole indexed range; the page itself is a short slice of it.
-    // The same filters are re-counted on every page and result toggle, so keep the total until a
-    // call that can change the games runs.
     let count_key = format!(
         "{}|{}|{}|{}",
         query
@@ -445,7 +420,7 @@ pub fn game_page(ctx: &StoreContext, query: &GamePageQuery) -> Result<GamePage> 
     let mut statement = db
         .prepare(&format!(
             "SELECT {} FROM games {filter} ORDER BY createdAt DESC, account, id LIMIT ? OFFSET ?",
-            list_columns()
+            columns_without_pgn()
         ))
         .sql()?;
     let games = statement
@@ -491,13 +466,9 @@ pub fn game_library_overview(ctx: &StoreContext) -> Result<GameLibraryOverview> 
         by_account: game_records(
             db,
             &format!(
-                // Group on the indexed `account` with the same NOCASE collation as the lower()
-                // grouping, so SQLite walks idx_games_account_created instead of building a
-                // temporary B-tree over every game.
                 "SELECT lower(account) AS name, {AGGREGATES} FROM games GROUP BY account COLLATE NOCASE"
             ),
         )?,
-        // Only tracked opponents need a card; never transfer the entire opponent list.
         versus: game_records(
             db,
             &format!(
@@ -512,8 +483,6 @@ pub fn game_library_overview(ctx: &StoreContext) -> Result<GameLibraryOverview> 
     Ok(overview)
 }
 
-/// The last rated rating each day, per variant. A Chess.com game records the
-/// player's rating after it and no change, so its rating stands as it is.
 pub fn rating_history(db: &Connection, account: &str) -> Result<Vec<RatingSeries>> {
     let after_game = kchess_domain::chesscom::username_of(account).is_some();
     let mut statement = db
@@ -567,8 +536,6 @@ pub fn game_pgn(db: &Connection, account: &str, id: &str) -> Result<Option<Strin
     Ok(pgn.flatten())
 }
 
-/// A synced game by its id alone, with its PGN: a pasted link names a game but not the account
-/// that synced it. When several accounts played it, the first by name.
 pub fn synced_game(db: &Connection, id: &str) -> Result<Option<LichessGame>> {
     db.query_row(
         "SELECT * FROM games WHERE id = ? ORDER BY account COLLATE NOCASE LIMIT 1",
@@ -583,7 +550,6 @@ pub fn synced_game(db: &Connection, id: &str) -> Result<Option<LichessGame>> {
     .sql()
 }
 
-/// A cached document as `{ value, fetchedAt }`, or null when absent or unreadable.
 pub fn read_api_cache(host: &dyn Host, db: &Connection, key: &str) -> Result<Value> {
     let row = db
         .query_row(
@@ -609,9 +575,7 @@ pub fn read_api_cache(host: &dyn Host, db: &Connection, key: &str) -> Result<Val
     })
 }
 
-/// The `api_cache` keys of games kept from `exportGame`, so they open without a connection.
 pub const EXPORTED_GAME_CACHE: &str = "exportGame:";
-/// How many of those are kept, newest first.
 const EXPORTED_GAMES_KEPT: i64 = 200;
 
 pub fn write_api_cache(db: &Connection, key: &str, value: &Value) -> Result<()> {
@@ -632,15 +596,14 @@ pub fn write_api_cache(db: &Connection, key: &str, value: &Value) -> Result<()> 
     Ok(())
 }
 
-/// A Lichess username as the accounts keep it (trimmed), or why it is not one.
-fn username(name: &str) -> Result<String> {
+fn lichess_username(name: &str) -> Result<String> {
     check::<Username>(Value::String(name.to_owned()))
         .map(Username::into_string)
         .map_err(CoreError::new)
 }
 
-pub fn add_account(db: &Connection, username_: &str, connected: bool) -> Result<AppData> {
-    let normalized = username(username_)?;
+pub fn add_account(db: &Connection, username: &str, connected: bool) -> Result<AppData> {
+    let normalized = lichess_username(username)?;
     let existing = db
         .query_row(
             "SELECT username, connected FROM accounts WHERE username = ? COLLATE NOCASE",
@@ -667,7 +630,6 @@ pub fn add_account(db: &Connection, username_: &str, connected: bool) -> Result<
             .sql()?;
         }
     }
-    // Adding someone on purpose overrides an earlier removal.
     db.execute(
         "DELETE FROM dismissed_friends WHERE username = ? COLLATE NOCASE",
         [&normalized],
@@ -676,11 +638,10 @@ pub fn add_account(db: &Connection, username_: &str, connected: bool) -> Result<
     load_app_data(db)
 }
 
-/// Follows many players at once; validation failure rolls the whole batch back.
 pub fn add_friends(db: &Connection, usernames: &[String]) -> Result<AppData> {
     transaction(db, || {
         for raw in usernames {
-            let name = username(raw)?;
+            let name = lichess_username(raw)?;
             let exists = db
                 .query_row(
                     "SELECT 1 FROM accounts WHERE username = ? COLLATE NOCASE",
@@ -717,17 +678,11 @@ pub fn dismissed_friends(db: &Connection) -> Result<Vec<String>> {
     Ok(names.iter().map(|name| name.to_lowercase()).collect())
 }
 
-/// Everything stored for one account's games, inside the caller's transaction: games, pending
-/// syncs, cached profile data, its own explorer lookups, the reviews of its games, and any review
-/// check left without a game. A game another tracked account also played keeps its reviews.
 pub(super) fn purge_account_data(
     db: &Connection,
     account: &str,
     usage: bool,
 ) -> rusqlite::Result<()> {
-    // The reviews of this account's games go with them, unless a game that stays still links
-    // one. A game goes when only this account has it (another may share it). Reviews of local
-    // games and of the analysis board link no synced game: they stay.
     let gone = |column: &str| {
         format!(
             "(EXISTS (SELECT 1 FROM games g WHERE g.id = {column} AND g.account = ?1 COLLATE NOCASE)
@@ -764,19 +719,9 @@ pub(super) fn purge_account_data(
         "DELETE FROM api_cache WHERE substr(key, 1, ?) = ? COLLATE NOCASE",
         params![prefix_length, format!("{account}:")],
     )?;
-    // Explorer keys hold the options as JSON; ASCII LIKE ignores case, `_` in names is escaped.
-    // `"` and JSON escapes are not escaped: safe for Lichess usernames
-    // (`[a-zA-Z0-9_-]`), brittle if the key format ever carries other values.
-    let mut escaped = String::new();
-    for character in account.chars() {
-        if matches!(character, '\\' | '%' | '_') {
-            escaped.push('\\');
-        }
-        escaped.push(character);
-    }
     db.execute(
         r"DELETE FROM position_lookups WHERE key LIKE ? ESCAPE '\'",
-        [format!("player:%\"player\":\"{escaped}\"%")],
+        [format!("player:%\"player\":\"{}\"%", like_escaped(account))],
     )?;
     if usage {
         db.execute(
@@ -829,7 +774,6 @@ pub fn logout_accounts(db: &Connection, username: Option<&str>) -> Result<AppDat
     load_app_data(db)
 }
 
-/// Announce (`on`) or not the games the added player `username` starts.
 pub fn set_game_alerts(db: &Connection, username: &str, on: bool) -> Result<AppData> {
     let changed = db
         .execute(
@@ -845,7 +789,6 @@ pub fn set_game_alerts(db: &Connection, username: &str, on: bool) -> Result<AppD
 
 pub fn remove_account(db: &Connection, username: &str) -> Result<AppData> {
     transaction(db, || {
-        // Only friends are remembered as removed; disconnecting one's own account is not a "no thanks".
         let connected = db
             .query_row(
                 "SELECT connected FROM accounts WHERE username = ? COLLATE NOCASE",
@@ -877,11 +820,8 @@ pub fn remove_account(db: &Connection, username: &str) -> Result<AppData> {
     load_app_data(db)
 }
 
-/// Deletes what was downloaded for one account but keeps the account; the cursor resets so the next
-/// sync fetches everything again.
 pub fn clear_account_data(db: &Connection, username: &str) -> Result<AppData> {
     transaction(db, || {
-        // The account and its data-usage history stay; only what was downloaded goes.
         purge_account_data(db, username, false).sql()?;
         db.execute(
             "UPDATE accounts SET lastSyncedAt = NULL, syncedPlayTime = NULL WHERE username = ? COLLATE NOCASE",
@@ -893,13 +833,10 @@ pub fn clear_account_data(db: &Connection, username: &str) -> Result<AppData> {
     load_app_data(db)
 }
 
-/// Whether a game is still live, by its `status`.
 pub(super) fn in_progress(game: &Value) -> bool {
     kchess_domain::records::games::is_game_in_progress(game.get("status"))
 }
 
-/// The one writer of `games` rows: every `GAME_KEYS` column of a game, replacing the stored game
-/// with the same account and id.
 pub(super) struct GameRows<'db> {
     upsert: rusqlite::Statement<'db>,
 }
@@ -922,7 +859,6 @@ impl<'db> GameRows<'db> {
         })
     }
 
-    /// Writes `game`, under `account` when given, else under the game's own `account`.
     pub(super) fn write(&mut self, game: &Value, account: Option<&str>) -> Result<()> {
         let params = GAME_KEYS
             .iter()
@@ -971,7 +907,6 @@ impl<'db> GameRows<'db> {
     }
 }
 
-/// A live game waits to be stored until it ends; only a tracked Lichess account's games wait.
 pub(super) fn keep_pending(db: &Connection, account: &str, id: &Value) -> Result<()> {
     db.execute(
         "INSERT OR IGNORE INTO pending_game_sync (account, id)
@@ -982,7 +917,6 @@ pub(super) fn keep_pending(db: &Connection, account: &str, id: &Value) -> Result
     Ok(())
 }
 
-/// The account keeps its newest `MAX_GAMES` games.
 pub(super) fn trim_games(db: &Connection, account: &str) -> Result<()> {
     db.execute(
         &format!(
@@ -994,7 +928,6 @@ pub(super) fn trim_games(db: &Connection, account: &str) -> Result<()> {
     Ok(())
 }
 
-/// One batch of games, and the account's sync marker, in a single transaction.
 fn upsert_games(
     host: &dyn Host,
     db: &Connection,
@@ -1032,7 +965,6 @@ fn upsert_games(
         for review in reviews {
             super::reviews::write_review(host, db, review.clone())?;
         }
-        // Trim once per completed sync rather than after every page.
         if let Some(synced_at) = synced_at {
             trim_games(db, username)?;
             db.execute(
@@ -1045,7 +977,6 @@ fn upsert_games(
     })
 }
 
-/// One page of a sync: its games and their Lichess reviews.
 pub fn save_games_page(
     host: &dyn Host,
     db: &Connection,
@@ -1056,7 +987,6 @@ pub fn save_games_page(
     upsert_games(host, db, username, games, None, reviews)
 }
 
-/// The last page of a sync, which trims the account's games and marks it synced.
 pub fn save_games(
     host: &dyn Host,
     db: &Connection,
@@ -1075,7 +1005,6 @@ pub fn save_games(
     load_app_data(db)
 }
 
-/// The player's Lichess play time as of their last sync, which a later profile is compared with.
 pub fn save_synced_play_time(db: &Connection, username: &str, play_time: i64) -> Result<()> {
     db.execute(
         "UPDATE accounts SET syncedPlayTime = ? WHERE username = ? COLLATE NOCASE",
@@ -1096,8 +1025,6 @@ mod tests {
         db
     }
 
-    /// A game stored before its speed, perf and status were typed reads back as it was written:
-    /// a key KChess knows as its value, one it does not as the text Lichess sent.
     #[test]
     fn stored_speeds_and_perfs_read_back_unchanged() {
         use kchess_domain::named::Named;
@@ -1143,8 +1070,6 @@ mod tests {
         }
     }
 
-    /// Clearing an account drops its games' reviews, but keeps the reviews of local games and
-    /// of the analysis board, and a review another account's game still links.
     #[test]
     fn clearing_an_account_keeps_reviews_that_are_not_its_games() {
         let db = database();

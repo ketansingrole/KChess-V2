@@ -1,14 +1,3 @@
-//! App updates: the GPUI app checks the release feed (GitHub releases of KChess) on startup and
-//! every six hours, downloads the update in the background or when asked, and installs it on
-//! restart or when KChess quits.
-//!
-//! Only an installed package updates: a development build reports updates as manual, unless
-//! `KCHESS_UPDATE_FEED` points it at another feed (tests serve one locally).
-//!
-//! Here: the `Updates` entity the Settings page drives, and what only the app knows: its version,
-//! the release key it carries and its settings. What an update is, and fetching, checking and
-//! installing one, is `kchess_updater`'s, whose log lines go to the app's log.
-
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -28,11 +17,7 @@ pub(crate) use kchess_updater::{install_path, parse_version};
 use kchess_delta::{REPOSITORY, sums};
 
 const FEED: &str = "https://api.github.com";
-/// On startup and every six hours.
 const CHECK_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
-/// The waits before checking again after a check failed, one after each failure in a row: a
-/// check at login often runs before the network is up, and used to wait six hours for the next.
-/// After the last, the six-hourly check takes over.
 const CHECK_AGAIN_AFTER: [Duration; 3] = [
     Duration::from_secs(60),
     Duration::from_secs(5 * 60),
@@ -47,70 +32,50 @@ pub(crate) enum Phase {
     Available,
     Downloading,
     Downloaded,
-    /// Putting the update in place; then KChess quits.
     Installing,
     Error,
-    /// Updates are not installed here (a development build).
     Disabled,
-    /// The Mac App Store updates this installation.
     Store,
 }
 
 pub(crate) struct Updates {
     pub phase: Phase,
     pub current: String,
-    /// The newer release, when one is known.
     pub version: Option<String>,
     pub released: Option<String>,
     pub checked_at: Option<i64>,
-    /// Bytes received and expected while downloading.
     pub progress: Option<(u64, u64)>,
     pub error: Option<String>,
     release: Option<Release>,
-    /// The releases between this app and the update, newest first, for their notes: fetched once
-    /// the update is downloaded, for the update's version.
     skipped: Option<(String, Vec<Release>)>,
     skipped_work: Option<Task<()>>,
-    /// The checked update, ready to take this app's place: the new bundle on macOS, else the
-    /// downloaded package.
     staged: Option<PathBuf>,
-    /// Keeps the staged package's kept folder from another KChess's cleanup (`hold_staged`).
     staged_hold: Option<std::fs::File>,
-    /// Install the staged update as the app quits and reopen it (`restart`).
     restart: bool,
-    /// How this copy was installed; none for a build run from where it was made.
     install: Option<Install>,
-    /// This app's own download folder; none where updates are not checked.
     workspace: Option<Workspace>,
     feed: Option<String>,
     work: Option<Task<()>>,
     _timer: Option<Task<()>>,
-    /// The next check after a failed one (`CHECK_AGAIN_AFTER`), and how many failed in a row.
     _again: Option<Task<()>>,
     failed_checks: usize,
 }
 
-/// How views reach updates: `cx.global::<UpdatesHandle>().0`.
 #[derive(Clone)]
 pub(crate) struct UpdatesHandle(pub Entity<Updates>);
 
 impl Global for UpdatesHandle {}
 
-/// This app's name in version labels, so a report says which KChess app it came from.
 pub(crate) const CLIENT: &str = "GPUI";
 
-/// `2026.10.3 · GPUI`: the running version as the Updates heading and palette show it.
 pub(crate) fn client_version(version: &str) -> String {
     format!("{version} · {CLIENT}")
 }
 
-/// The release's own version (the workspace version, the one releases are tagged with; `build.rs`).
 pub(crate) fn current_version() -> String {
     env!("KCHESS_VERSION").to_string()
 }
 
-/// The release key's public half (`update-key.pub`). `None` until a key is made
-/// (`cargo xtask update-key`).
 pub(crate) fn update_key() -> Option<Vec<u8>> {
     sums::parse_key(include_str!("../update-key.pub"))
 }
@@ -119,14 +84,10 @@ fn log(message: &str) {
     crate::log::write(Level::Info, "updates", message);
 }
 
-/// The updater's log lines go to the app's log; before the first thing it does
-/// (`leave_bridge_folder`, `init`).
 fn connect_log() {
     kchess_updater::log::set(crate::log::write);
 }
 
-/// Move an installation in the Electron bridge's folder to `KChess.app` and reopen it from there;
-/// whether this process should exit before it starts anything.
 pub(crate) fn leave_bridge_folder() -> bool {
     connect_log();
     kchess_updater::leave_bridge_folder()
@@ -140,13 +101,11 @@ pub(crate) fn init(cx: &mut App) {
         .flatten();
     let root = install.as_ref().and_then(|_| downloads_root().ok());
     tidy(install.as_ref(), root.as_deref());
-    if let (Some(install), Some(root)) = (&install, &root) {
-        // Downloads of this version or older are done with, unless an installer is still running
-        // from one.
-        if let Ok(_installing) = InstallLock::take(root, &install.path) {
-            let current = parse_version(&current_version());
-            prune_kept(root, |kept| kept.is_none() || kept <= current);
-        }
+    if let (Some(install), Some(root)) = (&install, &root)
+        && let Ok(_installing) = InstallLock::take(root, &install.path)
+    {
+        let current = parse_version(&current_version());
+        prune_kept(root, |kept| kept.is_none() || kept <= current);
     }
     let failed = last_install_error(install.as_ref(), root.as_deref());
     let feed = crate::core::layout(cx)
@@ -163,7 +122,6 @@ pub(crate) fn init(cx: &mut App) {
         let settings = cx.global::<SettingsHandle>().0.clone();
         cx.subscribe(&settings, |this, _, _: &SettingsChanged, cx| {
             this.schedule(cx);
-            // Background downloads just turned on, with an update waiting for its download.
             if this.phase == Phase::Available && crate::settings::frontend(cx).update_auto_download
             {
                 this.download(cx);
@@ -203,8 +161,6 @@ pub(crate) fn init(cx: &mut App) {
         updates.schedule(cx);
         updates
     });
-    // An update downloaded and waiting goes in when KChess quits, if the settings say so (or to
-    // restart into it): only after every document is saved, since the installer closes the app.
     let quitting = updates.clone();
     crate::quit::after_quit(cx, move |cx| {
         let on_quit = crate::settings::frontend(cx).update_install_on_quit;
@@ -231,7 +187,6 @@ impl Updates {
         self.feed.is_some()
     }
 
-    /// The kind of package this app updates from.
     fn package(&self) -> Option<Package> {
         self.install
             .as_ref()
@@ -239,7 +194,6 @@ impl Updates {
             .or_else(Package::for_platform)
     }
 
-    /// Check on startup and every six hours while automatic checks are on.
     fn schedule(&mut self, cx: &mut Context<Self>) {
         let auto = crate::settings::frontend(cx).update_auto_check;
         if !auto || !self.can_check() {
@@ -257,8 +211,6 @@ impl Updates {
         }));
     }
 
-    /// `check`: ask the feed for the latest release, and download a newer one when background
-    /// downloads are on, whether the check was automatic or asked for.
     pub(crate) fn check(&mut self, cx: &mut Context<Self>) {
         let Some(feed) = self.feed.clone() else {
             return;
@@ -297,7 +249,6 @@ impl Updates {
         }));
     }
 
-    /// After a failed check, check again soon while automatic checks are on (`CHECK_AGAIN_AFTER`).
     fn check_again(&mut self, cause: &str, cx: &mut Context<Self>) {
         let wait = CHECK_AGAIN_AFTER
             .get(self.failed_checks)
@@ -323,12 +274,9 @@ impl Updates {
             self.phase = Phase::UpToDate;
             self.version = None;
             self.release = None;
-            // An update downloaded before (its install failed) is not installed on quit either.
             self.stage(None);
             return;
         };
-        // An update whose install failed is still whole: the same version is ready again, and a
-        // newer one replaces it, which used to install the old one on quit while offering the new.
         if self.staged.is_some() {
             if self.version.as_deref() == Some(version.as_str()) {
                 log(&format!("found {version}, downloaded before"));
@@ -346,8 +294,6 @@ impl Updates {
             "found {version}{}",
             if auto_download { ", downloading" } else { "" }
         ));
-        // Kept in the notification centre once per version: found again on the next start,
-        // it stays as it was, read or not.
         crate::notifications::centre::record(
             kchess_contracts::types::NotificationInputFields {
                 title: format!("KChess {version} is available"),
@@ -367,7 +313,6 @@ impl Updates {
         }
     }
 
-    /// `download`: fetch, check and stage the package this app was installed from.
     pub(crate) fn download(&mut self, cx: &mut Context<Self>) {
         let (Some(release), Some(package)) = (self.release.clone(), self.package()) else {
             log("no download: no release or no package for this platform");
@@ -403,7 +348,6 @@ impl Updates {
         let work = workspace.path.join(&version);
         let folder = match downloads_root() {
             Ok(root) => {
-                // Only this version's download is worth keeping now.
                 prune_kept(&root, |kept| kept != parse_version(&version));
                 kept_folder(&root, &version)
             }
@@ -455,15 +399,10 @@ impl Updates {
         }));
     }
 
-    /// Whether retrying after an error installs the update already downloaded, whose install
-    /// failed, rather than downloading it again.
     pub(crate) fn retries_install(&self) -> bool {
         self.phase == Phase::Error && self.staged.is_some()
     }
 
-    /// `install`: save everything, then put the downloaded update in place of this app and reopen
-    /// it. One install at a time: it takes the staged update, so neither a second request nor
-    /// quitting installs it again while this one runs.
     pub(crate) fn install(&mut self, cx: &mut Context<Self>) {
         if self.phase == Phase::Installing || self.staged.is_none() {
             return;
@@ -481,8 +420,6 @@ impl Updates {
         self.error = None;
         cx.notify();
         let (saved, cancelled) = (cx.entity().downgrade(), cx.entity().downgrade());
-        // Every document reaches the profile first, as on any quit: the installer may close
-        // the app.
         crate::quit::prepare_quit(
             cx,
             "Restart without saving",
@@ -500,26 +437,21 @@ impl Updates {
         );
     }
 
-    /// The update ready to install, held from other copies' cleanup while it is; none.
     fn stage(&mut self, staged: Option<Downloaded>) {
         let (path, hold) = staged.map(|staged| (staged.path, staged.hold)).unzip();
         self.staged = path;
         self.staged_hold = hold.flatten();
     }
 
-    /// `install`, once everything is saved.
     fn install_saved(&mut self, cx: &mut Context<Self>) {
         let (Some(install), Some(staged)) = (self.install.clone(), self.staged.clone()) else {
             return;
         };
         if install.package == Package::WindowsInstaller {
-            // The installer closes this app: it starts as the app quits, after the core closes.
             self.restart = true;
             return crate::quit::quit_saved(cx);
         }
-        // Its folder stays held while it installs.
         self.staged = None;
-        // Off the UI thread: the package manager may wait for a password.
         let done = on_runtime(async move {
             let applied = downloads_root()
                 .and_then(|root| InstallLock::take(&root, &install.path))
@@ -534,7 +466,6 @@ impl Updates {
                 Ok(()) => cx.quit(),
                 Err((cause, staged)) => {
                     log(&format!("install failed: {cause}"));
-                    // Still whole where it was, and still held: it can be installed again.
                     if staged.exists() {
                         this.staged = Some(staged);
                     } else {
@@ -549,9 +480,6 @@ impl Updates {
         }));
     }
 
-    /// The releases between this app and the downloaded update, for what they bring
-    /// (`notes`): the update's own release names only its own notes. Once for each update; a
-    /// failure leaves the update's own notes.
     fn fetch_skipped(&mut self, cx: &mut Context<Self>) {
         let (Some(feed), Some(version)) = (self.feed.clone(), self.version.clone()) else {
             return;
@@ -577,8 +505,6 @@ impl Updates {
         }));
     }
 
-    /// What the update brings, newest first: its own release's notes, then those of the
-    /// releases since this app's (`fetch_skipped`); empty when none has notes.
     pub(crate) fn notes(&self) -> Vec<crate::whats_new::Release> {
         let (Some(release), Some(version)) = (self.release.as_ref(), self.version.as_deref())
         else {
@@ -594,7 +520,6 @@ impl Updates {
             .chain(skipped)
             .filter_map(|release| {
                 let version = release.tag_name.trim_start_matches('v');
-                // `2026-11-25` of `2026-11-25T10:00:00Z`.
                 let date = release.published_at.as_deref().and_then(|at| at.get(..10));
                 let notes =
                     crate::whats_new::Release::from_body(version, date, release.body.as_deref()?);
@@ -603,12 +528,10 @@ impl Updates {
             .collect()
     }
 
-    /// The release's page, for its notes or a manual download.
     pub(crate) fn release_page(&self) -> String {
         self.release
             .as_ref()
             .and_then(|release| release.html_url.clone())
-            // Only the repository's own pages open from here, whatever the feed answered.
             .filter(|url| url.starts_with(&format!("https://github.com/{REPOSITORY}/")))
             .unwrap_or_else(|| format!("https://github.com/{REPOSITORY}/releases"))
     }
