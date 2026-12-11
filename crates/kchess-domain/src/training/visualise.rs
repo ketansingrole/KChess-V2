@@ -1,25 +1,15 @@
-//! Visualise: a few moves of a real game read as text, not played on the board, then one
-//! question on the position they lead to. The round's moves come from a game and its question
-//! and answer from the rules, so every question has one answer.
-
 use shakmaty::san::SanPlus;
 use shakmaty::{Chess, Color, Move, Piece, Position as _, Role, Square};
 
-/// The plies each level reads ahead, Level 1 first.
 pub const LEVEL_PLIES: [usize; 5] = [2, 3, 4, 6, 8];
 
-/// What a round asks about the position after its moves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Question {
-    /// What stands on a square, if anything.
     On(Square),
-    /// Where the one piece of its colour and kind stands: asked only while there is one.
     Where(Piece),
-    /// Whether a side attacks a square that is empty or the other side's.
     Attacks(Color, Square),
 }
 
-/// An answer to a question: what stands on a square, a square, or yes or no.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Answer {
     Piece(Option<Piece>),
@@ -54,7 +44,6 @@ fn color_name(color: Color) -> &'static str {
     }
 }
 
-/// What stands on a square, as a choice names it: "White knight", or "Empty".
 pub(crate) fn piece_name(piece: Option<Piece>) -> String {
     match piece {
         None => "Empty".to_string(),
@@ -63,7 +52,6 @@ pub(crate) fn piece_name(piece: Option<Piece>) -> String {
 }
 
 impl Question {
-    /// The question as it is asked.
     pub fn prompt(self) -> String {
         match self {
             Question::On(square) => format!("What is on {square}?"),
@@ -78,18 +66,13 @@ impl Question {
         }
     }
 
-    /// The rules' answer in `position`.
     pub fn answer(self, position: &Chess) -> Answer {
         let board = position.board();
         match self {
             Question::On(square) => Answer::Piece(board.piece_at(square)),
-            Question::Where(piece) => Answer::Square(
-                board
-                    .by_piece(piece)
-                    .first()
-                    // Never asked without the piece (`ask`); a1 only stands in.
-                    .unwrap_or(Square::A1),
-            ),
+            Question::Where(piece) => {
+                Answer::Square(board.by_piece(piece).first().unwrap_or(Square::A1))
+            }
             Question::Attacks(color, square) => {
                 Answer::Yes(board.attacks_to(square, color, board.occupied()).any())
             }
@@ -98,7 +81,6 @@ impl Question {
 }
 
 impl Answer {
-    /// The answer as a choice or a verdict names it: "White knight", "e4", "Yes".
     pub fn label(self) -> String {
         match self {
             Answer::Piece(piece) => piece_name(piece),
@@ -109,22 +91,17 @@ impl Answer {
     }
 }
 
-/// One round: a game's position, its next moves and the question on where they lead.
 #[derive(Clone, Debug)]
 pub struct Round {
     pub start: Chess,
     pub moves: Vec<Move>,
-    /// Each move in SAN, from the position before it.
     pub sans: Vec<String>,
     pub question: Question,
     pub answer: Answer,
-    /// The answers to choose from, in the order offered, the right one among them; empty when the
-    /// answer is a square, which is found on the board.
     pub choices: Vec<Answer>,
 }
 
 impl Round {
-    /// The position after the first `ply` moves.
     pub fn position_after(&self, ply: usize) -> Chess {
         let mut position = self.start.clone();
         for m in self.moves.iter().take(ply) {
@@ -133,7 +110,6 @@ impl Round {
         position
     }
 
-    /// The position after every move: the one the question is about.
     #[cfg(test)]
     pub(crate) fn end(&self) -> Chess {
         self.position_after(self.moves.len())
@@ -143,32 +119,24 @@ impl Round {
         answer == self.answer
     }
 
-    /// The moves with their numbers, as a scoresheet writes them: each White move and a first
-    /// Black move carry one ("12." or "12…").
     pub fn numbered(&self) -> Vec<(Option<String>, &str)> {
         crate::tree::numbered(self.plies())
     }
 
-    /// The moves as one line of text ("12… Nc6 13. Bb5 a6").
     pub fn moves_text(&self) -> String {
         crate::tree::numbered_line(self.plies())
     }
 
-    /// Each move with the half-moves before it.
     fn plies(&self) -> impl Iterator<Item = (u32, &str)> {
         let first = crate::rules::ply_of(&self.start);
         (first..).zip(self.sans.iter().map(String::as_str))
     }
 }
 
-/// An index under `len` from a draw in [0, 1).
 fn pick(draw: &mut dyn FnMut() -> f64, len: usize) -> usize {
     ((draw() * len as f64).floor().max(0.) as usize).min(len.saturating_sub(1))
 }
 
-/// A round of `plies` moves from one of `games` (each its moves from the standard starting
-/// position), at a place the draws pick; none when no game is that long, or no question fits
-/// the places tried.
 pub fn round(games: &[Vec<Move>], plies: usize, draw: &mut dyn FnMut() -> f64) -> Option<Round> {
     let starts: usize = games
         .iter()
@@ -202,8 +170,6 @@ pub fn round(games: &[Vec<Move>], plies: usize, draw: &mut dyn FnMut() -> f64) -
     None
 }
 
-/// The squares the moves touch, each once in the order first touched: where each piece left and
-/// arrived, both of a castling, and the pawn taken en passant.
 fn touched(moves: &[Move], start: &Chess) -> Vec<Square> {
     let mut squares = Vec::new();
     let mut position = start.clone();
@@ -239,8 +205,6 @@ fn touched(moves: &[Move], start: &Chess) -> Vec<Square> {
     squares
 }
 
-/// The pieces the moves move, as they stand after moving (a pawn promoted is its new piece), each
-/// once.
 fn moved(moves: &[Move], start: &Chess) -> Vec<Piece> {
     let mut pieces = Vec::new();
     let mut position = start.clone();
@@ -264,10 +228,7 @@ fn moved(moves: &[Move], start: &Chess) -> Vec<Piece> {
     pieces
 }
 
-/// A question on where `moves` lead from `start`, of a kind and on a square the draws pick among
-/// those that fit: a square the moves touch, or a piece they move that is the only one of its kind.
 pub(crate) fn ask(start: Chess, moves: Vec<Move>, draw: &mut dyn FnMut() -> f64) -> Option<Round> {
-    // The moves must be the game's: each legal where it is played.
     let mut position = start.clone();
     let mut sans = Vec::with_capacity(moves.len());
     for m in &moves {
@@ -337,9 +298,6 @@ pub(crate) fn ask(start: Chess, moves: Vec<Move>, draw: &mut dyn FnMut() -> f64)
     })
 }
 
-/// Four answers to what stands on `square`, `answer` among them at a place the draws pick: what
-/// stood there before the moves and what the moves took through it first, as the likeliest
-/// mistakes, then empty, then pieces the draws pick.
 fn piece_choices(
     start: &Chess,
     moves: &[Move],
@@ -390,8 +348,6 @@ mod tests {
     use super::*;
     use kchess_testkit::random::{self, Rng};
 
-    /// Random games, random rounds: every round's moves replay legally from its position, and its
-    /// answer is the rules' answer, among its choices once.
     #[test]
     fn random_rounds_replay_legally_and_answer_by_the_rules() {
         random::check(64, |rng| {
