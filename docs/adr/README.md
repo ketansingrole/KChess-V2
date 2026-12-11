@@ -526,6 +526,12 @@ the old one's status `Superseded by NNNN`.
 | [0521](0521-broadcast-board-clocks-restart-only-on-change.md) | A broadcast board's clock restarts only when its position, clocks or state change |
 | [0522](0522-mac-app-signed-from-the-inside-out.md) | The Mac app is signed from the inside out, with only the microphone excepted from the hardened runtime |
 | [0523](0523-mac-zip-and-disk-image.md) | The Mac zip is made with ditto and checked, and the disk image is retried and staged in a temporary folder |
+| [0538](0538-contracts-wire-conventions.md) | The contracts' types follow one set of wire conventions, and the domain owns the unions it reads |
+| [0539](0539-account-call-reply-or-needs-reconnect.md) | A call made as a Lichess account answers its result, or `{ needsReconnect: true }` |
+| [0540](0540-clock-speed-from-lichess-estimate.md) | Every clock's speed comes from Lichess's estimate and bounds in one domain module |
+| [0541](0541-core-connections-current-alert-owner-and-routing.md) | A call carries its connection in a task-local; one window owns alerts and host requests go to a client that declared the capability |
+| [0542](0542-windows-installer-upgrades-in-place.md) | The Windows installer upgrades any earlier KChess installation in place, under the Electron app's names |
+| [0543](0543-recognise-picture-decoding.md) | A board picture is decoded by each named format's own decoder, within limits, and scaled to 1,600 pixels |
 | [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

@@ -14279,40 +14279,27 @@
       }
     },
     "ProfileArea": {
-      "oneOf": [
-        {
-          "type": "string",
-          "enum": [
-            "studies",
-            "playedGames",
-            "drills",
-            "sessions",
-            "tournaments",
-            "repertoire",
-            "lichessGames",
-            "accounts",
-            "desktopSettings",
-            "puzzles",
-            "voiceHistory",
-            "voiceModel",
-            "usage",
-            "engine",
-            "viewPreferences",
-            "notifications"
-          ]
-        },
-        {
-          "type": "string",
-          "const": "gameDb"
-        },
-        {
-          "type": "string",
-          "const": "broadcasts"
-        },
-        {
-          "type": "string",
-          "const": "tablebases"
-        }
+      "type": "string",
+      "enum": [
+        "studies",
+        "playedGames",
+        "drills",
+        "sessions",
+        "tournaments",
+        "repertoire",
+        "lichessGames",
+        "accounts",
+        "desktopSettings",
+        "puzzles",
+        "gameDb",
+        "voiceHistory",
+        "voiceModel",
+        "usage",
+        "engine",
+        "viewPreferences",
+        "broadcasts",
+        "notifications",
+        "tablebases"
       ]
     },
     "ProfileChange": {
