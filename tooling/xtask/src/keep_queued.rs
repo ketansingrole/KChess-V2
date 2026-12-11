@@ -313,7 +313,14 @@ fn merge_main(repo: &Path, work: &Path, head: &str, main: &str, message: &str) -
 }
 
 fn merge_in(work: &Path, main: &str, conflicted: &[String], message: &str) -> Result<Merged> {
-    git(work, &["merge", "--no-ff", "--no-commit", main], &[0, 1])?;
+    let name = format!("user.name={BOT_NAME}");
+    let email = format!("user.email={BOT_EMAIL}");
+    let as_bot = ["-c", name.as_str(), "-c", email.as_str()];
+    git(
+        work,
+        &[&as_bot[..], &["merge", "--no-ff", "--no-commit", main]].concat(),
+        &[0, 1],
+    )?;
     let stage =
         |number: u8, file: &str| git(work, &["show", &format!(":{number}:{file}")], &[0]).ok();
     let person = |files: Vec<String>| -> Result<Merged> {
@@ -365,21 +372,21 @@ fn merge_in(work: &Path, main: &str, conflicted: &[String], message: &str) -> Re
     git(
         work,
         &[
-            "-c",
-            &format!("user.name={BOT_NAME}"),
-            "-c",
-            &format!("user.email={BOT_EMAIL}"),
-            "commit",
-            "--quiet",
-            "--no-verify",
-            "-m",
-            message,
-            "-m",
-            &format!(
-                "`cargo xtask keep-queued` (.github/workflows/keep-queued.yml) wrote {}.",
-                conflicted.join(" and ")
-            ),
-        ],
+            &as_bot[..],
+            &[
+                "commit",
+                "--quiet",
+                "--no-verify",
+                "-m",
+                message,
+                "-m",
+                &format!(
+                    "`cargo xtask keep-queued` (.github/workflows/keep-queued.yml) wrote {}.",
+                    conflicted.join(" and ")
+                ),
+            ],
+        ]
+        .concat(),
         &[0],
     )?;
     let commit = git(work, &["rev-parse", "HEAD"], &[0])?.trim().to_string();
@@ -455,6 +462,7 @@ fn three_way<T: PartialEq + Clone>(base: Option<T>, ours: T, theirs: T) -> Optio
 }
 
 fn merge_adr_index(base: Option<&str>, ours: &str, theirs: &str) -> Option<String> {
+    let eol = if ours.contains("\r\n") { "\r\n" } else { "\n" };
     let base = match base {
         Some(text) => Some(parse_index(text)?),
         None => None,
@@ -491,7 +499,7 @@ fn merge_adr_index(base: Option<&str>, ours: &str, theirs: &str) -> Option<Strin
         rows.extend(row);
     }
     let lines: Vec<&str> = head.into_iter().chain(rows).chain(tail).collect();
-    Some(format!("{}\n", lines.join("\n")))
+    Some(format!("{}{eol}", lines.join(eol)))
 }
 
 fn person_comment(sha: &str, files: &[String]) -> String {
@@ -920,6 +928,13 @@ mod tests {
                     .to_string()
             )
         );
+    }
+
+    #[test]
+    fn an_adr_index_keeps_its_line_endings() {
+        let base = "# Records\r\n\r\n| [0001](0001-a.md) | a |\r\n";
+        let ours = format!("{base}| [0002](0002-b.md) | b |\r\n");
+        assert_eq!(merge_adr_index(Some(base), &ours, base), Some(ours.clone()));
     }
 
     #[test]
