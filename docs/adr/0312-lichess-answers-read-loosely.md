@@ -22,3 +22,6 @@ leaving the entry out). A changed field shows as missing data, not as an error.
 - `crates/kchess-core-lichess/src/lichess/social.rs`
 - `crates/kchess-domain/src/training/puzzle.rs`: `ApiAnswer`, `ApiPuzzle`, `ApiGame`
 - `crates/kchess-core-lichess/src/lichess/teams.rs`: `RawTeam`, `RawLightUser`, `RawLightTeam`, `RawPager`
+- `crates/kchess-core-lichess/src/lichess/tournaments/mod.rs`: `RawArenaDetail`, `RawMe`,
+  `RawArenaVerdicts`, `RawTeamBattle` (tournament listings are read strictly per entry instead,
+  ADR 0454)

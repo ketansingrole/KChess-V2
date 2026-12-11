@@ -1,11 +1,3 @@
-//! Where a frontend finds what it starts the core with: the profile folder, and the programs a
-//! package installs beside the app (by the names `kchess_delta::installed` gives them). Both the
-//! app and the command line read it here, so a profile and its engines mean the same to both.
-//!
-//! A profile other than the app's own (`KCHESS_USER_DATA_DIR`, a test's, `--data-dir`) is
-//! isolated: it keeps its own downloaded engine and never imports an earlier release's database,
-//! so working in it never touches the person's.
-
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
@@ -14,26 +6,18 @@ use kchess_host::config::{Config, TestSwitches};
 
 use crate::handle::Mode;
 
-/// The product name, which names the profile folder.
 pub const APP_NAME: &str = installed::PROFILE;
 
-/// How a variable of the environment is read.
 type Var = Box<dyn Fn(&str) -> Option<OsString> + Send + Sync>;
 
-/// What the layout is read from: the environment, the running executable's folder and this
-/// repository's `target` folder (development builds find what `cargo xtask` built there).
 pub struct Layout {
     var: Var,
-    /// The folder of the running executable.
     programs: Option<PathBuf>,
-    /// This repository's build folder, where a development run finds what `cargo xtask` built.
     target: PathBuf,
-    /// Whether the development overrides are honoured (`kchess_host::dev_overrides`).
     dev: bool,
 }
 
 impl Layout {
-    /// This process's layout.
     pub fn current() -> Layout {
         Layout {
             var: Box::new(kchess_host::env::var_os),
@@ -72,12 +56,10 @@ impl Layout {
             .map(|feed| feed.to_string_lossy().into_owned())
     }
 
-    /// A variable; set but empty counts as unset.
     fn var(&self, name: &str) -> Option<OsString> {
         (self.var)(name).filter(|value| !value.is_empty())
     }
 
-    /// A development override (`kchess_host::dev_override`).
     fn dev_path(&self, name: &str) -> Option<PathBuf> {
         self.dev
             .then(|| self.var(name))
@@ -92,31 +74,25 @@ impl Layout {
             .unwrap_or_default()
     }
 
-    /// The app's own profile (`kchess_delta::installed::own_profile`).
     pub(crate) fn own_profile(&self) -> PathBuf {
         installed::own_profile(|name| self.var(name))
     }
 
-    /// The profile a frontend opens unless told another: `KCHESS_USER_DATA_DIR`, else its own.
     pub fn profile(&self) -> PathBuf {
         self.var("KCHESS_USER_DATA_DIR")
             .map(PathBuf::from)
             .unwrap_or_else(|| self.own_profile())
     }
 
-    /// Whether `profile` is another than the app's own.
     pub(crate) fn isolated(&self, profile: &Path) -> bool {
         profile != self.own_profile()
     }
 
-    /// `name` beside the running executable, when it is there.
     fn beside(&self, name: impl AsRef<Path>) -> Option<PathBuf> {
         let path = self.programs.as_ref()?.join(name);
         path.exists().then_some(path)
     }
 
-    /// `name` in this repository's build folder, when it was built and this is a development
-    /// run: a packaged build never starts a program from the build machine's folders.
     fn built(&self, path: impl AsRef<Path>) -> Option<PathBuf> {
         if !self.dev {
             return None;
@@ -125,8 +101,6 @@ impl Layout {
         path.exists().then_some(path)
     }
 
-    /// The core's configuration over `profile`. `system_credentials`: the core seals logins with
-    /// the profile's own credentials.
     pub fn config(&self, profile: &Path, system_credentials: bool) -> Config {
         let isolated = self.isolated(profile);
         let home = self.home();
@@ -139,7 +113,6 @@ impl Layout {
             } else {
                 home.join(".kchess/engines/stockfish/current")
             }),
-            // Beside the app (`Contents/MacOS` in the macOS bundle); development builds ship none.
             bundled_engine_path: self
                 .dev_path("KCHESS_ENGINE_PATH")
                 .or_else(|| Some(self.programs.as_ref()?.join(&stockfish))),
@@ -147,8 +120,6 @@ impl Layout {
                 .dev_path("KCHESS_VARIANT_ENGINE_PATH")
                 .or_else(|| self.beside(&fairy))
                 .or_else(|| self.built(Path::new(installed::BUILT_FAIRY).join(&fairy))),
-            // Beside the executable, in a Mac bundle's Resources, or staged by
-            // `cargo xtask voice-runtime`.
             voice_helper_path: self
                 .dev_path("KCHESS_VOICE_HELPER")
                 .or_else(|| self.beside(&voice))
@@ -168,15 +139,11 @@ impl Layout {
         }
     }
 
-    /// The `kchess-service` program: `KCHESS_SERVICE_BINARY`, else the one beside the app.
     pub fn service_binary(&self) -> Option<PathBuf> {
         self.dev_path("KCHESS_SERVICE_BINARY")
             .or_else(|| self.beside(installed::program(installed::SERVICE)))
     }
 
-    /// Where a frontend's core runs: in its own process when `embedded` asks for it or no
-    /// service ships beside it, else the profile's shared service. A development run may choose
-    /// with `KCHESS_CORE_MODE` (`embedded` or `service`).
     pub fn mode(&self, embedded: bool) -> Result<Mode, String> {
         let service = self.service_binary().map(|binary| Mode::Service { binary });
         let chosen = self.dev_path("KCHESS_CORE_MODE");
@@ -189,8 +156,6 @@ impl Layout {
     }
 }
 
-/// The database a macOS release before the profile folders kept, imported once into the person's
-/// own profile; an isolated profile imports nothing.
 fn legacy_database(home: &Path, isolated: bool, macos: bool) -> Option<PathBuf> {
     (macos && !isolated).then(|| home.join(".kchess/kchess.db"))
 }
@@ -223,7 +188,6 @@ mod tests {
         PathBuf::from(HOME)
     }
 
-    /// `KCHESS_USER_DATA_DIR` names the profile; set but empty, it is ignored.
     #[test]
     fn the_profile_is_the_variable_else_the_apps_own() {
         let programs = tempfile::tempdir().expect("programs");
@@ -242,9 +206,6 @@ mod tests {
         assert_eq!(empty.profile(), own);
     }
 
-    /// 2026-11-11: `kchess-cli --data-dir <scratch>` installed and deleted the engine in the
-    /// person's own `~/.kchess/engines`, which the app's scratch profiles never touch. Any
-    /// profile but the app's own keeps its engine, and imports no earlier database.
     #[test]
     fn a_scratch_profile_keeps_its_own_engine() {
         let programs = tempfile::tempdir().expect("programs");
@@ -270,7 +231,6 @@ mod tests {
         );
     }
 
-    /// Only macOS releases kept an earlier database, and only the person's own profile imports it.
     #[test]
     fn only_a_macos_profile_of_ones_own_imports_the_earlier_database() {
         let home = home();
@@ -288,7 +248,6 @@ mod tests {
         }
     }
 
-    /// The development overrides win; a packaged build ignores every one of them.
     #[test]
     fn the_programs_are_the_overrides_else_the_installed_ones() {
         let programs = tempfile::tempdir().expect("programs");
@@ -382,8 +341,6 @@ mod tests {
         }
     }
 
-    /// `KCHESS_CORE_MODE` chooses in a development run, and a frontend's own request to embed
-    /// wins; else the service beside the app, when there is one.
     #[test]
     fn the_core_runs_in_the_service_beside_the_app_unless_told_otherwise() {
         let programs = tempfile::tempdir().expect("programs");
@@ -406,7 +363,6 @@ mod tests {
             programs.path(),
         );
         assert_eq!(mode_name(embedded.mode(false)), "embedded");
-        // 2026-11-11: a packaged app honoured `KCHESS_CORE_MODE`, a development switch.
         embedded.dev = false;
         assert_eq!(
             mode_name(embedded.mode(false)),
@@ -414,8 +370,6 @@ mod tests {
         );
     }
 
-    /// 2026-11-11: a packaged build without Fairy-Stockfish or the voice helper beside it looked
-    /// for them in the build machine's `target` folder, at a fixed path on the user's disk.
     #[test]
     fn a_packaged_build_never_looks_in_the_build_folder() {
         let programs = tempfile::tempdir().expect("programs");

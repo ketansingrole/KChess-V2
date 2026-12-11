@@ -1,0 +1,53 @@
+# 0455. Game review runs in its own engine: requested reviews at once, quick then deep; automatic ones only while the computer is otherwise idle
+
+Status: Accepted. Recorded from code comments, 2026-12-11.
+
+## Context
+Stockfish scores every position of a game for a review, which takes the computer for a long
+time. The analysis board and the computer opponent keep engines of their own, and a live game
+must not be slowed or interrupted. Someone who opens a review wants labels within seconds, while
+synced games are reviewed with nobody waiting. A Lichess game may already have been analysed on
+Lichess, which is cheaper to ask for than to compute.
+
+## Decision
+- Reviews run in an engine process of their own (`Shared::engine`), freed after `IDLE` with
+  nothing to review. Positions with five pieces or fewer are judged by the endgame tablebases in
+  place of the engine (`tablebase_evals`).
+- A review someone asks for runs at once, first a quick pass (`QUICK_DEPTH`, `QUICK_MS`) so labels
+  show within seconds, then a deep one (`FULL_DEPTH`, `FULL_MS`), which is the review that is
+  kept. Automatic reviews run the deep pass only. Progress is saved every `SAVE_EVERY` positions,
+  so an interrupted review keeps what was done.
+- Each request carries a sequence number (`Job::requested`, 0 for automatic reviews). A running
+  review gives way only to a request made after it, so two requests never yield to each other in
+  turn; the one that gave way carries on afterwards.
+- Automatic reviews of synced games run one at a time, and only while nothing else needs the
+  computer: `ReviewHost::busy` answers `Pause::Engine` while the analysis board or the computer
+  opponent works and `Pause::Online` during a live game; automatic reviews also wait on battery
+  unless `review_on_battery` allows it. A paused automatic review looks again every `RECHECK_MS`.
+  A live game pauses requested reviews too. `ReviewAuto::Recent` takes games of the last
+  `RECENT_MS`.
+- A Lichess game is first looked up on Lichess, a batch per account (`ReviewHost::fetch_lichess`);
+  the host marks the games asked about as checked (`GameToReview::checked`), and a failed lookup
+  marks them checked too so they are reviewed locally rather than waited on. Games the engine
+  cannot review are skipped for the rest of the session (`State::skipped`).
+- A job keeps the `position` suffix of each ply (`Job::prefixes`) worked out once, so the search
+  loop does not join the moves again for every position; the suffix holds the whole history so
+  the engine sees repetitions. `Job::variant` is set only for a variant Fairy-Stockfish reviews,
+  and is none for standard chess and Chess960.
+- A request admitted while its storage reads are still pending (`State::pending`) is held by a
+  `PendingReview`, whose drop withdraws it, so a request abandoned mid-read leaves no admission
+  behind. `stop_reviews` waits on `Shared::idle_tx`, true while no pump runs.
+
+## Consequences
+A change to the scheduling must keep requested reviews ahead of automatic ones, keep automatic
+reviews off a busy or battery-powered computer, and keep a newer request the only thing a
+running review yields to. Lowering the quick pass's limits makes first labels sooner and rougher;
+raising `FULL_DEPTH` changes which moves can be labelled brilliant (0143 asks for depth 18).
+
+## Where
+- `crates/kchess-core-engine/src/engine/review/mod.rs`: `ReviewHost`, `Job`, `State`, `Shared`,
+  `PendingReview`, `QUICK_DEPTH`, `FULL_DEPTH`, `RECHECK_MS`, `RECENT_MS`
+- `crates/kchess-core-engine/src/engine/review/run.rs`: `should_yield`, `run`
+- `crates/kchess-core-engine/src/engine/review/background.rs`
+- `crates/kchess-core-engine/src/engine/review/pump.rs`
+- `crates/kchess-core-engine/src/engine/bridge.rs`: `ReviewBridge`

@@ -7,6 +7,9 @@ The board editor's Play Stockfish and Play a friend here open the Computer and L
 
 Play on Lichess opens Watch, Players and Tournaments, and the computer game, through the shell.
 
+The Books page's Edit position sends the board's position to the board editor
+(`Link::EditPosition`), and Analyse opens it on the analysis board.
+
 ## Decision
 Each goes through the shell (`kchess_ui_nav::link`: `follow(Link::...)`), and the page crate never names the other page or depends on its crate.
 
@@ -20,3 +23,5 @@ Page crates stay independent of each other. A new way to open another page adds 
 - `crates/kchess-page-tournaments/src/lib.rs`: crate root, `TournamentsPage::run`
 - `crates/kchess-page-tournaments/src/event.rs`
 - `crates/kchess-page-online/src/lib.rs`: crate root
+- `crates/kchess-page-books/src/lib.rs`: crate root
+- `crates/kchess-page-books/src/panel.rs`: `Link::EditPosition`
