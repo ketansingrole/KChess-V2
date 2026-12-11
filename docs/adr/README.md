@@ -259,7 +259,20 @@ the old one's status `Superseded by NNNN`.
 | [0251](0251-view-preferences-read-one-by-one.md) | Each view preference is declared once and read on its own, so one unreadable value never loses the others |
 | [0252](0252-library-documents-read-as-written.md) | Library documents are read as the earlier release wrote them, and written back in the form they were read |
 | [0253](0253-contract-arguments-are-parsed-by-their-deserialize.md) | A contract argument is parsed by its type's `Deserialize`; there is no separate check |
+| [0253](0253-service-answer-too-large-sent-as-error.md) | An answer too large for a frame is sent as an error and the connection lasts |
 | [0254](0254-argument-fields-are-made-through-their-check.md) | An argument with fields is a checked newtype over a public fields type |
+| [0254](0254-service-calls-started-in-order-and-awaited.md) | A client's calls start in the order sent and are awaited when it leaves |
+| [0255](0255-service-closing-under-admission-lock.md) | The shared core decides to close under the lock that admits clients |
+| [0256](0256-service-discovery-files-removed-under-profile-lock.md) | The service removes `core.json` and `core.token` only while it holds the profile's lock |
+| [0257](0257-service-log-one-write-per-line.md) | The service log writes each line in one write and starts afresh beyond 5 MiB |
+| [0258](0258-service-slow-client-cut-off.md) | A client that falls behind loses only progress events, or is cut off and reconnects |
+| [0259](0259-service-welcome-then-alert-owner.md) | A new client is sent `welcome`, then the alert owner, then every event |
+| [0260](0260-watch-games-streams.md) | Watch's games streams follow Lichess's limits, reopen to drop a board, and keep early updates |
+| [0261](0261-rules-keep-chessops-semantics.md) | Chess rules keep the semantics earlier releases had with chessops, on top of shakmaty |
+| [0262](0262-explorer-databases-by-variant.md) | The explorer looks up a variant position only in a database that holds that variant, and falls back to Lichess's |
+| [0263](0263-explorer-preview-boards-pruned.md) | The explorer's grid lets go of preview boards when a result arrives, not while drawing |
+| [0264](0264-settings-saves-and-undo.md) | Settings edits are saved after a pause, one write at a time against what they were edited from, and Undo takes back a burst of changes to the same settings |
+| [0265](0265-uci-controller-owns-the-engine-process.md) | A UCI controller owns its engine process, answers each line to the oldest matching command, and never reuses a process whose answer is still on the way |
 | [0266](0266-realtime-game-holds-online-board.md) | A real-time game holds the online board; a correspondence game gives way to one |
 | [0267](0267-voice-model-cache-trusted-by-its-marker.md) | The voice model is trusted only while its marker lists every file's size and SHA-256 |
 | [0268](0268-voice-model-one-shared-preparation.md) | Voice model preparation is one shared task that only its deadline or the core closing stops |
@@ -279,4 +292,16 @@ the old one's status `Superseded by NNNN`.
 | [0303](0303-voice-phrases-read-strictly.md) | Spoken phrases are read as the JavaScript reader read them, correcting only known mishearings, never by fuzzy matching |
 | [0304](0304-voice-board-settles-choices-before-the-board-changes.md) | A voice board records what was heard and the move then meant, and settles a waiting choice before the board changes |
 | [0305](0305-voice-board-tests-use-a-scripted-core.md) | The voice board's tests run against a scripted core |
-| [0306](0306-domain-failures-are-a-refusal.md) | A rule of the domain that refuses answers a `Refusal`, and what cannot fail returns no `Result` |
+| [0306](0306-study-library-one-writer-retries-refused-saves.md) | The study library sends its commands through one writer, and sends refused chapter saves again before quitting |
+| [0307](0307-studies-grid-rows-in-view.md) | The Studies page makes, lays out and draws only the rows of cards in view |
+| [0308](0308-studies-header-actions-under-tabs.md) | The Studies page's header actions sit under its tabs |
+| [0309](0309-studies-summaries-kept-by-id.md) | The Studies page keeps each study's summary by its id, and lets go only of what is no longer listed or found |
+| [0310](0310-tablebase-download-checked-and-resumed.md) | The offline tablebases download file by file, kept only when they match a pinned hash, and resume from the files on disk |
+| [0311](0311-tablebase-probe-answers-as-lichess.md) | A probe of the offline tablebases answers as Lichess's tablebase does, and leaves to others what it does not cover |
+| [0312](0312-lichess-answers-read-loosely.md) | Every field of a Lichess answer is read loosely |
+| [0313](0313-lichess-social-requests-follow-lichess.md) | Following, notes, bookmarks, imports and player lists follow what Lichess's endpoints do |
+| [0314](0314-lichess-timeline-from-public-activity.md) | The Following timeline is built from each followed player's public activity, worded in the core |
+| [0315](0315-watch-wire-meanings.md) | Watching's wire types carry fixed units, sessions and meanings of absence |
+| [0316](0316-watch-live-board-ahead-of-moves.md) | The watched game's board follows the feed, and its move list never names a move Lichess has not |
+| [0317](0317-watch-past-boards-let-go.md) | A TV channel's earlier-game boards live only while the channel lists the game |
+| [0318](0318-domain-failures-are-a-refusal.md) | A rule of the domain that refuses answers a `Refusal`, and what cannot fail returns no `Result` |

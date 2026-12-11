@@ -26,3 +26,4 @@ for is taken out of `Model::opening` when it is opened.
 
 ## Where
 - `crates/kchess-domain/src/online_game.rs`: `start`, `open`, `Model::checked`, `a_seek_waits_for_the_check_for_a_game_in_progress`, `a_game_asked_for_during_the_check_opens_once_it_answers`, `a_game_asked_for_during_a_check_that_found_one_leaves_the_found_game`
+- `crates/kchess-domain/src/online_game/model.rs`: `Model::checking`, `Model::opening`
