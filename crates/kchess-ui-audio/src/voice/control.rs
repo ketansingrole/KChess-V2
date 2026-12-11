@@ -1,7 +1,3 @@
-//! A page's voice switch: whether voice is on for it, what
-//! it answered to the last phrase, and its bar. Boards build spoken moves on it (`moves`); the
-//! board editor and the drills use it as it is.
-
 use gpui_kit::*;
 
 use super::{State, VoiceEvent};
@@ -11,15 +7,12 @@ pub struct Control {
     pub enabled: bool,
     pub feedback: Option<SharedString>,
     pub heard: Option<SharedString>,
-    /// Push to talk applies here when Settings ask for it.
-    push: bool,
+    push_to_talk_allowed: bool,
 }
 
-/// What a page passes to its bar.
 pub struct BarSpec {
     pub id: &'static str,
     pub hint: &'static str,
-    /// The page takes phrases now.
     pub active: bool,
     pub grammar: Vec<String>,
 }
@@ -32,11 +25,10 @@ impl Control {
             enabled: false,
             feedback: None,
             heard: None,
-            push,
+            push_to_talk_allowed: push,
         }
     }
 
-    /// `text` said clearly to this page with voice on, as the recognizer's phrase arrives.
     #[cfg(any(test, feature = "test-support"))]
     pub fn hear_clearly(&mut self, text: &str) -> VoiceEvent {
         self.enabled = true;
@@ -46,7 +38,6 @@ impl Control {
         }
     }
 
-    /// Whether `event` is this page's.
     pub fn owns(&self, event: &VoiceEvent) -> bool {
         match event {
             VoiceEvent::Heard { owner, .. } | VoiceEvent::Missed { owner, .. } => {
@@ -56,10 +47,9 @@ impl Control {
     }
 
     fn push_to_talk(&self, cx: &App) -> bool {
-        self.push && crate::settings::frontend(cx).voice_push_to_talk
+        self.push_to_talk_allowed && crate::settings::frontend(cx).voice_push_to_talk
     }
 
-    /// Voice on or off for this page.
     pub fn toggle(&mut self, on: bool, grammar: Vec<String>, active: bool, cx: &mut App) {
         self.enabled = on;
         self.feedback = None;
@@ -74,7 +64,6 @@ impl Control {
         });
     }
 
-    /// The page changed what it takes: the recognizer starts a fresh phrase.
     pub fn sync(&mut self, grammar: Vec<String>, active: bool, cx: &mut App) {
         if !self.enabled {
             return;
@@ -85,14 +74,10 @@ impl Control {
         });
     }
 
-    /// Voice is on here: switched on, and still this page's (leaving the page turns it off).
     pub(crate) fn is_on(&self, cx: &App) -> bool {
         self.enabled && super::handle(cx).read(cx).owner() == Some(self.owner)
     }
 
-    /// Whether voice can take a phrase as soon as the page asks: `Some(true)` once
-    /// the model and microphone are ready, `Some(false)` while they load, `None` when voice is
-    /// off or failed.
     pub(crate) fn ready(&self, cx: &App) -> Option<bool> {
         if !self.is_on(cx) {
             return None;
@@ -104,16 +89,12 @@ impl Control {
         }
     }
 
-    /// A run asked to start waits for voice: true when it can start now. `waiting`
-    /// stays set while voice loads, so the page starts the run once it is ready, and clears
-    /// when voice is off or failed.
     pub fn gate(&self, waiting: &mut bool, cx: &App) -> bool {
         let ready = self.ready(cx);
         *waiting = ready == Some(false);
         ready == Some(true)
     }
 
-    /// The page's bar; `control` reaches this control in the page to switch it.
     pub fn bar<V: 'static>(
         &self,
         page: WeakEntity<V>,
@@ -125,8 +106,6 @@ impl Control {
         Self::draw(bar, grammar, page, control, cx)
     }
 
-    /// The bar at the end of the move box's row under the board, as on the game pages, and its
-    /// line on a row of its own below, while it has something to say.
     pub fn board_bar<V: 'static>(
         &self,
         page: WeakEntity<V>,
@@ -139,8 +118,6 @@ impl Control {
         (Self::draw(bar, grammar, page, control, cx), line)
     }
 
-    /// The bar `spec` asks for: its line in the bar (`inline`), or under the board with the
-    /// button at the row's end.
     fn spec(&self, spec: BarSpec, inline: bool, cx: &App) -> (super::bar::Bar, Vec<String>) {
         let BarSpec {
             id,
@@ -186,15 +163,12 @@ impl Control {
     }
 }
 
-/// A drill's phrases: the question asked is known, so each says what was meant,
-/// and a phrase that tries the same question again after a miss points back to it.
 #[derive(Default)]
 pub struct DrillLog {
     last_miss: Option<(String, super::Entry)>,
 }
 
 impl DrillLog {
-    /// `asked` names the question (the run and its number).
     pub fn log(&mut self, attempt: &super::Attempt, asked: &str, cx: &App) {
         let retry = self
             .last_miss

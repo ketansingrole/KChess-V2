@@ -1,7 +1,3 @@
-//! The local training log in `puzzles.db`: every Practice, Downloaded and Rated attempt, kept by
-//! the puzzle service alone. Totals and the day streak are derived from the log each time, never
-//! kept as counters of their own. Deleting the downloaded puzzles leaves the log alone.
-
 use kchess_contracts::types::{
     Puzzle, PuzzleAttempt, PuzzleAttemptInputFields, PuzzleCard, PuzzleProgress,
     PuzzleProgressQueryFields, PuzzleTotals, PuzzleWrongMove,
@@ -16,7 +12,6 @@ use kchess_domain::trainer::puzzle_progress::{
     Outcome, Verdict, classify, day_streak, moves, review_card,
 };
 
-/// Appended migration: the attempt log. Later changes append to it; nothing here is rewritten.
 pub(crate) fn create_schema(db: &Connection) -> Result<()> {
     db.execute_batch(
         "CREATE TABLE IF NOT EXISTS puzzle_attempts (
@@ -41,7 +36,6 @@ pub(crate) fn create_schema(db: &Connection) -> Result<()> {
 CREATE INDEX IF NOT EXISTS idx_puzzle_attempts_day ON puzzle_attempts(day);",
     )
     .sql()?;
-    // Appended migration: what was played at each wrong first try, as `index:uci` words.
     let has_wrong_moves = db
         .prepare("SELECT 1 FROM pragma_table_info('puzzle_attempts') WHERE name = 'wrong_moves'")
         .and_then(|mut statement| statement.exists([]))
@@ -52,15 +46,10 @@ CREATE INDEX IF NOT EXISTS idx_puzzle_attempts_day ON puzzle_attempts(day);",
         )
         .sql()?;
     }
-    // Appended migration: each puzzle's attempts, for when a missed one comes back.
     db.execute_batch(
         "CREATE INDEX IF NOT EXISTS idx_puzzle_attempts_puzzle ON puzzle_attempts(puzzle_id);",
     )
     .sql()?;
-    // Appended migration: first attempts by day and outcome, holding the moves each counted, so
-    // progress reads its totals and day streak from this index alone, and a day's totals only
-    // that day's; and the attempts by outcome, so the review schedule finds the missed puzzles
-    // without reading the whole log.
     db.execute_batch(
         "CREATE INDEX IF NOT EXISTS idx_puzzle_attempts_first
            ON puzzle_attempts(retry, day, outcome, found, tried);
@@ -71,11 +60,13 @@ CREATE INDEX IF NOT EXISTS idx_puzzle_attempts_day ON puzzle_attempts(day);",
     Ok(())
 }
 
-/// How many attempts a recorded attempt's progress lists: the training page's strip.
 pub(crate) const RECENT: u32 = 10;
 
-/// Keep `attempt` (classified here, as the session did), at `at` ms since the epoch.
-pub(crate) fn record(db: &Connection, attempt: &PuzzleAttemptInputFields, at: i64) -> Result<()> {
+pub(crate) fn record(
+    db: &Connection,
+    attempt: &PuzzleAttemptInputFields,
+    at_epoch_ms: i64,
+) -> Result<()> {
     let verdict = Verdict {
         win: attempt.win,
         revealed: attempt.revealed,
@@ -98,7 +89,7 @@ pub(crate) fn record(db: &Connection, attempt: &PuzzleAttemptInputFields, at: i6
             game_id, mode, retry, outcome, hinted, found, total, tried, wrong_moves)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
         params![
-            at,
+            at_epoch_ms,
             attempt.day,
             puzzle.id,
             puzzle.fen,
@@ -168,7 +159,6 @@ fn attempt_from(row: &Row<'_>) -> rusqlite::Result<PuzzleAttempt> {
     })
 }
 
-/// A word column read as its wire enum; a word no build of KChess writes is an error.
 fn word_column<T: serde::de::DeserializeOwned>(row: &Row<'_>, column: &str) -> rusqlite::Result<T> {
     let word: String = row.get(column)?;
     serde_json::from_value(serde_json::Value::String(word)).map_err(|error| {
@@ -176,26 +166,19 @@ fn word_column<T: serde::de::DeserializeOwned>(row: &Row<'_>, column: &str) -> r
     })
 }
 
-/// The totals of first attempts by outcome on one day. Kept apart from [`ALL_TOTALS`]: a
-/// `?1 IS NULL OR day = ?1` filter would let neither use an index.
 const DAY_TOTALS: &str = "SELECT outcome, COUNT(*), SUM(found), SUM(tried) FROM puzzle_attempts
      WHERE retry = 0 AND day = ?1 GROUP BY outcome";
 
-/// The totals of first attempts by outcome, of every day.
 const ALL_TOTALS: &str = "SELECT outcome, COUNT(*), SUM(found), SUM(tried) FROM puzzle_attempts
      WHERE retry = 0 GROUP BY outcome";
 
-/// The days with a first attempt solved: what the day streak counts.
 const SOLVED_DAYS: &str = "SELECT DISTINCT day FROM puzzle_attempts
      WHERE retry = 0 AND outcome IN ('solved', 'hinted')";
 
-/// Every attempt at a puzzle missed at least once (not solved: partial, missed or revealed, the
-/// outcomes besides solved and hinted that a build writes), in the order they were played.
 const MISSED_PUZZLES: &str = "SELECT * FROM puzzle_attempts WHERE puzzle_id IN
        (SELECT puzzle_id FROM puzzle_attempts WHERE outcome IN ('partial', 'missed', 'revealed'))
      ORDER BY puzzle_id, at, id";
 
-/// The totals of first attempts, of one day or of all.
 fn totals(db: &Connection, day: Option<&str>) -> Result<PuzzleTotals> {
     let mut statement = db
         .prepare(if day.is_some() {
@@ -238,7 +221,6 @@ fn totals(db: &Connection, day: Option<&str>) -> Result<PuzzleTotals> {
     })
 }
 
-/// `PuzzleProgress`: the newest `limit` attempts, the day streak as of `today`, and the totals.
 pub(crate) fn progress(
     db: &Connection,
     query: &PuzzleProgressQueryFields,
@@ -267,9 +249,6 @@ pub(crate) fn progress(
     })
 }
 
-/// Every puzzle missed at least once (an attempt, first or retried, not solved), with the card
-/// its attempts leave in order and the puzzle as its latest attempt kept it, the one due
-/// soonest first.
 pub(crate) fn schedule(db: &Connection) -> Result<Vec<PuzzleCard>> {
     let mut statement = db.prepare(MISSED_PUZZLES).sql()?;
     let rows = statement
@@ -281,7 +260,6 @@ pub(crate) fn schedule(db: &Connection) -> Result<Vec<PuzzleCard>> {
     let mut puzzles: Vec<(Puzzle, Vec<(Outcome, f64)>)> = Vec::new();
     for row in rows {
         let (attempt, outcome) = row.sql()?;
-        // `attempt_from` refuses an outcome no build writes, so this always parses.
         let Some(outcome) = Outcome::parse(&outcome) else {
             continue;
         };
