@@ -15,6 +15,9 @@ records the rating before it and the change.
 account's as its rating plus the change, skipping Lichess games without a change; the last
 rating each day, per variant, makes the series.
 
+A Chess.com game's id is kept as `cc-l` (live) or `cc-d` (daily) and its number; Lichess game ids
+are alphanumeric, so the dash keeps the two apart and one `game_id` check accepts both.
+
 ## Consequences
 New Chess.com fields must be mapped into the Lichess vocabulary rather than added as Chess.com-only values.
 
@@ -22,3 +25,5 @@ New Chess.com fields must be mapped into the Lichess vocabulary rather than adde
 - `crates/kchess-readers/src/chesscom.rs`: `module`
 - `crates/kchess-readers/src/chesscom.rs`: `game_row`
 - `crates/kchess-core-store/src/store/games.rs`: `rating_history`
+- `crates/kchess-domain/src/misc/patterns.rs`: `game_id`
+- `crates/kchess-domain/src/chesscom.rs`: `is_game_id`

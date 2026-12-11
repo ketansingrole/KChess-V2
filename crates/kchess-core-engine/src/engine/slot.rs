@@ -1,7 +1,3 @@
-//! One engine process a service keeps between uses: computer moves, analysis and review each own
-//! a slot. A slot finds the engine to run, reuses its process while that is the same executable
-//! and still healthy, and closes it once it has been idle long enough.
-
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -13,19 +9,15 @@ use super::{EngineContext, after, clear_timer, replace_timer};
 use crate::tasks::{aborted, lock};
 use kchess_contracts::error::{CoreError, ErrorKind, Result};
 
-/// The message when no engine is configured or found.
 pub(crate) const NO_ENGINE: &str =
     "Stockfish could not be found. Choose one in Settings › Chess engine.";
-/// The message when the bundled variant engine is missing.
 pub(crate) const NO_VARIANT_ENGINE: &str = "Fairy-Stockfish, which plays this variant, is missing.";
 
-/// The engine a request runs on: its status and its identity (executable and version).
 pub(crate) struct Located {
     pub status: EngineStatus,
     pub key: String,
 }
 
-/// An open engine process and the identity it was started for.
 #[derive(Clone)]
 pub(crate) struct OpenEngine {
     pub key: String,
@@ -53,17 +45,15 @@ impl EngineSlot {
         })
     }
 
-    /// The engine for `configured`, or the bundled Fairy-Stockfish for a variant other than
-    /// Chess960; refused when it is not ready.
-    pub(crate) async fn locate(&self, configured: &str, variant: bool) -> Result<Located> {
+    pub(crate) async fn locate(&self, configured: &str, fairy_variant: bool) -> Result<Located> {
         let ctx = &self.ctx;
-        let status = if variant {
+        let status = if fairy_variant {
             variant_engine_status(&*ctx.host, &ctx.locations).await
         } else {
             engine_status(&*ctx.host, &ctx.locations, configured).await
         };
         if !status.ready {
-            return Err(CoreError::new(if variant {
+            return Err(CoreError::new(if fairy_variant {
                 NO_VARIANT_ENGINE
             } else {
                 NO_ENGINE
@@ -74,15 +64,6 @@ impl EngineSlot {
         Ok(Located { status, key })
     }
 
-    /// The open process when it runs the located engine and is healthy; otherwise the old one is
-    /// closed and a new one started. Stops the idle countdown.
-    ///
-    /// Refused (aborted) once `cancelled` says the work no longer wants it, asked under the
-    /// slot's lock: every stop cancels its work before it closes the slot, so it either finds
-    /// this engine open and closes it, or this open refuses. Asked before the lock, a client that
-    /// left between the work's check and its open had its slot closed with nothing in it, then a
-    /// new engine started and an idle countdown that outlived the client. `cancelled` takes no
-    /// lock that a stop holds while it closes the slot (`Search::stop_engine` holds its state's).
     pub(crate) fn open(
         &self,
         located: &Located,
@@ -110,13 +91,10 @@ impl EngineSlot {
         Ok(engine)
     }
 
-    /// Stops the idle countdown: work is about to use the engine.
     pub(crate) fn keep(&self) {
         clear_timer(&mut lock(&self.state).idle);
     }
 
-    /// Starts the idle countdown, after which the engine closes. With no engine open there is
-    /// nothing to count down.
     pub(crate) fn release(self: &Arc<Self>) {
         let mut state = lock(&self.state);
         if state.engine.is_none() {
@@ -132,7 +110,6 @@ impl EngineSlot {
         replace_timer(&mut state.idle, idle);
     }
 
-    /// Closes the engine and stops the idle countdown.
     pub(crate) fn close(&self) {
         let mut state = lock(&self.state);
         clear_timer(&mut state.idle);
@@ -141,7 +118,6 @@ impl EngineSlot {
         }
     }
 
-    /// No engine is open, or the open one has not failed.
     pub(crate) fn healthy(&self) -> bool {
         lock(&self.state)
             .engine
@@ -150,9 +126,6 @@ impl EngineSlot {
     }
 }
 
-/// A slot dropped while counting down (the analysis of a client that left, its last work
-/// ended) stops the countdown and its engine: the countdown's task would otherwise stay alive
-/// for `idle_after` holding nothing.
 impl Drop for EngineSlot {
     fn drop(&mut self) {
         self.close();
@@ -169,8 +142,12 @@ mod tests {
     use crate::host::Host;
     use crate::test_host::{QUIET, TestHost};
 
-    /// A slot whose engine is this test program listing no tests: a process that starts and
-    /// ends, enough for the slot's bookkeeping.
+    fn this_test_binary_running_no_test() -> tokio::process::Command {
+        let mut command = tokio::process::Command::new(std::env::current_exe().unwrap());
+        command.args(["--exact", "no such test"]);
+        command
+    }
+
     fn slot(idle_after: Duration) -> Arc<EngineSlot> {
         let host: Arc<dyn Host> = TestHost::quiet();
         let dir = std::env::temp_dir().join("kchess-slot-no-engines");
@@ -183,11 +160,7 @@ mod tests {
         let hub = Arc::new(EngineHub::new(Arc::clone(&host)));
         let scheduler = Arc::new(Scheduler::with_budget(1, || false));
         let mut ctx = EngineContext::new(host, hub, scheduler, locations);
-        ctx.command = Arc::new(|_| {
-            let mut command = tokio::process::Command::new(std::env::current_exe().unwrap());
-            command.args(["--exact", "no such test"]);
-            command
-        });
+        ctx.command = Arc::new(|_| this_test_binary_running_no_test());
         EngineSlot::new(ctx, idle_after)
     }
 
@@ -202,20 +175,15 @@ mod tests {
         lock(&slot.state).engine.is_some()
     }
 
-    /// The failing sequence of `analysing_clients_leaving` (memory test, CI macOS 2026-11-21): an
-    /// analysis found its engine and saw it was still wanted; its client then left, which
-    /// cancelled it and closed the slot (with nothing in it yet); then the analysis opened the
-    /// slot. The open must refuse, so nothing is left open for the idle countdown to keep.
     #[tokio::test]
     async fn work_stopped_before_it_opens_the_engine_starts_none() {
         let slot = slot(Duration::from_secs(60));
         let located = located(&slot).await;
-        let stopped = std::sync::atomic::AtomicBool::new(false);
-        // The client leaves: its work is cancelled, then the slot closed.
-        stopped.store(true, std::sync::atomic::Ordering::SeqCst);
+        let work_cancelled = std::sync::atomic::AtomicBool::new(false);
+        work_cancelled.store(true, std::sync::atomic::Ordering::SeqCst);
         slot.close();
         let opened = slot.open(&located, || {
-            stopped.load(std::sync::atomic::Ordering::SeqCst)
+            work_cancelled.load(std::sync::atomic::Ordering::SeqCst)
         });
         assert!(
             opened.is_err_and(|error| error.aborted),

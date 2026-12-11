@@ -1,8 +1,3 @@
-//! Puzzles → Lichess stats: the
-//! account's puzzle numbers as Lichess reports them — rating, games, the dashboard's first-try
-//! share and performance by theme over a period, the rating history, and the Storm and Streak
-//! results. Read-only.
-
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
@@ -37,28 +32,18 @@ const SORTS: [(&str, &str); 3] = [
     ("strong", "Strongest first"),
     ("played", "Most played"),
 ];
-/// Themes tried fewer times say little about strength.
-const MIN_ATTEMPTS: u64 = 3;
-/// The width of a theme's buttons: Replay and Train.
-const ACTIONS: f32 = 150.;
+const MIN_ATTEMPTS_TO_RANK: u64 = 3;
+const THEME_ACTIONS_WIDTH: f32 = 150.;
 
 pub(crate) enum StatsEvent {
-    /// Train a theme.
     Train(String),
-    /// Play again the puzzles of a theme failed on Lichess in the last `days` days.
-    Replay {
-        theme: String,
-        days: u32,
-    },
+    Replay { theme: String, days: u32 },
     Reconnect,
-    /// Another connected account's numbers.
     Account(String),
 }
 
 impl EventEmitter<StatsEvent> for PuzzleStats {}
 
-/// One theme of the dashboard: key, attempts, first-try share, performance, and the puzzles
-/// failed and not yet solved again.
 struct ThemeRow {
     key: String,
     attempts: u64,
@@ -91,7 +76,7 @@ fn theme_rows(dashboard: &PuzzleDashboard, sort: &str) -> Vec<ThemeRow> {
     if sort == "played" {
         rows.sort_by_key(|row| std::cmp::Reverse(row.attempts));
     } else {
-        rows.retain(|row| row.attempts >= MIN_ATTEMPTS);
+        rows.retain(|row| row.attempts >= MIN_ATTEMPTS_TO_RANK);
         rows.sort_by(|a, b| {
             let order = a.performance.total_cmp(&b.performance);
             if sort == "weak" {
@@ -110,7 +95,6 @@ pub(crate) struct PuzzleStats {
     accounts: Vec<String>,
     profile: LichessUser,
     history: Vec<RatingSeries>,
-    /// None until read.
     dashboard: Option<PuzzleDashboard>,
     storm: Option<StormDashboard>,
     pub(crate) loading: crate::loading::Loading,
@@ -212,7 +196,6 @@ impl PuzzleStats {
         }
     }
 
-    /// Shown for `account` among the connected `accounts`.
     pub(crate) fn shown(
         &mut self,
         account: String,
@@ -234,7 +217,6 @@ impl PuzzleStats {
         self.load(cx);
     }
 
-    /// Profile, rating history, dashboard and Storm results together.
     pub(crate) fn load(&mut self, cx: &mut Context<Self>) {
         let who = self.account.clone();
         if who.is_empty() {
@@ -281,8 +263,6 @@ impl PuzzleStats {
                 if !this.loading.settle_reply(turn, "puzzles", &dashboard) {
                     return;
                 }
-                // The dashboard is the page's answer (settled above); these fill in beside it, so a
-                // failure leaves its part empty and is logged.
                 this.profile = profile.warn_on_err().unwrap_or_default();
                 this.history = history.warn_on_err().unwrap_or_default();
                 this.storm = storm.warn_on_err();
@@ -297,7 +277,6 @@ impl PuzzleStats {
         self.loading.hold(task);
     }
 
-    /// The puzzle rating history on the chart.
     fn draw(&mut self, cx: &mut Context<Self>) {
         let points = self.puzzle_points();
         let format = |millis: f64, form| crate::dates::utc_format(millis, form).unwrap_or_default();
@@ -339,7 +318,6 @@ impl PuzzleStats {
         cx.notify();
     }
 
-    /// The puzzle rating's history as UTC times and ratings.
     fn puzzle_points(&self) -> Vec<(f64, f64)> {
         self.history
             .iter()
@@ -356,7 +334,6 @@ impl PuzzleStats {
     }
 }
 
-/// The rating chart's height, which its place keeps while it loads and without points.
 const CHART_HEIGHT: Pixels = px(220.);
 
 fn stat(
@@ -380,7 +357,6 @@ fn stat(
         ))
 }
 
-/// Storm high scores, the best Storm and Streak, and recent Storm days.
 pub(crate) fn storm_card(storm: &StormDashboard, profile: &LichessUser, palette: &Palette) -> Div {
     let tile = |text: &str, value: Option<i64>, sub: Option<AnyElement>| {
         widgets::stat_tile(
@@ -435,7 +411,6 @@ pub(crate) fn storm_card(storm: &StormDashboard, profile: &LichessUser, palette:
         .child(table)
 }
 
-/// Recent Storm days: runs, best score, accuracy and best combo.
 fn storm_days(days: &[kchess_contracts::types::StormDay], palette: &Palette) -> AnyElement {
     if days.is_empty() {
         widgets::hint("No Storm runs on Lichess in the last 30 days", palette).into_any_element()
@@ -526,7 +501,6 @@ impl Render for PuzzleStats {
                 h_flex()
                     .justify_between()
                     .gap(space::S)
-                    // The hint wraps beside the select, which keeps its width.
                     .child(
                         v_flex()
                             .flex_1()
@@ -568,7 +542,6 @@ impl Render for PuzzleStats {
 }
 
 impl PuzzleStats {
-    /// The account and period, and Refresh.
     fn render_controls(&self, cx: &Context<Self>) -> Div {
         h_flex()
             .justify_end()
@@ -600,7 +573,6 @@ impl PuzzleStats {
             )
     }
 
-    /// The rating, puzzles played, first-try share and performance.
     fn render_stats(&self, days: u32, palette: &Palette) -> Div {
         let perf = self
             .profile
@@ -618,7 +590,6 @@ impl PuzzleStats {
             .filter(|nb| *nb > 0)
             .map(|nb| (global.first_wins.unwrap_or_default() as f64 / nb as f64 * 100.).round());
         let progress = perf.prog.filter(|prog| *prog != 0);
-        // A card without a line under its number is as tall as its neighbours.
         h_flex()
             .flex_wrap()
             .items_stretch()
@@ -676,15 +647,12 @@ impl PuzzleStats {
             ))
     }
 
-    /// The rating history; its place keeps its height while it loads and without one.
     fn render_chart_card(&self, palette: &Palette) -> Div {
         widgets::card(palette)
             .flex_1()
             .min_w(px(300.))
             .gap(space::S)
             .child(widgets::heading("Puzzle rating history", palette))
-            // The chart's place keeps its height while the history loads and without one: the
-            // card grew by the chart as it came and pushed the themes under it down.
             .child(
                 div()
                     .id("puzzle-rating-area")
@@ -710,7 +678,6 @@ impl PuzzleStats {
             )
     }
 
-    /// The themes, strongest and weakest, or why there are none to show.
     fn render_themes_body(&self, days: u32, palette: &Palette, cx: &Context<Self>) -> AnyElement {
         let rows = self
             .dashboard
@@ -741,7 +708,6 @@ impl PuzzleStats {
                 .child(error.clone())
                 .into_any_element()
         } else if self.dashboard.is_none() && self.loading.busy() {
-            // Not "Nothing in this period" while the period's puzzles are on their way.
             widgets::loading("Loading…", palette).into_any_element()
         } else if rows.is_empty() {
             widgets::empty_state(
@@ -765,7 +731,7 @@ impl PuzzleStats {
                         .child(cell(60.).child("PLAYED"))
                         .child(cell(76.).child("FIRST TRY"))
                         .child(cell(60.).child("PERF"))
-                        .child(div().w(px(ACTIONS))),
+                        .child(div().w(px(THEME_ACTIONS_WIDTH))),
                 )
                 .children(
                     rows.into_iter()
@@ -776,7 +742,6 @@ impl PuzzleStats {
         }
     }
 
-    /// One theme: played, first try and performance, Replay its failed puzzles, and Train.
     fn theme_row(
         &self,
         index: usize,
@@ -820,7 +785,7 @@ impl PuzzleStats {
             .child(cell(60.).child(row.performance.to_string()))
             .child(
                 h_flex()
-                    .w(px(ACTIONS))
+                    .w(px(THEME_ACTIONS_WIDTH))
                     .justify_end()
                     .children(replay)
                     .child(
@@ -837,8 +802,6 @@ impl PuzzleStats {
 }
 
 impl PuzzleStats {
-    /// Storm stats for the Rush tab: Connect without an account, then the results. Read from
-    /// `stats` while Rush draws, so nothing here changes it.
     pub(crate) fn storm_panel(stats: &Entity<Self>, cx: &App, palette: &Palette) -> AnyElement {
         let this = stats.read(cx);
         if this.account.is_empty() {
