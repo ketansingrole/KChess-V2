@@ -30,3 +30,4 @@ Every edit that changes which child is first must call `continues_line`. The tes
 
 ## Where
 - `crates/kchess-domain/src/tree.rs`: `adopt`, `continues_line`, `TreeNode::line_to`, `TreeNode::delete_at`, `TreeNode::promote`, `TreeNode::promote_one_level`, `tree_to_pgn`
+- `crates/kchess-domain/src/tree/merge.rs`: `Merger::finish`

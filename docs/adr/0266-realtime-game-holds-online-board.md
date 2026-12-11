@@ -8,6 +8,11 @@ and a real-time game's clock runs whether or not it is on the board. One board s
 a time. A real-time seek may stream while a correspondence game is on the board, and a stream
 that reconnects reports the same game start again.
 
+An arena pairs the next game as soon as the last one ends, and with the event stream down
+meanwhile the new game's start can arrive before the last game's end does (found 2026-12-03 by
+`simulation::tournaments`, see 0330). That is why a real-time game started beside the board's game
+is queued (`State::queued_game`) rather than dropped.
+
 ## Decision
 - A started game already on the board changes nothing (`Started::OnBoard`). A correspondence
   game, or any game while a real-time one holds the board, is only listed
