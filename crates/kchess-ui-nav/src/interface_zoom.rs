@@ -1,9 +1,3 @@
-//! Interface size: the whole
-//! window scaled together, like a browser's page zoom, through the window zoom KChess adds to
-//! GPUI (vendor/gpui-pre/KCHESS-PATCH.md). `auto` follows the display; the setting is the view
-//! preference `kchess:interface-zoom`, kept by the core. ⌘+ and ⌘− step it, ⌘0 returns to
-//! Auto.
-
 use std::path::Path;
 
 pub use actions::{ZoomIn, ZoomOut};
@@ -13,15 +7,7 @@ pub use actions::{ZoomIn, ZoomOut};
     reason = "GPUI builds an action from its JSON in a keymap (Action::build)"
 )]
 mod actions {
-    gpui_kit::actions!(
-        kchess,
-        [
-            /// One interface size larger (⌘+), as the menu's View says and Settings names.
-            ZoomIn,
-            /// One interface size smaller (⌘−).
-            ZoomOut
-        ]
-    );
+    gpui_kit::actions!(kchess, [ZoomIn, ZoomOut]);
 }
 
 #[cfg(target_os = "macos")]
@@ -29,10 +15,8 @@ use crate::shell::TOPBAR_HEIGHT;
 use gpui_kit::*;
 use kchess_ui_app::prefs::ViewPreference;
 
-/// Where releases before the setting was a view preference kept it, as `{"zoom": …}`.
 const LEGACY_FILE: &str = "interface-zoom.json";
 
-/// That file: `zoom` a percent, or `"auto"` (or anything else, which reads as Auto).
 #[derive(serde::Deserialize)]
 struct LegacyFile {
     #[serde(default)]
@@ -50,14 +34,12 @@ pub const PERCENTS: [u16; 13] = [50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 20
 
 pub const SMALLEST_WINDOW_AT_100: (f32, f32) = (640., 620.);
 
-/// The workspace a 100% interface is designed for, in the display's own points.
-const DESIGN_LONG_SIDE: f32 = 2560.;
-const DESIGN_SHORT_SIDE: f32 = 1360.;
-/// Where the traffic lights sit: 12pt in, beside the sidebar toggle.
+const DESIGN_WORKSPACE_LONG_SIDE: f32 = 2560.;
+const DESIGN_WORKSPACE_SHORT_SIDE: f32 = 1360.;
+const TASKBAR_SLACK_PERCENT: f32 = 3.;
 #[cfg(target_os = "macos")]
 const TRAFFIC_LIGHT_X: f32 = 12.;
 
-/// `auto`, or one of `PERCENTS`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Setting {
     Auto,
@@ -65,15 +47,13 @@ pub enum Setting {
 }
 
 impl Setting {
-    /// The setting a kept percent stands for: Auto when none is kept or it is not a step.
     fn of(percent: Option<u16>) -> Setting {
         percent
             .filter(|n| PERCENTS.contains(n))
             .map_or(Setting::Auto, Setting::Percent)
     }
 
-    /// The setting in an earlier release's file; `None` when the file is not one.
-    fn parse(text: &str) -> Option<Setting> {
+    fn from_legacy_file(text: &str) -> Option<Setting> {
         let saved: LegacyFile = serde_json::from_str(text).ok()?;
         Some(Setting::of(match saved.zoom {
             Some(LegacyZoom::Percent(n)) => u16::try_from(n).ok(),
@@ -81,8 +61,7 @@ impl Setting {
         }))
     }
 
-    /// The preference that keeps it: Auto keeps none.
-    fn kept(self) -> ViewPreference {
+    fn preference(self) -> ViewPreference {
         ViewPreference::InterfaceZoom(match self {
             Setting::Auto => None,
             Setting::Percent(percent) => Some(percent),
@@ -90,17 +69,14 @@ impl Setting {
     }
 }
 
-/// What `auto` picks for a work area: 100% up to a 1440p-sized workspace, then the largest step
-/// that keeps the interface's share of the screen; never below 100%.
 pub(crate) fn auto_percent(width: f32, height: f32, text_scale: f32) -> u16 {
     let (long, short) = (width.max(height), width.min(height));
-    let ratio = (long / DESIGN_LONG_SIDE).min(short / DESIGN_SHORT_SIDE) * 100.;
+    let ratio = (long / DESIGN_WORKSPACE_LONG_SIDE).min(short / DESIGN_WORKSPACE_SHORT_SIDE) * 100.;
     let wanted = ratio.max(100.) * text_scale;
-    // A few percent of slack: a taskbar along the long side must not cost a step.
     PERCENTS
         .into_iter()
         .rev()
-        .find(|step| *step >= 100 && f32::from(*step) <= wanted + 3.)
+        .find(|step| *step >= 100 && f32::from(*step) <= wanted + TASKBAR_SLACK_PERCENT)
         .unwrap_or(100)
 }
 
@@ -123,7 +99,6 @@ pub fn smallest_window(percent: u16) -> (f32, f32) {
     )
 }
 
-/// The next step from `percent` in `direction`, held at the ends.
 #[doc(hidden)]
 pub fn step(percent: u16, direction: i8) -> u16 {
     if direction > 0 {
@@ -140,20 +115,16 @@ pub fn step(percent: u16, direction: i8) -> u16 {
     }
 }
 
-/// The setting chosen, from anywhere.
 pub fn setting(cx: &App) -> Setting {
     Setting::of(kchess_ui_app::prefs::get(cx).interface_zoom)
 }
 
-/// Move the setting out of the file an earlier release kept it in (`profile`'s
-/// `interface-zoom.json`), once, after the view preferences are read and before the window opens.
 pub fn init(profile: &Path, cx: &mut App) {
     kchess_ui_app::prefs::take_file(cx, &profile.join(LEGACY_FILE), |text| {
-        Setting::parse(text).map(Setting::kept)
+        Setting::from_legacy_file(text).map(Setting::preference)
     });
 }
 
-/// What `auto` picks for the display the window is on.
 pub fn auto_for(window: &Window, cx: &App) -> u16 {
     window.display(cx).map_or(100, |display| {
         let area = display.visible_bounds().size;
@@ -174,7 +145,6 @@ pub fn largest_for(window: &Window, cx: &App) -> u16 {
         })
 }
 
-/// The percent in effect in `window`.
 pub fn percent(window: &Window, cx: &App) -> u16 {
     let chosen = match setting(cx) {
         Setting::Auto => auto_for(window, cx),
@@ -183,7 +153,6 @@ pub fn percent(window: &Window, cx: &App) -> u16 {
     chosen.min(largest_for(window, cx))
 }
 
-/// Zoom the window as the setting says; the traffic lights stay centred on the top bar.
 pub fn apply(window: &mut Window, cx: &App) {
     let percent = percent(window, cx);
     let factor = f32::from(percent) / 100.;
@@ -193,8 +162,6 @@ pub fn apply(window: &mut Window, cx: &App) {
     window.set_traffic_light_centre(traffic_lights(factor));
 }
 
-/// Where the traffic lights' middle goes in a window zoomed by `factor`: on the top bar's
-/// middle (`TOPBAR_HEIGHT` at 100%). macOS centres them by their own height, which differs between its releases.
 #[cfg(target_os = "macos")]
 fn traffic_lights(factor: f32) -> Point<Pixels> {
     point(px(TRAFFIC_LIGHT_X), TOPBAR_HEIGHT * factor / 2.)
@@ -217,13 +184,11 @@ fn hold_smallest_window(percent: u16, window: &mut Window) {
     }
 }
 
-/// Choose a setting, save it, and zoom `window` (the app's one window) to it.
 pub fn choose(chosen: Setting, window: &mut Window, cx: &mut App) {
-    kchess_ui_app::prefs::set(cx, chosen.kept());
+    kchess_ui_app::prefs::set(cx, chosen.preference());
     apply(window, cx);
 }
 
-/// One step larger or smaller than what `window` shows, or (0) back to Auto.
 pub fn step_window(direction: i8, window: &mut Window, cx: &mut App) {
     let setting = if direction == 0 {
         Setting::Auto

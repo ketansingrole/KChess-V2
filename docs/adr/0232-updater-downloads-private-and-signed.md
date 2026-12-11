@@ -16,6 +16,8 @@ a broken download: whoever can replace a package can replace its checksum too.
   installation known, `fetch` and `fetch_patch` also require the update to be signed as the
   running app is (`signed_as_running`).
 
+How the update's signature is read and compared with the running app's is in [0552](0552-update-signed-as-the-running-app.md).
+
 ## Consequences
 A new place that downloads something KChess will run must go through the same private root and
 the signed checksums.
