@@ -207,7 +207,7 @@ pub fn parse_baseline(text: &str) -> Result<BTreeMap<String, usize>> {
         .collect()
 }
 
-fn render(counts: &BTreeMap<String, usize>) -> String {
+pub fn render(counts: &BTreeMap<String, usize>) -> String {
     counts
         .iter()
         .map(|(path, lines)| format!("{path} {lines}\n"))

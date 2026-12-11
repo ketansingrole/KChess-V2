@@ -7,7 +7,7 @@
 use std::path::PathBuf;
 
 use gpui_kit::{App, Context, Div, Global, Subscription, Window};
-use kchess_contracts::types::Settings;
+use kchess_contracts::types::SettingsFields;
 
 use crate::SettingsPage;
 use crate::theme::Palette;
@@ -17,7 +17,7 @@ use crate::theme::Palette;
 pub struct Updater {
     /// This version and its update's state, the update's next step and its error, over `about`
     /// (About's links), as a card.
-    pub card: fn(about: Div, settings: &Settings, palette: &Palette, cx: &App) -> Div,
+    pub card: fn(about: Div, settings: &SettingsFields, palette: &Palette, cx: &App) -> Div,
     /// Whether this installation updates itself: its switches show.
     pub can_check: fn(&App) -> bool,
 }

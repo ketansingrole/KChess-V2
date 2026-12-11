@@ -1,8 +1,3 @@
-//! `app`: build and start the GPUI app on a scratch profile with a native Stockfish, in the
-//! background, and stop it again by its process ID (never by the binary's path, which would also
-//! stop a copy someone runs on their real profile). `--watch` stays in the foreground and does it
-//! again whenever a source changes: GPUI views are compiled, so a change shows after a restart.
-
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
@@ -12,10 +7,8 @@ use notify::Watcher as _;
 
 use crate::util::{Result, modified, root, say};
 
-/// The scratch profile development runs use unless `--profile` names another.
 const PROFILE: &str = ".data/gpui-profile";
 
-/// Where the running app's process ID and output are kept.
 fn pid_file() -> PathBuf {
     root().join(".data/gpui.pid")
 }
@@ -24,21 +17,16 @@ fn log_file() -> PathBuf {
     root().join(".data/gpui.log")
 }
 
-/// Where a watched app keeps its page, to open on it after a restart.
 fn page_file() -> PathBuf {
     root().join(".data/gpui-page")
 }
 
-/// Whether `profile` is the real installation's, which a development run must never open: the
-/// app's own profile as the app finds it, from the environment `var`.
 fn is_real_profile(profile: &Path, var: impl Fn(&str) -> Option<std::ffi::OsString>) -> bool {
     let real = kchess_delta::installed::own_profile(var);
     let canonical = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     canonical(profile) == canonical(&real)
 }
 
-/// `KCHESS_ENGINE_PATH`, else the pinned Stockfish in `.data/stockfish`, fetched there unless it
-/// is there already.
 pub fn engine() -> Result<PathBuf> {
     if let Some(path) = std::env::var_os("KCHESS_ENGINE_PATH") {
         return Ok(PathBuf::from(path));
@@ -46,9 +34,6 @@ pub fn engine() -> Result<PathBuf> {
     crate::engines::stockfish(&root().join(".data/stockfish"), false)
 }
 
-/// Builds the app, the core service it starts and the speech helper, staged where the app finds
-/// it, and answers the app's executable, as Cargo reports it. Without the helper, for instance
-/// offline with no libvosk yet, the app still starts.
 fn build() -> Result<PathBuf> {
     let out = Command::new("cargo")
         .args([
@@ -86,7 +71,6 @@ fn build() -> Result<PathBuf> {
         .ok_or_else(|| "cargo build reported no KChess executable.".into())
 }
 
-/// The KChess executable in `cargo build --message-format=json` output.
 fn executable(messages: &str) -> Option<PathBuf> {
     messages
         .lines()
@@ -95,7 +79,6 @@ fn executable(messages: &str) -> Option<PathBuf> {
         .find_map(|message| message["executable"].as_str().map(PathBuf::from))
 }
 
-/// The app's process ID from the PID file, if that process still runs.
 fn running() -> Option<u32> {
     let pid: u32 = std::fs::read_to_string(pid_file())
         .ok()?
@@ -105,7 +88,6 @@ fn running() -> Option<u32> {
     alive(pid, "KChess").then_some(pid)
 }
 
-/// Whether `pid` is a running `name` (a reused process ID is someone else's).
 fn alive(pid: u32, name: &str) -> bool {
     if cfg!(windows) {
         Command::new("tasklist")
@@ -140,16 +122,12 @@ fn millis(time: SystemTime) -> u64 {
         .map_or(0, |since| since.as_millis() as u64)
 }
 
-/// The process ID in the profile's `core.json`, when that core started before `built`.
 fn outdated_service(info: &str, built: SystemTime) -> Option<u32> {
     let info: serde_json::Value = serde_json::from_str(info).ok()?;
     let started = info["startedAt"].as_u64()?;
     (started < millis(built)).then_some(info["pid"].as_u64()? as u32)
 }
 
-/// Stops the profile's core service if it started before `binary`'s build or the speech helper
-/// was staged, which the next client then starts: it outlives the app, so its code and the helper
-/// it was told about would otherwise stay as they were.
 fn stop_outdated_service(profile: &Path, binary: &Path) -> Result {
     let service = binary.with_file_name(kchess_delta::installed::program(
         kchess_delta::installed::SERVICE,
@@ -160,7 +138,6 @@ fn stop_outdated_service(profile: &Path, binary: &Path) -> Result {
     ) else {
         return Ok(());
     };
-    // The folder, remade by each staging: a copied file can keep the time it was built.
     let built = modified(&crate::voice::staged()).map_or(built, |staged| staged.max(built));
     let Some(pid) = outdated_service(&info, built) else {
         return Ok(());
@@ -169,24 +146,35 @@ fn stop_outdated_service(profile: &Path, binary: &Path) -> Result {
         return Ok(());
     }
     terminate(pid)?;
-    // The profile is its lock's until the process has gone.
-    for _ in 0..100 {
-        if !alive(pid, "kchess-service") {
-            return Ok(());
-        }
-        std::thread::sleep(Duration::from_millis(50));
+    free_within(profile, SERVICE_STOPS_WITHIN)
+        .map_err(|cause| format!("The core service (pid {pid}) did not stop: {cause}"))
+}
+
+const SERVICE_STOPS_WITHIN: Duration = Duration::from_secs(5);
+
+fn free_within(profile: &Path, within: Duration) -> Result {
+    let (freed, waited) = std::sync::mpsc::channel();
+    let profile = profile.to_path_buf();
+    std::thread::spawn(move || {
+        freed
+            .send(kchess_host::config::wait_until_profile_free(&profile))
+            .ok()
+    });
+    match waited.recv_timeout(within) {
+        Ok(Ok(())) => Ok(()),
+        Ok(Err(cause)) => Err(format!("its profile's lock could not be read: {cause}")),
+        Err(RecvTimeoutError::Timeout) => Err(format!(
+            "it still held its profile after {} s",
+            within.as_secs_f32()
+        )),
+        Err(RecvTimeoutError::Disconnected) => Err("waiting for its profile failed".into()),
     }
-    Err(format!("The core service (pid {pid}) did not stop."))
 }
 
 fn check_startable(profile: &Path) -> Result<PathBuf> {
     startable(profile, running(), |name| std::env::var_os(name))
 }
 
-/// Whether the app may start on `profile`, made if missing: not while one already runs as
-/// `running`, nor on the real profile (`var` reads the environment). Answers the folder checked,
-/// links resolved, for every launch to use: a link changed later would otherwise take a
-/// restart elsewhere than was checked.
 fn startable(
     profile: &Path,
     running: Option<u32>,
@@ -197,7 +185,6 @@ fn startable(
             "KChess already runs (pid {pid}); `cargo xtask app --stop` first."
         ));
     }
-    // The app takes an empty `KCHESS_USER_DATA_DIR` as unset and opens the real profile.
     if profile.as_os_str().is_empty() {
         return Err("--profile needs the profile folder.".into());
     }
@@ -209,7 +196,6 @@ fn startable(
     }
     std::fs::create_dir_all(profile).map_err(|cause| cause.to_string())?;
     let checked = profile.canonicalize().map_err(|cause| cause.to_string())?;
-    // The link resolved to the real profile.
     if is_real_profile(&checked, &var) {
         return Err(format!(
             "{} is a real profile; development runs use a scratch one.",
@@ -219,7 +205,6 @@ fn startable(
     Ok(checked)
 }
 
-/// Starts `binary`, with a fresh log and its process ID in the PID file.
 fn launch(
     binary: &Path,
     profile: &Path,
@@ -230,7 +215,6 @@ fn launch(
     stop_outdated_service(profile, binary)?;
     let log = std::fs::File::create(log_file()).map_err(|cause| cause.to_string())?;
     let mut command = if cfg!(target_os = "macos") {
-        // Signs the build with a stable identity, so the keychain remembers it, then execs it.
         let mut command = Command::new(root().join("tooling/macos-dev-runner.sh"));
         command.arg(binary);
         command
@@ -268,7 +252,6 @@ fn start(profile: &Path, args: &[String]) -> Result {
     Ok(())
 }
 
-/// A folder or file under `apps` or `crates` that no build reads.
 fn is_output(name: &str) -> bool {
     name.starts_with('.') || name == "target" || name == "dist"
 }
@@ -304,10 +287,8 @@ enum Heard {
     Lost(String),
 }
 
-/// How long the sources stay unchanged before a save (often of many files) counts as done.
 const SETTLED: Duration = Duration::from_millis(300);
 
-/// Tells `heard` of each change to a source under `root` until the watcher returned drops.
 fn watch_sources(root: &Path, heard: Sender<Heard>) -> Result<notify::RecommendedWatcher> {
     let root = root.canonicalize().map_err(|cause| cause.to_string())?;
     let inside = root.clone();
@@ -356,11 +337,6 @@ fn launch_watched(
     Ok(pid)
 }
 
-/// The executables a running app holds, in `binary`'s folder: Windows refuses a build that
-/// replaces one, but lets it be renamed while it runs. They are moved aside for the build and put
-/// back unless it made new ones, so a build that fails leaves the app running and startable.
-/// 2026-11-23: the watch stopped the app before building on Windows, and a build that failed left
-/// no app at all.
 #[derive(Default)]
 struct SetAside(Vec<(PathBuf, PathBuf)>);
 
@@ -374,7 +350,6 @@ impl SetAside {
         for name in ["KChess", "kchess-service", "kchess-voice"] {
             let path = folder.join(format!("{name}{exe}"));
             let aside = folder.join(format!("{name}{exe}.watch-old"));
-            // One a previous build could not remove while it still ran.
             remove_quietly(&aside);
             if path.exists() {
                 match std::fs::rename(&path, &aside) {
@@ -386,8 +361,6 @@ impl SetAside {
         Self(moved)
     }
 
-    /// Puts back each executable the build did not make anew. The ones it replaced stay aside
-    /// until `remove`, once the app that runs them has stopped.
     fn put_back(&mut self) {
         self.0.retain(|(path, aside)| {
             if path.exists() {
@@ -410,7 +383,6 @@ impl SetAside {
     }
 }
 
-/// Removes `path`, saying so only when it is there and stays.
 fn remove_quietly(path: &Path) {
     match std::fs::remove_file(path) {
         Ok(()) => {}
@@ -431,7 +403,6 @@ struct Watch<'a> {
 }
 
 impl Watch<'_> {
-    /// The next thing heard; with a save waiting, `None` once the sources have settled.
     fn next(&self) -> Result<Option<Heard>> {
         let closed = || "The watch stopped hearing its sources.".to_string();
         if !self.saved {
@@ -444,7 +415,6 @@ impl Watch<'_> {
         }
     }
 
-    /// Whether the watch ends with the app that ended as `pid`.
     fn ended(&mut self, pid: u32, status: std::result::Result<ExitStatus, String>) -> bool {
         if self.app != Some(pid) {
             return false;
@@ -462,7 +432,6 @@ impl Watch<'_> {
         false
     }
 
-    /// Stops the app this watch started and waits for it, which also frees its window's place.
     fn stop_app(&mut self) -> Result {
         let Some(pid) = self.app.take() else {
             return Ok(());
@@ -518,8 +487,6 @@ impl Watch<'_> {
     }
 }
 
-/// Starts the app, then rebuilds and restarts it whenever a source changes, until it is quit or
-/// stopped. A build that fails leaves the running app alone, and the next save tries again.
 fn watch(profile: &Path, args: &[String]) -> Result {
     let profile = &check_startable(profile)?;
     let engine = engine()?;
@@ -563,15 +530,12 @@ fn stop() -> Result {
         let _ = std::fs::remove_file(pid_file());
         return Ok(());
     };
-    // First, so a watch sees this was asked for and ends with the app.
     let _ = std::fs::remove_file(pid_file());
     terminate(pid)?;
     say(&format!("Stopped KChess (pid {pid})."));
     Ok(())
 }
 
-/// `--profile`'s folder, from where xtask runs: the app starts in the repository's root, so a
-/// relative path would name another folder there than the one checked here.
 fn scratch_profile(arg: &str) -> Result<PathBuf> {
     if arg.is_empty() {
         return Err("--profile needs the profile folder.".into());
@@ -579,7 +543,6 @@ fn scratch_profile(arg: &str) -> Result<PathBuf> {
     std::path::absolute(arg).map_err(|cause| cause.to_string())
 }
 
-/// `app [--profile <dir>] [--watch] [--stop] [-- <app arguments>]`.
 pub fn run(args: &[String]) -> Result {
     let (ours, theirs) = match args.iter().position(|arg| arg == "--") {
         Some(at) => (&args[..at], &args[at + 1..]),
@@ -604,6 +567,43 @@ pub fn run(args: &[String]) -> Result {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn held_profile() -> (tempfile::TempDir, std::fs::File) {
+        let profile = tempfile::tempdir().unwrap();
+        let lock =
+            std::fs::File::create(profile.path().join(kchess_host::config::PROFILE_LOCK)).unwrap();
+        lock.lock().unwrap();
+        (profile, lock)
+    }
+
+    #[test]
+    fn a_stopped_service_frees_its_profile_as_its_lock_goes() {
+        let (profile, lock) = held_profile();
+        let released = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(200));
+            let released = std::time::Instant::now();
+            drop(lock);
+            released
+        });
+        free_within(profile.path(), Duration::from_secs(30)).unwrap();
+        let freed = std::time::Instant::now();
+        let released = released.join().unwrap();
+        assert!(freed >= released);
+        assert!(freed - released < Duration::from_secs(1));
+    }
+
+    #[test]
+    fn a_service_that_keeps_its_profile_is_reported() {
+        let (profile, _lock) = held_profile();
+        let cause = free_within(profile.path(), Duration::from_millis(100)).unwrap_err();
+        assert!(cause.contains("still held its profile"), "{cause}");
+    }
+
+    #[test]
+    fn a_profile_no_service_opened_is_free() {
+        let profile = tempfile::tempdir().unwrap();
+        free_within(profile.path(), Duration::from_secs(30)).unwrap();
+    }
 
     #[test]
     fn a_build_reads_the_sources_and_not_their_outputs() {
@@ -635,8 +635,6 @@ mod tests {
         assert!(matches!(saved, Heard::Saved));
     }
 
-    /// 2026-11-11: the guard named `~/.config/KChess` itself, so on Linux with
-    /// `XDG_CONFIG_HOME` set the real profile, which the app keeps there, was not refused.
     #[test]
     fn refuses_a_real_profile() {
         let env = |name: &str| {
@@ -660,8 +658,6 @@ mod tests {
         assert!(!is_real_profile(Path::new("/repo/.data/gpui-profile"), env));
     }
 
-    /// An empty `--profile ""` passed the real-profile check (`create_dir_all("")` succeeds), and
-    /// the app took the empty `KCHESS_USER_DATA_DIR` as unset and opened the real profile.
     #[test]
     fn an_empty_profile_is_refused() {
         let env = |_: &str| None;
@@ -674,9 +670,6 @@ mod tests {
         assert_eq!(relative, std::env::current_dir().unwrap().join("scratch"));
     }
 
-    /// A profile named through a link starts on the folder the link named when it was checked:
-    /// a watch passed the link to every restart, so a link changed meanwhile to the real
-    /// profile would have opened it.
     #[cfg(unix)]
     #[test]
     fn a_linked_profile_starts_on_the_folder_checked() {

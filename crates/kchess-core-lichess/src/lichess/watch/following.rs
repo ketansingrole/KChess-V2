@@ -94,7 +94,7 @@ impl FollowingWatch {
 async fn players(database: &Arc<Database>) -> kchess_contracts::error::Result<Vec<String>> {
     database
         .read_async(|ctx| {
-            let settings = games::get_settings(ctx.db)?.frontend;
+            let settings = games::get_settings(ctx.db)?.into_inner().frontend;
             if !(settings.notifications_enabled && settings.notify_following) {
                 return Ok(Vec::new());
             }

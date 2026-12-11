@@ -74,3 +74,56 @@ fn a_dropped_server_stops_listening() {
     drop(server);
     assert!(TcpStream::connect(address).is_err());
 }
+
+async fn scripted(steps: fn() -> Vec<crate::loopback::Step>) -> tokio::net::TcpStream {
+    use tokio::io::AsyncWriteExt;
+    let fixture = crate::loopback::serve(move |_| crate::loopback::Reply::Script(steps())).await;
+    let mut socket = tokio::net::TcpStream::connect(fixture.base.trim_start_matches("http://"))
+        .await
+        .expect("connects");
+    socket
+        .write_all(b"GET /file HTTP/1.1\r\n\r\n")
+        .await
+        .expect("sends");
+    socket
+}
+
+#[tokio::test]
+async fn a_script_that_closes_ends_the_answer_where_it_stops() {
+    use tokio::io::AsyncReadExt;
+    let mut socket = scripted(|| {
+        vec![
+            crate::loopback::Step::Send(
+                b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nhalf".to_vec(),
+            ),
+            crate::loopback::Step::Close,
+        ]
+    })
+    .await;
+    let mut answer = Vec::new();
+    socket
+        .read_to_end(&mut answer)
+        .await
+        .expect("reads to the close");
+    assert!(answer.ends_with(b"\r\n\r\nhalf"), "{answer:?}");
+}
+
+#[tokio::test]
+async fn a_script_that_stalls_keeps_the_connection_open_and_silent() {
+    use tokio::io::AsyncReadExt;
+    let mut socket = scripted(|| {
+        vec![
+            crate::loopback::Step::Send(b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\n".to_vec()),
+            crate::loopback::Step::Stall,
+        ]
+    })
+    .await;
+    let mut head = vec![0u8; 39];
+    socket.read_exact(&mut head).await.expect("reads the head");
+    let more = tokio::time::timeout(
+        std::time::Duration::from_millis(200),
+        socket.read(&mut [0u8; 1]),
+    )
+    .await;
+    assert!(more.is_err(), "the stalled answer went on: {more:?}");
+}

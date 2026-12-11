@@ -1,7 +1,7 @@
 //! The yes/no settings, each described once: its Settings row, its Quick Pick entry and the
 //! words that find its category.
 
-use kchess_contracts::types::Settings;
+use kchess_contracts::types::SettingsFields;
 
 use super::Section;
 
@@ -11,8 +11,8 @@ pub struct Toggle {
     pub title: &'static str,
     pub hint: Option<&'static str>,
     pub section: Section,
-    pub on: fn(&Settings) -> bool,
-    pub set: fn(&mut Settings, bool),
+    pub on: fn(&SettingsFields) -> bool,
+    pub set: fn(&mut SettingsFields, bool),
     /// Offered in Quick Pick as well.
     pub quick: Option<Quick>,
 }
