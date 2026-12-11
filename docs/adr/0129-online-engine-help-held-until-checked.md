@@ -72,6 +72,10 @@ online session's own check (`assistance_blocked`) says help is withheld.
   task that delivered the answer; a view closed meanwhile asks nothing.
 - `asking` clears both marks: a newer request, or none, makes an earlier refusal irrelevant.
 
+The Books page observes the live game (`kchess_ui_board::live_game::handle`): the moment a live
+Lichess game starts its search stops and its arrows go, on screen too; once it is over, the
+engine follows the board again.
+
 ## Consequences
 The app must never unlock help on its own reading of the game's phase alone. A change to the
 check must keep a failed check retried by the app, or help stays locked for good.
@@ -85,4 +89,5 @@ check must keep a failed check retried by the app, or help stays locked for good
 - `crates/kchess-core-lichess/src/lichess/online/session/watchers.rs`: `State::others_watched`
 - `crates/kchess-core-lichess/src/lichess/online/session/arenas.rs`: `OnlineSession::set_arenas`
 - `crates/kchess-ui-explorer/src/lib.rs`: `PositionExplorer::subscribe`, `PositionExplorer::look_again`
+- `crates/kchess-page-books/src/lib.rs`: `BooksPage::new`
 - `crates/kchess-ui-board/src/live_game.rs`: `Refused`, `Refused::watch`, `Refused::answered`, `init`

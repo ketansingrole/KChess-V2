@@ -1,14 +1,3 @@
-//! The broadcast games: Lichess's archive of over-the-board broadcast games
-//! (`database.lichess.org/broadcast`, CC BY-SA 4.0), one `.pgn.zst` file a month, brought into
-//! one database (`master`) a month at a time.
-//!
-//! `list.txt` names the monthly files and `sha256sums.txt` their digests. Each month the database
-//! lacks is downloaded to a `.partial` file in the databases folder, checked against its digest,
-//! then read in: the first month makes the database, later ones are added to it. Each import
-//! records the file it read (`imports.file`), so the database itself says which months it holds,
-//! and a later run (the monthly top-up) brings only the others. A failure or a cancellation
-//! removes that month's download and keeps the months already in.
-
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 use std::time::Duration;
@@ -28,38 +17,25 @@ use kchess_contracts::check::PgnPacking;
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{DatabaseSource, GameDbImported, GameDbPhase as Phase, UsageKind};
 
-/// The broadcast games database's id.
 pub(crate) const ID: &str = "master";
-/// Its name as first listed; the person may rename it.
 pub(crate) const NAME: &str = "Broadcast games";
-/// Whose games they are and on what terms, as the licence asks to be shown.
 pub(crate) const ATTRIBUTION: &str = "Lichess broadcast games, database.lichess.org, CC BY-SA 4.0";
 
-/// How long a download may go without a byte before it fails.
 pub(super) const SILENCE: Duration = Duration::from_secs(60);
-/// The most one month may bring: the largest was some 31 MB (2026-08).
 const MAX_MONTH: u64 = 1024 * 1024 * 1024;
-/// The most `list.txt` or `sha256sums.txt` may bring: some 8 KB each (2026-11).
 const MAX_INDEX: u64 = 1024 * 1024;
-/// How long each of those two files may take, in all.
 const INDEX_TIMEOUT: Duration = Duration::from_secs(60);
 
 const PREFIX: &str = "lichess_db_broadcast_";
 const SUFFIX: &str = ".pgn.zst";
 
-/// One month of an archive.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Month {
-    /// `YYYY-MM`.
     pub month: String,
-    /// The file's name (`lichess_db_broadcast_YYYY-MM.pgn.zst`), as its import records it.
     pub file: String,
-    /// Its SHA-256, lowercase hex.
     pub sha256: String,
 }
 
-/// The month a file of an archive of Lichess's (`database.lichess.org`) holds (`2026-10`),
-/// when `file` is one of its files: `prefix`, the month, then `.pgn.zst`.
 pub(super) fn month_of<'a>(file: &'a str, prefix: &str) -> Option<&'a str> {
     let month = file.strip_prefix(prefix)?.strip_suffix(SUFFIX)?;
     let bytes = month.as_bytes();
@@ -73,21 +49,15 @@ pub(super) fn month_of<'a>(file: &'a str, prefix: &str) -> Option<&'a str> {
     valid.then_some(month)
 }
 
-/// The months of the broadcast games `list` names that `sums` gives a digest for, oldest first,
-/// and how many it names without one.
 pub(crate) fn months(list: &str, sums: &str) -> (Vec<Month>, usize) {
     archive_months(list, sums, PREFIX)
 }
 
-/// The months `list` names (files of `prefix`) that `sums` gives a digest for, oldest first, and
-/// how many it names without one. Only a file's name is taken from `list`: every month is fetched
-/// from the archive itself, never from a link the list gives.
 pub(super) fn archive_months(list: &str, sums: &str, prefix: &str) -> (Vec<Month>, usize) {
     let digests: HashMap<&str, &str> = sums
         .lines()
         .filter_map(|line| {
             let (digest, file) = line.trim().split_once(char::is_whitespace)?;
-            // `sha256sum` marks a file it read as binary with `*`.
             let file = file.trim_start().trim_start_matches('*');
             let valid = digest.len() == 64 && digest.bytes().all(|b| b.is_ascii_hexdigit());
             valid.then_some((file, digest))
@@ -116,7 +86,6 @@ pub(super) fn archive_months(list: &str, sums: &str, prefix: &str) -> (Vec<Month
     (months.into_values().collect(), unchecked.len())
 }
 
-/// The archive files the database holds: the file each finished import read.
 pub(super) fn installed(db: &Connection) -> Result<HashSet<String>> {
     let mut statement = db
         .prepare("SELECT file FROM imports WHERE finished_at IS NOT NULL AND file IS NOT NULL")
@@ -129,23 +98,19 @@ pub(super) fn installed(db: &Connection) -> Result<HashSet<String>> {
     Ok(files)
 }
 
-/// How the broadcast games download words its failures.
 const WORDING: download::Wording = download::Wording {
     what: "the broadcast games",
     from: "Lichess",
 };
 
-/// A download saved to a file, removed however its import ends.
 pub(super) struct Partial(pub PathBuf);
 
 impl Drop for Partial {
     fn drop(&mut self) {
-        // Already gone when the download never started; `sweep` removes what is left over.
         std::fs::remove_file(&self.0).ok();
     }
 }
 
-/// One of an archive's index files (`list.txt`, `sha256sums.txt`), as text.
 pub(super) async fn fetch_text(
     client: &crate::net::Http,
     url: &str,
@@ -165,7 +130,6 @@ pub(super) async fn fetch_text(
         .map_err(|_| CoreError::new("Lichess's list of games could not be read."))
 }
 
-/// Downloads `month` from `url` into `path`, reporting its bytes, and checks its digest.
 pub(super) async fn fetch_file(
     client: &crate::net::Http,
     url: &str,
@@ -206,8 +170,6 @@ pub(super) async fn fetch_file(
         Ok(())
     }
     .await;
-    // However the download ended, its last write lands before the file closes, so a failed or
-    // cancelled month's file can be removed at once (Windows keeps a file open elsewhere).
     let flushed = file.flush().await.map_err(staging);
     drop(file);
     received?;
@@ -218,8 +180,6 @@ pub(super) async fn fetch_file(
     Ok(())
 }
 
-/// What a download saved to a file (`fetch_file`) must be: its SHA-256 (lowercase hex), at most
-/// `max_bytes`, its failures in `wording`'s words and a digest other than its own in `broken`.
 pub(super) struct Expected<'a> {
     pub sha256: &'a str,
     pub max_bytes: u64,
@@ -228,9 +188,6 @@ pub(super) struct Expected<'a> {
 }
 
 impl GameDbService {
-    /// Brings the months of the broadcast games the database lacks from the archive at `archive`
-    /// (`Downloads::broadcast_games`: `list.txt`, `sha256sums.txt` and the months beside them), the newest `keep` months of it when given. Progress arrives as
-    /// `gamedb:progress`; `cancel` stops it, keeping the months already in.
     pub async fn master_install(
         &self,
         archive: &str,
@@ -243,7 +200,6 @@ impl GameDbService {
         .await
     }
 
-    /// Downloads and reads in each missing month, oldest first: what they added.
     async fn bring_months(
         &self,
         archive: &str,
@@ -376,7 +332,6 @@ mod tests {
             ]
         );
         assert_eq!(months[1].sha256, digest('b'));
-        // 2026-07's digest is not one; 2026-13 is no month.
         assert_eq!(unchecked, 1);
     }
 }
