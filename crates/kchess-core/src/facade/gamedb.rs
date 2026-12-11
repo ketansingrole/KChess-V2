@@ -225,7 +225,7 @@ impl GameDbApi for Core {
             .gamedb
             .merge_games(database.as_str(), selection)
             .await?;
-        let pgn = merged.tree.to_pgn().map_err(CoreError::new)?;
+        let pgn = merged.tree.to_pgn();
         // Read back as a chapter is opened: past a chapter's limits, nothing is saved.
         if !kchess_domain::tree::valid_pgn(&pgn) {
             return Err(CoreError::new("These games are too many for one chapter."));

@@ -313,7 +313,7 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
                     }
                 }
             }
-            let request = game.search_start(&host)?;
+            let request = game.search_start(&host);
             let written = if request.is_some() {
                 vec!["thinking"]
             } else {
@@ -542,7 +542,7 @@ fn epoch_arg(inputs: &[Value]) -> Result<u64, String> {
 fn computer_load(inputs: &[Value]) -> Result<ComputerGame, String> {
     let state: computer::State = arg(inputs, 0, "state")?;
     let runtime: computer::Runtime = arg(inputs, 1, "runtime")?;
-    ComputerGame::new(state, runtime)
+    Ok(ComputerGame::new(state, runtime)?)
 }
 
 /// The fields a move, a flag (with the cancel it makes) or a cancel assigned, in order.
@@ -644,7 +644,7 @@ fn computer_view(inputs: &[Value], reads: &mut Reads) -> Result<Done, String> {
             }
             saved
         }
-        "archiveSnapshot" => to_value(&game.archive_snapshot()?),
+        "archiveSnapshot" => to_value(&game.archive_snapshot()),
         other => return Err(format!("unknown computer view {other}")),
     };
     Ok(Done {
@@ -656,7 +656,7 @@ fn computer_view(inputs: &[Value], reads: &mut Reads) -> Result<Done, String> {
 fn local_load(inputs: &[Value]) -> Result<LocalGame, String> {
     let state: local::State = arg(inputs, 0, "state")?;
     let runtime: local::Runtime = arg(inputs, 1, "runtime")?;
-    LocalGame::new(state, runtime)
+    Ok(LocalGame::new(state, runtime)?)
 }
 
 /// The fields a board transition assigned, from what it changed.

@@ -229,15 +229,15 @@ pub fn record(
     line: &str,
     correct: bool,
     now: f64,
-) -> Result<Card, String> {
+) -> Result<Card, crate::refusal::Refusal> {
     if key.is_empty() || js::utf16_len(key) > MAX_KEY_CHARS {
-        return Err("A repertoire's name must be 1 to 200 characters.".into());
+        return Err(crate::refusal::Refusal::RepertoireNameLength);
     }
     if !valid_line(line) {
-        return Err("A repertoire line must be its UCI moves.".into());
+        return Err(crate::refusal::Refusal::RepertoireLineNotUci);
     }
     if schedule.get(key).is_none() && schedule.len() >= MAX_KEYS {
-        return Err("Too many repertoires are scheduled.".into());
+        return Err(crate::refusal::Refusal::TooManyRepertoires);
     }
     let table = schedule.entry(key);
     let previous = table.get(line).copied();
