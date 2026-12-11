@@ -55,6 +55,9 @@ comes more than eight updates before its session's answer is lost.
 A spectator's boards lag the game by up to three plies and up to `REFRESH`. A change to `merge`
 must keep `an_older_export_does_not_restart_a_game_the_stream_saw_end` passing.
 
+The TV feed shows the position now, so the missing plies are recovered where only one line joins
+the export to it ([0565](0565-line-between-search.md)).
+
 ## Where
 - `crates/kchess-page-watch/src/games.rs`: `WatchPage::follow_players_games`,
   `WatchPage::receive_games`, `WatchPage::replay_early_games`, `WatchPage::remove_board`,
@@ -65,3 +68,4 @@ must keep `an_older_export_does_not_restart_a_game_the_stream_saw_end` passing.
   `GameStreams::read_boards`, `merge`
 - `crates/kchess-page-watch/src/lib.rs`: `WatchPage::presence`
 - `crates/kchess-page-watch/src/lists.rs`: `WatchPage::friends_list`
+- `crates/kchess-domain/src/between.rs`: `line_between`
