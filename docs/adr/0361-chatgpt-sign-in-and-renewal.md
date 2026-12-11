@@ -43,3 +43,5 @@ flight.
 - `crates/kchess-core/src/ai.rs`: `FIRST_PORT`, `AGENT_NAME`, `new_host_id`, `valid_host_id`, `Tokens`, `check_id_token`, `Ai::refreshing`, `Ai::renewals`, `Ai::renew`, `Ai::close_renewals`, `Ai::token`, `Ai::refresh`, tests `a_host_id_is_a_uuid_uri`, `no_renewal_starts_once_the_core_closes`
 - `crates/kchess-core/src/facade.rs`: `shutdown`
 - `crates/kchess-core/src/facade/ai.rs`: `ai_access`, `ai_sign_in`
+- `crates/kchess-core-lichess/src/lichess/oauth.rs`: `Callback::client_id` (the client id a
+  registering sign-in was issued)

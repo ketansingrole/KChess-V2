@@ -1,15 +1,3 @@
-//! The profile's credentials. Lichess tokens are sealed with AES-256-GCM under a key that the OS
-//! credential store keeps (Keychain on macOS, Credential Manager on Windows, Secret Service on
-//! Linux), so every KChess app that opens a profile opens the same tokens.
-//!
-//! Sealed text starts with `kcs1:`. A login without it was sealed by a host (tests,
-//! `--no-credentials`), which opens it (`Capabilities::decrypt`).
-//!
-//! The key is named after the profile's `credentials.id`, a random id kept in the profile, so two
-//! profiles on one machine never share a key and a copied profile does not find one. Under the
-//! test switches (`Config::test_switches`) the key is a file in the profile instead, so automated
-//! runs never touch the user's credential store.
-
 use aes_gcm::aead::{Aead, KeyInit};
 use aes_gcm::{Aes256Gcm, Key, Nonce};
 use base64::Engine;
@@ -19,13 +7,9 @@ use std::sync::Mutex;
 
 use kchess_contracts::error::{CoreError, Result};
 
-/// What every sealed credential starts with.
 pub(crate) const SEALED: &str = "kcs1:";
-/// The credential store's service name for every KChess key.
 const SERVICE: &str = "KChess";
-/// The profile file that names its key.
 const ID_FILE: &str = "credentials.id";
-/// The key file used instead of the credential store under the test switch.
 const TEST_KEY_FILE: &str = "credentials.test-key";
 const NONCE: usize = 12;
 const TAG: usize = 16;
@@ -33,32 +17,23 @@ const TAG: usize = 16;
 const UNAVAILABLE: kchess_contracts::said::Said =
     kchess_contracts::said::OS_CREDENTIAL_STORAGE_IS_UNAVAILABLE_UNLOCK_THE;
 
-/// Whether `text` was sealed by `Credentials`, rather than by an earlier release's host.
 pub(crate) fn is_sealed(text: &str) -> bool {
     text.starts_with(SEALED)
 }
 
-/// Where a profile's key is kept.
 pub(crate) trait KeyStore: Send + Sync {
-    /// Whether the store can be used at all. Never prompts.
     fn available(&self) -> bool;
-    /// The stored key, or `None` only when the store answers that there is none. A locked, denied
-    /// or failing store is an error: replacing the key then would make every saved token unreadable.
     fn read(&self) -> Result<Option<String>>;
-    /// Store the key, replacing any other.
     fn write(&self, key: &str) -> Result<()>;
     fn remove(&self) -> Result<()>;
 }
 
-/// A profile's credential sealing.
 pub struct Credentials {
     keys: Box<dyn KeyStore>,
     key: Mutex<Option<[u8; 32]>>,
 }
 
 impl Credentials {
-    /// The credentials of the profile at `data_dir`: the OS credential store, or (`in_file`, an
-    /// automated run) a key file in the profile.
     pub fn for_profile(data_dir: &Path, in_file: bool) -> Credentials {
         if in_file {
             return Credentials::new(Box::new(FileKeys(data_dir.join(TEST_KEY_FILE))));
@@ -75,12 +50,10 @@ impl Credentials {
         }
     }
 
-    /// Whether tokens can be sealed here.
     pub(crate) fn available(&self) -> bool {
         self.keys.available()
     }
 
-    /// Seal a token; creates the profile's key on first use.
     pub(crate) fn seal(&self, plain: &str) -> Result<String> {
         if !self.available() {
             return Err(CoreError::new(
@@ -105,7 +78,6 @@ impl Credentials {
         Ok(format!("{SEALED}{}", STANDARD.encode(data)))
     }
 
-    /// Open a token `seal` made; never creates a key.
     pub(crate) fn open(&self, sealed: &str) -> Result<String> {
         let invalid = || CoreError::new(kchess_contracts::said::INVALID_ENCRYPTED_CREDENTIAL);
         let data = sealed
@@ -157,7 +129,6 @@ impl Credentials {
                 })?;
                 let created = kchess_delta::hex(&bytes);
                 self.keys.write(&created)?;
-                // A store that dropped the key silently would leave the token unreadable.
                 if self.keys.read()?.as_deref() != Some(created.as_str()) {
                     return Err(CoreError::new(
                         kchess_contracts::said::THE_OS_CREDENTIAL_KEY_COULD_NOT_BE,
@@ -189,8 +160,6 @@ fn unhex(text: &str) -> Option<[u8; 32]> {
     Some(key)
 }
 
-/// `disk::write_private`: truncated in place, a crash between emptying the file and writing it
-/// left the profile's id empty, and every saved login unreadable.
 fn write_private(path: &Path, text: &str) -> Result<()> {
     kchess_host::disk::write_private(path, text.as_bytes()).map_err(|e| {
         CoreError::caused_by(
@@ -211,13 +180,11 @@ fn read_optional(path: &Path) -> Result<Option<String>> {
     }
 }
 
-/// The key in the OS credential store, under the profile's id.
 struct SystemKeys {
     data_dir: PathBuf,
 }
 
 impl SystemKeys {
-    /// The store account naming this profile's key; `create` writes a new id when there is none.
     fn account(&self, create: bool) -> Result<Option<String>> {
         let path = self.data_dir.join(ID_FILE);
         let id = match read_optional(&path)? {
@@ -261,7 +228,6 @@ impl KeyStore for SystemKeys {
         match Self::entry(&account)?.get_password() {
             Ok(key) => Ok(Some(key)),
             Err(keyring::Error::NoEntry) => Ok(None),
-            // The store's error can carry platform detail, never the key: still, report the kind only.
             Err(_) => Err(CoreError::new(UNAVAILABLE)),
         }
     }
@@ -288,7 +254,6 @@ impl KeyStore for SystemKeys {
     }
 }
 
-/// The key in a profile file, for automated runs only (`Config::test`).
 struct FileKeys(PathBuf);
 
 impl KeyStore for FileKeys {
@@ -321,7 +286,6 @@ mod tests {
     use super::*;
     use std::sync::Arc;
 
-    /// A credential store in memory; `fail` makes it answer like a locked keychain.
     #[derive(Default)]
     struct Memory {
         key: Mutex<Option<String>>,
@@ -382,7 +346,6 @@ mod tests {
             .unwrap();
         assert!(is_sealed(&sealed));
         assert!(!sealed.contains("lip_token"));
-        // A second app over the same profile reads the key from the store, not from memory.
         let other = Credentials::new(Box::new(Arc::clone(&memory)));
         assert_eq!(other.open(&sealed).unwrap(), "lip_token");
     }
@@ -482,9 +445,6 @@ mod tests {
         }
     }
 
-    /// The id was rewritten in place: emptied first, so a crash before the write left an empty
-    /// id and every saved login unreadable. It now replaces the file whole, owner-only, and leaves
-    /// nothing else behind.
     #[test]
     fn a_credential_file_is_replaced_whole_and_stays_private() {
         let dir = tempfile::tempdir().unwrap();

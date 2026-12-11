@@ -489,6 +489,10 @@ the old one's status `Superseded by NNNN`.
 | [0492](0492-game-file-reading.md) | A game file is read off the main thread, only from a regular file, up to 2 MB |
 | [0493](0493-puzzle-history-loading.md) | Puzzle history shows its loading line until the first progress answer, and drops Lichess activity once no account is shown |
 | [0494](0494-home-account-card-saved-first-then-each-answer.md) | Home's account card paints what was saved first, shows each Lichess answer on its own, and builds a Chess.com player's card from the synced games |
+| [0495](0495-puzzle-run-clock-charged-first-and-save-answer-per-run.md) | A puzzle run's clock is charged before a move is scored, and a save's answer shows only in its own run |
+| [0496](0496-member-dependencies-named-in-own-rust.md) | A member lists only the dependencies its own Rust names, names workspace crates through the workspace, and shares code only through crates |
+| [0497](0497-profile-credentials-sealed-under-an-os-store-key.md) | A profile's Lichess tokens are sealed with AES-256-GCM under a key the OS credential store keeps, named after the profile |
+| [0498](0498-lichess-sign-in-loopback-callback.md) | The Lichess sign-in answers only its own callback, once, on a bounded loopback server |
 | [0500](0500-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0501](0501-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0502](0502-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

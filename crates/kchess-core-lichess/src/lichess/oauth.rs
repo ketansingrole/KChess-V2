@@ -1,8 +1,3 @@
-//! Lichess sign-in: PKCE with S256, a
-//! random state, a loopback callback server on 127.0.0.1 that serves only `/callback` with the
-//! right `state` and only once, the page the browser lands on, the token exchange, the account
-//! check and the save of the login.
-
 use std::collections::HashMap;
 use std::time::Duration;
 
@@ -19,17 +14,12 @@ use crate::host::Level;
 use kchess_contracts::error::{CoreError, Result as CoreResult};
 use kchess_contracts::types::{LichessServer, LoginCheck, UsageKind};
 
-/// The OAuth client id KChess sends to Lichess.
 pub(crate) const OAUTH_CLIENT_ID: &str = "kchess-desktop";
 
-/// How long the browser has to come back to the callback (`Lichess login timed out.`).
 pub(crate) const CALLBACK_TIMEOUT: Duration = Duration::from_secs(300);
-/// How long a connection may take to send its request line before it is dropped.
 const HEAD_TIMEOUT: Duration = Duration::from_secs(5);
-/// The most of a request head that is read.
 const HEAD_LIMIT: usize = 8192;
 
-/// The PKCE pair: `verifier` stays in the core, `challenge` goes to Lichess.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pkce {
     pub verifier: String,
@@ -44,7 +34,6 @@ fn random_bytes<const N: usize>() -> CoreResult<[u8; N]> {
     Ok(bytes)
 }
 
-/// 32 random bytes in unpadded base64url as the verifier, and its SHA-256 as the challenge.
 pub fn new_pkce() -> CoreResult<Pkce> {
     let verifier = URL_SAFE_NO_PAD.encode(random_bytes::<32>()?);
     let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
@@ -54,12 +43,10 @@ pub fn new_pkce() -> CoreResult<Pkce> {
     })
 }
 
-/// The state that ties the callback to this login.
 pub fn new_state() -> CoreResult<String> {
     Ok(URL_SAFE_NO_PAD.encode(random_bytes::<24>()?))
 }
 
-/// The address the browser opens: `{base}/oauth` with the parameters in this order.
 pub(crate) fn authorize_url(
     base: &str,
     redirect: &str,
@@ -86,12 +73,10 @@ pub mod scopes;
 pub use page::{callback_page, connection_page, look};
 pub use scopes::{FEATURE_SCOPES, SIGN_IN_SCOPES, every_scope};
 
-/// A callback request's target, parsed: its path and first value of `state` and `code`.
 pub struct Callback {
     path: String,
     state: Option<String>,
     pub code: Option<String>,
-    /// The client id a registering sign-in was issued.
     pub client_id: Option<String>,
 }
 
@@ -110,7 +95,6 @@ fn parse_target(target: &str) -> Option<Callback> {
     })
 }
 
-/// The request line's target of a request head, or None.
 fn request_target(head: &[u8]) -> Option<String> {
     let text = String::from_utf8_lossy(head);
     let line = text.lines().next()?;
@@ -150,7 +134,6 @@ fn not_found() -> &'static [u8] {
     b"HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
 }
 
-/// The callback response: the page, with its headers.
 fn page_response(status: u16, body: &str) -> Vec<u8> {
     let reason = if status == 200 { "OK" } else { "Bad Request" };
     format!(
@@ -167,15 +150,10 @@ fn page_response(status: u16, body: &str) -> Vec<u8> {
     .into_bytes()
 }
 
-/// Leaves an answered callback connection open until the browser hangs up, so the page is not
-/// lost to a reset (`loopback::close_after_client`); the sign-in goes on meanwhile.
 fn hand_back(mut socket: TcpStream) {
     crate::tasks::spawn(async move { crate::loopback::close_after_client(&mut socket).await });
 }
 
-/// The callback a sign-in waits for (`wait_for_redirect`): its `path` and `state`, the page the
-/// browser is shown (for an authorized sign-in or not), and how long to wait before failing with
-/// `timed_out`.
 pub struct Redirect<'a> {
     pub path: &'a str,
     pub state: &'a str,
@@ -184,9 +162,6 @@ pub struct Redirect<'a> {
     pub timeout: Duration,
 }
 
-/// Waits for the one callback that may end a sign-in: `path` with this `state`. Favicon
-/// requests, port probes and forged callbacks get a 404 and do not end it. `on_return` runs as
-/// soon as the browser hands the sign-in back, before the token exchange.
 pub async fn wait_for_redirect(
     listener: &TcpListener,
     redirect: Redirect<'_>,
@@ -202,8 +177,6 @@ pub async fn wait_for_redirect(
     } = redirect;
     let deadline = tokio::time::sleep(timeout);
     tokio::pin!(deadline);
-    // Each connection's request head is read on its own, so one that connects and sends nothing
-    // cannot hold up the browser's callback behind it; dropped (and aborted) on return.
     let mut heads = tokio::task::JoinSet::new();
     loop {
         let (mut socket, head) = tokio::select! {
@@ -236,7 +209,7 @@ pub async fn wait_for_redirect(
                     && callback
                         .state
                         .as_deref()
-                        .is_some_and(|given| same_secret(given, state))
+                        .is_some_and(|given| same_secret_in_constant_time(given, state))
             });
         let Some(callback) = callback else {
             let _ = socket.write_all(not_found()).await;
@@ -257,12 +230,9 @@ pub async fn wait_for_redirect(
     }
 }
 
-/// Request heads read at once; a connection past this waits for one of them to end (at most
-/// `HEAD_TIMEOUT`).
 const PENDING_HEADS: usize = 16;
 
-/// `a == b` in time that depends on their lengths only.
-fn same_secret(a: &str, b: &str) -> bool {
+fn same_secret_in_constant_time(a: &str, b: &str) -> bool {
     a.len() == b.len()
         && a.bytes()
             .zip(b.bytes())
@@ -270,7 +240,6 @@ fn same_secret(a: &str, b: &str) -> bool {
             == 0
 }
 
-/// `wait_for_redirect` for a Lichess login, answering its code.
 pub(crate) async fn wait_for_callback(
     listener: &TcpListener,
     state: &str,
@@ -304,14 +273,12 @@ struct AccountResponse {
     username: String,
 }
 
-/// The account a login was made for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Connected {
     pub username: String,
 }
 
 impl Lichess {
-    /// Signs an account in through the browser.
     pub async fn connect_lichess(
         &self,
         on_return: Option<&(dyn Fn() + Sync)>,
@@ -320,7 +287,6 @@ impl Lichess {
             .await
     }
 
-    /// Signs an account in with a callback deadline of `timeout`.
     #[doc(hidden)]
     pub async fn connect_lichess_within(
         &self,
@@ -411,8 +377,6 @@ impl Lichess {
         })
     }
 
-    /// The token is encrypted by the host's credential store and saved with the
-    /// account, unless a logout ran since the login began.
     async fn save_login(&self, username: &str, token: &str, epoch: u64) -> CoreResult<()> {
         if epoch != self.login_epoch() {
             return Err(CoreError::new(
@@ -431,7 +395,6 @@ impl Lichess {
             .await
     }
 
-    /// The Lichess server code running now: when it was built and its commit.
     pub async fn server_version(&self) -> CoreResult<LichessServer> {
         let answer: VersionAnswer = self
             .client()
@@ -504,16 +467,13 @@ impl Lichess {
     }
 }
 
-/// `GET /api/version`'s answer.
 #[derive(Deserialize)]
 struct VersionAnswer {
     server: LichessServer,
 }
 
-/// What `POST /api/token/test` says of a token Lichess knows.
 #[derive(Deserialize, Clone)]
 struct TokenInfo {
-    /// The granted scopes, separated by commas.
     #[serde(default)]
     scopes: String,
 }
@@ -566,8 +526,8 @@ mod tests {
 
     #[test]
     fn the_state_compares_whole() {
-        assert!(same_secret("abc", "abc"));
-        assert!(!same_secret("abc", "abd"));
-        assert!(!same_secret("abc", "ab"));
+        assert!(same_secret_in_constant_time("abc", "abc"));
+        assert!(!same_secret_in_constant_time("abc", "abd"));
+        assert!(!same_secret_in_constant_time("abc", "ab"));
     }
 }
