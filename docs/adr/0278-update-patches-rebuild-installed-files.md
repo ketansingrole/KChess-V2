@@ -48,4 +48,4 @@ for every way a delta can fail. The Windows installer script and `stage_windows`
 - `crates/kchess-delta/src/lib.rs`: crate root, `build`, `patched_or_whole`, `Delta`, `Delta::open`, `Delta::rebuild`, `stays_inside`, `MAX_HEADER`, `APPIMAGE`, `WINDOWS_INSTALLER`, `UPDATE_EXE`, `stage_windows`
 - `crates/kchess-updater/src/patch.rs`
 - `tooling/xtask/src/deltas.rs`
-- `tooling/xtask/src/package/windows.rs`
+- `tooling/xtask/src/package/windows.rs`: `Payload::Beside`, `update_installer`
