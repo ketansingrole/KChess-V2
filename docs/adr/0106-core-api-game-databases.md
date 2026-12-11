@@ -67,3 +67,4 @@ must refuse Your games unless it is the sync that follows the person's games.
 - `crates/kchess-core-gamedb/src/gamedb/lichess.rs`
 - `crates/kchess-core-gamedb/src/gamedb/endgames.rs`
 - `crates/kchess-domain/src/tree/merge.rs`: `MAX_GAMES`
+- `crates/kchess-core-gamedb/src/gamedb/own.rs`: `refuse`

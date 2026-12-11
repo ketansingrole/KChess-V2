@@ -1,21 +1,3 @@
-//! A tournament, start to finish, an arena (a team battle, or one for a team's members, now and
-//! then) or a Swiss event: the player joins it, plays each game Lichess pairs them into, and
-//! between games now and then pauses (withdraws) and comes back. An arena pairs Alice a moment
-//! after each game ends, so the next game's start can reach KChess while the last one is still
-//! ending on the board; a Swiss event pairs her once a round, each round a while after the last
-//! one's game ended, and a round she is out of goes on without her. A Swiss event is its team's,
-//! and an arena may be for a team's members: outside the team, she joins it first.
-//! The app keeps Alice's event stream open as it does: for challenges when they are wanted, and
-//! otherwise only because she joined.
-//!
-//! After every seed: every game the event paired reached the board on its own and was played to
-//! its end, each checked as `live` checks a game; a join or a pause that succeeded is what the
-//! core keeps of Alice's place; the finished event is forgotten once looked up; and help came
-//! back, looked up or not. In an arena, help was never lent from a join that succeeded until a
-//! pause that did either, as Lichess may pair her any moment and its stream can take a minute to
-//! say so. A team battle's standings read as Lichess ranks its teams (rank, score and leaders),
-//! and a Swiss event's as it ranks its players (rank, points, rating and title).
-
 use std::time::Duration;
 
 use kchess_testkit::random::{self, Rng};
@@ -27,19 +9,15 @@ use crate::lichess_sim::teams::Team;
 use crate::lichess_sim::{SimLichess, SwissPlayer, battle_title};
 use crate::signed_in::Profile;
 
-/// Which tournament a run plays.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum System {
     Arena,
     Swiss,
-    /// An arena between teams: Alice joins with one of hers.
     TeamBattle,
-    /// An arena only a team's members join.
     TeamArena,
 }
 
 impl System {
-    /// Its name in the core's calls.
     fn name(self) -> &'static str {
         match self {
             System::Arena | System::TeamBattle | System::TeamArena => "arena",
@@ -56,33 +34,25 @@ impl System {
         }
     }
 
-    /// Whether it pairs as an arena does.
-    fn arena(self) -> bool {
+    fn pairs_as_arena(self) -> bool {
         self != System::Swiss
     }
 }
 
-/// How long the arena pairs, on the paused clock, from Alice's first join.
 const LENGTH: Duration = Duration::from_secs(4 * 60);
-/// The Swiss event's rounds, and the rest before each.
 const ROUNDS: usize = 5;
-/// The team a Swiss event belongs to, or a team arena takes players from.
 const EVENT_TEAM: &str = "club";
-const INTERVAL: Duration = Duration::from_secs(20);
-/// The Scholar's mate: seven plies, white mates.
+const ROUND_INTERVAL: Duration = Duration::from_secs(20);
 const SCHOLAR: [&str; 7] = ["e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6", "h5f7"];
-/// The longest the event may take, on the paused clock, past its length.
 const OVERTIME: Duration = Duration::from_secs(30 * 60);
 
-/// What the player did in one seed, printed when a check fails.
 #[derive(Debug)]
 struct Run {
     system: System,
     steps: Vec<String>,
 }
 
-/// Whether the core keeps Alice's place in the event.
-async fn kept(profile: &Profile, system: System) -> Option<bool> {
+async fn place_kept(profile: &Profile, system: System) -> Option<bool> {
     let joined = profile.core.call("joinedTournaments", vec![]).await.ok()?;
     Some(
         joined
@@ -92,8 +62,6 @@ async fn kept(profile: &Profile, system: System) -> Option<bool> {
     )
 }
 
-/// The team Alice joins a team battle with, as its page offers them: the battle's teams she is
-/// in, which the page reads from Lichess (one of them, when she has several).
 async fn battle_team(profile: &Profile, sim: &SimLichess, rng: &mut Rng, run: &mut Run) -> String {
     let system = run.system;
     let battle = sim.battle().expect("a battle");
@@ -153,8 +121,6 @@ async fn battle_team(profile: &Profile, sim: &SimLichess, rng: &mut Rng, run: &m
     }
 }
 
-/// Joins the event, again after a failure as a person would, until it succeeds (true) or the
-/// event is over. Lichess never refuses a join Alice may make.
 async fn join(profile: &Profile, sim: &SimLichess, rng: &mut Rng, run: &mut Run) -> bool {
     let system = run.system;
     let team = if system == System::TeamBattle {
@@ -177,11 +143,9 @@ async fn join(profile: &Profile, sim: &SimLichess, rng: &mut Rng, run: &mut Run)
         }
         let joined = profile.core.call("joinTournament", args).await;
         run.step(format!("join: {joined:?}"));
-        // Over by now (a battle's teams take a read first), a join is refused as it should be.
         if joined.is_err() && sim.event_finished() {
             return false;
         }
-        // Not in the event's team, she joins the team first, as KChess's refusal says.
         if let Err(cause) = &joined
             && cause.kind == Some(kchess_contracts::ErrorKind::Refused)
             && let Some(team) = sim.event_team()
@@ -201,7 +165,7 @@ async fn join(profile: &Profile, sim: &SimLichess, rng: &mut Rng, run: &mut Run)
         }
         if joined == Ok(json!(true)) {
             assert_eq!(
-                kept(profile, system).await,
+                place_kept(profile, system).await,
                 Some(true),
                 "a join that succeeded is not kept: {run:?}"
             );
@@ -214,9 +178,6 @@ async fn join(profile: &Profile, sim: &SimLichess, rng: &mut Rng, run: &mut Run)
     }
 }
 
-/// Joins team `team` as Alice, again after a failure, with a word for its leaders when they
-/// review who joins and its password when it has one; then waits until she is in, as the team's
-/// page shows, while its leaders take their time.
 async fn join_team(profile: &Profile, sim: &SimLichess, rng: &mut Rng, run: &mut Run, team: &str) {
     let about = sim.teams().team(team).cloned().expect("the event's team");
     let message =
@@ -255,7 +216,6 @@ async fn join_team(profile: &Profile, sim: &SimLichess, rng: &mut Rng, run: &mut
     panic!("never let into the team: {run:?}, teams {:?}", sim.teams());
 }
 
-/// Pauses in the event, again after a failure, until it succeeds (true) or the event is over.
 async fn pause(profile: &Profile, sim: &SimLichess, rng: &mut Rng, run: &mut Run) -> bool {
     let system = run.system;
     loop {
@@ -264,7 +224,7 @@ async fn pause(profile: &Profile, sim: &SimLichess, rng: &mut Rng, run: &mut Run
         run.step(format!("pause: {left:?}"));
         if left == Ok(json!(true)) {
             assert_eq!(
-                kept(profile, system).await,
+                place_kept(profile, system).await,
                 Some(false),
                 "a pause that succeeded left the place kept: {run:?}"
             );
@@ -283,8 +243,6 @@ impl Run {
     }
 }
 
-/// The event's team, which Alice is in or not: open to anyone (with a password, now and then), or
-/// one whose leaders let her in a while after she asks.
 fn event_team(rng: &mut Rng) -> Team {
     let open = rng.chance(50);
     let mut members = vec![("Carol".to_string(), 0)];
@@ -306,9 +264,6 @@ fn event_team(rng: &mut Rng) -> Team {
     }
 }
 
-/// Before joining an arena for a team's members, Alice reads whether she may (its verdicts, which
-/// the app's Join follows); told she may not, she joins the team and reads it again until it says
-/// she may. It never says she may when Lichess would refuse her.
 async fn team_verdict(profile: &Profile, sim: &SimLichess, rng: &mut Rng, run: &mut Run) {
     let mut joined_team = false;
     for _ in 0..200 {
@@ -349,7 +304,6 @@ fn simulate(seed: u64, rng: &mut Rng, system: System) {
                 SimLichess::new(seed).with_arena(system.id(), LENGTH, SCHOLAR.to_vec())
             }
             System::TeamBattle => {
-                // Two to four teams, some with a flair; Alice in one or two of them.
                 let count = 2 + rng.below(3);
                 let teams: Vec<(String, String, Option<String>)> = (0..count)
                     .map(|n| {
@@ -365,7 +319,6 @@ fn simulate(seed: u64, rng: &mut Rng, system: System) {
                     }
                 }
                 alices.sort();
-                // Up to seven other players a team, each with the score they made.
                 let others: Vec<(String, String, u64)> = teams
                     .iter()
                     .flat_map(|(team, _, _)| {
@@ -379,7 +332,6 @@ fn simulate(seed: u64, rng: &mut Rng, system: System) {
                     .with_battle(teams, alices, others)
             }
             System::Swiss => {
-                // Up to six others, in half points and quarter tie-breaks, some titled.
                 let field: Vec<SwissPlayer> = (0..rng.below(7))
                     .map(|n| SwissPlayer {
                         name: format!("Player{n}"),
@@ -390,7 +342,7 @@ fn simulate(seed: u64, rng: &mut Rng, system: System) {
                     })
                     .collect();
                 SimLichess::new(seed)
-                    .with_swiss(system.id(), ROUNDS, INTERVAL, SCHOLAR.to_vec())
+                    .with_swiss(system.id(), ROUNDS, ROUND_INTERVAL, SCHOLAR.to_vec())
                     .with_teams(vec![event_team(rng)])
                     .with_event_team(EVENT_TEAM)
                     .with_swiss_field(field)
@@ -406,8 +358,6 @@ fn simulate(seed: u64, rng: &mut Rng, system: System) {
             system,
             steps: Vec::new(),
         };
-        // The app's startup check, then the stream it keeps open: Alice's while she takes
-        // challenges, none otherwise until she joins.
         settles(
             || "the first check never answered".to_string(),
             async || core.call("resumeOnline", vec![]).await == Ok(Value::Null),
@@ -419,7 +369,6 @@ fn simulate(seed: u64, rng: &mut Rng, system: System) {
             .await
             .unwrap();
         run.step(format!("challenges wanted: {challenges_wanted}"));
-        // In the arena by the core's account, from a join that succeeded until a pause that did.
         let mut joined = join(&profile, &sim, rng, &mut run).await;
         let mut played: Vec<String> = Vec::new();
         loop {
@@ -434,8 +383,7 @@ fn simulate(seed: u64, rng: &mut Rng, system: System) {
                     sim.seen().iter().rev().take(10).collect::<Vec<_>>()
                 )
             };
-            // Until it stops pairing: its lock then lasts until it finishes (`finishesAt`).
-            if system.arena() && joined && sim.event_pairs() {
+            if system.pairs_as_arena() && joined && sim.event_pairs() {
                 let status = core.call("assistanceStatus", vec![]).await.unwrap();
                 assert_ne!(
                     status,
@@ -449,7 +397,6 @@ fn simulate(seed: u64, rng: &mut Rng, system: System) {
                 .into_iter()
                 .find(|id| !played.contains(id));
             if let Some(id) = next {
-                // Paired: the game comes to the board by itself, as Lichess's clock runs.
                 settles(
                     || format!("pairing {id} never reached the board: {}", context(&run)),
                     async || board(&profile, &id).1 == "started",
@@ -490,12 +437,9 @@ fn simulate(seed: u64, rng: &mut Rng, system: System) {
                 context()
             );
         }
-        // Every game the arena paired was played to its end.
         for id in sim.event_games() {
             assert!(sim.over(&id), "{id} is still on: {}", context());
         }
-        // Looked up once it is over, the event is forgotten. Not looked up, an arena's lock ends
-        // as it finishes all the same.
         if rng.chance(50) {
             settles(
                 || format!("the finished event is still kept: {}", context()),
@@ -503,7 +447,7 @@ fn simulate(seed: u64, rng: &mut Rng, system: System) {
                     let (name, id) = (json!(system.name()), json!(system.id()));
                     let args = vec![name, id, json!("Alice"), json!(1)];
                     core.call("tournament", args).await.is_ok()
-                        && kept(&profile, system).await == Some(false)
+                        && place_kept(&profile, system).await == Some(false)
                 },
             )
             .await;
@@ -519,9 +463,6 @@ fn simulate(seed: u64, rng: &mut Rng, system: System) {
     });
 }
 
-/// Once the Swiss event is over, its standings read as Lichess ranks its players: each one's rank,
-/// name, title, rating and points, Alice's a point for each game she won. Read again after a
-/// failure, as the page does.
 async fn check_swiss_standings(profile: &Profile, sim: &SimLichess, context: &dyn Fn() -> String) {
     let want: Vec<Value> = sim
         .swiss_results()
@@ -560,9 +501,6 @@ async fn check_swiss_standings(profile: &Profile, sim: &SimLichess, context: &dy
     panic!("the standings never read: {failures:?}, {}", context());
 }
 
-/// Once the battle is over, its teams' standings read as Lichess ranks them: each team's rank,
-/// score and leaders, Alice's score counted for the team she joined with. Read again after a
-/// failure, as the page does.
 async fn check_battle_standings(profile: &Profile, sim: &SimLichess, context: &dyn Fn() -> String) {
     let want: Vec<Value> = sim
         .battle_standings()
@@ -599,12 +537,6 @@ async fn check_battle_standings(profile: &Profile, sim: &SimLichess, context: &d
     );
 }
 
-/// Each fix fails within the first hundred seeds when taken out: 0 finds help lent while in the
-/// arena between games (`session/arenas.rs`); 5 help locked after the arena ended unseen, its end
-/// never read from Lichess's start and length; 8 the same once the details failed to load after
-/// joining and were never asked again (`Core::learn_end_later`); and 25 a pairing that never
-/// reached the board, its start come while the last game was still ending with the stream that
-/// would have said it ended down (`OnlineSession::open_queued`).
 #[test]
 fn random_arenas_bring_every_pairing_to_the_board() {
     random::check(10, |rng| {
