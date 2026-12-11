@@ -26,6 +26,9 @@ settings without observing them (the board's theme and pieces) would keep its ol
   the page. The page observes `PlayedHandle` itself, so a failed save is said on the page
   (`SessionSaver::problems`) until one succeeds.
 
+The analysis board draws its side panel as a cached view of its own, as the Over the board page
+does.
+
 ## Consequences
 A new shared model a page reads while rendering is observed in `Workspace::follow_shared` and goes
 through `shared_changed`, or the page shows it stale. A new setting a view reads without observing
@@ -37,3 +40,5 @@ it is redrawn by the window's refresh. While a screen reader is connected, the c
 - `crates/kchess-ui-nav/src/play_layout.rs`: `page_area_probe`
 - `apps/gpui/src/links.rs`: `open_dropped`
 - `crates/kchess-page-local/src/lib.rs`: `LocalPage::panel`, `LocalPage::faces`, `LocalPage::tick`, `LocalPage::new`
+- `crates/kchess-page-analysis/src/lib.rs`: `AnalysisPage::panel`, `AnalysisPage::new`
+- `crates/kchess-page-analysis/src/view.rs`: `AnalysisPage::render_panel`
