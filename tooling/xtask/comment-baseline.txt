@@ -127,7 +127,6 @@ crates/kchess-contracts/src/types/tests.rs 4
 crates/kchess-contracts/src/types/voice.rs 10
 crates/kchess-contracts/src/voice.rs 8
 crates/kchess-contracts/src/wire.rs 27
-crates/kchess-contracts/tests/calls_corpus.rs 41
 crates/kchess-contracts/tests/contracts.rs 4
 crates/kchess-contracts/tests/core_api.rs 19
 crates/kchess-contracts/tests/wire_schema.rs 11
@@ -222,7 +221,6 @@ crates/kchess-core-lichess/src/lichess/online/requests.rs 13
 crates/kchess-core-lichess/src/lichess/online/session/arenas.rs 15
 crates/kchess-core-lichess/src/lichess/online/session/watchers.rs 8
 crates/kchess-core-lichess/src/lichess/play.rs 15
-crates/kchess-core-lichess/src/lichess/puzzles.rs 41
 crates/kchess-core-lichess/src/lichess/reviews.rs 19
 crates/kchess-core-lichess/src/lichess/services.rs 30
 crates/kchess-core-lichess/src/lichess/settle.rs 15
@@ -235,7 +233,6 @@ crates/kchess-core-lichess/src/lichess/tournaments/standings.rs 4
 crates/kchess-core-lichess/src/lichess/tournaments/swiss.rs 12
 crates/kchess-core-lichess/src/lichess/tournaments/team_battle.rs 5
 crates/kchess-core-lichess/src/lichess/watch.rs 28
-crates/kchess-core-lichess/src/lichess/watch/alerts.rs 41
 crates/kchess-core-lichess/src/lichess/watch/following.rs 17
 crates/kchess-core-lichess/src/lichess/watch/games.rs 38
 crates/kchess-core-lichess/src/lichess/watch/organise.rs 25
@@ -592,7 +589,6 @@ crates/kchess-page-settings/src/host.rs 20
 crates/kchess-page-settings/src/lichess_engines.rs 6
 crates/kchess-page-settings/src/lichess_prefs.rs 13
 crates/kchess-page-settings/src/speech_model.rs 7
-crates/kchess-page-settings/src/storage.rs 40
 crates/kchess-page-settings/src/tablebases.rs 10
 crates/kchess-page-settings/src/tests.rs 28
 crates/kchess-page-settings/src/tests/accounts.rs 7
@@ -675,7 +671,6 @@ crates/kchess-ui-app/src/crashes.rs 24
 crates/kchess-ui-app/src/jitter.rs 20
 crates/kchess-ui-app/src/lib.rs 14
 crates/kchess-ui-app/src/lichess_engines.rs 15
-crates/kchess-ui-app/src/live.rs 40
 crates/kchess-ui-app/src/log.rs 19
 crates/kchess-ui-app/src/notifications.rs 27
 crates/kchess-ui-app/src/played.rs 37
@@ -778,9 +773,7 @@ crates/kchess-updater/src/patch.rs 22
 crates/kchess-updater/src/signing.rs 28
 crates/kchess-updater/src/tests.rs 27
 crates/kchess-updater/src/tests/tools.rs 24
-crates/kchess-upstream/src/sources.rs 40
 crates/kchess-upstream/src/stockfish.rs 8
-tooling/xtask/src/bench.rs 40
 tooling/xtask/src/boundaries.rs 39
 tooling/xtask/src/boundaries/apart.rs 6
 tooling/xtask/src/boundaries/beside_board.rs 5

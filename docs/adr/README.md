@@ -456,3 +456,9 @@ the old one's status `Superseded by NNNN`.
 | [0451](0451-puzzle-queries-random-over-rating-index.md) | Offline puzzles are picked at random in Rust over seeks of the rating index, never by SQL `RANDOM()`, `COUNT`, `OFFSET` or a sort |
 | [0452](0452-puzzle-database-columns-added-at-open.md) | A column added to `puzzles.db` is added at open when missing, and stays empty until the next download |
 | [0453](0453-store-fixture-profile.md) | Store tests drive a temporary profile through the store's typed calls, with a fake keychain and a second connection to seed and inspect the file |
+| [0475](0475-broadcast-alerts-polled-around-round-starts.md) | Broadcast alerts are polled around each round's start, and a tournament's alert lasts until every round has ended |
+| [0476](0476-lichess-puzzle-draws.md) | A Lichess puzzle draw takes a batch and shows one not drawn recently; running out is empty |
+| [0477](0477-calls-corpus-samples.md) | Each core method keeps one recorded call that must read back from its JSON unchanged |
+| [0478](0478-xtask-bench-alternates-builds-and-gates-on-medians.md) | The frame benchmark alternates builds run by run, reports medians, and gates on a least rise |
+| [0479](0479-live-call-keeps-a-profile-read-current.md) | A live call keeps one profile read current, and a change made here wins over reads started before it |
+| [0480](0480-settings-storage-one-bar-of-what-kchess-takes.md) | Settings → Storage shows one bar of what KChess takes, never the disk |
