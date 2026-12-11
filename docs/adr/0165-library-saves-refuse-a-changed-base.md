@@ -34,3 +34,5 @@ latest. A comparison must stay on content as this release reads it, not on clock
 ## Where
 - `crates/kchess-core-store/src/store/library.rs`: `session`, `run_study_command`, `save_session_over`, `stored_form`, `STALE_SESSION`
 - `crates/kchess-core-store/src/store/studies.rs`: `check_based_on`, `STALE_STUDY`
+- `crates/kchess-ui-app/src/played.rs`: `Saving`, `Saving::send` (the app keeps each session
+  kind's base, as read then as last saved, and sends it as `based_on`)

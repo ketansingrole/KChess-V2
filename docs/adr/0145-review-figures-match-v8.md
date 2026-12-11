@@ -17,6 +17,10 @@ match V8 to the bit:
 The expected values in the `exp` test were measured from V8's `Math.exp` on arm64, around every
 branch of the routine and one bit either side of each threshold.
 
+The winning-chances curve is Lichess's, 2 / (1 + e^(-0.00368208 * cp)) - 1 with the centipawns
+clamped to ±1000, giving White's chances in −1…1 from a score taken from White's side;
+`trainer::analysis_tree::winning_chances` draws the analysis board's evaluation bar by it.
+
 ## Decision
 `js_exp` is a line-for-line port of fdlibm's `__ieee754_exp`, its constants keeping fdlibm's digits
 so they can be checked against the source, and its multiply-adds going through `madd`, which fuses

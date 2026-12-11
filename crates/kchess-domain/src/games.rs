@@ -1,8 +1,3 @@
-//! Game sessions: the computer game (and how it plays like people, `human`), the board game with
-//! clocks, the board clock and the archive identity. Each is a typed state machine: the frontend
-//! holds it, calls its methods with what it knows now (its clock, whether the engine may play), and
-//! carries out the effects it returns, in order.
-
 pub mod archive;
 pub mod computer;
 pub mod human;
@@ -25,18 +20,13 @@ pub use crate::variant::Setup;
 
 use crate::refusal::Refusal;
 
-/// What the frontend knows when it calls a game.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Host {
-    /// Monotonic milliseconds.
     pub now: f64,
-    /// Assistance is allowed: the engine may play.
     pub allowed: bool,
-    /// The engine is ready.
     pub ready: bool,
 }
 
-/// A clock for one side: minutes and the increment in seconds.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Clock {
     pub minutes: f64,
@@ -44,15 +34,11 @@ pub struct Clock {
 }
 
 impl Clock {
-    /// Whether a saved session may keep it: 0 to 180 minutes and seconds.
     pub fn fits(self) -> bool {
         let fits = |value: f64| (0.0..=180.0).contains(&value);
         fits(self.minutes) && fits(self.increment)
     }
 
-    /// A clock a game may start with: what a saved session keeps. `1e306` minutes made the times
-    /// infinite, which are stored as `null` and failed every later move, so the game could only
-    /// be reset.
     pub fn checked(self) -> Result<Clock, Refusal> {
         if self.fits() {
             Ok(self)
@@ -62,7 +48,6 @@ impl Clock {
     }
 }
 
-/// Each side's remaining time in milliseconds.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Times {
     pub white: f64,
@@ -85,9 +70,6 @@ impl Times {
     }
 }
 
-/// A setup, its moves and what they reach: the position, each move in SAN, how it ended, and any
-/// draw by repetition or the fifty-move rule. Worked out once per change of the moves, so a page
-/// drawing the game never replays it.
 #[derive(Clone, Debug)]
 pub struct Board {
     setup: Setup,
@@ -100,8 +82,6 @@ pub struct Board {
 }
 
 impl Board {
-    /// The board of a setup and its moves; moves past the first illegal one are kept but not
-    /// played. An illegal setup is refused.
     pub fn new(setup: Setup, moves: Vec<String>) -> Result<Board, Refusal> {
         let replayed =
             replay::replay_setup(setup.variant, &setup.fen, &moves).ok_or(Refusal::IllegalSetup)?;
@@ -126,10 +106,6 @@ impl Board {
         })
     }
 
-    /// The board of a setup and the moves it can play: the first illegal move and every one
-    /// after it are dropped, so a game read back from a save goes on from its last legal move.
-    /// `new` keeps them, and a game holding them refused every later move. An illegal setup is
-    /// refused.
     pub fn playable(setup: Setup, moves: Vec<String>) -> Result<Board, Refusal> {
         let board = Board::new(setup, moves)?;
         let played = board.sans.len();
@@ -155,7 +131,6 @@ impl Board {
         &self.position
     }
 
-    /// Each move played, in SAN: up to the first illegal one.
     pub fn sans(&self) -> &[String] {
         &self.sans
     }
@@ -164,32 +139,26 @@ impl Board {
         &self.info
     }
 
-    /// The side to move.
     pub fn turn(&self) -> Color {
         shakmaty::Position::turn(&self.position)
     }
 
-    /// The repetition or fifty-move draw reached, if any.
     pub(crate) fn draw(&self) -> Option<&str> {
         self.draw.as_deref()
     }
 
-    /// How the position ended the game (or the draw reached); none while it goes on.
     pub(crate) fn end(&self) -> Option<&GameEnd> {
         self.end.as_ref()
     }
 
-    /// The winner the position itself names, if any.
     pub(crate) fn outcome_winner(&self) -> Option<Color> {
         self.end.as_ref().and_then(|end| end.winner)
     }
 
-    /// Who wins when `flagged` runs out of time here: the other side, unless it cannot mate.
     pub(crate) fn timeout_winner(&self, flagged: Color) -> Option<Color> {
         results::timeout_winner(&self.position, flagged)
     }
 
-    /// The board once `uci` is played, with its SAN; none when it is not legal here.
     pub(crate) fn with_move(&self, uci: &str) -> Option<(Board, String)> {
         let mut next = self.moves.clone();
         next.push(uci.to_string());
@@ -201,7 +170,6 @@ impl Board {
         Some((Board::new(self.setup.clone(), next).ok()?, san))
     }
 
-    /// The side to move after the first `count` moves.
     pub(crate) fn turn_after(&self, count: usize) -> Color {
         let moves = &self.moves[..count.min(self.moves.len())];
         replay::replay_setup_turn(self.setup.variant, &self.setup.fen, moves)
@@ -209,8 +177,6 @@ impl Board {
     }
 }
 
-/// The clock both board games share: each side's time, charged to the side to move while the
-/// game says its clock runs, from `turn_started` on the host's clock.
 pub(crate) struct Clocking {
     pub times: Option<Times>,
     pub turn_started: f64,
@@ -228,7 +194,6 @@ impl Clocking {
         }
     }
 
-    /// Both sides' time at `at`: what a clock keeps when it stops.
     pub(crate) fn times_at(&self, at: f64) -> Times {
         Times {
             white: self.remaining(Color::White, at),
@@ -236,13 +201,11 @@ impl Clocking {
         }
     }
 
-    /// The side to move, when its time has run out at `at` on a running clock.
     pub(crate) fn out_of_time(&self, at: f64) -> Option<Color> {
         (self.running && self.remaining(self.turn, at) <= 0.0).then_some(self.turn)
     }
 
-    /// The clock once `mover` moves at `at` and gains `increment` milliseconds; none without one.
-    pub(crate) fn charged(&self, mover: Color, at: f64, increment: f64) -> Option<Times> {
+    pub(crate) fn charged(&self, mover: Color, at: f64, increment_ms: f64) -> Option<Times> {
         let mut times = self.times?;
         let spent = if self.running {
             at - self.turn_started
@@ -250,7 +213,7 @@ impl Clocking {
             0.0
         };
         let left = (times.get(mover) - spent).max(0.0);
-        times.set(mover, left + increment);
+        times.set(mover, left + increment_ms);
         Some(times)
     }
 }
@@ -259,7 +222,6 @@ impl Clocking {
 mod tests {
     use super::*;
 
-    /// The board says where its moves lead: the position, a mate's winner and a repetition.
     #[test]
     fn a_board_reads_its_position_winner_and_draw() {
         let moves = |list: &[&str]| list.iter().map(|m| m.to_string()).collect();
