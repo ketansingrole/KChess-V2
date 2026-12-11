@@ -90,7 +90,7 @@ fn answer(method: &str, args: &[Value]) -> Result<Option<Value>, String> {
                 .map(|headers| serde_json::from_value(Value::Object(headers.clone())))
                 .transpose()
                 .map_err(|cause| cause.to_string())?;
-            Value::String(tree::tree_to_pgn(&root, headers.as_ref())?)
+            Value::String(tree::tree_to_pgn(&root, headers.as_ref()))
         }
         "replay" => to_value(replay::replay_positions(
             text(args, 0, "fen")?,
@@ -159,7 +159,7 @@ fn answer(method: &str, args: &[Value]) -> Result<Option<Value>, String> {
             let headers = header_pairs(arg(args, 2).and_then(Value::as_object))?;
             Value::String(
                 pgn::setup_pgn(variant, fen, &texts(args, 1, "moves")?, &headers)
-                    .map_err(|refusal| refusal.english())?,
+                    .map_err(|refusal| refusal.message())?,
             )
         }
         "setupDrawReason" => {

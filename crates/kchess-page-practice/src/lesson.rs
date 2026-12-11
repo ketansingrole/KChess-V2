@@ -181,7 +181,7 @@ impl PlaysOut for Lesson {
         let played = match lessons::try_move(&step.fen, &step.task, &self.moves, uci) {
             Ok(verdict) => verdict.uci.filter(|_| verdict.accepted),
             Err(cause) => {
-                warn(&cause);
+                warn(&cause.message());
                 None
             }
         };
@@ -335,7 +335,7 @@ impl Lesson {
     fn status_after(&self, moves: &[String]) -> Status {
         let step = self.step();
         lessons::status(&step.fen, &step.task, moves).unwrap_or_else(|cause| {
-            warn(&cause);
+            warn(&cause.message());
             unreadable()
         })
     }
@@ -592,7 +592,7 @@ impl Lesson {
         }
         let step = self.step();
         let known = lessons::hint(&step.fen, &step.task, &self.moves).unwrap_or_else(|cause| {
-            warn(&cause);
+            warn(&cause.message());
             None
         });
         if let Some(known) = known {

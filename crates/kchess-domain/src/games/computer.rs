@@ -3,7 +3,7 @@ use shakmaty::Color;
 
 use super::archive::Snapshot;
 use super::session::ComputerSession;
-use super::{Board, Clock, Clocking, Host, Outcome, Setup, Times};
+use super::{Board, Clock, Clocking, Host, Outcome, Refusal, Setup, Times};
 use crate::js;
 use crate::misc::constants::{EngineLevel, HistoryKind};
 use crate::result::GameResult;
@@ -232,7 +232,7 @@ pub struct ComputerGame {
 }
 
 impl ComputerGame {
-    pub fn new(state: State, runtime: Runtime) -> Result<ComputerGame, Said> {
+    pub fn new(state: State, runtime: Runtime) -> Result<ComputerGame, Refusal> {
         let board = Board::new(state.setup.clone(), state.moves.clone())?;
         Ok(ComputerGame {
             state,
@@ -242,7 +242,7 @@ impl ComputerGame {
         })
     }
 
-    pub fn resume(saved: Option<Saved>, host: &Host) -> Result<ComputerGame, Said> {
+    pub fn resume(saved: Option<Saved>, host: &Host) -> Result<ComputerGame, Refusal> {
         let mut state = State::from_saved(saved.unwrap_or_default());
         let board = Board::playable(state.setup.clone(), std::mem::take(&mut state.moves))?;
         state.moves = board.moves().to_vec();
@@ -495,15 +495,15 @@ impl ComputerGame {
         (true, fx)
     }
 
-    pub fn search_start(&mut self, host: &Host) -> Result<Option<SearchRequest>, Said> {
+    pub fn search_start(&mut self, host: &Host) -> Option<SearchRequest> {
         if self.runtime.disposed || self.state.thinking {
-            return Ok(None);
+            return None;
         }
         if self.board.turn() == self.state.color || self.over() {
-            return Ok(None);
+            return None;
         }
         if !host.ready || !host.allowed {
-            return Ok(None);
+            return None;
         }
         self.state.thinking = true;
         let left = self.remaining(self.board.turn(), host.now);
@@ -526,13 +526,13 @@ impl ComputerGame {
             variant: (!setup.variant.standard_rules()).then_some(setup.variant),
             movetime,
         };
-        Ok(Some(SearchRequest {
+        Some(SearchRequest {
             epoch: self.state.epoch,
             count: self.state.moves.len(),
             moves: self.state.moves.clone(),
             level: self.state.level,
             options,
-        }))
+        })
     }
 
     pub fn reply(&mut self, epoch: u64, count: usize, reply: &str, host: &Host) -> Vec<Effect> {
@@ -588,7 +588,7 @@ impl ComputerGame {
         setup: Option<Setup>,
         clock: Option<Option<Clock>>,
         host: &Host,
-    ) -> Result<Vec<Effect>, Said> {
+    ) -> Result<Vec<Effect>, Refusal> {
         let setup = setup.unwrap_or_else(|| self.state.setup.clone());
         let clock = clock.unwrap_or(self.state.clock);
         let clock = clock.map(Clock::checked).transpose()?;
@@ -733,7 +733,7 @@ impl ComputerGame {
         }
     }
 
-    pub fn archive_snapshot(&self) -> Result<Snapshot, Said> {
+    pub fn archive_snapshot(&self) -> Snapshot {
         let engine = self.engine_name();
         let (white, black) = players(self.state.color, &engine);
         let (white, black) = (white.to_string(), black.to_string());
@@ -749,7 +749,7 @@ impl ComputerGame {
             ),
             None => "-".to_string(),
         };
-        Ok(Snapshot {
+        Snapshot {
             source: HistoryKind::Computer,
             setup: self.state.setup.clone(),
             moves: self.state.moves.clone(),
@@ -759,7 +759,7 @@ impl ComputerGame {
             reason,
             time_control,
             clock_summary: None,
-        })
+        }
     }
 }
 
@@ -801,10 +801,10 @@ mod tests {
                 .iter()
                 .any(|e| matches!(e, Effect::Moved { san, computer: false } if san == "e4"))
         );
-        let request = game.search_start(&host(20.)).unwrap().expect("a search");
+        let request = game.search_start(&host(20.)).expect("a search");
         assert_eq!(request.moves, vec!["e2e4"]);
         assert!(game.thinking());
-        assert!(game.search_start(&host(21.)).unwrap().is_none());
+        assert!(game.search_start(&host(21.)).is_none());
         let effects = game.search_reply(&request, "e7e5", &host(30.));
         assert!(
             effects
@@ -820,7 +820,7 @@ mod tests {
         let mut game = ComputerGame::resume(None, &host(0.)).unwrap();
         game.start(None, one_minute(), &host(0.)).unwrap();
         game.play("e2e4", &host(1.));
-        let request = game.search_start(&host(2.)).unwrap().expect("a search");
+        let request = game.search_start(&host(2.)).expect("a search");
         game.search_reply(&request, "e7e5", &host(3.));
         game.expire(200_000.);
         assert!(game.flagged());
@@ -842,14 +842,14 @@ mod tests {
             if ply % 2 == 0 {
                 assert!(game.play(mv, &host(1.)).0, "{mv}");
             } else {
-                let request = game.search_start(&host(2.)).unwrap().expect("a search");
+                let request = game.search_start(&host(2.)).expect("a search");
                 assert_eq!(request.options.variant, Some(Variant::Crazyhouse));
                 assert_eq!(request.options.fen.as_deref(), Some(start));
                 game.search_reply(&request, mv, &host(3.));
             }
         }
         assert!(game.play("P@e3", &host(4.)).0);
-        let request = game.search_start(&host(5.)).unwrap().expect("a search");
+        let request = game.search_start(&host(5.)).expect("a search");
         assert_eq!(request.moves, ["e2e4", "d7d5", "e4d5", "d8d5", "P@e3"]);
         assert_eq!(json!(request.options)["chess960"], Value::Null);
     }
@@ -859,7 +859,7 @@ mod tests {
         let mut game = ComputerGame::resume(None, &host(0.)).unwrap();
         game.start(None, one_minute(), &host(0.)).unwrap();
         assert!(game.play("e2e4", &host(0.)).0);
-        let request = game.search_start(&host(0.)).unwrap().unwrap();
+        let request = game.search_start(&host(0.)).unwrap();
         game.search_reply(&request, "e7e5", &host(500.));
         assert_eq!(game.remaining(Color::White, 500.), 60_000.);
         assert!(game.play("d2d4", &host(1_000.)).0);
@@ -876,7 +876,7 @@ mod tests {
         let snapshot = json!(game.snapshot(61_000.));
         assert_eq!(snapshot["flagged"], "black");
         assert_eq!(snapshot["moves"], json!(["e2e4", "e7e5", "d2d4"]));
-        let archived = json!(game.archive_snapshot().unwrap());
+        let archived = json!(game.archive_snapshot());
         assert_eq!(archived["result"], "1-0");
         assert_eq!(archived["timeControl"], "60+0");
     }
@@ -890,14 +890,11 @@ mod tests {
         assert_eq!(game.outcome(), Some(Outcome::Wins(Color::Black)));
         assert_eq!(
             GameResult::from(game.outcome()),
-            game.archive_snapshot().unwrap().result
+            game.archive_snapshot().result
         );
         game.set_color(Color::Black);
         game.start(None, None, &host(4.)).unwrap();
-        let request = game
-            .search_start(&host(5.))
-            .unwrap()
-            .expect("White's search");
+        let request = game.search_start(&host(5.)).expect("White's search");
         game.search_reply(&request, "e2e4", &host(6.));
         game.resign();
         assert_eq!(GameResult::from(game.outcome()).as_str(), "1-0");
@@ -907,7 +904,7 @@ mod tests {
     fn losing_permission_stops_the_engine() {
         let mut game = ComputerGame::resume(None, &host(0.)).unwrap();
         game.play("e2e4", &host(1.));
-        game.search_start(&host(2.)).unwrap().unwrap();
+        game.search_start(&host(2.)).unwrap();
         let effects = game.availability_changed(&Host {
             now: 3.,
             allowed: false,
@@ -921,10 +918,10 @@ mod tests {
     fn a_failed_search_is_reported_unless_it_was_cancelled() {
         let mut game = ComputerGame::resume(None, &host(0.)).unwrap();
         game.play("e2e4", &host(1.));
-        let request = game.search_start(&host(2.)).unwrap().unwrap();
+        let request = game.search_start(&host(2.)).unwrap();
         assert_eq!(game.search_failed(&request), [Effect::Failed]);
         assert!(!game.thinking());
-        let request = game.search_start(&host(4.)).unwrap().unwrap();
+        let request = game.search_start(&host(4.)).unwrap();
         game.takeback(&host(5.));
         assert_eq!(game.search_failed(&request), [Effect::Cancelled]);
     }
@@ -982,7 +979,7 @@ mod tests {
         assert_eq!(game.ply(), 2);
         let (played, _) = game.play("g1f3", &host(1.));
         assert!(played, "your move is played");
-        let request = game.search_start(&host(2.)).unwrap().expect("a search");
+        let request = game.search_start(&host(2.)).expect("a search");
         assert_eq!(request.moves, ["e2e4", "e7e5", "g1f3"]);
         game.search_reply(&request, "b8c6", &host(3.));
         assert_eq!(game.board().sans(), ["e4", "e5", "Nf3", "Nc6"]);
@@ -1092,8 +1089,7 @@ mod tests {
     #[test]
     fn a_search_starts_only_when_due() {
         let fresh = || game_of(&["e2e4"], Color::White);
-        let starts =
-            |game: &mut ComputerGame, host: Host| game.search_start(&host).unwrap().is_some();
+        let starts = |game: &mut ComputerGame, host: Host| game.search_start(&host).is_some();
         assert!(starts(&mut fresh(), host(1.)));
 
         let mut disposed = fresh();
@@ -1122,7 +1118,7 @@ mod tests {
     fn a_reply_is_played_only_while_wanted() {
         let searching = || {
             let mut game = game_of(&["e2e4"], Color::White);
-            let request = game.search_start(&host(1.)).unwrap().unwrap();
+            let request = game.search_start(&host(1.)).unwrap();
             (game, request)
         };
         let played = |game: &mut ComputerGame, epoch: u64, count: usize, host: Host| {
@@ -1196,10 +1192,7 @@ mod tests {
         let read: ComputerSession = serde_json::from_value(text).unwrap();
         let resumed = ComputerGame::resume(Some(read.into()), &host(0.)).unwrap();
         assert_eq!(resumed.opponent(), Opponent::People(1600));
-        assert_eq!(
-            resumed.archive_snapshot().unwrap().black,
-            "Players rated 1600"
-        );
+        assert_eq!(resumed.archive_snapshot().black, "Players rated 1600");
         let sparring = Sparring {
             database: "player-lichess-carlsen".into(),
             player: "Carlsen".into(),

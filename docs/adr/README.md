@@ -333,6 +333,7 @@ the old one's status `Superseded by NNNN`.
 | [0336](0336-engine-path-only-when-trusted.md) | A saved engine path must have been picked by the person, downloaded by KChess or already saved |
 | [0337](0337-puzzle-board-reports-and-its-page-decides.md) | The puzzle board plays one puzzle and reports it; its page keeps score |
 | [0338](0338-watch-feeds-decoded-strictly-without-panics.md) | Lichess's watch feeds are decoded without panicking, keeping only the shapes Lichess sends |
+| [0339](0339-domain-failures-are-a-refusal.md) | A rule of the domain that refuses answers a `Refusal`, and what cannot fail returns no `Result` |
 | [0350](0350-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0351](0351-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0352](0352-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

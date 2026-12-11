@@ -256,9 +256,7 @@ impl GameDbService {
             let db = open_stoppable(&file, &stopped)?;
             let (games, tree) = repertoire::build(&db, color, &names, &stopped)?;
             let moves = tree_moves(&tree);
-            let pgn = tree
-                .to_pgn()
-                .map_err(|cause| CoreError::new(kchess_contracts::said::Said::data(cause)))?;
+            let pgn = tree.to_pgn();
             Ok(kchess_contracts::types::GameDbRepertoireBuilt { games, moves, pgn })
         })
         .await

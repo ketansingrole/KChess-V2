@@ -71,10 +71,10 @@ pub fn evaluate<S: AsRef<str>>(
     moves: &[S],
     player: Color,
     goal: EndgameGoal,
-) -> Result<Status, String> {
+) -> Result<Status, crate::refusal::Refusal> {
     let player = color::name(player);
-    const INVALID: &str = "Invalid drill position.";
-    let start = rules::standard_from_fen(fen).ok_or(INVALID)?;
+    let start =
+        rules::standard_from_fen(fen).ok_or(crate::refusal::Refusal::InvalidDrillPosition)?;
     let mut seen = rules::Repetitions::starting_at(&rules::make_fen(&start));
     let (after, line) = position::line(start, moves, false, false);
     let mut repeated = false;
@@ -82,7 +82,8 @@ pub fn evaluate<S: AsRef<str>>(
         repeated |= seen.reached(&step.fen);
     }
     let pos = match line.last() {
-        Some(last) => rules::standard_from_fen(&last.fen).ok_or(INVALID)?,
+        Some(last) => rules::standard_from_fen(&last.fen)
+            .ok_or(crate::refusal::Refusal::InvalidDrillPosition)?,
         None => after,
     };
     let info = position::info(&pos);

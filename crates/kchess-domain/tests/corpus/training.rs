@@ -171,16 +171,16 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
         "lessonCourses" => to_value(&lessons::data().courses),
         "lessonProblems" => to_value(lessons::problems(lessons::data())),
         "lessonStatus" => step_args(args)
-            .and_then(|(fen, task, moves)| lessons::status(&fen, &task, &moves))
+            .and_then(|(fen, task, moves)| Ok(lessons::status(&fen, &task, &moves)?))
             .and_then(to_value),
         "lessonMove" => step_args(args)
             .and_then(|(fen, task, moves)| {
                 let uci: String = value_arg(args, 3, "uci")?;
-                lessons::try_move(&fen, &task, &moves, &uci)
+                Ok(lessons::try_move(&fen, &task, &moves, &uci)?)
             })
             .and_then(to_value),
         "lessonHint" => step_args(args)
-            .and_then(|(fen, task, moves)| lessons::hint(&fen, &task, &moves))
+            .and_then(|(fen, task, moves)| Ok(lessons::hint(&fen, &task, &moves)?))
             .and_then(to_value),
         // Openings.
         "openingAt" => opening_at(args),

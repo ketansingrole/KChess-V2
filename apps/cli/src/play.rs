@@ -131,7 +131,7 @@ impl Session<'_> {
     }
 
     /// The game as PGN, with its result, as the app's Copy PGN writes it.
-    fn pgn(&self) -> Result<String, String> {
+    fn pgn(&self) -> Result<String, kchess_domain::refusal::Refusal> {
         let result = GameResult::from(self.outcome()).as_str();
         let (white, black, event) = match &self.game {
             Game::Local(_) => ("White", "Black", local::EVENT),
@@ -148,7 +148,6 @@ impl Session<'_> {
             ("White", white),
         ];
         kchess_domain::pgn::setup_pgn(setup.variant, &setup.fen, self.moves(), &headers)
-            .map_err(|refusal| refusal.english())
     }
 
     fn show(&self) {
@@ -213,21 +212,13 @@ impl Session<'_> {
         }
     }
 
-    /// The game as Game history keeps it and whether it has play; none, said, when it cannot be
-    /// described.
-    fn archive_host(&self) -> Option<(Snapshot, bool)> {
+    fn archive_host(&self) -> (Snapshot, bool) {
         let source = match &self.game {
             Game::Computer(game) => game.archive_snapshot(),
-            Game::Local(game) => Ok(game.archive_snapshot()),
+            Game::Local(game) => game.archive_snapshot(),
         };
         let has_play = !self.moves().is_empty() || self.result().is_some();
-        match source {
-            Ok(source) => Some((source, has_play)),
-            Err(cause) => {
-                eprintln!("[cli] Game history: {cause}");
-                None
-            }
-        }
+        (source, has_play)
     }
 
     /// The session and its Game history entry, saved as the app saves them.
@@ -243,9 +234,7 @@ impl Session<'_> {
             ),
         };
         self.save_session(kind, session).await;
-        let Some((source, has_play)) = self.archive_host() else {
-            return;
-        };
+        let (source, has_play) = self.archive_host();
         let finished = self.over();
         let writes = self
             .history
@@ -275,7 +264,7 @@ impl Session<'_> {
             return Ok(());
         };
         game.set_color(color);
-        let effects = game.start(None, None, &host).map_err(|e| e.english())?;
+        let effects = game.start(None, None, &host).map_err(|e| e.message())?;
         self.computer_effects(effects).await;
         self.persist().await;
         Ok(())
@@ -306,11 +295,11 @@ impl Session<'_> {
         match &mut self.game {
             Game::Local(game) => {
                 let clock = game.clock();
-                game.start(setup, clock, now).map_err(|e| e.english())?;
+                game.start(setup, clock, now).map_err(|e| e.message())?;
             }
             Game::Computer(game) => {
                 game.start(Some(setup), None, &host)
-                    .map_err(|e| e.english())?;
+                    .map_err(|e| e.message())?;
             }
         }
         self.persist().await;
@@ -319,9 +308,7 @@ impl Session<'_> {
 
     /// A new game gets its own Game history entry.
     async fn reset_history(&mut self) {
-        let Some((source, has_play)) = self.archive_host() else {
-            return;
-        };
+        let (source, has_play) = self.archive_host();
         let writes = self.history.reset(Some(source), has_play, &self.games);
         self.written(writes).await;
     }
@@ -359,13 +346,8 @@ impl Session<'_> {
             let Game::Computer(game) = &mut self.game else {
                 return;
             };
-            let request: SearchRequest = match game.search_start(&host) {
-                Ok(Some(request)) => request,
-                Ok(None) => return,
-                Err(cause) => {
-                    eprintln!("Engine: {cause}");
-                    return;
-                }
+            let Some(request): Option<SearchRequest> = game.search_start(&host) else {
+                return;
             };
             let search = self.core.request(calls::build(|| {
                 Ok(calls::BestMove {
@@ -407,7 +389,7 @@ impl Session<'_> {
                         let Game::Computer(game) = &mut self.game else {
                             return Ok(false);
                         };
-                        game.start(None, None, &host).map_err(|e| e.english())?
+                        game.start(None, None, &host).map_err(|e| e.message())?
                     }
                     _ => {
                         let (legal, effects) = game.play(&typed, &host);
@@ -439,7 +421,7 @@ impl Session<'_> {
                         return Ok(false);
                     };
                     let (setup, clock) = (game.state().setup.clone(), game.clock());
-                    game.start(setup, clock, now).map_err(|e| e.english())?;
+                    game.start(setup, clock, now).map_err(|e| e.message())?;
                 }
                 _ => {
                     let (san, _) = game.play(&typed, now);
@@ -588,7 +570,7 @@ async fn computer_game(
         ready: true,
     };
     Ok(Game::Computer(
-        ComputerGame::resume(saved, &host).map_err(|e| e.english())?,
+        ComputerGame::resume(saved, &host).map_err(|e| e.message())?,
     ))
 }
 
@@ -685,7 +667,7 @@ pub async fn interactive(
     } else {
         Game::Local(
             LocalGame::resume(sessions.local.take().map(local::Saved::from), 0.0)
-                .map_err(|e| e.english())?,
+                .map_err(|e| e.message())?,
         )
     };
     let kind = if computer {

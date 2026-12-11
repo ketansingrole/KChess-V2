@@ -1004,7 +1004,7 @@ fn tactics_report(
             .and_then(|review| {
                 kchess_domain::review::analyse(&review)
                     .map(|analysis| (review, analysis))
-                    .map_err(|cause| cause.english())
+                    .map_err(String::from)
             }) {
             Ok(analysed) => analysed,
             Err(cause) => {

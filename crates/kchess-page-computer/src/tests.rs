@@ -55,10 +55,7 @@ fn saved_game(plies: usize) -> SessionDocument {
             let (played, _) = game.play(uci, &host);
             assert!(played, "{uci} is yours to play");
         } else {
-            let request = game
-                .search_start(&host)
-                .expect("a search")
-                .expect("the computer's turn");
+            let request = game.search_start(&host).expect("the computer's turn");
             game.search_reply(&request, uci, &host);
         }
     }

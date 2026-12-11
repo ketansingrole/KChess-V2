@@ -223,38 +223,21 @@ pub fn encode_schedule(lines: &RepertoireSchedule) -> Value {
 
 /// The schedule after answering one line. A repertoire at [`MAX_LINES`] makes room by dropping
 /// the line due last; a new repertoire past [`MAX_KEYS`] is refused.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Unscheduled {
-    Name,
-    Line,
-    TooMany,
-}
-
-impl std::fmt::Display for Unscheduled {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Unscheduled::Name => "the repertoire's name is empty or too long",
-            Unscheduled::Line => "the line is not UCI moves",
-            Unscheduled::TooMany => "too many repertoires are scheduled",
-        })
-    }
-}
-
 pub fn record(
     schedule: &mut RepertoireSchedule,
     key: &str,
     line: &str,
     correct: bool,
     now: f64,
-) -> Result<Card, Unscheduled> {
+) -> Result<Card, crate::refusal::Refusal> {
     if key.is_empty() || js::utf16_len(key) > MAX_KEY_CHARS {
-        return Err(Unscheduled::Name);
+        return Err(crate::refusal::Refusal::RepertoireNameLength);
     }
     if !valid_line(line) {
-        return Err(Unscheduled::Line);
+        return Err(crate::refusal::Refusal::RepertoireLineNotUci);
     }
     if schedule.get(key).is_none() && schedule.len() >= MAX_KEYS {
-        return Err(Unscheduled::TooMany);
+        return Err(crate::refusal::Refusal::TooManyRepertoires);
     }
     let table = schedule.entry(key);
     let previous = table.get(line).copied();

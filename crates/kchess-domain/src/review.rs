@@ -401,7 +401,7 @@ fn judgment_counts(moves: &[MoveVerdict]) -> [ReviewSide; 2] {
     sides
 }
 
-fn analyse_moves(review: &Review) -> Result<Analysis, crate::said::Said> {
+fn analyse_moves(review: &Review) -> Result<Analysis, crate::refusal::Refusal> {
     let needs_end = !review.scores_every_position();
     let positions = review.variant.map_or_else(Vec::new, |variant| {
         replay::replay_turns_in(variant, review.fen, &review.moves, needs_end)
@@ -414,7 +414,7 @@ fn analyse_moves(review: &Review) -> Result<Analysis, crate::said::Said> {
         Some(end_score(position.1?, position.0))
     };
     if positions.is_empty() && eval_at(0).is_some() {
-        return Err(crate::said::THE_REVIEWS_START_IS_NOT_A_LEGAL_POSITION);
+        return Err(crate::refusal::Refusal::IllegalReviewStart);
     }
     let white_at = |i: usize| -> bool {
         match positions.get(i) {
@@ -533,7 +533,7 @@ fn weighted_accuracy(
     result
 }
 
-pub fn analyse(review: &StoredReview) -> Result<GameAnalysis, crate::said::Said> {
+pub fn analyse(review: &StoredReview) -> Result<GameAnalysis, crate::refusal::Refusal> {
     let analysis = analyse_moves(&Review::of(review))?;
     let [white, black] = analysis.sides;
     Ok(GameAnalysis {
@@ -742,7 +742,7 @@ fn sound_sacrifice(pos: &VariantPosition, m: Move, before: &Eval, after: &Eval) 
     material(&line) <= baseline - 2
 }
 
-pub fn summarize(review: &StoredReview) -> Result<ReviewSummary, crate::said::Said> {
+pub fn summarize(review: &StoredReview) -> Result<ReviewSummary, crate::refusal::Refusal> {
     let analysis = analyse(review)?;
     Ok(ReviewSummary {
         key: review.key.clone(),

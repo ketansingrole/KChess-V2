@@ -105,7 +105,7 @@ impl SessionDocument {
         }
     }
 
-    pub fn checked(self, kind: SessionKind) -> Result<SessionDocument, crate::said::Said> {
+    pub fn checked(self, kind: SessionKind) -> Result<SessionDocument, crate::refusal::Refusal> {
         let checked = match (kind, self) {
             (SessionKind::Analysis, Self::Analysis(session)) => {
                 session.checked().map(Self::Analysis)
@@ -122,7 +122,7 @@ impl SessionDocument {
             ) => kept_identity(identity).map(Self::Archive),
             _ => None,
         };
-        checked.ok_or(SESSION_REFUSED)
+        checked.ok_or(crate::refusal::Refusal::SessionNotSavable)
     }
 
     pub fn stored(&self) -> serde_json::Result<Value> {
@@ -144,8 +144,6 @@ impl SessionDocument {
     }
 }
 
-pub const SESSION_REFUSED: crate::said::Said = crate::said::THIS_SESSION_CANNOT_BE_SAVED;
-
 impl Serialize for SessionDocument {
     fn serialize<S: serde::Serializer>(&self, written: S) -> Result<S::Ok, S::Error> {
         SessionDocument::serialize(self, written)
@@ -155,7 +153,8 @@ impl Serialize for SessionDocument {
 impl<'de> Deserialize<'de> for SessionDocument {
     fn deserialize<D: serde::Deserializer<'de>>(sent: D) -> Result<Self, D::Error> {
         let value = crate::decode::as_sent(sent)?;
-        SessionDocument::deserialize(value).map_err(|_| serde::de::Error::custom(SESSION_REFUSED))
+        SessionDocument::deserialize(value)
+            .map_err(|_| serde::de::Error::custom(crate::refusal::Refusal::SessionNotSavable))
     }
 }
 
@@ -668,10 +667,9 @@ mod tests {
 
     const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
-    fn sent(kind: SessionKind, sent: Value) -> Result<SessionDocument, crate::said::Said> {
-        let typed: SessionDocument =
-            serde_json::from_value(sent).map_err(|e| crate::said::Said::data(e.to_string()))?;
-        typed.checked(kind)
+    fn sent(kind: SessionKind, sent: Value) -> Result<SessionDocument, String> {
+        let typed: SessionDocument = serde_json::from_value(sent).map_err(|e| e.to_string())?;
+        typed.checked(kind).map_err(String::from)
     }
 
     fn kept(kind: SessionKind, session: SessionDocument) -> SessionDocument {
@@ -782,7 +780,7 @@ mod tests {
 
     #[test]
     fn a_session_of_another_kind_cannot_be_saved() {
-        let refused = Err(SESSION_REFUSED);
+        let refused = Err(crate::refusal::Refusal::SessionNotSavable);
         let game = SessionDocument::Computer(computer(&[]));
         assert_eq!(game.clone().checked(SessionKind::Local), refused);
         assert_eq!(game.checked(SessionKind::ArchiveBoard), refused);
@@ -912,7 +910,7 @@ mod tests {
         assert_eq!(kept.moves.len(), 5);
         assert_eq!(
             sent(SessionKind::Computer, session("standard", START)),
-            Err(SESSION_REFUSED)
+            Err(crate::refusal::Refusal::SessionNotSavable.into())
         );
     }
 

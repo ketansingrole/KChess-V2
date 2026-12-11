@@ -104,9 +104,9 @@ pub fn analyse_stored(review: &StoredReview) -> Result<GameAnalysis> {
     kchess_domain::review::analyse(review).map_err(cannot_analyse)
 }
 
-fn cannot_analyse(reason: kchess_contracts::said::Said) -> CoreError {
+fn cannot_analyse(reason: kchess_domain::refusal::Refusal) -> CoreError {
     CoreError::new(kchess_contracts::said::this_review_cannot_be_analysed(
-        reason,
+        reason.said(),
     ))
 }
 

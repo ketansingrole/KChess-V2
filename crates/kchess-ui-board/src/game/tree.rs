@@ -14,17 +14,8 @@ pub trait TreePgn {
 }
 
 impl TreePgn for TreeNode {
-    /// Its PGN; a header that is not text, which no tree the app builds has, is logged and gives
-    /// nothing.
     fn pgn_text(&self) -> String {
-        self.to_pgn().unwrap_or_else(|error| {
-            crate::log::write(
-                kchess_contracts::Level::Warn,
-                "analysis",
-                &format!("the tree could not be written as PGN: {error}"),
-            );
-            String::new()
-        })
+        self.to_pgn()
     }
 }
 

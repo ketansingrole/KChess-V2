@@ -1026,9 +1026,9 @@ pub fn setup_pgn<S: AsRef<str>>(
     fen: &str,
     moves: &[S],
     headers: &[(&str, &str)],
-) -> Result<String, crate::said::Said> {
-    let replay =
-        crate::replay::replay_setup(variant, fen, moves).ok_or(crate::games::ILLEGAL_SETUP)?;
+) -> Result<String, crate::refusal::Refusal> {
+    let replay = crate::replay::replay_setup(variant, fen, moves)
+        .ok_or(crate::refusal::Refusal::IllegalSetup)?;
     let mut game = Game::empty();
     for (key, value) in headers {
         game.put_header(key, (*value).to_string());

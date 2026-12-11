@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 use shakmaty::Color;
 
 use super::computer::{ComputerGame, Effect, Runtime, SearchOptions, State};
-use super::{Board, Host};
+use super::{Board, Host, Refusal};
 use crate::training::guess::{self, Eval, Flaw};
 use crate::variant::{Setup, Variant};
 
@@ -133,16 +133,12 @@ impl Practice {
     /// Practice from the position `moves` reach from `setup`, playing the side to move. Only
     /// positions played by standard rules (Chess960 included) are practised: the ratings are
     /// chess's. An illegal setup or move is refused.
-    pub fn new(
-        setup: Setup,
-        moves: Vec<String>,
-        host: &Host,
-    ) -> Result<Practice, crate::said::Said> {
+    pub fn new(setup: Setup, moves: Vec<String>, host: &Host) -> Result<Practice, Refusal> {
         if !setup.variant.standard_rules() {
-            return Err(crate::said::ONLY_CHESS_AND_CHESS960_ARE_PRACTISED);
+            return Err(Refusal::VariantNotPractised);
         }
         if Board::new(setup.clone(), moves.clone())?.sans().len() != moves.len() {
-            return Err(crate::said::A_MOVE_IN_THIS_LINE_CANT_BE_PLAYED);
+            return Err(Refusal::PracticeLineUnplayable);
         }
         let state = State {
             ply: moves.len(),
@@ -230,12 +226,12 @@ impl Practice {
 
     /// The search to send now, if one is due: the engine's reply on its turn, else a look at the
     /// player's position not yet looked at. None while one runs.
-    pub fn next(&mut self, host: &Host) -> Result<Option<Request>, crate::said::Said> {
+    pub fn next(&mut self, host: &Host) -> Option<Request> {
         if self.busy() || self.failed || self.game.over() || !host.ready || !host.allowed {
-            return Ok(None);
+            return None;
         }
         if self.engine_turn() {
-            return Ok(self.game.search_start(host)?.map(|request| Request {
+            return self.game.search_start(host).map(|request| Request {
                 kind: Kind::Reply,
                 epoch: request.epoch,
                 moves: request.moves,
@@ -243,19 +239,19 @@ impl Practice {
                     movetime: Some(MOVETIME),
                     ..request.options
                 },
-            }));
+            });
         }
         let count = self.moves().len();
         if self.looked.contains_key(&count) {
-            return Ok(None);
+            return None;
         }
         self.looking = Some((self.epoch, count));
-        Ok(Some(Request {
+        Some(Request {
             kind: Kind::Look,
             epoch: self.epoch,
             moves: self.moves().to_vec(),
             options: self.options(),
-        }))
+        })
     }
 
     fn options(&self) -> SearchOptions {
@@ -442,12 +438,12 @@ mod tests {
     fn mate_is_the_best_move_and_ends_the_game() {
         let fen = "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1";
         let mut practice = Practice::new(Setup::standard_at(fen), Vec::new(), &host()).unwrap();
-        let look = practice.next(&host()).unwrap().unwrap();
+        let look = practice.next(&host()).unwrap();
         practice.answer(&look, line("a1a8", 1000), &host());
         let (played, effects) = practice.play("a1a8", &host());
         assert!(played);
         assert!(!effects.contains(&Effect::ComputerTurn));
         assert_eq!(practice.rating(0), Some(Rating::Best));
-        assert_eq!(practice.next(&host()).unwrap(), None);
+        assert_eq!(practice.next(&host()), None);
     }
 }

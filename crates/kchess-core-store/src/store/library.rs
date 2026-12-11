@@ -655,19 +655,8 @@ pub fn review_repertoire_line(
     now: f64,
 ) -> Result<RepertoireSchedule> {
     let mut lines = read_schedule_lines(host, db)?;
-    repetition::record(&mut lines, key, line, correct, now).map_err(|refused| {
-        CoreError::new(match refused {
-            repetition::Unscheduled::Name => {
-                kchess_contracts::said::A_REPERTOIRES_NAME_MUST_BE_1_TO
-            }
-            repetition::Unscheduled::Line => {
-                kchess_contracts::said::A_REPERTOIRE_LINE_MUST_BE_ITS_UCI
-            }
-            repetition::Unscheduled::TooMany => {
-                kchess_contracts::said::TOO_MANY_REPERTOIRES_ARE_SCHEDULED
-            }
-        })
-    })?;
+    repetition::record(&mut lines, key, line, correct, now)
+        .map_err(|refused| CoreError::new(kchess_domain::said::Said::from(refused)))?;
     assert_replaceable(db, SCHEDULE, Some(repetition::SCHEDULE_VERSION), |_| true)?;
     write_document(
         db,

@@ -123,7 +123,7 @@ fn with_piece(args: &[Value]) -> Out {
                 .ok_or("piece.role must be a string")?,
         )),
     };
-    editor::with_piece(board, square, piece).map(Value::String)
+    Ok(editor::with_piece(board, square, piece).map(Value::String)?)
 }
 
 fn setup_fen(args: &[Value]) -> Out {

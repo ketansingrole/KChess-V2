@@ -98,7 +98,7 @@ impl AnalysisPage {
         let practice = match Practice::new(setup, moves, &host) {
             Ok(practice) => practice,
             Err(cause) => {
-                crate::log::write(Level::Warn, "practice", &cause.english());
+                crate::log::write(Level::Warn, "practice", &cause.message());
                 return;
             }
         };
@@ -249,13 +249,8 @@ impl AnalysisPage {
             allowed: Self::assistance_allowed(cx),
             ready: self.engine_ready == Some(true),
         };
-        let request = match computer.practice.next(&host) {
-            Ok(Some(request)) => request,
-            Ok(None) => return false,
-            Err(cause) => {
-                crate::log::write(Level::Warn, "practice", &cause.english());
-                return false;
-            }
+        let Some(request) = computer.practice.next(&host) else {
+            return false;
         };
         let search = cx.global::<AppCore>().request(calls::build(|| {
             Ok(calls::BestLine {

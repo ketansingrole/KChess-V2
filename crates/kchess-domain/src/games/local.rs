@@ -5,7 +5,7 @@ use shakmaty::Color;
 
 use super::archive::Snapshot;
 use super::session::LocalSession;
-use super::{Board, Clock, Clocking, Outcome, Setup, Times};
+use super::{Board, Clock, Clocking, Outcome, Refusal, Setup, Times};
 use crate::js;
 use crate::misc::constants::HistoryKind;
 use crate::records::games::GameEnd;
@@ -94,7 +94,7 @@ pub struct LocalGame {
 
 impl LocalGame {
     /// The game of a state and its runtime; an illegal setup is refused.
-    pub fn new(state: State, runtime: Runtime) -> Result<LocalGame, said::Said> {
+    pub fn new(state: State, runtime: Runtime) -> Result<LocalGame, Refusal> {
         let board = Board::new(state.setup.clone(), state.moves.clone())?;
         Ok(LocalGame {
             state,
@@ -107,7 +107,7 @@ impl LocalGame {
     /// A game from a saved session, or a new one; a session on an illegal setup is refused. It
     /// goes on from its last legal move: the moves from one the rules refuse were kept, never
     /// played, and every move after them was refused too, so the game could not go on.
-    pub fn resume(saved: Option<Saved>, now: f64) -> Result<LocalGame, said::Said> {
+    pub fn resume(saved: Option<Saved>, now: f64) -> Result<LocalGame, Refusal> {
         let mut state = State::from_saved(saved.unwrap_or_default());
         state.moves = Board::playable(state.setup.clone(), state.moves.clone())?
             .moves()
@@ -304,7 +304,7 @@ impl LocalGame {
         setup: Setup,
         clock: Option<LocalClock>,
         now: f64,
-    ) -> Result<(), said::Said> {
+    ) -> Result<(), Refusal> {
         if let Some(clock) = clock {
             clock.white.checked()?;
             clock.black.checked()?;
