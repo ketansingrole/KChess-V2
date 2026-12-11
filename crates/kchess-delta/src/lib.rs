@@ -1,32 +1,3 @@
-//! What a release and the installed app must agree on: the repository releases come from, the
-//! release versions ([`Version`]), the release notes ([`notes`]), the packages' names
-//! ([`Asset`]), the names an installation holds ([`installed`]), the checksums and their
-//! signature ([`sums`]), and update patches.
-//!
-//! Update patches are the program files of a new release, rebuilt from the files of the one that
-//! is installed.
-//!
-//! A release's packages hold the same program files in different wrappers (a bundle in a zip, a
-//! folder in an installer, a tree in a `.deb`, one AppImage). A [`Delta`] describes the new
-//! release's files, each as one of:
-//!
-//! - **copy**: an installed file with this content, unchanged (wherever it lives now);
-//! - **patch**: a bsdiff patch from the installed file at the same place;
-//! - **whole**: the file itself, compressed, for one that is new or changed beyond patching.
-//!
-//! Nothing is assumed about which files change: the release tooling compares every file by its
-//! SHA-256 ([`build`]), so a release that replaces the engine or the voice library carries it,
-//! and one that does not leaves it out. Every file's digest, and the digest of each installed
-//! file it starts from, is in the delta: a base that is missing or was changed fails
-//! [`Delta::rebuild`], and the updater then downloads the whole package as it always has.
-//!
-//! The delta itself is a release asset listed in the release's signed `SHA256SUMS.txt`, so its
-//! digests are as trustworthy as the package's own.
-//!
-//! The format: `MAGIC`, the header's length as a little-endian `u64`, the header (JSON), then
-//! the blobs it refers to by offset.
-
-// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 #![warn(unreachable_pub)]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
@@ -39,7 +10,6 @@
 )]
 #![cfg_attr(not(test), deny(clippy::indexing_slicing))]
 
-// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 
 mod assets;
@@ -71,30 +41,19 @@ macro_rules! project {
         "KChess-V2"
     };
 }
-/// The GitHub repository releases are published from, as `owner/name`.
 pub const REPOSITORY: &str = concat!(owner!(), "/", project!());
-/// The repository's page, its issue tracker and the project's website.
 pub const SOURCE: &str = concat!("https://github.com/", owner!(), "/", project!());
 pub const ISSUES: &str = concat!("https://github.com/", owner!(), "/", project!(), "/issues");
 pub const WEBSITE: &str = concat!("https://", owner!(), ".github.io/", project!(), "/");
 
 pub(crate) const MAGIC: &[u8; 13] = b"KCHESS-DELTA\n";
 pub(crate) const FORMAT: u32 = 1;
-/// The longest header a delta may have: a release's file list is a few kilobytes.
 const MAX_HEADER: u64 = 16 << 20;
 
-/// The installed AppImage's one file, as its deltas name it: an AppImage is patched whole.
 pub const APPIMAGE: &str = "KChess.AppImage";
-/// The update installer a Windows delta carries (the installer without its files, which writes
-/// the files beside it).
 pub const WINDOWS_INSTALLER: &str = "installer.exe";
-/// Where a Windows patch's installer is staged; the files go in `files` beside it, where it
-/// reads them (`$EXEDIR\files`).
 pub const UPDATE_EXE: &str = "KChess-update.exe";
 
-/// Stage a Windows patch over the `installed` folder as the updater installs it: the rebuilt
-/// files in `out/files` and the update installer beside them as [`UPDATE_EXE`]; the installer's
-/// path.
 pub fn stage_windows(delta: &mut Delta, installed: &Path, out: &Path) -> Result<PathBuf> {
     delta.rebuild(|path| installed.join(path), &out.join("files"))?;
     let installer = out.join(UPDATE_EXE);
@@ -102,15 +61,11 @@ pub fn stage_windows(delta: &mut Delta, installed: &Path, out: &Path) -> Result<
     Ok(installer)
 }
 
-/// The release asset of the delta that makes `package` (a release asset,
-/// `KChess-2026.11.5-linux-amd64.deb`) from release `from`'s installed files:
-/// `KChess-2026.11.5-linux-amd64.from-2026.11.4.delta` ([`Asset::patch`]).
 pub fn name(package: &str, from: &str) -> Option<String> {
     let (asset, version, arch) = Asset::parse(package)?;
     asset.patch(version, arch, from)
 }
 
-/// Why a delta could not be written, read or used.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error(pub String);
 
@@ -138,7 +93,6 @@ pub fn digest(bytes: &[u8]) -> String {
     hex(&Sha256::digest(bytes))
 }
 
-/// The SHA-256 of the file at `path`, read a piece at a time.
 pub fn file_digest(path: &Path) -> std::io::Result<String> {
     let mut file = File::open(path)?;
     let mut hasher = Sha256::new();
@@ -153,19 +107,16 @@ pub fn file_digest(path: &Path) -> std::io::Result<String> {
     Ok(hex(&hasher.finalize()))
 }
 
-/// Lowercase hexadecimal of `bytes`.
 pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-/// An installed file a new one starts from: where it is, and what it must hold.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Base {
     pub path: String,
     pub sha256: String,
 }
 
-/// Where a new file's bytes come from.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Source {
@@ -174,7 +125,6 @@ pub enum Source {
     Whole { blob: usize },
 }
 
-/// One entry of the new release's files.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum Entry {
@@ -202,8 +152,6 @@ impl Entry {
     }
 }
 
-/// A file the installer needs beside the program files (a `.deb`'s control archive, Windows'
-/// installer without its payload).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Extra {
     pub name: String,
@@ -211,7 +159,6 @@ pub struct Extra {
     pub blob: usize,
 }
 
-/// Where a blob lies in the delta's data, after the header.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Blob {
     pub offset: u64,
@@ -221,7 +168,6 @@ pub struct Blob {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Header {
     pub format: u32,
-    /// The release whose installed files this delta starts from, and the one it makes.
     pub from: String,
     pub to: String,
     pub entries: Vec<Entry>,
@@ -230,18 +176,15 @@ pub struct Header {
     pub blobs: Vec<Blob>,
 }
 
-/// What a delta holds, as the release tooling reports it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Stats {
     pub copied: usize,
     pub patched: usize,
     pub whole: usize,
-    /// The bytes of the new release's files, and of the delta that makes them.
     pub files_size: u64,
     pub delta_size: u64,
 }
 
-/// The bsdiff patch that makes `new` from `old`.
 fn patch(old: &[u8], new: &[u8]) -> Result<Vec<u8>> {
     let mut out = Vec::new();
     qbsdiff::Bsdiff::new(old, new)
@@ -250,7 +193,6 @@ fn patch(old: &[u8], new: &[u8]) -> Result<Vec<u8>> {
     Ok(out)
 }
 
-/// `patch` applied to `old`.
 fn apply(old: &[u8], patch: &[u8]) -> Result<Vec<u8>> {
     let patcher = qbsdiff::Bspatch::new(patch)?;
     let mut new = Vec::with_capacity(usize::try_from(patcher.hint_target_size()).unwrap_or(0));
@@ -258,8 +200,6 @@ fn apply(old: &[u8], patch: &[u8]) -> Result<Vec<u8>> {
     Ok(new)
 }
 
-/// A file `old` has no copy of: patched from `same_place`, the old file at its path, when the
-/// patch is smaller than the file whole, and whole otherwise. Its blob joins `blobs`.
 fn patched_or_whole(
     path: &str,
     data: &[u8],
@@ -271,7 +211,6 @@ fn patched_or_whole(
     let patched = same_place
         .map(|base| Ok::<_, Error>((base, patch(base, data)?)))
         .transpose()?
-        // A patch no smaller than the file whole costs a base for nothing.
         .filter(|(_, patched)| patched.len() < whole.len());
     Ok(match patched {
         Some((base, patched)) => {
@@ -295,10 +234,6 @@ fn patched_or_whole(
     })
 }
 
-/// Write the delta that makes `new` from `old` (the release `from`'s files, as installed) to
-/// `out`, with `extras` beside it. Each file is copied when `old` has one with its content,
-/// patched from the file at its own path when the patch is smaller than the file whole, and
-/// whole otherwise.
 pub fn build(
     from: &str,
     to: &str,
@@ -390,8 +325,7 @@ pub fn build(
     Ok(stats)
 }
 
-/// Whether `path` (a delta's, `/`-separated) stays inside the folder it is rebuilt into.
-fn contained(path: &str) -> bool {
+fn stays_inside(path: &str) -> bool {
     !path.is_empty()
         && !path.starts_with('/')
         && !path.contains('\\')
@@ -401,7 +335,6 @@ fn contained(path: &str) -> bool {
             .all(|part| !part.is_empty() && part != "." && part != "..")
 }
 
-/// A delta on disk, its header read.
 pub struct Delta {
     file: File,
     data: u64,
@@ -409,7 +342,6 @@ pub struct Delta {
 }
 
 impl Delta {
-    /// Open the delta at `path` and read its header.
     pub fn open(path: &Path) -> Result<Delta> {
         let mut file = File::open(path)?;
         let mut magic = [0u8; MAGIC.len()];
@@ -434,7 +366,11 @@ impl Delta {
                 header.format
             ));
         }
-        if let Some(entry) = header.entries.iter().find(|entry| !contained(entry.path())) {
+        if let Some(entry) = header
+            .entries
+            .iter()
+            .find(|entry| !stays_inside(entry.path()))
+        {
             return fail(format!(
                 "The update patch names a file outside the app: {}",
                 entry.path()
@@ -464,7 +400,6 @@ impl Delta {
         Ok(bytes)
     }
 
-    /// The extra file `name`, checked against its digest.
     pub fn extra(&mut self, name: &str) -> Result<Vec<u8>> {
         let extra = self
             .header
@@ -482,7 +417,6 @@ impl Delta {
         Ok(bytes)
     }
 
-    /// The installed files this delta needs, each with the digest it must have.
     pub(crate) fn bases(&self) -> Vec<&Base> {
         self.header
             .entries
@@ -497,8 +431,6 @@ impl Delta {
             .collect()
     }
 
-    /// Whether every installed file this delta starts from is where `base` finds it, with the
-    /// content the delta expects; the first that is not, otherwise.
     pub(crate) fn check_bases(&self, base: impl Fn(&str) -> PathBuf) -> Result<()> {
         let mut checked: HashMap<&str, ()> = HashMap::new();
         for needed in self.bases() {
@@ -515,8 +447,6 @@ impl Delta {
         Ok(())
     }
 
-    /// Rebuild the new release's files into the empty folder `out`, taking installed files from
-    /// where `base` says each is. Every file is checked against its digest as it is written.
     pub fn rebuild(&mut self, base: impl Fn(&str) -> PathBuf, out: &Path) -> Result<()> {
         self.check_bases(&base)?;
         std::fs::create_dir_all(out)?;
@@ -559,7 +489,6 @@ impl Delta {
     }
 }
 
-/// A link at `at` to `target`, where the system has them.
 fn symlink(target: &str, at: &Path) -> Result<()> {
     #[cfg(unix)]
     {
@@ -575,7 +504,6 @@ fn symlink(target: &str, at: &Path) -> Result<()> {
     }
 }
 
-/// Give `path` the mode its entry names, where files have one.
 fn set_executable(path: &Path, executable: bool) -> Result<()> {
     #[cfg(unix)]
     {

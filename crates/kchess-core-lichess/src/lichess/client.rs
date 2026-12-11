@@ -1,9 +1,3 @@
-//! The Lichess HTTP client: every request to Lichess (and to its explorer and tablebase) is a
-//! [`Request`] sent through one [`Policy`], as some [`Auth`], in some [`Lane`].
-//!
-//! Failed responses become [`CoreError`]s with a kind, worded by [`LichessError::message`], so a
-//! website's 404 page never reaches the UI; the technical form goes to the log.
-
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -19,20 +13,14 @@ use super::policy::{Admitted, Policy, Usage};
 use super::stream::{Followed, LineOptions, read_chunks, read_lines};
 use kchess_contracts::error::{CoreError, ErrorKind, Result};
 
-/// The Lichess website and API.
 pub const BASE_URL: &str = crate::sources::LICHESS.url;
 
-/// Shared transport configuration. Streams have no total response deadline; the policy bounds
-/// headers, ordinary calls bound their bodies, line-stream readers bound silence between chunks,
-/// and chunk feeds wait until the body ends or is cancelled.
-/// Every request names the app: Lichess answers one that names no program with a 403 page.
 pub fn http_client_builder() -> reqwest::ClientBuilder {
     kchess_host::http::client()
         .user_agent(kchess_contracts::USER_AGENT)
         .connect_timeout(super::policy::REQUEST_TIMEOUT)
 }
 
-/// A limit checked as decoded text arrives, before it is appended to the collected response.
 #[derive(Clone, Copy)]
 #[doc(hidden)]
 pub struct TextLimit<'a> {
@@ -40,8 +28,6 @@ pub struct TextLimit<'a> {
     pub message: &'a str,
 }
 
-/// A failed Lichess answer: its status, endpoint and the start of its body. Callers see it as a
-/// [`CoreError`] whose kind says what it means.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[doc(hidden)]
 pub struct LichessError {
@@ -51,7 +37,6 @@ pub struct LichessError {
 }
 
 impl LichessError {
-    /// What kind of failure Lichess's answer is.
     pub(crate) fn kind(&self) -> ErrorKind {
         match self.status {
             401 => ErrorKind::Login,
@@ -63,8 +48,6 @@ impl LichessError {
         }
     }
 
-    /// What a person is told: Lichess's own reason when it gave one in words, otherwise what
-    /// the kind means. Never the status, the endpoint or the raw body (`technical` has those).
     #[doc(hidden)]
     pub fn message(&self) -> String {
         let reason = self.reason();
@@ -95,7 +78,6 @@ impl LichessError {
         }
     }
 
-    /// For the log, never for a person.
     pub(crate) fn technical(&self) -> String {
         if self.detail.is_empty() {
             format!("Lichess {} from {}", self.status, self.endpoint)
@@ -107,8 +89,6 @@ impl LichessError {
         }
     }
 
-    /// Lichess's reason in its own words: the `error` (or `message`) text of a JSON body, as a
-    /// sentence. A body that is not one plain sentence gives none.
     fn reason(&self) -> Option<String> {
         let parsed: Option<Value> = serde_json::from_str(&self.detail).ok();
         let text = match &parsed {
@@ -146,7 +126,6 @@ impl LichessError {
         super::oauth::scopes::feature_scopes_named_in(&self.detail)
     }
 
-    /// A 403 about the token rather than the request: a missing scope or a revoked login.
     fn mentions_login(&self) -> bool {
         let detail = self.detail.to_ascii_lowercase();
         ["scope", "token", "oauth", "permission"]
@@ -161,9 +140,6 @@ impl From<LichessError> for CoreError {
     }
 }
 
-/// The error of a failed response: the reader chooses the detail
-/// (`kchess_readers::lichess`). `body` is the parsed JSON body, the raw text when the
-/// body is not JSON, or None when it is empty.
 pub(crate) fn lichess_error(status: u16, body: Option<Value>, endpoint: &str) -> LichessError {
     LichessError {
         status,
@@ -172,7 +148,6 @@ pub(crate) fn lichess_error(status: u16, body: Option<Value>, endpoint: &str) ->
     }
 }
 
-/// `application/x-www-form-urlencoded` text.
 #[doc(hidden)]
 pub fn urlencoded<K: AsRef<str>, V: AsRef<str>>(pairs: &[(K, V)]) -> String {
     let Ok(mut url) = reqwest::Url::parse("http://localhost/") else {
@@ -186,13 +161,10 @@ pub fn urlencoded<K: AsRef<str>, V: AsRef<str>>(pairs: &[(K, V)]) -> String {
     url.query().unwrap_or("").to_string()
 }
 
-/// The stored login of an account. `Ok(None)` when the account has no login.
 pub trait TokenSource: Send + Sync {
     fn token<'a>(&'a self, account: &'a str) -> BoxFuture<'a, Result<Option<String>>>;
 }
 
-/// Who a request is made as: the login it carries (if any), and the account and app area its
-/// traffic is counted against.
 #[derive(Clone, PartialEq, Eq)]
 #[doc(hidden)]
 pub struct Auth {
@@ -210,9 +182,7 @@ impl std::fmt::Debug for Auth {
 }
 
 impl Auth {
-    /// The same caller with `token`'s login.
     #[must_use]
-    /// Whether the requests go with a login.
     pub(crate) fn signed(&self) -> bool {
         self.token.is_some()
     }
@@ -224,7 +194,6 @@ impl Auth {
     }
 }
 
-/// A request's body.
 #[derive(Debug, Default)]
 enum Body {
     #[default]
@@ -232,12 +201,9 @@ enum Body {
     Form(String),
     Text(String),
     Json(Vec<u8>),
-    /// Plain text sent as it is made: an engine's output while it searches.
     TextStream(reqwest::Body),
 }
 
-/// One request to Lichess, built by [`LichessClient::get`] and its siblings and sent by one of
-/// its readers. It is cancelled with the core unless given another token.
 #[must_use]
 pub struct Request<'c> {
     client: &'c LichessClient,
@@ -250,7 +216,6 @@ pub struct Request<'c> {
     lane: Lane,
     cancel: CancellationToken,
     max_bytes: Option<(usize, &'static str)>,
-    /// `lines` passes keep-alive blank lines on as empty lines (`heartbeats`).
     heartbeats: bool,
     keep_alive: Option<Duration>,
 }
@@ -265,8 +230,6 @@ impl<'c> Request<'c> {
         self
     }
 
-    /// A form body. Lichess is asked for JSON: without that, some endpoints (`/api/import`)
-    /// answer with a redirect to a web page.
     #[doc(hidden)]
     pub fn form<K: AsRef<str>, V: AsRef<str>>(mut self, pairs: &[(K, V)]) -> Self {
         self.body = Body::Form(urlencoded(pairs));
@@ -274,20 +237,17 @@ impl<'c> Request<'c> {
         self
     }
 
-    /// A plain-text body, such as a comma-separated list of names or ids.
     #[doc(hidden)]
     pub fn text(mut self, text: impl Into<String>) -> Self {
         self.body = Body::Text(text.into());
         self
     }
 
-    /// A plain-text body sent as `body` yields it.
     pub(crate) fn text_stream(mut self, body: reqwest::Body) -> Self {
         self.body = Body::TextStream(body);
         self
     }
 
-    /// A JSON body; the answer is asked for as JSON too.
     pub(crate) fn json(mut self, body: &Value) -> Self {
         self.body = Body::Json(serde_json::to_vec(body).unwrap_or_default());
         self.accept.get_or_insert("application/json");
@@ -312,8 +272,6 @@ impl<'c> Request<'c> {
         self
     }
 
-    /// `lines` hands each keep-alive blank line on as an empty line: the only sign that a quiet
-    /// stream is alive.
     pub(crate) fn heartbeats(mut self) -> Self {
         self.heartbeats = true;
         self
@@ -325,7 +283,6 @@ impl<'c> Request<'c> {
         self
     }
 
-    /// The most an answer read whole may hold, and what is said when it holds more.
     pub(crate) fn max_bytes(mut self, bytes: usize, message: &'static str) -> Self {
         self.max_bytes = Some((bytes, message));
         self
@@ -347,7 +304,6 @@ impl<'c> Request<'c> {
         Ok(url)
     }
 
-    /// Builds and admits the request.
     async fn admit(&mut self) -> Result<Admitted> {
         let policy = &self.client.policy;
         let mut builder = policy.http().request(self.method.clone(), self.url()?);
@@ -383,7 +339,6 @@ impl<'c> Request<'c> {
             .await
     }
 
-    /// Lichess's failed answer: its technical form goes to the log, the person sees its message.
     fn failed(&self, error: LichessError) -> CoreError {
         self.client.policy.log_warning(&error.technical());
         if error.kind() == ErrorKind::Login {
@@ -395,7 +350,6 @@ impl<'c> Request<'c> {
         error.into()
     }
 
-    /// A failed answer's error, its body read within the deadline.
     async fn refused(&self, response: reqwest::Response) -> CoreError {
         let status = response.status().as_u16();
         match self.body_text(response, None, false).await {
@@ -428,14 +382,11 @@ impl<'c> Request<'c> {
         }
     }
 
-    /// The answer as text. An empty body is a valid answer here. With a `limit`, the decoded size
-    /// is bounded before the response finishes.
     #[doc(hidden)]
     pub async fn read_text(self, limit: Option<TextLimit<'_>>) -> Result<String> {
         self.text_with(limit, None).await.map(|(text, _)| text)
     }
 
-    /// The answer as text, as `read_text` reads it, with its header `name`.
     pub(crate) async fn read_text_and_header(
         self,
         limit: Option<TextLimit<'_>>,
@@ -455,8 +406,6 @@ impl<'c> Request<'c> {
             drop(hold);
             return Err(self.refused(response).await);
         }
-        // Lichess redirects some requests (an export without an account) to a web page, which
-        // would otherwise reach the caller as if it were the data asked for.
         let asked = self.client.url(&self.path)?;
         let page = response.url().path() != asked.path()
             && response
@@ -490,7 +439,6 @@ impl<'c> Request<'c> {
         Ok((text?, header))
     }
 
-    /// The answer as JSON: an empty body is an error that names the path.
     #[doc(hidden)]
     pub async fn read_json<T: DeserializeOwned>(self) -> Result<T> {
         let path = self.path.clone();
@@ -512,7 +460,6 @@ impl<'c> Request<'c> {
         })
     }
 
-    /// The answer's header `name`, for a request whose body is not read (`HEAD`).
     pub(crate) async fn read_header(mut self, name: &str) -> Result<Option<String>> {
         let Admitted { response, hold } = self.admit().await?;
         let status = response.status().as_u16();
@@ -529,13 +476,10 @@ impl<'c> Request<'c> {
         Ok(value)
     }
 
-    /// Sends the request; the answer's body is not read for data (Lichess answers `204`).
     pub(crate) async fn send(self) -> Result<()> {
         self.read_text(None).await.map(|_| ())
     }
 
-    /// An NDJSON answer, read line by line as it arrives. `on_open` runs once the answer's
-    /// status is good, before the first line.
     #[doc(hidden)]
     pub async fn lines<F>(self, on_open: impl FnOnce(), on_line: F) -> Result<()>
     where
@@ -544,8 +488,6 @@ impl<'c> Request<'c> {
         self.follow(on_open, on_line).await?.ended()
     }
 
-    /// `lines`, with a stall told apart from a failure: for a feed with no keep-alive, whose
-    /// reader asks again when it goes silent.
     pub(crate) async fn follow<F>(mut self, on_open: impl FnOnce(), on_line: F) -> Result<Followed>
     where
         F: FnMut(&str) -> Result<()>,
@@ -572,14 +514,10 @@ impl<'c> Request<'c> {
             ..LineOptions::default()
         };
         let outcome = read_lines(Box::pin(body), Some(&self.cancel), &options, on_line).await;
-        // The export lane (if any) is freed once the body is over, whatever its outcome.
         drop(hold);
         outcome
     }
 
-    /// The records of an NDJSON answer, each read as a `T` as it arrives: one that is not
-    /// stops the read with "Lichess sent an unreadable {what} record". `keep` turns a record into
-    /// what is kept, or skips it; at most `max` are kept, and the rest are still checked.
     pub(crate) async fn records<T, U>(
         self,
         what: &str,
@@ -611,7 +549,6 @@ impl<'c> Request<'c> {
         Ok(kept)
     }
 
-    /// The answer read in chunks as it arrives (a PGN feed).
     pub(crate) async fn chunks<F>(mut self, on_chunk: F) -> Result<()>
     where
         F: FnMut(&str) -> Result<()>,
@@ -632,12 +569,10 @@ impl<'c> Request<'c> {
     }
 }
 
-/// The Lichess client. Cheap to clone; every clone shares the policy (cooldown and lanes).
 #[derive(Clone)]
 pub struct LichessClient {
     base: String,
     policy: Arc<Policy>,
-    /// How long an NDJSON stream may stay silent before it counts as stalled.
     stream_idle: Duration,
 }
 
@@ -646,7 +581,6 @@ impl LichessClient {
         LichessClient::with_base(BASE_URL, policy)
     }
 
-    /// A client for another origin: the explorer, the tablebase, or a test fixture.
     pub fn with_base(base: &str, policy: Arc<Policy>) -> LichessClient {
         LichessClient {
             base: base.trim_end_matches('/').to_string(),
@@ -655,7 +589,6 @@ impl LichessClient {
         }
     }
 
-    /// The same client with another stream idle deadline (the tests' stalled feeds).
     #[must_use]
     pub fn with_stream_idle(mut self, idle: Duration) -> LichessClient {
         self.stream_idle = idle;
@@ -666,19 +599,15 @@ impl LichessClient {
         &self.policy
     }
 
-    /// No trailing slash.
     pub(crate) fn base(&self) -> &str {
         &self.base
     }
 
-    /// A caller without a login whose traffic is counted as `kind`, against nobody.
     #[doc(hidden)]
     pub fn anonymous(&self, kind: UsageKind) -> Auth {
         self.counted("", kind)
     }
 
-    /// A caller without a login whose traffic is counted as `kind` against `account`. The
-    /// account's epoch is read now: traffic after it is forgotten is not counted.
     #[doc(hidden)]
     pub fn counted(&self, account: &str, kind: UsageKind) -> Auth {
         Auth {
@@ -724,8 +653,6 @@ impl LichessClient {
     }
 }
 
-/// A failed answer's body as the domain rule reads it: the parsed JSON, the raw text when it is
-/// not JSON, or nothing for an empty body.
 fn body_value(text: &str) -> Option<Value> {
     if text.is_empty() {
         return None;
@@ -733,12 +660,9 @@ fn body_value(text: &str) -> Option<Value> {
     Some(serde_json::from_str(text).unwrap_or_else(|_| Value::String(text.to_string())))
 }
 
-/// The most an ordinary (non-stream) Lichess answer may hold.
 const MAX_BODY: usize = 64 * 1024 * 1024;
 const LARGE_BODY: &str = "Lichess sent an unexpectedly large response.";
 
-/// The whole body as text (lossy UTF-8), refused once it passes `max` bytes or `limit`'s UTF-16
-/// units, abortable through `cancel`.
 pub(crate) async fn read_body(
     response: reqwest::Response,
     cancel: &CancellationToken,

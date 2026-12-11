@@ -15,8 +15,12 @@ whose PGN records a decided result (`finished_pgn`) opens from the copy without 
 since a finished game does not change, and any kept copy is served when the fetch fails. A PGN
 longer than `MAX_PGN_UTF16_UNITS` UTF-16 units is refused.
 
+The API cache keeps the `EXPORTED_GAMES_KEPT` (200) most recently fetched exported games; an
+older one is dropped when a newer one is written (`write_api_cache`).
+
 ## Consequences
 An unfinished game is always asked for again while there is a connection.
 
 ## Where
 - `crates/kchess-core-lichess/src/lichess/accounts/mod.rs`: `Lichess::export_game`, `finished_pgn`, `MAX_PGN_UTF16_UNITS`
+- `crates/kchess-core-store/src/store/games.rs`: `EXPORTED_GAME_CACHE`, `write_api_cache`
