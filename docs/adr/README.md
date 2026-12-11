@@ -379,3 +379,6 @@ the old one's status `Superseded by NNNN`.
 | [0392](0392-puzzle-shape-and-solving.md) | A puzzle starts on the player's move, its solution alternates from there, and any mate solves it |
 | [0393](0393-accounts-wire-meanings.md) | The accounts' wire types carry meanings, units and Lichess's numbering their names do not show |
 | [0394](0394-analysis-board-opens-latest-game-asked.md) | A game fetched to open on the analysis board opens only while it is the latest asked for |
+| [0400](0400-one-scripted-loopback-server.md) | Tests serve HTTP through one scripted loopback server, faults included |
+| [0401](0401-owner-pull-requests-kept-in-the-merge-queue.md) | The owner's pull requests are kept in the merge queue: main merged into them where only generated or append-only files conflict, and queued again once after a batch's failure |
+| [0402](0402-a-reqwest-client-is-never-made-by-default.md) | A reqwest client is never made by `Default`, which takes no TLS provider; a source check refuses it |

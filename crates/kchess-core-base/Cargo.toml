@@ -74,6 +74,8 @@ test-support = []
 
 [dev-dependencies]
 tokio = { version = "1", features = ["test-util"] }
+# The scripted loopback server the network and download tests answer through.
+kchess-testkit.workspace = true
 
 [lints]
 workspace = true

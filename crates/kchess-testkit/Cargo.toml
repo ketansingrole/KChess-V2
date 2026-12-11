@@ -13,8 +13,8 @@ serde_json.workspace = true
 # Reads and rewrites the rules corpus (`rules_corpus.rs`).
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 sha2 = { version = "0.11", default-features = false }
-# The loopback server's connections, accepted and read once for the blocking and the async server.
-tokio = { version = "1", features = ["rt", "net", "io-util", "sync", "macros"] }
+# The loopback servers: the scripted async one (`loopback`) and the blocking one each test thread answers on.
+tokio = { version = "1", features = ["rt", "net", "io-util", "sync", "macros", "time"] }
 kchess-hack = { version = "0.1", path = "../kchess-hack" }
 
 [lints]

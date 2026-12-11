@@ -112,7 +112,7 @@ fn account(username: &str, connected: bool) -> kchess_contracts::types::Account 
 /// What `loadData` answers: these accounts, and the core's settings as a new profile has them.
 fn app_data(accounts: Vec<kchess_contracts::types::Account>) -> kchess_contracts::types::AppData {
     kchess_contracts::types::AppData {
-        settings: kchess_contracts::defaults::default_settings().core,
+        settings: kchess_contracts::defaults::default_settings().core(),
         accounts,
         game_count: 0,
     }

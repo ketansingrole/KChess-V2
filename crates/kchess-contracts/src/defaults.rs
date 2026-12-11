@@ -1,8 +1,8 @@
 //! The default preferences, as data.
 
 use crate::types::{
-    Appearance, CloseAction, CoordinateMode, CoreSettings, FrontendPreferences, PieceAnimation,
-    PromotionMode, ReviewAuto, Settings,
+    Appearance, CloseAction, CoordinateMode, CoreSettingsFields, FrontendPreferences,
+    PieceAnimation, PromotionMode, ReviewAuto, Settings, SettingsFields,
 };
 use kchess_domain::training::engine_levels;
 
@@ -14,8 +14,8 @@ const DEFAULT_SOUND_VOLUME: f64 = 0.7;
 /// The default preferences. The engine levels are the domain's data (`training` data).
 pub fn default_settings() -> Settings {
     let engine_levels = engine_levels::default_levels().to_vec();
-    Settings {
-        core: CoreSettings {
+    Settings(SettingsFields {
+        core: CoreSettingsFields {
             engine_path: String::new(),
             voice_history: true,
             engine_levels,
@@ -73,5 +73,49 @@ pub fn default_settings() -> Settings {
             reduce_motion: false,
             confirm_every_move: false,
         },
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::types::{CoreSettings, ReviewAuto, Settings};
+
+    #[test]
+    fn the_defaults_pass_their_check() {
+        let defaults = super::default_settings();
+        assert_eq!(Settings::new(defaults.get().clone()), Ok(defaults.clone()));
+        assert_eq!(
+            CoreSettings::new(defaults.core.clone()),
+            Ok(defaults.core())
+        );
+    }
+
+    #[test]
+    fn checked_settings_hold_checked_core_settings() {
+        let mut fields = super::default_settings().into_inner();
+        fields.core.engine_levels.reverse();
+        fields.core.review_auto = ReviewAuto::All;
+        fields.core.correspondence_poll = 30.0;
+        fields.frontend.sound_volume = 3.0;
+        let settings = Settings::new(fields).expect("edited settings pass their check");
+        assert_eq!(settings.frontend.sound_volume, 1.0);
+        assert_eq!(
+            CoreSettings::new(settings.core.clone()),
+            Ok(settings.core())
+        );
+    }
+
+    #[test]
+    fn settings_their_check_refuses_are_not_made() {
+        let mut fields = super::default_settings().into_inner();
+        fields.core.engine_levels.clear();
+        assert_eq!(
+            Settings::new(fields.clone()).map_err(|refused| refused.message),
+            Err("Keep at least one computer level.".to_owned())
+        );
+        assert_eq!(
+            CoreSettings::new(fields.core).map_err(|refused| refused.message),
+            Err("Keep at least one computer level.".to_owned())
+        );
     }
 }

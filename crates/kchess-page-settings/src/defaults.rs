@@ -8,7 +8,7 @@ use std::sync::LazyLock;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::*;
-use kchess_contracts::types::Settings;
+use kchess_contracts::types::SettingsFields;
 use kchess_ui_app::settings::SettingKey;
 
 use super::{Section, SectionExt as _, TOGGLES, Toggle};
@@ -65,7 +65,8 @@ const OTHERS: [(SettingKey, &str, Section); 15] = [
 const KEPT: [SettingKey; 1] = [SettingKey::EnginePath];
 
 /// The settings a new profile starts with.
-static DEFAULTS: LazyLock<Settings> = LazyLock::new(kchess_contracts::defaults::default_settings);
+static DEFAULTS: LazyLock<SettingsFields> =
+    LazyLock::new(|| kchess_contracts::defaults::default_settings().into_inner());
 
 /// The stored setting each of `TOGGLES` turns on and off, in their order.
 static TOGGLE_KEYS: LazyLock<Vec<Option<SettingKey>>> =
@@ -127,16 +128,16 @@ pub(crate) fn toggle_key(id: &str) -> Option<SettingKey> {
 /// how the row words a value of it (the default its tooltip names), read from a new profile's
 /// settings.
 pub(crate) struct Reset<'a> {
-    pub settings: &'a Settings,
+    pub settings: &'a SettingsFields,
     key: SettingKey,
-    describe: Box<dyn FnOnce(&Settings) -> SharedString>,
+    describe: Box<dyn FnOnce(&SettingsFields) -> SharedString>,
 }
 
 impl<'a> Reset<'a> {
     pub(crate) fn new(
         key: SettingKey,
-        settings: &'a Settings,
-        describe: impl FnOnce(&Settings) -> SharedString + 'static,
+        settings: &'a SettingsFields,
+        describe: impl FnOnce(&SettingsFields) -> SharedString + 'static,
     ) -> Self {
         debug_assert!(name(key).is_some(), "no stored setting {key:?}");
         Reset {
@@ -147,7 +148,7 @@ impl<'a> Reset<'a> {
     }
 
     /// A yes/no setting, whose default is On or Off.
-    pub(crate) fn toggle(toggle: &'static Toggle, settings: &'a Settings) -> Option<Self> {
+    pub(crate) fn toggle(toggle: &'static Toggle, settings: &'a SettingsFields) -> Option<Self> {
         let on = toggle.on;
         let key = toggle_key(toggle.id)?;
         Some(Reset::new(key, settings, move |defaults| {
@@ -157,10 +158,10 @@ impl<'a> Reset<'a> {
 }
 
 /// The settings as shown, to tell which rows differ from a new profile.
-pub(crate) struct Shown(Settings);
+pub(crate) struct Shown(SettingsFields);
 
 impl Shown {
-    pub(crate) fn of(settings: &Settings) -> Self {
+    pub(crate) fn of(settings: &SettingsFields) -> Self {
         Shown(settings.clone())
     }
 
@@ -190,13 +191,13 @@ impl Shown {
 }
 
 /// Whether `settings` holds `key` as a new profile has it.
-pub fn is_default(key: SettingKey, settings: &Settings) -> bool {
+pub fn is_default(key: SettingKey, settings: &SettingsFields) -> bool {
     key.same(settings, &DEFAULTS)
 }
 
 /// Restore defaults for `section` (Settings' header), while any of its settings differs from a
 /// new profile's.
-pub fn restore(section: Section, settings: &Settings) -> Option<impl IntoElement> {
+pub fn restore(section: Section, settings: &SettingsFields) -> Option<impl IntoElement> {
     let keys = section_keys(section);
     if keys.iter().all(|key| is_default(*key, settings)) {
         return None;
