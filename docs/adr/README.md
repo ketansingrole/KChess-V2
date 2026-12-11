@@ -393,9 +393,29 @@ the old one's status `Superseded by NNNN`.
 | [0383](0383-analysis-engine-lines-played-from-panel.md) | An engine line played from the panel sounds once, a threat is never played, and the cloud's play is its best move alone |
 | [0384](0384-guess-scored-against-the-engine.md) | Guess the move scores a guess against the engine, not only against the move played |
 | [0385](0385-release-notes-items-one-file-each.md) | The next release's notes are one file per item, in three groups, each item a short line |
+| [0386](0386-package-identity-never-changes.md) | Every package installs as the identity every KChess installation updates through |
+| [0387](0387-package-linux-strips-debug-info-only.md) | Linux packages drop only the debug info and keep the symbol table |
+| [0388](0388-package-one-build-checked-before-release.md) | `cargo xtask package` builds once, adds the Snap and the App Store's package beside, and refuses a development build or a missing package |
+| [0389](0389-mistakes-learned-streak-follows-schedule.md) | A mistake drill counts as learned after three right answers in a row, when its next wait reaches four days |
+| [0390](0390-mistakes-newest-drill-read-wins.md) | The mistakes trainer shows only its newest read or answer of the drills, and a tactic's first drill waits for the read that holds it |
+| [0391](0391-gamedb-repertoire-check-and-build.md) | A repertoire is checked by position lookups across databases, and against Your games by replaying each game once |
+| [0392](0392-puzzle-shape-and-solving.md) | A puzzle starts on the player's move, its solution alternates from there, and any mate solves it |
+| [0393](0393-accounts-wire-meanings.md) | The accounts' wire types carry meanings, units and Lichess's numbering their names do not show |
+| [0394](0394-analysis-board-opens-latest-game-asked.md) | A game fetched to open on the analysis board opens only while it is the latest asked for |
 | [0400](0400-one-scripted-loopback-server.md) | Tests serve HTTP through one scripted loopback server, faults included |
 | [0401](0401-owner-pull-requests-kept-in-the-merge-queue.md) | The owner's pull requests are kept in the merge queue: main merged into them where only generated or append-only files conflict, and queued again once after a batch's failure |
 | [0402](0402-a-reqwest-client-is-never-made-by-default.md) | A reqwest client is never made by `Default`, which takes no TLS provider; a source check refuses it |
+| [0403](0403-analysis-board-holds-still.md) | The analysis board holds still as the opening name, the engine and won material come and go |
+| [0404](0404-lichess-engine-provider-serving.md) | Serving a Lichess-registered engine yields to the person and always ends its answer |
+| [0405](0405-release-patches-from-recent-releases.md) | Release CI patches each package from the three newest earlier releases, and publishes a patch only up to three quarters of the package |
+| [0406](0406-windows-installer-read-by-installing.md) | A Windows installer's files are read by installing it silently into a folder of its own |
+| [0407](0407-move-list-scrolls-the-shown-move-into-view.md) | A move list scrolls the shown move into view the least, once per move, and asks for the next frame |
+| [0408](0408-side-panel-narrow-by-its-content-box.md) | A side panel is narrow when its content box is at most 400 px, and then puts two actions per row |
+| [0409](0409-app-quit-saves-then-closes-then-installs.md) | Quitting saves every open surface before the core closes, and runs installers only after both |
+| [0410](0410-windows-bluetooth-playing-signal.md) | On Windows, KChess tells a Bluetooth speaker it is playing before a sound |
+| [0411](0411-engine-line-preview-board.md) | An engine line's move previews its position in a board that stays under the lines |
+| [0412](0412-engine-panel-holds-still.md) | The engine panel holds still while the search updates it |
+| [0413](0413-eval-bar-stripes-clear-of-rounded-ends.md) | The evaluation bar's waiting stripes stop short of its rounded ends |
 | [0421](0421-microphone-access-per-platform.md) | Microphone access is read from each platform's own switches: macOS's authorization, Windows' three registry switches, none on Linux |
 | [0422](0422-microphone-access-read-before-drawing-and-pinned-in-tests.md) | The system's microphone access is read before drawing, never in a frame, and tests pin it |
 | [0423](0423-settings-revealed-row-pinned-until-scrolled.md) | A row revealed in Settings stays pinned in view until the person scrolls |

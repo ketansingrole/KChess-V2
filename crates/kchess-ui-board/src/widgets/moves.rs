@@ -1,12 +1,9 @@
-//! The move list panel and the move entry beneath it.
-
 use super::*;
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
 use kchess_domain::variant::Setup;
 use kchess_ui::space;
 use kchess_ui::theme::font;
 
-/// A move of a list: its number and whether Black plays it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FirstMove {
     pub number: usize,
@@ -22,7 +19,6 @@ impl Default for FirstMove {
     }
 }
 
-/// The move at `index` of a list that begins with `first`.
 fn move_at(index: usize, first: FirstMove) -> FirstMove {
     let ply = index + usize::from(first.black);
     FirstMove {
@@ -31,18 +27,14 @@ fn move_at(index: usize, first: FirstMove) -> FirstMove {
     }
 }
 
-/// The moves a scoresheet lists (`moves_list`): their SAN, the ply on the board (0 before the
-/// first move) and the game's `first` move, which numbers them.
 pub struct MoveSheet<'a> {
     pub sans: &'a [String],
     pub shown: usize,
     pub first: FirstMove,
 }
 
-/// The number column of every move sheet, the analysis board's main line too.
 pub(crate) const SHEET_NUMBER_WIDTH: Pixels = px(36.);
 
-/// A sheet's text: 13 px on 20 px lines, in figures of one width so the moves line up.
 pub fn sheet_text<E: Styled>(sheet: E) -> E {
     sheet
         .text_size(font::BODY)
@@ -50,7 +42,6 @@ pub fn sheet_text<E: Styled>(sheet: E) -> E {
         .font_features(tabular())
 }
 
-/// A row's move number, right-aligned in the number column.
 pub fn sheet_number(
     id: impl Into<ElementId>,
     number: usize,
@@ -67,8 +58,6 @@ pub fn sheet_number(
         .child(number.to_string())
 }
 
-/// "…" in a row's move cell that has no move: Black's first in a game Black starts, or
-/// White's line broken by a comment or a variation before Black's reply.
 pub fn sheet_gap(palette: &Palette) -> Div {
     div()
         .flex_1()
@@ -78,9 +67,6 @@ pub fn sheet_gap(palette: &Palette) -> Div {
         .child("…")
 }
 
-/// A move as a button, named for the move and tinted while it is on the board: a sheet's cell
-/// (`sheet_move`), or a move in an analysis variation. The page adds what a click does and what
-/// it shows.
 pub fn move_button(
     id: impl Into<ElementId>,
     label: SharedString,
@@ -103,7 +89,6 @@ pub fn move_button(
         .when(!active, |cell| cell.pressable(palette))
 }
 
-/// A move's cell in a sheet's row, sharing the row with the other side's move.
 pub fn sheet_move(
     id: impl Into<ElementId>,
     label: SharedString,
@@ -117,11 +102,8 @@ pub fn sheet_move(
         .py(space::XXS)
 }
 
-/// The `index`th numbered row of a sheet, compact and, every other one, lightly striped rather
-/// than ruled: its number and up to two moves, an empty cell keeping White's move as wide alone
-/// as beside Black's.
 pub fn sheet_row(cells: Vec<AnyElement>, index: usize, palette: &Palette) -> Div {
-    let filled = cells.len();
+    let white_alone = cells.len() == 2;
     h_flex()
         .h(ROW)
         .gap(space::XXS)
@@ -133,11 +115,9 @@ pub fn sheet_row(cells: Vec<AnyElement>, index: usize, palette: &Palette) -> Div
             ))
         })
         .children(cells)
-        .when(filled == 2, |row| row.child(div().flex_1().px(space::S)))
+        .when(white_alone, |row| row.child(div().flex_1().px(space::S)))
 }
 
-/// Drawn over the move on the board: once `due` says it was just shown, scrolls `scroll` the
-/// least that brings the move into view with an 8 px margin (`block: 'nearest'`).
 pub fn reveal(scroll: ScrollHandle, due: impl FnOnce() -> bool + 'static) -> impl IntoElement {
     canvas(
         move |bounds, window, _| {
@@ -155,9 +135,6 @@ pub fn reveal(scroll: ScrollHandle, due: impl FnOnce() -> bool + 'static) -> imp
                 return;
             }
             scroll.set_offset(offset);
-            // Drawn with the old offset: the next frame shows the new one. `refresh` is ignored
-            // while drawing, so a White move, which starts a new row, stayed below the list
-            // until the next move redrew it.
             // gpui-lints: allow(unreduced_motion) one frame for a scroll made at once, no motion
             window.request_animation_frame();
         },
@@ -167,9 +144,6 @@ pub fn reveal(scroll: ScrollHandle, due: impl FnOnce() -> bool + 'static) -> imp
     .size_full()
 }
 
-/// The game's moves as a scoresheet, compact numbered pairs (`sheet_row`) on the panel itself, the
-/// one on the board highlighted and kept in view as it changes, the newest as it is played.
-/// `select` is called with the ply to show (1 for the first move).
 pub fn moves_list(
     id: impl Into<ElementId>,
     sheet: MoveSheet<'_>,
@@ -245,17 +219,14 @@ impl MovesList {
     }
 }
 
-/// What a list keeps from frame to frame: its scroll, and the ply it last brought into view.
 #[derive(Default)]
 struct Follow {
     scroll: ScrollHandle,
     revealed: std::rc::Rc<std::cell::Cell<Option<usize>>>,
 }
 
-/// What choosing a move does: called with the ply to show.
 type SelectPly = std::rc::Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
-/// A move list (`moves_list`), owning what it shows.
 #[derive(IntoElement)]
 pub struct MovesList {
     id: ElementId,
@@ -294,6 +265,7 @@ impl RenderOnce for MovesList {
         };
         let mut rows = Vec::new();
         let mut row: Vec<AnyElement> = Vec::new();
+        let kept_in_view = ply.max(1);
         for (index, san) in sans.iter().enumerate() {
             let at = move_at(index, first);
             if !at.black || index == 0 {
@@ -308,8 +280,7 @@ impl RenderOnce for MovesList {
                 }
             }
             let active = ply == index + 1;
-            // At the start, the first move is brought into view: the top of the list.
-            let revealing = ply.max(1) == index + 1;
+            let revealing = kept_in_view == index + 1;
             let select = select.clone();
             let cell = sheet_move(("move", index), san.clone().into(), active, palette)
                 .on_click(move |_, window, cx| select(index + 1, window, cx))
@@ -356,17 +327,13 @@ impl RenderOnce for MovesList {
     }
 }
 
-/// A pair's row in a sheet.
 const ROW: Pixels = px(26.);
 
-/// The button after the move controls: Flip board, whose key (F) its tooltip names, or another
-/// turn of the board the page names (Switch sides).
 pub enum TurnButton {
     Flip(ClickHandler),
     Named(SharedString, ClickHandler),
 }
 
-/// First, previous, next and last move, and the board's turn.
 pub fn move_controls(
     ply: usize,
     count: usize,
@@ -436,11 +403,9 @@ pub fn move_controls(
                 .on_click(click),
         )
 }
-/// The typed-move box's width on every page; it is as tall as a player's line.
+
 const MOVE_ENTRY_WIDTH: Pixels = px(240.);
 
-/// The typed-move box under a board: the input, dimmed
-/// while no move can be made, and its Return hint.
 pub fn move_entry(input: &Entity<InputState>, enabled: bool, palette: &Palette) -> Div {
     text_entry(
         input,
@@ -451,8 +416,6 @@ pub fn move_entry(input: &Entity<InputState>, enabled: bool, palette: &Palette) 
     )
 }
 
-/// A box in the move box's place and look, named `label`, for what a page has typed there (a
-/// square in Coordinates); `submit` shows the Return hint where Return enters it.
 pub fn text_entry(
     input: &Entity<InputState>,
     enabled: bool,
@@ -496,16 +459,14 @@ pub fn text_entry(
         })
 }
 
-/// `@container side-panel (max-width: 400px)`: a panel this narrow puts two actions per row.
 const NARROW_PANEL: Pixels = px(400.);
 
-/// A side panel measured `width` wide on the outside (zero before its first layout) is narrow:
-/// the container query reads its content box, inside the 16px padding and 1px border.
+const PANEL_PADDING_AND_BORDER: Pixels = px(34.);
+
 pub fn is_narrow(width: Pixels) -> bool {
-    width > px(0.) && width - px(34.) <= NARROW_PANEL
+    width > px(0.) && width - PANEL_PADDING_AND_BORDER <= NARROW_PANEL
 }
 
-/// One of a panel's actions: filling its share of the row, or (`fit`) only as wide as it is.
 pub struct Action(AnyElement, bool);
 
 impl From<AnyElement> for Action {
@@ -514,13 +475,10 @@ impl From<AnyElement> for Action {
     }
 }
 
-/// An action kept to its own width (an icon button such as Flip).
 pub fn fit(element: impl IntoElement) -> Action {
     Action(element.into_any_element(), false)
 }
 
-/// The panel's buttons sharing one row equally; in a narrow panel two per row,
-/// an odd one out taking the whole row.
 pub fn panel_actions(narrow: bool, actions: impl IntoIterator<Item = Action>) -> Div {
     h_flex()
         .w_full()
@@ -537,13 +495,10 @@ pub fn panel_actions(narrow: bool, actions: impl IntoIterator<Item = Action>) ->
         }))
 }
 
-/// The move box and the controls a page adds (voice) on one line, kept to the
-/// right, the controls at most 60% of the line.
 pub fn input_row(entry: Div, controls: impl IntoElement) -> Div {
     entry_line(entry, Some(controls.into_any_element()))
 }
 
-/// The move box alone on its line, on a page with no controls beside it.
 pub fn lone_entry(entry: Div) -> Div {
     entry_line(entry, None)
 }
@@ -566,7 +521,6 @@ fn entry_line(entry: Div, controls: Option<AnyElement>) -> Div {
     )
 }
 
-/// The input row in a player's line.
 pub fn move_row(entry: Div, controls: impl IntoElement) -> AnyElement {
     h_flex()
         .flex_1()
@@ -579,8 +533,6 @@ pub fn move_row(entry: Div, controls: impl IntoElement) -> AnyElement {
 mod tests {
     use super::{FirstMove, move_at};
 
-    /// The list numbered every game from 1: one set up at Black's 30th move showed "1. … Nf6"
-    /// where the scoresheet reads "30. … Nf6".
     #[test]
     fn moves_are_numbered_from_the_game_s_first_move() {
         let setup = kchess_domain::variant::Setup::standard_at(
