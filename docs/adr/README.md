@@ -560,3 +560,7 @@ the old one's status `Superseded by NNNN`.
 | [0563](0563-page-opened-after-a-wait-leaves-the-keys.md) | A page opened after a wait leaves the keys where the person has put them since |
 | [0564](0564-puzzle-attempt-log.md) | The puzzle attempt log is append-only, outlives the puzzles, derives its totals on read, and is read through its indexes |
 | [0565](0565-line-between-search.md) | The moves between an export and the TV position are found by a bounded search that offers one line or none |
+| [0571](0571-store-notes-plain-text-app-store-connect-takes.md) | Release notes reach App Store Connect as plain text it takes, checked before the tag |
+| [0572](0572-archive-unpacking-refuses-whole.md) | Downloaded archives unpack only regular files and folders, inside the target and a budget, or not at all |
+| [0573](0573-shipped-crates-attributed-and-licensed.md) | Every shipped dependency is named in the notices, and every package carries the license text of each crate compiled into it |
+| [0574](0574-rules-corpus-pins-typescript-answers.md) | Every rules method answers as the TypeScript suites recorded, pinned by a digest corpus |

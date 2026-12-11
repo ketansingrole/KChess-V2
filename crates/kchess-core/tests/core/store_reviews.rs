@@ -1,7 +1,3 @@
-//! Review associations in `kchess.db` (`store/reviews.rs`): a review is shared by every game that
-//! reaches its position, and each account's copy of a game is excluded from its review queue.
-//! The review request runs through the core with no engine (it never starts a search).
-
 use crate::support;
 
 use std::path::Path;
@@ -18,7 +14,6 @@ use support::{Recording, wire};
 
 const INITIAL_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
-/// A core on a fresh profile with no engine: only associations are read and written.
 struct Profile {
     _dir: tempfile::TempDir,
     path: std::path::PathBuf,
@@ -93,8 +88,6 @@ impl Profile {
         self.read(|c| insights::insights(c.host, c.db, &query, kchess_core::time::now_ms() as f64))
     }
 
-    /// `reviewRequest`, which answers from the store when a review is known and otherwise
-    /// queues a search (there is no engine here).
     async fn request_review(&self, request: Value) -> Value {
         self.core
             .call("resumeOnline", vec![])
@@ -106,8 +99,7 @@ impl Profile {
             .expect("the review request answers")
     }
 
-    /// Inserts a resigned game of 1 ms, as White.
-    fn game(&self, id: &str, account: &str) {
+    fn resigned_game_as_white(&self, id: &str, account: &str) {
         self.exec(&format!(
             "INSERT INTO games (account,id,createdAt,lastMoveAt,rated,speed,perf,status,color,opponent,moves) VALUES ('{account}', '{id}', 1,1,0,'blitz','blitz','resign','white','Bob','e4 e5')"
         ));
@@ -156,7 +148,6 @@ fn review(game: Option<&str>, overrides: &[(&str, Value)]) -> Value {
     review
 }
 
-/// The position's review key, from the rules.
 fn review_key() -> String {
     kchess_domain::records::review::review_key(INITIAL_FEN, &["e2e4", "e7e5"], None)
 }
@@ -174,9 +165,9 @@ fn fresh() -> Profile {
 #[test]
 fn all_associations_are_retained_through_updates_and_each_account_copy_leaves_the_queue() {
     let profile = fresh();
-    profile.game("Game0001", "Alice");
-    profile.game("Game0002", "Alice");
-    profile.game("Game0001", "Bob");
+    profile.resigned_game_as_white("Game0001", "Alice");
+    profile.resigned_game_as_white("Game0002", "Alice");
+    profile.resigned_game_as_white("Game0001", "Bob");
     profile.write_review(&review(Some("Game0001"), &[]));
     profile.write_review(&review(Some("Game0002"), &[]));
     profile.write_review(&review(Some("Game0002"), &[("depth", json!(20))]));
@@ -188,13 +179,10 @@ fn all_associations_are_retained_through_updates_and_each_account_copy_leaves_th
     assert_eq!(profile.insights("Alice")["accuracy"]["games"], json!(2));
 }
 
-/// A review written over a stored one replaces it unless the stored one ranks higher: a finished
-/// review beats one in progress, and then Lichess's own beats ours.
 #[test]
 fn a_stored_review_is_kept_only_over_a_lower_ranked_one() {
     let profile = fresh();
-    // (complete, Lichess's), in rank order.
-    let ranked = [(false, false), (false, true), (true, false), (true, true)];
+    let complete_lichess_by_rank = [(false, false), (false, true), (true, false), (true, true)];
     let of = |(complete, lichess): (bool, bool), depth: u32| {
         let source = if lichess { "lichess" } else { "local" };
         review(
@@ -206,8 +194,8 @@ fn a_stored_review_is_kept_only_over_a_lower_ranked_one() {
             ],
         )
     };
-    for (stored_rank, stored) in ranked.iter().enumerate() {
-        for (written_rank, written) in ranked.iter().enumerate() {
+    for (stored_rank, stored) in complete_lichess_by_rank.iter().enumerate() {
+        for (written_rank, written) in complete_lichess_by_rank.iter().enumerate() {
             profile.clear();
             profile.write_review(&of(*stored, 11));
             profile.write_review(&of(*written, 22));
@@ -221,12 +209,10 @@ fn a_stored_review_is_kept_only_over_a_lower_ranked_one() {
     }
 }
 
-/// The queue parses these rows as `GameToReview` (`engine::bridge`): a floating-point
-/// `createdAt` fails the whole pass ("expected i64") and automatic reviews stop.
 #[test]
 fn games_to_review_rows_parse_as_the_queue_expects() {
     let profile = fresh();
-    profile.game("Game0001", "Alice");
+    profile.resigned_game_as_white("Game0001", "Alice");
     let games: Vec<GameToReview> = serde_json::from_value(profile.games_to_review(&["Alice"]))
         .expect("the queue reads the games to review");
     assert_eq!(games.len(), 1);
@@ -289,7 +275,6 @@ async fn a_requesting_game_is_linked_before_a_cached_lichess_review_is_returned(
     profile.core.close().await;
 }
 
-/// A review Lichess made keeps its own labels and accuracy figures, as Lichess sent them.
 #[tokio::test]
 async fn a_lichess_review_is_read_with_its_labels_and_accuracy() {
     let profile = fresh();
@@ -351,10 +336,8 @@ async fn both_associations_are_retained_when_identical_searches_are_queued_befor
 fn a_review_batch_writes_atomically_and_a_failed_batch_keeps_the_previous_reviews() {
     let profile = fresh();
     let first = review(Some("Game0001"), &[]);
-    let key = first["key"].as_str().expect("review key").to_string();
+    let first_key = first["key"].as_str().expect("review key").to_string();
     profile.write_review(&first);
-    // A batch with one malformed review fails as a whole: the good half is not kept.
-    // NB: same position => same key, so the batch targets the stored review's key.
     let second = {
         let mut second = review(Some("Game0002"), &[]);
         second["key"] = json!("batch-second-key");
@@ -373,7 +356,6 @@ fn a_review_batch_writes_atomically_and_a_failed_batch_keeps_the_previous_review
         profile.read_review("batch-second-key").is_null(),
         "the failed batch keeps the previous reviews"
     );
-    // A well-formed batch writes every member in one transaction.
     let stored = profile
         .write_reviews(&json!([second]))
         .expect("writeReviews");
@@ -382,12 +364,9 @@ fn a_review_batch_writes_atomically_and_a_failed_batch_keeps_the_previous_review
         profile.read_review("batch-second-key")["gameId"],
         json!("Game0002")
     );
-    // The first review (different key) is untouched.
-    assert_eq!(profile.read_review(&key)["gameId"], json!("Game0001"));
+    assert_eq!(profile.read_review(&first_key)["gameId"], json!("Game0001"));
 }
 
-/// Time use reads each synced game's clocks: White fell under a tenth of three minutes and
-/// blundered there, so the game counts as time trouble and its blunder as one short of time.
 #[test]
 fn time_use_counts_blunders_made_short_of_time() {
     let profile = fresh();
@@ -398,8 +377,7 @@ fn time_use_counts_blunders_made_short_of_time() {
         "INSERT INTO games (account,id,createdAt,lastMoveAt,rated,speed,perf,status,winner,color,opponent,moves,pgn) \
          VALUES ('Alice','Clocked1',1,1,1,'blitz','blitz','resign','white','white','Bob','e4 e5 Nf3 Nc6 Bc4','{pgn}')"
     ));
-    // A game without clocks is left out.
-    profile.game("Unclocked", "Alice");
+    profile.resigned_game_as_white("Unclocked", "Alice");
     let report = profile.insights("Alice");
     assert_eq!(report["total"], json!(2));
     let time = &report["timeUse"];
@@ -436,19 +414,16 @@ fn time_use_counts_blunders_made_short_of_time() {
     );
 }
 
-/// A complete review whose summary is empty is left out of the accuracy report, as an unreadable
-/// one is, instead of failing all of Insights.
 #[test]
 fn an_empty_review_summary_leaves_insights_working() {
     let profile = fresh();
-    profile.game("Reviewed", "Alice");
+    profile.resigned_game_as_white("Reviewed", "Alice");
     profile.write_review(&review(Some("Reviewed"), &[]));
     profile.exec("UPDATE reviews SET summary = 'null'");
     let report = profile.insights("Alice");
     assert_eq!(report["total"], json!(1));
 }
 
-/// A saved game on neither side is named in the error.
 #[test]
 fn insights_name_a_saved_game_on_neither_side() {
     let profile = fresh();

@@ -1,6 +1,3 @@
-//! Third-party attribution: THIRD_PARTY_NOTICES.md names every dependency that ships, and each
-//! package carries the license texts of every crate compiled into it.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -19,8 +16,7 @@ fn metadata(no_deps: bool) -> Result<Value> {
     serde_json::from_str(&text).map_err(|cause| format!("cargo metadata: {cause}"))
 }
 
-/// Whether `notices` mentions `name` as a whole word (not inside another crate's name).
-pub fn names(notices: &str, name: &str) -> bool {
+fn mentions_as_word(notices: &str, name: &str) -> bool {
     let lower = notices.to_lowercase();
     let name = name.to_lowercase();
     let word = |byte: Option<u8>| {
@@ -41,11 +37,7 @@ pub fn names(notices: &str, name: &str) -> bool {
     false
 }
 
-/// The registry and git dependencies that shipped workspace packages name directly, for their
-/// programs or libraries (not their tests or build scripts), from `cargo metadata --no-deps`: the
-/// shipped programs' and those of the workspace libraries they build on. Not the workspace hack's:
-/// its own dependencies are linked only where a package uses them.
-fn direct_dependencies(metadata: &Value) -> BTreeSet<String> {
+fn shipped_direct_dependencies(metadata: &Value) -> BTreeSet<String> {
     let packages: BTreeMap<&str, &Value> = metadata["packages"]
         .as_array()
         .into_iter()
@@ -79,19 +71,17 @@ fn direct_dependencies(metadata: &Value) -> BTreeSet<String> {
 
 const NOTICES: &str = "THIRD_PARTY_NOTICES.md";
 
-/// Whether `check_notices` reads `file`: the notices, and the manifests that name dependencies.
 pub fn reads(file: &str) -> bool {
     file == NOTICES || crate::members::is_manifest(file)
 }
 
-/// `notices`: every direct dependency of a shipped KChess crate is attributed.
 pub fn check_notices() -> Result {
     let notices = std::fs::read_to_string(root().join(NOTICES))
         .map_err(|cause| format!("Cannot read {NOTICES}: {cause}"))?;
-    let dependencies = direct_dependencies(&metadata(true)?);
+    let dependencies = shipped_direct_dependencies(&metadata(true)?);
     let missing: Vec<&String> = dependencies
         .iter()
-        .filter(|name| !names(&notices, name))
+        .filter(|name| !mentions_as_word(&notices, name))
         .collect();
     if !missing.is_empty() {
         return Err(format!(
@@ -103,9 +93,6 @@ pub fn check_notices() -> Result {
                 .join(", ")
         ));
     }
-    // Each package carries the license text of every crate it ships (`write`): a crate published
-    // without one, under a license with no standard text here, failed only there, after each
-    // platform's 40-minute package job had built everything (ksni, Unlicense, 2026-11-22).
     let shipped = metadata(false)?;
     for package in shipped_crates(&shipped) {
         license_text(package)?;
@@ -134,8 +121,6 @@ FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TOR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.";
 
-/// Whether the SPDX expression `license` (`MIT OR Apache-2.0`, or the older `MIT/Apache-2.0`)
-/// offers license `id`.
 fn offers(license: &str, id: &str) -> bool {
     license
         .split(" OR ")
@@ -143,7 +128,6 @@ fn offers(license: &str, id: &str) -> bool {
         .any(|choice| choice.trim_matches(['(', ')', ' ']) == id)
 }
 
-/// A crate's license files, or the standard text of its SPDX license when it ships none.
 fn license_text(package: &Value) -> Result<String> {
     let manifest = package["manifest_path"].as_str().unwrap_or_default();
     let dir = Path::new(manifest).parent().unwrap_or(Path::new("."));
@@ -178,7 +162,6 @@ fn license_text(package: &Value) -> Result<String> {
             gpl.trim()
         ));
     }
-    // `MIT OR …` (or the older `…/MIT`): the MIT option is elected, so its text applies.
     if offers(license, "MIT") {
         let authors: Vec<&str> = package["authors"]
             .as_array()
@@ -193,7 +176,6 @@ fn license_text(package: &Value) -> Result<String> {
         };
         return Ok(format!("--- MIT ---\nCopyright (c) {holders}\n\n{MIT}\n"));
     }
-    // A crate published without its license file: the standard text of a license it offers.
     for (id, text) in [
         ("Apache-2.0", include_str!("../licenses/Apache-2.0.txt")),
         ("MPL-2.0", include_str!("../licenses/MPL-2.0.txt")),
@@ -215,9 +197,10 @@ fn license_text(package: &Value) -> Result<String> {
     ))
 }
 
-/// The third-party crates compiled into a shipped program (for any platform), sorted by name and
-/// version, from `cargo metadata`'s resolved graph: their runtime dependencies, not proc-macros,
-/// build scripts' or tests', nor what only the workspace hack names.
+fn is_third_party(package: &Value) -> bool {
+    !package["source"].is_null()
+}
+
 fn shipped_crates(metadata: &Value) -> Vec<&Value> {
     let packages: BTreeMap<&str, &Value> = metadata["packages"]
         .as_array()
@@ -281,8 +264,7 @@ fn shipped_crates(metadata: &Value) -> Vec<&Value> {
     let mut crates: Vec<&Value> = seen
         .iter()
         .filter_map(|id| packages.get(id).copied())
-        // Workspace crates are KChess's own code.
-        .filter(|package| !package["source"].is_null())
+        .filter(|package| is_third_party(package))
         .collect();
     crates.sort_by_key(|package| {
         (
@@ -293,8 +275,6 @@ fn shipped_crates(metadata: &Value) -> Vec<&Value> {
     crates
 }
 
-/// `licenses <file>`: the license texts of every crate compiled into a shipped program (for any
-/// platform); proc-macros and build scripts run only at compile time and are left out.
 pub fn write(path: &Path) -> Result {
     let metadata = metadata(false)?;
     let crates = shipped_crates(&metadata);

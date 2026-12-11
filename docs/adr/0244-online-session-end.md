@@ -13,6 +13,10 @@ a game in progress that has not answered yet would, if reported as a game to rec
 replace the seek the player just started; the seek's own event stream announces any game in
 progress anyway.
 
+On 2026-11-15 the withdrawal of a challenge ended by Cancel waited on the session staying the
+same, so a seek started before that withdrawal ran left the challenge open on Lichess to be
+accepted.
+
 ## Decision
 - `end_session_if` runs its `commit` first, under the same lock as the end: a recovery applies
   what it found and checks that no game took the board meanwhile in one step, or ends nothing.
@@ -42,3 +46,4 @@ withdrawn by "the current challenge", only by the id the ended session held.
 ## Where
 - `crates/kchess-core-lichess/src/lichess/online/session/sessions.rs`: `OnlineSession::end_session_if`, `OnlineSession::cancel_for_start`, `OnlineSession::cancel_inner`, `OnlineSession::cancel`
 - `crates/kchess-core-lichess/src/lichess/online/session/start.rs`: `OnlineSession::cancel_challenge`
+- `crates/kchess-core-lichess/tests/lichess/lichess_online.rs`: `a_seek_started_right_after_cancel_still_withdraws_the_challenge`

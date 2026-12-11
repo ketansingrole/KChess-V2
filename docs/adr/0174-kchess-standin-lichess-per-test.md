@@ -33,6 +33,12 @@ The stand-in also copies what Lichess does where the app's tests depend on it:
 - The featured game has a feed of its own at `/api/tv/feed`, with no channel in its path.
 - The followed players' games stream (`/api/stream/games-by-users`) lists a game only when both
   its players are among the names asked for; `FOLLOWED_PAIR` is the only pair it lists a game for.
+- FIDE answers follow the examples in Lichess's API spec: `FIDE_PLAYER` (35009192, Erigaisi
+  Arjun) has a card and a rating history, a name search containing "erigaisi" lists him and
+  Erigaisi Keerthana (none for any other name), and any other FIDE id is not found.
+- A showcase account's game download is public, but the login that downloads it is held by its
+  own `hold_games`: several logins may be the showcase player at once, so the hold belongs to
+  each sign-in's `Session`, never to the showcase account.
 
 ## Decision
 `Lichess::start` starts an HTTP/1.1 server of the test's own, on its own port, holding everything
@@ -67,3 +73,4 @@ must go through `signed_in`. Each test pays for a server of its own.
 - `apps/gpui/src/e2e/mod.rs`: `stand_in`, `Harness::signed_in`
 - `crates/kchess-standin/src/lichess/watch.rs`: `tv`, `watching`, `watched_lists`, `FOLLOWED_PAIR`,
   `TV_BLITZ`, `TV_BULLET`, `TV_CLASSICAL`, `THINKING_GAME`
+- `crates/kchess-standin/src/lichess/players.rs`: `FIDE_PLAYER`, `fide`, `public_rankings`
