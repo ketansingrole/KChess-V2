@@ -1,14 +1,3 @@
-//! The offline voice model that voice input loads. The model is downloaded once, verified against its published
-//! SHA-256, unpacked as the `model` folder in the profile's voice folder, and recorded with a
-//! marker (`model.json`) listing every file's size and SHA-256. A cache is trusted only while the
-//! marker and the files still match; a damaged cache is replaced by the next `ensure`. The
-//! recognizer (`recognizer.rs`) reads the folder. A verified `model.tar.gz` from an earlier
-//! release is unpacked into the folder instead of downloading the model again.
-//!
-//! Concurrent `ensure` calls share one preparation, which runs on its own task, so dropping a
-//! caller does not abandon the download. Preparation happens in a `.prepare-*` folder inside the
-//! voice folder that is removed on every outcome; only a fully prepared archive is published.
-
 use std::fs::{self, File};
 use std::io::{self, BufReader};
 use std::path::{Path, PathBuf};
@@ -33,15 +22,11 @@ use kchess_contracts::error::{CoreError, Result};
 
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(300);
 const PREPARE_TIMEOUT: Duration = Duration::from_secs(120);
-/// Larger downloads are refused, both from the response header and while streaming.
 #[doc(hidden)]
 pub const MAX_DOWNLOAD_BYTES: u64 = 50 * 1024 * 1024;
-/// Total uncompressed size the archive may expand to.
 pub(crate) const MAX_EXTRACTED_BYTES: u64 = 200 * 1024 * 1024;
 const MODEL_FOLDER: &str = "model";
 const MARKER_FILE: &str = "model.json";
-/// What earlier releases published (a repacked archive for the browser recognizer), removed by
-/// the next preparation.
 const LEGACY_FILES: [&str; 2] = ["model.tar.gz", "model.tar.gz.json"];
 const LEGACY_ARCHIVE: &str = LEGACY_FILES[0];
 const LEGACY_MARKER: &str = LEGACY_FILES[1];
@@ -60,7 +45,6 @@ const REMOVED_MESSAGE: kchess_contracts::said::Said =
 const STILL_PREPARING: kchess_contracts::said::Said =
     kchess_contracts::said::THE_VOICE_MODEL_IS_STILL_DOWNLOADING;
 
-/// The model KChess ships a download for: its archive's folder name and the SHA-256 of the zip.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct VoiceModel {
     pub name: String,
@@ -69,7 +53,6 @@ pub struct VoiceModel {
 }
 
 impl VoiceModel {
-    /// The Vosk English model.
     pub(crate) fn official() -> VoiceModel {
         VoiceModel {
             name: "vosk-model-small-en-us-0.15".into(),
@@ -79,7 +62,6 @@ impl VoiceModel {
     }
 }
 
-/// The archive and model this core prepares: the official download, or the test switches' model.
 pub fn active_model(test: Option<&crate::host::TestVoiceModel>) -> (Archive, VoiceModel) {
     if let Some(test) = test {
         let model = VoiceModel {
@@ -93,8 +75,6 @@ pub fn active_model(test: Option<&crate::host::TestVoiceModel>) -> (Archive, Voi
     (Archive::Url(model.url.clone()), model)
 }
 
-/// Where the zip comes from: the model's URL, or a local file (a test fixture, so the tests need
-/// no network).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Archive {
     Url(String),
@@ -104,30 +84,23 @@ pub enum Archive {
 #[doc(hidden)]
 pub use kchess_contracts::voice::{Phase, Progress, Status};
 
-/// The voice folder of the profile whose data directory is `data_dir`, which the model cache
-/// prepares the model in.
 pub fn cache_dir(data_dir: &Path) -> PathBuf {
     data_dir.join("voice")
 }
 
-/// The model folder of the profile whose data directory is `data_dir`.
 pub fn model_dir(data_dir: &Path) -> PathBuf {
     cache_dir(data_dir).join(MODEL_FOLDER)
 }
 
-/// One file of the published folder.
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct MarkerFile {
-    /// Its path inside the folder, `/`-separated.
     path: String,
     size: u64,
     sha256: String,
 }
 
-/// The marker written beside a published model (`model.json`).
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct Marker {
-    /// The SHA-256 of the downloaded zip the model was prepared from.
     source: String,
     files: Vec<MarkerFile>,
 }
@@ -138,12 +111,9 @@ impl Marker {
     }
 }
 
-/// The marker an earlier release wrote beside its repacked `model.tar.gz`.
 #[derive(Deserialize)]
 struct LegacyMarker {
-    /// The SHA-256 of the downloaded zip the archive was prepared from.
     source: String,
-    /// The SHA-256 of `model.tar.gz`.
     sha256: String,
     size: u64,
 }
@@ -163,11 +133,9 @@ struct Inner {
     archive: Archive,
     model: VoiceModel,
     state: Mutex<State>,
-    /// Cancelled when the core closes: a running preparation stops and no new one starts.
     closing: CancellationToken,
 }
 
-/// One verified, persistent model per profile. Concurrent `ensure` calls share preparation.
 #[derive(Clone)]
 pub struct VoiceModelCache {
     inner: Arc<Inner>,
@@ -194,7 +162,6 @@ impl VoiceModelCache {
         }
     }
 
-    /// The published model folder (`model` in the voice folder).
     #[doc(hidden)]
     pub fn path(&self) -> PathBuf {
         self.inner.directory.join(MODEL_FOLDER)
@@ -204,17 +171,14 @@ impl VoiceModelCache {
         self.inner.directory.join(MARKER_FILE)
     }
 
-    /// Whether a verified model is installed, and whether a preparation is running.
     pub async fn status(&self) -> Status {
         if let Some(progress) = self.busy() {
             return busy(progress);
         }
         let bytes = match self.cached().await {
             Some(bytes) => bytes,
-            // An earlier release's archive is unpacked by the next `ensure` without a download.
             None => self.legacy().await.map_or(0, |(_, size)| size),
         };
-        // Preparation may start while the cache checksums are being checked.
         if let Some(progress) = self.busy() {
             return busy(progress);
         }
@@ -226,8 +190,6 @@ impl VoiceModelCache {
         }
     }
 
-    /// The path of the verified model, preparing it first when needed. Concurrent callers share
-    /// one preparation, whose progress every client hears once (`voicemodel:progress`).
     pub async fn ensure(&self) -> Result<PathBuf> {
         let pending = {
             let mut state = self.lock();
@@ -260,10 +222,6 @@ impl VoiceModelCache {
         .shared()
     }
 
-    /// Stops a running preparation and waits for it to end, its staging folder removed, and
-    /// starts no other. The core calls it before releasing the profile: a preparation that
-    /// outlived it once went on writing the voice folder while another process opened the
-    /// profile and prepared the model too.
     pub async fn shutdown(&self) {
         self.inner.closing.cancel();
         let pending = self.lock().pending.clone();
@@ -272,10 +230,6 @@ impl VoiceModelCache {
         }
     }
 
-    /// Removes the installed model, and an earlier release's archive, so its space comes back;
-    /// the next `ensure` downloads it again. Refused while a preparation runs. The removal holds
-    /// the preparation's place, so an `ensure` meanwhile fails rather than publishing into a
-    /// folder being removed.
     pub async fn delete(&self) -> Result<()> {
         let removal = {
             let mut state = self.lock();
@@ -315,7 +269,6 @@ impl VoiceModelCache {
         removal.await
     }
 
-    /// The marker goes first, so a removal cut short reads as not installed.
     async fn remove(&self) -> Result<()> {
         const WHY: kchess_contracts::said::Said =
             kchess_contracts::said::COULD_NOT_DELETE_THE_VOICE_MODEL;
@@ -326,7 +279,6 @@ impl VoiceModelCache {
         remove_dir_if_present(&self.path(), WHY).await
     }
 
-    /// Forget the finished preparation so the next `status` or `ensure` starts from scratch.
     fn finish(&self) {
         {
             let mut state = self.lock();
@@ -341,7 +293,6 @@ impl VoiceModelCache {
             }));
     }
 
-    /// `Some(progress)` while a preparation runs (the progress may not have been reported yet).
     fn busy(&self) -> Option<Option<Progress>> {
         let state = self.lock();
         state.pending.is_some().then(|| state.progress.clone())
@@ -362,9 +313,6 @@ impl VoiceModelCache {
         self.inner.host.log(Level::Debug, "voice", message);
     }
 
-    /// The installed model's size while the published folder still matches its marker: every
-    /// listed file present with its size and checksum. A failure to read them is logged and counts
-    /// as not installed; a mismatch is simply not installed.
     async fn cached(&self) -> Option<u64> {
         match self.check().await {
             Ok(bytes) => bytes,
@@ -400,8 +348,6 @@ impl VoiceModelCache {
         Ok(verified)
     }
 
-    /// The path and size of an earlier release's `model.tar.gz` while it still matches its marker
-    /// and was prepared from the current model. Anything else is not a usable archive.
     async fn legacy(&self) -> Option<(PathBuf, u64)> {
         let legacy = self.inner.directory.join(LEGACY_ARCHIVE);
         let text = tokio::fs::read_to_string(self.inner.directory.join(LEGACY_MARKER))
@@ -456,7 +402,6 @@ impl VoiceModelCache {
                 let error = CoreError::new(kchess_contracts::said::voice_input_isnt_ready(
                     cause.message.clone(),
                 ));
-                // The person reads the step that failed; the log keeps why it failed.
                 Err(match &cause.detail {
                     Some(detail) => error.with_detail(detail),
                     None => error,
@@ -465,8 +410,6 @@ impl VoiceModelCache {
         }
     }
 
-    /// Obtain, verify, prepare and publish the model through `staging`. Only a fully prepared
-    /// folder reaches the voice folder; a missing marker makes an interrupted install retry.
     async fn stage(&self, staging: &Path) -> Result<()> {
         let marker = match self.migrate(staging).await {
             Some(marker) => marker,
@@ -486,7 +429,6 @@ impl VoiceModelCache {
                 self.prepare_archive(&zip, staging).await?
             }
         };
-        // Once the core closes, the voice folder is left as it is.
         if self.inner.closing.is_cancelled() {
             return Err(CoreError::new(CLOSING_MESSAGE));
         }
@@ -527,9 +469,6 @@ impl VoiceModelCache {
             })
     }
 
-    /// Unpack an earlier release's verified `model.tar.gz` into `staging/unpacked`, so upgrading
-    /// keeps the model without a download. `None` when there is none or it cannot be unpacked;
-    /// the caller then downloads the model, and publishing removes the legacy files.
     async fn migrate(&self, staging: &Path) -> Option<Marker> {
         let (legacy, size) = self.legacy().await?;
         self.report(Progress {
@@ -561,7 +500,6 @@ impl VoiceModelCache {
         }
     }
 
-    /// Put the zip into `zip`, returning the bytes kept.
     async fn fetch(&self, zip: &Path) -> Result<u64> {
         match &self.inner.archive {
             Archive::File(source) => {
@@ -594,8 +532,6 @@ impl VoiceModelCache {
         }
     }
 
-    /// Downloads the zip. The preparation has no caller to cancel it (callers share it and may
-    /// leave), so only its deadline and the core closing end it.
     async fn download(&self, url: &str, zip: &Path) -> Result<u64> {
         let client = download::client(&*self.inner.host, None)?;
         let limits = download::Limits {
@@ -649,8 +585,6 @@ impl VoiceModelCache {
         Ok(body.received())
     }
 
-    /// Verify and unpack the zip on a blocking thread. On timeout the work is told to stop at its
-    /// next member and awaited, so the staging folder is only removed once nothing writes to it.
     async fn prepare_archive(&self, zip: &Path, staging: &Path) -> Result<Marker> {
         let cancel = CancellationToken::new();
         let (zip_path, staging_path) = (zip.to_path_buf(), staging.to_path_buf());
@@ -693,7 +627,6 @@ fn busy(progress: Option<Progress>) -> Status {
     }
 }
 
-/// Removes the file at `path` when it is there; `why` names a failure.
 async fn remove_if_present(path: &Path, why: kchess_contracts::said::Said) -> Result<()> {
     match tokio::fs::remove_file(path).await {
         Ok(()) => Ok(()),
@@ -702,7 +635,6 @@ async fn remove_if_present(path: &Path, why: kchess_contracts::said::Said) -> Re
     }
 }
 
-/// Removes the folder at `path` when it is there; `why` names a failure.
 async fn remove_dir_if_present(path: &Path, why: kchess_contracts::said::Said) -> Result<()> {
     match tokio::fs::remove_dir_all(path).await {
         Ok(()) => Ok(()),
@@ -711,8 +643,6 @@ async fn remove_dir_if_present(path: &Path, why: kchess_contracts::said::Said) -
     }
 }
 
-/// The total size of the files `marker` lists under `folder` when each still has its size and
-/// checksum; `None` on the first that does not.
 fn verify(folder: &Path, marker: &Marker) -> Result<Option<u64>> {
     for file in &marker.files {
         let Some(relative) = archive::safe_relative(&file.path) else {
@@ -743,7 +673,6 @@ fn verify(folder: &Path, marker: &Marker) -> Result<Option<u64>> {
     Ok(Some(marker.bytes()))
 }
 
-/// Every file under `folder` with its size and SHA-256, sorted by path.
 fn describe(folder: &Path) -> io::Result<Vec<MarkerFile>> {
     fn walk(root: &Path, dir: &Path, out: &mut Vec<MarkerFile>) -> io::Result<()> {
         for entry in fs::read_dir(dir)? {
@@ -775,14 +704,11 @@ fn describe(folder: &Path) -> io::Result<Vec<MarkerFile>> {
     Ok(files)
 }
 
-/// How the model download words its failures.
 static WORDING: download::Wording = download::Wording {
     what: kchess_contracts::said::THE_VOICE_MODEL,
     from: kchess_contracts::said::ALPHA_CEPHEI,
 };
 
-/// The blocking half of preparation: check the zip's digest, unpack it under the model's folder
-/// name in `staging/unpacked`, and describe every file of the result.
 fn build(
     zip: &Path,
     staging: &Path,
@@ -812,8 +738,6 @@ fn build(
     })
 }
 
-/// The blocking half of a migration: unpack the files under `name/` of an earlier release's
-/// `model.tar.gz` into `staging/unpacked` and describe them.
 fn unpack_legacy(archive: &Path, staging: &Path, model: &VoiceModel) -> Result<Marker> {
     let extracted = staging.join("unpacked");
     let reader = |file| flate2::read::GzDecoder::new(BufReader::new(file));
@@ -832,15 +756,12 @@ fn unpack_legacy(archive: &Path, staging: &Path, model: &VoiceModel) -> Result<M
     })
 }
 
-/// Unpack the zip's files under `name/` into `root`.
 fn extract(zip: &Path, root: &Path, name: &str, cancel: &CancellationToken) -> Result<()> {
     unpack(zip, root, name, Some(cancel), |file, to| {
         archive::unpack_zip(BufReader::new(file), to)
     })
 }
 
-/// Unpack `source` with `unpack` into `root`. Every file must be inside `name/`; links, unsafe
-/// paths and archives that expand beyond the budget fail with the invalid-archive message.
 fn unpack(
     source: &Path,
     root: &Path,

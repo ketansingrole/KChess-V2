@@ -194,6 +194,19 @@ the old one's status `Superseded by NNNN`.
 | [0214](0214-menu-access-keys.md) | Menus have access keys on Windows and Linux: Alt and a letter, and Alt alone on Windows |
 | [0215](0215-sidebar-more.md) | Five rarely used pages fold under More in the sidebar; every page stays in the Go menu and Quick Pick |
 | [0216](0216-performance-budgets-and-the-real-window.md) | Launch, move and page-switch budgets held on every CI runner; a real window at 200% keeps its smallest size under Xvfb |
+| [0217](0217-system-notifications-through-gpui.md) | System notifications go through GPUI as KChess, except from a bare macOS binary |
+| [0218](0218-when-kchess-alerts.md) | KChess alerts inside the window while in front, by the system while away, and never about the board in view |
+| [0219](0219-recognise-sprites-read-together.md) | Squares that show one drawing are read as one sprite, and the sprites together within what a position allows |
+| [0220](0220-kchess-db-files-private.md) | A database and its `-wal` and `-shm` files are made readable by their owner alone |
+| [0221](0221-kchess-db-one-connection-kept-reads.md) | `kchess.db` has one connection, owned by the core, and its expensive reads are kept until a table they came from changes |
+| [0222](0222-kchess-db-unreported-writes-announced.md) | A write no client's call reported is announced to the windows showing the tables it changed |
+| [0223](0223-missed-tactic-follows-coach-and-has-an-answer.md) | The tactic behind a mistake is read in the coach's order, and counted only where there is an answer to practise |
+| [0224](0224-tactics-credited-only-when-the-line-collects.md) | A tactic is named only when the engine line goes on to collect from it |
+| [0225](0225-kchess-page-tournaments-arena-results.md) | A finished arena's results are read from the top down to the page shown, at most 1,000 |
+| [0226](0226-kchess-page-tournaments-header-layout.md) | Tournaments' header keeps its controls in place and its key at least two entries wide |
+| [0227](0227-kchess-page-tournaments-joining.md) | A tournament is joined only when Lichess would accept it, with the account's battle team, and a failure is a notification |
+| [0228](0228-kchess-page-tournaments-latest-answer.md) | Tournaments shows only the latest answer to each of its reads |
+| [0229](0229-kchess-page-tournaments-refresh-cadence.md) | An open tournament is read again every 15 seconds while it runs, every minute before it starts, and only while Tournaments is shown |
 | [0230](0230-updater-download-resumed-and-retried.md) | An update's small requests are tried three times, and its package is resumed byte for byte |
 | [0231](0231-updater-downloads-kept-and-held.md) | Update downloads are kept per version between starts, and held while another KChess may clean up |
 | [0232](0232-updater-downloads-private-and-signed.md) | An update is downloaded into a private folder and checked against signed checksums |
@@ -219,3 +232,13 @@ the old one's status `Superseded by NNNN`.
 | [0252](0252-library-documents-read-as-written.md) | Library documents are read as the earlier release wrote them, and written back in the form they were read |
 | [0253](0253-contract-arguments-are-parsed-by-their-deserialize.md) | A contract argument is parsed by its type's `Deserialize`; there is no separate check |
 | [0254](0254-argument-fields-are-made-through-their-check.md) | An argument with fields is a checked newtype over a public fields type |
+| [0266](0266-realtime-game-holds-online-board.md) | A real-time game holds the online board; a correspondence game gives way to one |
+| [0267](0267-voice-model-cache-trusted-by-its-marker.md) | The voice model is trusted only while its marker lists every file's size and SHA-256 |
+| [0268](0268-voice-model-one-shared-preparation.md) | Voice model preparation is one shared task that only its deadline or the core closing stops |
+| [0269](0269-kchess-recognise-reading-a-board-picture.md) | A board picture is read on this computer alone: grid, squares against drawn pieces, then a position the rules settle |
+| [0270](0270-core-work-in-its-scope.md) | Every task the core spawns belongs to its scope, and closing the core stops it |
+| [0271](0271-one-keyed-lock-map.md) | The core keeps one map of async locks by key |
+| [0272](0272-single-flight-and-drop-guards.md) | Runs of one key are joined, and bookkeeping around an await is undone on drop |
+| [0273](0273-spawned-panics-end-as-failures.md) | Spawned work that panics ends the way failed work does |
+| [0274](0274-started-keeps-call-order.md) | Work that must keep its caller's order starts before it is spawned |
+| [0275](0275-xtask-sweep-other-worktrees.md) | Every sweep also deletes the idle build folders of the repository's other worktrees |
