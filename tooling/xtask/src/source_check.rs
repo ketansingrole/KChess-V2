@@ -1,12 +1,3 @@
-//! `cargo xtask source-check`: whether every third-party download the core makes
-//! (`crates/kchess-upstream/src/sources.rs`) still serves what KChess reads. Each source is asked only
-//! for a small part: an archive's `list.txt` and `sha256sums.txt` and the first bytes of its newest
-//! month, a GitHub release's listing, the first bytes of a file and its size, or one player's
-//! latest game. A source that went silent, moved, or answers with something else (a parked or
-//! taken-over domain) fails the run, naming the source, its owner and the address. Every request
-//! has a deadline (`MAX_SECONDS`). The weekly Sources workflow (`.github/workflows/sources.yml`)
-//! runs it; `ci.yml` never does, so an outage upstream cannot turn a pull request red.
-
 use std::io::Write as _;
 use std::process::{Command, Stdio};
 
@@ -19,39 +10,25 @@ pub(crate) use kchess_upstream::sources;
 
 use sources::Source;
 
-/// The longest a request may take, connecting included.
 const MAX_SECONDS: u32 = 60;
-/// The longest a connection may take to open.
 const CONNECT_SECONDS: u32 = 20;
-/// The most an answer may bring: an index or a listing is a few hundred KB at most.
 const MAX_ANSWER: u64 = 8 * 1024 * 1024;
-/// How KChess's check names itself (Lichess refuses a request that names no program).
 const USER_AGENT: &str = concat!(
     "KChess-source-check/",
     env!("CARGO_PKG_VERSION"),
     " (+https://github.com/ketansingrole/KChess-V2)"
 );
-/// The months an archive may go without a new one before it counts as silent: Lichess publishes
-/// each month in the first days of the next.
 const SILENT_MONTHS: i64 = 3;
-/// Accounts whose games are always there to read.
 const LICHESS_PLAYER: &str = "thibault";
 const CHESSCOM_PLAYER: &str = "hikaru";
-/// The size of the speech model KChess pins by SHA-256 (`crates/kchess-core-voice/src/voice/mod.rs`).
 const VOSK_MODEL_BYTES: u64 = 41_205_931;
-/// The puzzle database has grown past this since 2023; far less is not the database.
 const MIN_PUZZLE_BYTES: u64 = 100 * 1024 * 1024;
-/// The table files fetched whole: the smallest, whose sizes and digests the core pins.
 const TABLES: [&str; 2] = ["KQvK.rtbw", "KQvK.rtbz"];
 
-/// A zstd frame's first bytes.
 const ZSTD: [u8; 4] = [0x28, 0xB5, 0x2F, 0xFD];
-/// A zstd skippable frame's, whose first byte is any of 0x50 to 0x5F: Lichess's files open with
-/// one (the seek table a parallel compressor writes).
 const ZSTD_SKIPPABLE: [u8; 4] = [0x50, 0x2A, 0x4D, 0x18];
 const ZIP: [u8; 4] = *b"PK\x03\x04";
 
-/// Whether `bytes` open a zstd file: a frame, or a skippable frame.
 fn is_zstd(bytes: &[u8]) -> bool {
     let skippable =
         bytes.len() >= 4 && bytes[0] & 0xF0 == 0x50 && bytes[1..4] == ZSTD_SKIPPABLE[1..];
@@ -62,7 +39,6 @@ fn is_zip(bytes: &[u8]) -> bool {
     bytes.starts_with(&ZIP)
 }
 
-/// One request: the address, and the first bytes alone when `range` is set.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Request {
     pub url: String,
@@ -79,7 +55,6 @@ impl Request {
         }
     }
 
-    /// The first `bytes` of `url` and, from the answer's `Content-Range`, the whole file's size.
     fn head(url: impl Into<String>, bytes: u64) -> Request {
         Request {
             range: Some(bytes),
@@ -88,7 +63,6 @@ impl Request {
     }
 }
 
-/// A successful answer: its body and, for a range request, the whole file's size.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Answer {
     pub body: Vec<u8>,
@@ -101,14 +75,10 @@ impl Answer {
     }
 }
 
-/// How a check asks: curl in a run, fixtures in a test.
 pub type Fetch<'a> = dyn FnMut(&Request) -> Result<Answer> + 'a;
 
-/// What a source's check found, for the report: a few words of evidence.
 type Found = Result<String>;
 
-/// What the checks compare against besides the answers: today's UTC month, and the table files
-/// the core pins (`kchess_upstream::tablebases::FILES`' lines).
 #[derive(Clone, Copy)]
 struct Known<'a> {
     today: (i64, u32),
@@ -117,7 +87,6 @@ struct Known<'a> {
 
 type Check = fn(&mut Fetch, &Known) -> Found;
 
-/// The check of `source`, when it is one of the downloads.
 fn check_of(source: &Source) -> Option<Check> {
     let check: Check = match source.url {
         url if url == sources::LICHESS_BROADCAST.url => |fetch, known| {
@@ -148,8 +117,6 @@ fn check_of(source: &Source) -> Option<Check> {
     Some(check)
 }
 
-/// The months a Lichess archive's `list.txt` names (`YYYY-MM`), newest first: each line the
-/// archive's address, `prefix`, the month and `.pgn.zst`.
 fn listed_months(list: &str, archive: &str, prefix: &str) -> Vec<String> {
     let mut months: Vec<String> = list
         .lines()
@@ -161,7 +128,6 @@ fn listed_months(list: &str, archive: &str, prefix: &str) -> Vec<String> {
     months
 }
 
-/// The month `file` holds when it is `prefix`, `YYYY-MM` and `.pgn.zst`.
 fn month_of<'a>(file: &'a str, prefix: &str) -> Option<&'a str> {
     let month = file.strip_prefix(prefix)?.strip_suffix(".pgn.zst")?;
     let (year, number) = month.split_once('-')?;
@@ -170,7 +136,6 @@ fn month_of<'a>(file: &'a str, prefix: &str) -> Option<&'a str> {
     (digits(year, 4) && number_ok).then_some(month)
 }
 
-/// The files `sha256sums.txt` gives a digest for.
 fn summed(sums: &str) -> Vec<&str> {
     sums.lines()
         .filter_map(|line| {
@@ -181,7 +146,6 @@ fn summed(sums: &str) -> Vec<&str> {
         .collect()
 }
 
-/// How many months `month` (`YYYY-MM`) is before `today`.
 fn months_before(month: &str, (year, number): (i64, u32)) -> Option<i64> {
     let (y, m) = month.split_once('-')?;
     let (y, m): (i64, i64) = (y.parse().ok()?, m.parse().ok()?);
@@ -196,7 +160,6 @@ fn magic(answer: &Answer, opens: fn(&[u8]) -> bool, what: &str, url: &str) -> Re
     }
 }
 
-/// A Lichess archive: its list names recent months, each with a digest, and the newest is zstd.
 fn archive(fetch: &mut Fetch, source: &Source, prefix: &str, today: (i64, u32)) -> Found {
     let list_url = format!("{}list.txt", source.url);
     let list = fetch(&Request::get(&list_url))?;
@@ -239,7 +202,6 @@ fn puzzles(fetch: &mut Fetch) -> Found {
     }
 }
 
-/// One player's latest game, as the player games download reads them.
 fn lichess_games(fetch: &mut Fetch) -> Found {
     let url = format!(
         "{}/api/games/user/{LICHESS_PLAYER}?max=1",
@@ -258,7 +220,6 @@ fn lichess_games(fetch: &mut Fetch) -> Found {
     }
 }
 
-/// GitHub's answer about a release: its tag, and each asset's name, address and digest.
 fn release(fetch: &mut Fetch, url: &str) -> Result<(String, Vec<serde_json::Value>)> {
     let answer = fetch(&Request::get(url))?;
     let release: serde_json::Value = serde_json::from_slice(&answer.body)
@@ -271,7 +232,6 @@ fn release(fetch: &mut Fetch, url: &str) -> Result<(String, Vec<serde_json::Valu
     Ok((tag.to_string(), assets))
 }
 
-/// The asset `name` of a release, when it downloads from `downloads` under `tag`.
 fn asset<'a>(
     assets: &'a [serde_json::Value],
     name: &str,
@@ -285,7 +245,6 @@ fn asset<'a>(
     })
 }
 
-/// TCEC's latest release has the zip KChess reads, with a digest, and it is a zip.
 fn tcec(fetch: &mut Fetch) -> Found {
     let (tag, assets) = release(fetch, sources::TCEC.url)?;
     let name = sources::TCEC_ASSET;
@@ -302,7 +261,6 @@ fn tcec(fetch: &mut Fetch) -> Found {
     Ok(format!("release {tag}"))
 }
 
-/// The latest Stockfish release has every file KChess installs, and the pinned one is still there.
 fn stockfish(fetch: &mut Fetch) -> Found {
     let (tag, assets) = release(fetch, sources::STOCKFISH.url)?;
     if !tag.starts_with("sf_") {
@@ -332,7 +290,6 @@ fn stockfish(fetch: &mut Fetch) -> Found {
     Ok(format!("latest {tag}, pinned {}", SHIPPED.tag))
 }
 
-/// The speech model is the zip of the size KChess pins.
 fn vosk_model(fetch: &mut Fetch) -> Found {
     let url = sources::VOSK_MODEL.url;
     let answer = fetch(&Request::head(url, 4))?;
@@ -349,7 +306,6 @@ fn vosk_model(fetch: &mut Fetch) -> Found {
     }
 }
 
-/// The smallest table files, whole, match the sizes and digests the core pins.
 fn syzygy(fetch: &mut Fetch, tables: &str) -> Found {
     for name in TABLES {
         let (bytes, sha256) = tables
@@ -378,7 +334,6 @@ fn syzygy(fetch: &mut Fetch, tables: &str) -> Found {
     Ok(TABLES.join(", "))
 }
 
-/// One player's archives of months, as the Chess.com sync reads them.
 fn chesscom_games(fetch: &mut Fetch) -> Found {
     let player = format!(
         "{}/pub/player/{CHESSCOM_PLAYER}/games/",
@@ -402,7 +357,6 @@ fn chesscom_games(fetch: &mut Fetch) -> Found {
     }
 }
 
-/// Each download's check, as `(source, what it found)`, in `sources::DOWNLOADS`' order.
 fn check_all(fetch: &mut Fetch, known: &Known) -> Vec<(Source, Found)> {
     sources::DOWNLOADS
         .iter()
@@ -416,7 +370,6 @@ fn check_all(fetch: &mut Fetch, known: &Known) -> Vec<(Source, Found)> {
         .collect()
 }
 
-/// The report of `results`: a line a source, and the failures, each naming its source and owner.
 fn report(results: &[(Source, Found)]) -> Result {
     let failed: Vec<String> = results
         .iter()
@@ -441,8 +394,6 @@ fn report(results: &[(Source, Found)]) -> Result {
     }
 }
 
-/// curl's arguments for `request`: a deadline on the whole request and on connecting, a size cap,
-/// HTTPS only (redirects included), and failure on an HTTP error.
 fn curl_args(request: &Request, headers: &str, body: &str, token: bool) -> Vec<String> {
     let mut args: Vec<String> = [
         "--silent",
@@ -478,15 +429,12 @@ fn curl_args(request: &Request, headers: &str, body: &str, token: bool) -> Vec<S
         args.extend(["--header".into(), format!("Accept: {accept}")]);
     }
     if token {
-        // The token goes in on standard input, never on the command line.
         args.extend(["--config".into(), "-".into()]);
     }
     args.push(request.url.clone());
     args
 }
 
-/// The status and `Content-Range` total of the last answer in curl's dumped headers (a redirect's
-/// come first).
 fn last_answer(headers: &str) -> (Option<u16>, Option<u64>) {
     let last = headers
         .rmatch_indices("HTTP/")
@@ -505,14 +453,12 @@ fn last_answer(headers: &str) -> (Option<u16>, Option<u64>) {
     (status, total)
 }
 
-/// GitHub's API token from the environment, for its higher rate limit on CI.
 fn github_token() -> Option<String> {
     ["GH_TOKEN", "GITHUB_TOKEN"]
         .iter()
         .find_map(|name| std::env::var(name).ok().filter(|token| !token.is_empty()))
 }
 
-/// Asks with curl, within `MAX_SECONDS`.
 fn curl(request: &Request) -> Result<Answer> {
     let dir = tempfile::tempdir().map_err(|cause| cause.to_string())?;
     let (headers, body) = (dir.path().join("headers"), dir.path().join("body"));
@@ -605,8 +551,6 @@ mod tests {
         );
     }
 
-    /// Every `"http(s)://…"` literal in the core's shipped code, as
-    /// `path:line`, except a local address or a bare scheme.
     fn addresses_outside_sources(files: &[(String, String)]) -> Vec<String> {
         let local = [
             "http://127.0.0.1",
@@ -635,7 +579,6 @@ mod tests {
         found
     }
 
-    /// The core's shipped sources: the crate its services stand on, and the services.
     const CORE_SOURCES: [&str; 8] = [
         "crates/kchess-core-base/src",
         "crates/kchess-core-store/src",
@@ -663,8 +606,6 @@ mod tests {
         );
     }
 
-    /// Windows checks the sources out with CRLF line endings, where the scan once took every
-    /// test module for shipped code.
     #[test]
     fn the_address_scan_reads_a_windows_checkout_alike() {
         let mut files = Vec::new();

@@ -370,4 +370,13 @@ the old one's status `Superseded by NNNN`.
 | [0360](0360-chatgpt-plan-requests.md) | ChatGPT plan requests run only when asked, never retry, and count only a completed stream |
 | [0361](0361-chatgpt-sign-in-and-renewal.md) | ChatGPT sign-in follows OpenAI's agent registration, and a token renewal always ends with its save |
 | [0362](0362-recognise-board-grid-from-square-edges.md) | A board's grid is found from edges that both rise and fall along their length, seven evenly spaced |
+| [0363](0363-xtask-app-scratch-profile-stopped-by-pid.md) | `cargo xtask app` runs the app only on a checked scratch profile, and stops it by its process ID |
+| [0364](0364-xtask-app-watch-keeps-the-running-app.md) | `cargo xtask app --watch` restarts the app after a settled save, and a failed build leaves it running |
+| [0365](0365-practice-rates-moves-beside-the-computer-game.md) | Practice is the computer game at full strength, with a look at each of the player's positions rating their moves |
+| [0366](0366-online-event-stream-ends-and-accepts.md) | The account's event stream removes an accepted challenge at its game's start and ends the board's game at its finish |
+| [0367](0367-online-streams-reconnect-on-progress.md) | A live Lichess stream reconnects while it makes progress, counting keep-alives and not refused lines |
+| [0368](0368-xtask-source-check-asks-each-download-a-small-part.md) | `cargo xtask source-check` asks each third-party download for a small part, weekly and never in `ci.yml` |
+| [0369](0369-online-game-reads-board-api-state-as-lichess-shows-it.md) | An online game's state is read as lichess.org shows it, inferring what the Board API leaves out |
+| [0370](0370-merged-games-make-a-move-tree.md) | Merged games make a move tree, the most played move first, with only the notes that belong to a move |
+| [0371](0371-gamedb-service-files-and-imports.md) | Each game database is its own SQLite file read through its own lane, and one import at a time writes |
 | [0372](0372-online-accepted-challenge-opens-by-its-id.md) | An accepted real-time challenge opens by its id at once, and challenge answers are read as JSON |
