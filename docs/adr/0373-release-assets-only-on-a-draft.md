@@ -33,3 +33,4 @@ the version must advance.
 - `.github/workflows/release.yml`
 - `.github/workflows/snap-publish.yml`
 - `docs/releasing.md`
+- `crates/kchess-updater/src/lib.rs`: `Release` (its `body` is the version's `WHATS_NEW.md` notes)

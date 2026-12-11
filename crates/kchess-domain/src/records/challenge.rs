@@ -1,10 +1,3 @@
-//! The reader of a challenge event from an account's event stream, a pure rule (the stream's
-//! other events are read by `kchess-readers`).
-//!
-//! Unknown keys pass, an optional key may be absent but not null, lengths count UTF-16 units,
-//! and a malformed event is not a challenge at all. The variant mapping comes from
-//! `crate::online_game`.
-
 use serde::{Deserialize, Serialize};
 use serde_json::{Number, Value};
 
@@ -20,43 +13,31 @@ crate::wire_enum!(#[doc = "Which color the challenger requests."] ChallengeColor
     Black = "black",
 });
 
-/// What to play online and how: a public seek, or a challenge to `target`.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct OnlineOptions {
-    /// Minutes on the clock; ignored for correspondence games (`days`).
     pub minutes: u32,
-    /// Seconds added per move.
     pub increment: u32,
-    /// Correspondence: days per move instead of a clock.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub days: Option<u32>,
-    /// Standard when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub variant: Option<crate::variant::Variant>,
-    /// A direct challenge from this position (standard or Chess960 rules).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fen: Option<String>,
     pub color: ChallengeColor,
-    /// Rated games change the Lichess rating; casual ones do not.
     pub rated: bool,
-    /// The player challenged; a public seek without one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target: Option<String>,
-    /// Which connected account plays; the first connected one without one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub account: Option<String>,
-    /// Play Lichess's computer at this level (1 to 8) instead of a person.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ai_level: Option<u8>,
 }
 
-/// A Lichess game id: `^[a-zA-Z0-9]{8,12}$`.
 fn is_game_id(text: &str) -> bool {
     (8..=12).contains(&text.len()) && text.bytes().all(|byte| byte.is_ascii_alphanumeric())
 }
 
-/// A player as a challenge names them (`PlayerRef`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PlayerRef {
@@ -80,23 +61,19 @@ pub enum TimeControl {
 }
 
 crate::union!(
-    /// Whether a challenge was received or sent.
     ChallengeDirection {
         In = "in",
         Out = "out",
     }
 );
 
-/// A pending challenge to or from one of the connected accounts.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ChallengeInfo {
     pub id: String,
-    /// The connected account it was sent to (incoming) or from (outgoing).
     pub account: String,
     pub direction: ChallengeDirection,
     pub opponent: PlayerRef,
-    /// Lichess's variant key (`fromPosition` for standard chess from another start).
     pub variant: Named<Variant>,
     pub variant_name: String,
     pub rated: bool,
@@ -110,12 +87,9 @@ pub struct ChallengeInfo {
     pub playable: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub problem: Option<String>,
-    /// Milliseconds since the Unix epoch.
     pub received_at: i64,
 }
 
-/// A challenge event: its type (`challenge`, `challengeCanceled` or `challengeDeclined`) and the
-/// challenge it names.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ChallengeEvent {
@@ -123,40 +97,31 @@ pub struct ChallengeEvent {
     pub info: ChallengeInfo,
 }
 
-/// A text's length in UTF-16 code units, as Lichess's limits count it.
-fn units(text: &str) -> usize {
+fn utf16_units(text: &str) -> usize {
     text.encode_utf16().count()
 }
 
-/// A string within `max` UTF-16 units.
 fn within(text: String, max: usize) -> Option<String> {
-    (units(&text) <= max).then_some(text)
+    (utf16_units(&text) <= max).then_some(text)
 }
 
-/// An optional key as the schema reads one: absent passes as None, a present one must pass
-/// `check` (null fails too).
-fn optional<T, U>(value: Option<T>, check: impl FnOnce(T) -> Option<U>) -> Option<Option<U>> {
+fn if_present<T, U>(value: Option<T>, check: impl FnOnce(T) -> Option<U>) -> Option<Option<U>> {
     match value {
         None => Some(None),
         Some(value) => check(value).map(Some),
     }
 }
 
-/// A number, at least 0.
 fn non_negative(number: Number) -> Option<Number> {
     number.as_f64().filter(|n| *n >= 0.0)?;
     Some(number)
 }
 
-/// A stream event as read: its type, and the challenge and board compatibility a challenge
-/// event carries. A key the schema requires is required here, and an optional one, when
-/// present, has its type (null too fails).
 #[derive(Deserialize)]
 struct StreamEvent {
     #[serde(rename = "type")]
     kind: String,
     challenge: Object<StreamChallenge>,
-    /// Optional; a present one must be an object with an optional boolean `board`.
     #[serde(default, deserialize_with = "present")]
     compat: Option<Object<Compat>>,
 }
@@ -167,15 +132,12 @@ struct Compat {
     board: Option<bool>,
 }
 
-/// The challenge schema; what the reader keeps of it is [`Challenge`].
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct StreamChallenge {
     id: String,
-    /// Checked for length and otherwise unused.
     #[serde(default, deserialize_with = "present")]
     status: Option<String>,
-    /// Required, and null when there is none.
     #[serde(deserialize_with = "Option::deserialize")]
     challenger: Option<Object<StreamUser>>,
     #[serde(deserialize_with = "Option::deserialize")]
@@ -198,10 +160,8 @@ struct StreamChallenge {
 struct StreamUser {
     id: String,
     name: String,
-    /// A number of any sign.
     #[serde(default, deserialize_with = "present")]
     rating: Option<Number>,
-    /// A null title is read as no title.
     #[serde(default)]
     title: Option<String>,
     #[serde(default, deserialize_with = "present")]
@@ -217,8 +177,6 @@ struct StreamVariant {
     name: Option<String>,
 }
 
-/// A time control by its `type`: each type checks only its own numbers, so a present one that
-/// is not a number is kept as such until its type reads it.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct StreamTimeControl {
@@ -246,18 +204,16 @@ fn user(raw: StreamUser) -> Option<User> {
         id: within(raw.id, 40)?,
         name: within(raw.name, 40)?,
         rating: raw.rating,
-        title: optional(raw.title, |title| within(title, 8))?,
+        title: if_present(raw.title, |title| within(title, 8))?,
         provisional: raw.provisional,
         online: raw.online,
     })
 }
 
-/// A user under a required key that may be null.
 fn nullable_user(raw: Option<Object<StreamUser>>) -> Option<Option<User>> {
-    optional(raw, |Object(raw)| user(raw?))
+    if_present(raw, |Object(raw)| user(raw?))
 }
 
-/// The parts of the challenge schema the reader keeps; the rest is validated and dropped.
 struct Challenge {
     id: String,
     challenger: Option<User>,
@@ -275,20 +231,20 @@ struct Challenge {
 
 fn challenge(raw: StreamChallenge) -> Option<Challenge> {
     let id = Some(raw.id).filter(|id| is_game_id(id))?;
-    optional(raw.status, |status| within(status, 20))?;
+    if_present(raw.status, |status| within(status, 20))?;
     let challenger = nullable_user(raw.challenger)?;
     let dest_user = nullable_user(raw.dest_user)?;
     let variant = raw.variant.0?;
     let variant_key = within(variant.key, 30)?;
-    let variant_name = optional(variant.name, |name| within(name, 40))?;
+    let variant_name = if_present(variant.name, |name| within(name, 40))?;
     let speed = Named::from(within(raw.speed, 20)?.as_str());
     let time_control = time_control(raw.time_control.0?)?;
-    let color = optional(raw.color, |color| ChallengeColor::from_key(&color))?;
-    let direction = optional(raw.direction, |direction| {
+    let color = if_present(raw.color, |color| ChallengeColor::from_key(&color))?;
+    let direction = if_present(raw.direction, |direction| {
         ChallengeDirection::from_key(&direction)
     })?;
-    let initial_fen = optional(raw.initial_fen, |fen| within(fen, 100))?;
-    let rematch_of = optional(raw.rematch_of, |id| Some(id).filter(|id| is_game_id(id)))?;
+    let initial_fen = if_present(raw.initial_fen, |fen| within(fen, 100))?;
+    let rematch_of = if_present(raw.rematch_of, |id| Some(id).filter(|id| is_game_id(id)))?;
     Some(Challenge {
         id,
         challenger,
@@ -305,10 +261,9 @@ fn challenge(raw: StreamChallenge) -> Option<Challenge> {
     })
 }
 
-/// A `clock`, `correspondence` or `unlimited` time control, by its `type`.
 fn time_control(raw: StreamTimeControl) -> Option<TimeControl> {
     let count = |number: Option<Loose<Number>>| {
-        optional(number, |Loose(number)| non_negative(number?))
+        if_present(number, |Loose(number)| non_negative(number?))
             .map(|number| number.unwrap_or_else(|| Number::from(0)))
     };
     match raw.kind.as_str() {
@@ -324,8 +279,6 @@ fn time_control(raw: StreamTimeControl) -> Option<TimeControl> {
     }
 }
 
-/// The challenge a stream event carries, seen from
-/// `account`'s side; None when the event is not a challenge event or does not match the schema.
 pub fn read_challenge_event(account: &str, raw: &Value, now: i64) -> Option<ChallengeEvent> {
     let event: StreamEvent = object(raw)?;
     const KINDS: [&str; 3] = ["challenge", "challengeCanceled", "challengeDeclined"];
@@ -557,8 +510,4 @@ mod tests {
         );
         assert_eq!(control(json!({ "type": "blitz" })), None);
     }
-
-    /// The reader the records replaced, picking each key from the `Value`: the oracle that the
-    /// records read every event as it did.
-    mod by_value {}
 }

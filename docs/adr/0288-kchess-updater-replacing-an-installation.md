@@ -37,6 +37,11 @@ the installation it runs over, and a .deb needs the package manager and a passwo
   `incoming`, a .deb helper's package and half-written outcome) is removed on the next start
   (`tidy`).
 
+What an installation puts on the disk (`installed_files`, measured by Settings → Storage through
+`install_path`) is the package's path, except a .deb's, whose executable sits in `/opt/KChess`
+with everything it installed, so its whole is that folder. A macOS update comes as the release's
+.zip (`Package::MacZip`); the .dmg holds the same bundle.
+
 ## Consequences
 Every step leaves a complete app where KChess opens from. The `aside` path and the `failed` file are
 kept for what earlier releases left; they go once no installation can hold them. A disk without an
@@ -48,3 +53,4 @@ atomic exchange gets no automatic bundle update.
   `reopen_command`, `deb_helper`, `DEB_HELPER`, `PKEXEC_PROMPT_DISMISSED`, `last_install_error`,
   `tidy`
 - `crates/kchess-updater/src/tests.rs`: the replacement tests
+- `crates/kchess-updater/src/lib.rs`: `Package`, `Install`, `installed_files`, `install_path`
