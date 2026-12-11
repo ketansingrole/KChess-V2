@@ -38,6 +38,8 @@ would be held.
 - **Tests.** `settle` looks at the games at once and answers when a pass begun after it has
   finished; `Held` (`Core::own_hold_for_tests`) holds passes once they hold the import slot.
 
+When an import ends, dropping `Importing` wakes a rebuild of "Your games" waiting for it (`own.idle.notify_waiters`).
+
 ## Consequences
 A new writer of the own games needs nothing more: the count makes the keeper follow. A new
 import path must take the import slot so it cancels a rebuild, and a new write to a database
@@ -46,3 +48,4 @@ must refuse `OWN_ID`. Raising `TREE_ROWS` costs memory on every rebuild for litt
 ## Where
 - `crates/kchess-core-gamedb/src/gamedb/own.rs`: `keep`, `pass`, `claim`, `build`, `fingerprint`, `refuse`, `TREE_ROWS`, `QUIET`
 - `crates/kchess-core-store/src/store/mod.rs`: `Database::own_games_changes`
+- `crates/kchess-core-gamedb/src/gamedb/mod.rs`: `Importing`, `GameDbService::keep_own`, `GameDbService::stop`, `GameDbService::close`
