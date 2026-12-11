@@ -1,9 +1,9 @@
-# 0324. Core messages carry ids the app words
+# 0354. Core messages carry ids the app words
 
 Status: Accepted, 2026-12-10.
 
 ## Context
-ADR 0322 put the app's own words in English, German and Arabic, but the core crates, the client
+ADR 0352 put the app's own words in English, German and Arabic, but the core crates, the client
 and the service composed their errors, notices and status lines in English and sent them as text:
 every refusal a player meets, the online game's status lines, the activity feed. A frontend could
 only show them as they came.
@@ -26,7 +26,7 @@ only show them as they came.
   challenges' problems.
 - **The app words it.** `kchess_ui::text::said` writes a `Said` through the catalog in the
   language shown; the core's entries are one more area of the app's catalog, so a page that
-  renders a `Said` when it draws relabels with the rest (ADR 0323). `AppCore::request` rewrites a
+  renders a `Said` when it draws relabels with the rest (ADR 0353). `AppCore::request` rewrites a
   failure's `message` in the language shown, so code that shows `cause.message` reads German or
   Arabic without changing.
 - **What is not KChess's own stays data.** `Said::data(text)` carries text verbatim: Lichess's own

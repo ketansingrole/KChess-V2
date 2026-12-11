@@ -1,9 +1,9 @@
-# 0325. kchess-domain's sentences and the pages' kept failures are `Said`
+# 0355. kchess-domain's sentences and the pages' kept failures are `Said`
 
 Status: Accepted, 2026-12-10.
 
 ## Context
-ADR 0324 gave the core's messages ids, but `kchess-domain` still wrote about 150 English sentences
+ADR 0354 gave the core's messages ids, but `kchess-domain` still wrote about 150 English sentences
 a player reads (the board editor's FEN problems, game-end reasons, the computer game's verdicts,
 the online game's notifications, the coach's reasons and clues, practice ratings, lesson groups,
 endgame drills' statuses, fallback names such as "Opponent" or "Stockfish level 3"), and pages
@@ -38,5 +38,5 @@ kept a failure as the string they first showed, so a language switch left it in 
   file and line.
 - The heuristic reads literals: a sentence of one word, or one built only from `format!`
   arguments, passes it.
-- The contracts' argument checks (`kchess-contracts/src/check`) still refused in English; ADR 0326
+- The contracts' argument checks (`kchess-contracts/src/check`) still refused in English; ADR 0356
   gives their refusals ids.

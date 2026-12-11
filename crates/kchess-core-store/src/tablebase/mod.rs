@@ -1,18 +1,3 @@
-//! The offline endgame tablebases: the Syzygy tables of every position with up to five pieces,
-//! downloaded once into the profile's `tablebases` folder (`tablebaseInstall`) and probed there,
-//! so a tablebase lookup of such a position needs no connection (`positionLookup`).
-//!
-//! The files come from Lichess's mirror of the tables. `kchess_upstream::tablebases` pins each one's name, size and
-//! SHA-256 as the mirror lists them (`sha256`, `bytes.tsv`), so a file is kept only when it
-//! matches: it is written as `<name>.part`, checked, then renamed. A file of the right size on
-//! disk was checked when it arrived, so a download stopped part way goes on from the files it
-//! has, and the tables already there answer meanwhile.
-//!
-//! A probe answers as Lichess's tablebase does (`lichess::lookups`): the position's outcome for
-//! the side to move, and each move's for the side to move after it, the best first. A position
-//! the tables on disk do not cover (more pieces, castling rights, or a table not yet downloaded)
-//! is asked of Lichess instead.
-
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -39,15 +24,10 @@ use kchess_core_base::meter::Meter;
 
 pub mod slips;
 
-/// Every table of up to five pieces: `<name> <bytes> <sha256>` a line.
 pub use kchess_upstream::tablebases::FILES;
-/// The most pieces the tables cover.
 pub const PIECES: u32 = 5;
-/// The files downloaded at once.
 const PARALLEL: usize = 4;
-/// A server that sends nothing for this long ends the download.
 const SILENCE: Duration = Duration::from_secs(60);
-/// Progress is reported each time this many more bytes have arrived.
 const REPORT_EVERY: u64 = 2 * 1024 * 1024;
 
 const RUNNING: kchess_contracts::said::Said =
@@ -58,7 +38,6 @@ const CLOSING: kchess_contracts::said::Said = kchess_contracts::said::KCHESS_IS_
 const MISMATCH: kchess_contracts::said::Said =
     kchess_contracts::said::A_TABLEBASE_FILE_DID_NOT_DOWNLOAD_CORRECTLY;
 
-/// One table file as the mirror publishes it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TableFile {
     pub name: String,
@@ -67,8 +46,6 @@ pub struct TableFile {
 }
 
 impl TableFile {
-    /// Its address under `base`: win/draw/loss tables and distance-to-zero tables have folders
-    /// of their own.
     fn url(&self, base: &str) -> String {
         let folder = if self.name.ends_with(".rtbz") {
             "3-4-5-dtz"
@@ -79,8 +56,6 @@ impl TableFile {
     }
 }
 
-/// The files `text` lists (`FILES`' lines). A line that is not a plain file name, a size and
-/// a SHA-256 is refused, so no listed name can reach outside the folder.
 pub fn parse_files(text: &str) -> Result<Vec<TableFile>> {
     let refused = |line: &str| {
         CoreError::new(kchess_contracts::said::unreadable_tablebase_list_line(
@@ -112,16 +87,13 @@ pub fn parse_files(text: &str) -> Result<Vec<TableFile>> {
         .collect()
 }
 
-/// The tablebases' folder in the profile whose data directory is `data_dir`.
 pub fn folder(data_dir: &Path) -> PathBuf {
     data_dir.join("tablebases")
 }
 
 #[derive(Default)]
 struct State {
-    /// The download running, which `cancel` stops.
     running: Option<CancellationToken>,
-    /// The tables opened for probing, opened again after a download or a delete.
     tables: Option<Arc<Tablebase<Chess>>>,
 }
 
@@ -132,20 +104,16 @@ struct Inner {
     base: String,
     files: Vec<TableFile>,
     state: Mutex<State>,
-    /// Held by the download running, so a second waits for none and closing waits for it.
     downloading: tokio::sync::Mutex<()>,
-    /// Cancelled when the core closes: a download stops and no new one starts.
     closing: CancellationToken,
 }
 
-/// The profile's tablebases: their download, their status and their probes.
 #[derive(Clone)]
 pub struct Tablebases {
     inner: Arc<Inner>,
 }
 
 impl Tablebases {
-    /// The tables `files` lists, downloaded from `base` into `directory`.
     pub fn new(
         host: Arc<dyn Host>,
         meter: Arc<dyn Meter>,
@@ -167,7 +135,6 @@ impl Tablebases {
         }
     }
 
-    /// Which listed files are on disk at their size.
     async fn present(&self) -> Vec<bool> {
         let (directory, files) = (self.inner.directory.clone(), self.inner.files.clone());
         tokio::task::spawn_blocking(move || {
@@ -183,7 +150,6 @@ impl Tablebases {
         .unwrap_or_default()
     }
 
-    /// What is on disk, and whether a download runs.
     pub async fn status(&self) -> TablebaseStatus {
         let present = self.present().await;
         let files = &self.inner.files;
@@ -199,9 +165,6 @@ impl Tablebases {
         }
     }
 
-    /// Downloads the files not yet on disk, telling `report` how far it has come, and ends with
-    /// the status. A second download while one runs is refused; `cancel` stops it, keeping the
-    /// files it finished.
     pub async fn install(
         &self,
         report: impl Fn(TablebaseProgress) + Send + Sync + 'static,
@@ -221,16 +184,12 @@ impl Tablebases {
         let _ended = crate::tasks::on_drop(|| {
             let mut state = lock(&self.inner.state);
             state.running = None;
-            // Opened again with the new tables at the next probe.
             state.tables = None;
         });
         let report = Arc::new(report);
         let outcome = self.download(&token, Arc::clone(&report)).await;
-        // A stopped or failed download drops the fetches still running before their own
-        // cleanup: what they were writing goes here.
         self.remove_parts().await;
         let status = TablebaseStatus {
-            // This download is over, though its guard lets go only as it returns.
             busy: false,
             ..self.status().await
         };
@@ -261,22 +220,17 @@ impl Tablebases {
         }
     }
 
-    /// Stops the download running, if one is.
     pub fn cancel(&self) {
         if let Some(token) = &lock(&self.inner.state).running {
             token.cancel();
         }
     }
 
-    /// Stops a download and waits for it to end, and starts no other: the core calls it before
-    /// releasing the profile.
     pub async fn shutdown(&self) {
         self.inner.closing.cancel();
-        // The download ends at its next chunk, and lets go as it returns.
         let _ended = self.inner.downloading.lock().await;
     }
 
-    /// Removes every table, refused while they download.
     pub async fn delete(&self) -> Result<TablebaseStatus> {
         {
             let mut state = lock(&self.inner.state);
@@ -298,7 +252,6 @@ impl Tablebases {
         Ok(self.status().await)
     }
 
-    /// Removes the `.part` files of downloads that did not finish.
     async fn remove_parts(&self) {
         let Ok(mut entries) = tokio::fs::read_dir(&self.inner.directory).await else {
             return;
@@ -365,8 +318,6 @@ impl Tablebases {
         let mut fetches = futures_util::stream::iter(missing)
             .map(|file| self.fetch(&client, file, token, &tell))
             .buffer_unordered(PARALLEL);
-        // One file failing lets the others finish, so the next download fetches only it; a
-        // cancelled download ends each fetch at its next chunk.
         let mut first = None;
         while let Some(fetched) = fetches.next().await {
             if let Err(cause) = fetched {
@@ -376,7 +327,6 @@ impl Tablebases {
         first.map_or(Ok(()), Err)
     }
 
-    /// Downloads `file`, keeps it only when it matches its size and SHA-256.
     async fn fetch(
         &self,
         client: &crate::net::Http,
@@ -387,7 +337,6 @@ impl Tablebases {
         let path = self.inner.directory.join(&file.name);
         let part = self.inner.directory.join(format!("{}.part", file.name));
         let outcome = self.write(client, &file, &part, token, tell).await;
-        // A file that failed stays a `.part`, which `install` removes.
         outcome?;
         tokio::fs::rename(&part, &path).await.map_err(|cause| {
             CoreError::caused_by(
@@ -445,14 +394,12 @@ impl Tablebases {
         Ok(())
     }
 
-    /// The tables on disk, opened once; none when there are none.
     pub fn tables(&self) -> Option<Arc<Tablebase<Chess>>> {
         let mut state = lock(&self.inner.state);
         if let Some(tables) = &state.tables {
             return Some(Arc::clone(tables));
         }
         let mut tables = Tablebase::new();
-        // A missing folder is no tables yet.
         let added = tables.add_directory(&self.inner.directory).unwrap_or(0);
         if added == 0 {
             return None;
@@ -462,8 +409,6 @@ impl Tablebases {
         Some(tables)
     }
 
-    /// `fen` looked up in the tables on disk, as `positionLookup`'s tablebase answers it; `None`
-    /// when they do not cover it, so Lichess's tablebase is asked instead.
     pub async fn lookup(&self, fen: &str, now: i64) -> Option<PositionLookup> {
         let pos: Chess = fen
             .parse::<Fen>()
@@ -501,13 +446,11 @@ impl Tablebases {
     }
 }
 
-/// How the downloads word their failures.
 static WORDING: download::Wording = download::Wording {
     what: kchess_contracts::said::THE_TABLEBASES,
     from: kchess_contracts::said::LICHESS,
 };
 
-/// The outcome as Lichess's tablebase names it.
 fn category(wdl: AmbiguousWdl) -> TablebaseCategory {
     match wdl {
         AmbiguousWdl::Win => TablebaseCategory::Win,
@@ -520,7 +463,6 @@ fn category(wdl: AmbiguousWdl) -> TablebaseCategory {
     }
 }
 
-/// The outcome for the side to move in `pos`, and its distance to zeroing.
 fn judged(
     tables: &Tablebase<Chess>,
     pos: &Chess,
@@ -536,9 +478,6 @@ fn judged(
     Ok((wdl, i64::from(dtz.ignore_rounding().0)))
 }
 
-/// The outcome of `pos` in `tables` for its side to move: 2 a win, 1 a win the fifty-move rule
-/// may spoil, 0 a draw (a win or loss the fifty-move rule spoils among them), -1 and -2 the same
-/// for a loss. None when they do not cover it: more pieces, castling rights or a missing table.
 pub(crate) fn outcome(
     tables: &Tablebase<Chess>,
     pos: &Chess,
@@ -560,9 +499,6 @@ pub(crate) fn outcome(
     }))
 }
 
-/// `fen` as the tables judge it for a game review: its outcome for the side to move (2 a win, 0
-/// a draw, -2 a loss) and the best move there (UCI), as a lookup ranks them. None when they do not
-/// cover it, and for a win or loss the fifty-move rule may spoil, which the engine judges instead.
 pub fn verdict(
     tables: &Tablebase<Chess>,
     fen: &str,
@@ -584,7 +520,6 @@ pub fn verdict(
     )))
 }
 
-/// Where a move's outcome, for the side to move after it, ranks: the opponent's loss first.
 fn rank(wdl: AmbiguousWdl) -> u8 {
     match wdl {
         AmbiguousWdl::Loss => 0,
@@ -597,9 +532,6 @@ fn rank(wdl: AmbiguousWdl) -> u8 {
     }
 }
 
-/// The lookup of `pos` (written `fen`) in `tables`: its outcome, and every move's, the best
-/// first: a mate, then a win that resets the fifty-move count, then the fastest win; the
-/// longest resistance in a loss.
 fn probe(
     tables: &Tablebase<Chess>,
     pos: &Chess,

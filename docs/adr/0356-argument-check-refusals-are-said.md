@@ -1,9 +1,9 @@
-# 0326. The contracts' argument-check refusals are `Said`
+# 0356. The contracts' argument-check refusals are `Said`
 
 Status: Accepted, 2026-12-10.
 
 ## Context
-After ADR 0325 the last English a player could read that KChess wrote itself was in the
+After ADR 0355 the last English a player could read that KChess wrote itself was in the
 contracts' argument checks (`crates/kchess-contracts/src/check.rs` and `check/`): some 190
 refusals such as "Searches are limited to 100 characters." A page showed such a refusal as it
 came, in English, whatever the language.
