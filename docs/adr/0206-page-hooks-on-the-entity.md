@@ -14,6 +14,10 @@ hook for being shown or hidden at all.
 - The shell acts on the current page through a `PageHandle` (`Pages::current_handle`), taken out
   of the workspace, so the action runs outside the workspace's update and may open another page.
 
+An action that opens another page from inside the page's own update defers the opening with
+`window.defer`, so it runs after this update, since opening another page leaves (and updates)
+this one.
+
 ## Consequences
 A new hook that can reach beyond the page takes the entity too. Calling one of these from inside
 the page's or the workspace's `update` brings the double borrow back.
@@ -21,3 +25,4 @@ the page's or the workspace's `update` brings the double borrow back.
 ## Where
 - `crates/kchess-ui-nav/src/page.rs`: `PageView`, `run_role`, `PageHandle`, `Pages::current_handle`
 - `apps/gpui/src/shell.rs`: `current_handle`, `copy_on_page`, `new_on_page`
+- `crates/kchess-page-puzzles/src/lib.rs`: `PuzzlesPage::analyse`

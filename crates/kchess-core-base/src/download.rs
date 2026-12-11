@@ -1,19 +1,3 @@
-//! The verified downloads (the managed engine, the voice model, the puzzle database) and their
-//! metadata go through one pipeline: [`open`] sends the request, [`Body::next`] reads the answer.
-//! Together they bound the size and the time, stop the moment the caller cancels, and count every
-//! request and byte as network use, retries and resumes included.
-//!
-//! The first request is sent again after a brief server failure (502, 503, 504, a 429 with a
-//! short `Retry-After`, or a connection that failed before any answer), so a single hiccup at the
-//! host does not fail a download.
-//!
-//! A body survives a dropped connection (`Resumable`): it asks again from the byte it reached
-//! (`Range`), so the bytes already received are not fetched twice. It resumes only when that is
-//! safe: the first answer was a whole `200` that named its length, offered byte ranges and gave a
-//! validator (`ETag`, or `Last-Modified`), and the new answer is a `206` for exactly the rest of
-//! that same file (`If-Range`, `Content-Range`). Anything else ends the read with the failure the
-//! connection had.
-
 use std::time::Duration;
 use tokio::time::Instant;
 
@@ -29,10 +13,6 @@ use kchess_contracts::error::{CoreError, ErrorKind, Result};
 
 pub use crate::tasks::ABORTED;
 
-/// The HTTP client of a download. It asks for the body as published (no gzip on top), so the
-/// length is the progress total, digests are of the published file and a body can resume.
-/// `silence`, when given, ends a download whose server stops sending for that long. It sends
-/// through `host`'s transport when there is one (`crate::net`).
 pub fn client(host: &dyn crate::host::Host, silence: Option<Duration>) -> Result<crate::net::Http> {
     let builder = kchess_host::http::client()
         .user_agent(kchess_contracts::USER_AGENT)
@@ -42,25 +22,20 @@ pub fn client(host: &dyn crate::host::Host, silence: Option<Duration>) -> Result
         .map_err(|cause| CoreError::caused_by("Could not start the download.", cause))
 }
 
-/// How long a download may take to connect.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// What one download may bring and how long it may take, in all.
 #[derive(Clone, Copy)]
 pub struct Limits {
     pub max_bytes: u64,
     pub deadline: Option<Instant>,
 }
 
-/// How one download words its failures for the person who asked for it.
 pub struct Wording {
     pub what: &'static str,
     pub from: &'static str,
 }
 
 impl Wording {
-    /// A request that failed or timed out: an `Offline` (or `TimedOut`) error, so a caller can
-    /// tell the person to check the connection only when the connection failed.
     pub fn network(&self, cause: &crate::net::NetError) -> CoreError {
         let Wording { what, from } = self;
         let (message, kind) = if cause.is_timeout() {
@@ -99,7 +74,6 @@ impl Wording {
         error.with_detail(format!("HTTP {status}"))
     }
 
-    /// A body larger than `Limits::max_bytes`.
     pub fn too_large(&self) -> CoreError {
         CoreError::new(format!(
             "Could not download {}: it is larger than expected. Try again later.",
@@ -108,14 +82,12 @@ impl Wording {
     }
 }
 
-/// Where a download's traffic is counted.
 #[derive(Clone, Copy)]
 pub struct Usage<'a> {
     pub meter: &'a dyn Meter,
     pub kind: UsageKind,
 }
 
-/// An answer being read. Its traffic is counted when it is dropped, however the read ended.
 pub struct Body<'a> {
     body: Resumable,
     total: Option<u64>,
@@ -127,8 +99,6 @@ pub struct Body<'a> {
     wording: &'a Wording,
 }
 
-/// Sends the request `request` builds (again after a transient failure) and checks the answer:
-/// a success, not announced larger than the limit. Cancelling `cancel` ends the wait at once.
 pub async fn open<'a>(
     client: &crate::net::Http,
     request: impl Fn() -> crate::net::Builder,
@@ -175,18 +145,14 @@ pub async fn open<'a>(
 }
 
 impl Body<'_> {
-    /// The length the server announced, if it did.
     pub fn total(&self) -> Option<u64> {
         self.total
     }
 
-    /// The bytes received so far.
     pub fn received(&self) -> u64 {
         self.received
     }
 
-    /// The next chunk; `None` once the body has all arrived. Fails past the size limit, when
-    /// the connection is lost for good, or as an abort once the caller cancels.
     pub async fn next(&mut self) -> Result<Option<bytes::Bytes>> {
         let chunk = tokio::select! {
             biased;
@@ -203,7 +169,6 @@ impl Body<'_> {
         Ok(chunk)
     }
 
-    /// The whole body, for metadata.
     pub async fn bytes(mut self) -> Result<Vec<u8>> {
         let mut bytes = Vec::new();
         while let Some(chunk) = self.next().await? {
@@ -224,21 +189,10 @@ impl Drop for Body<'_> {
     }
 }
 
-/// How long `send_retrying` waits before each further attempt (three attempts in all).
 const SEND_WAITS: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs(3)];
 
-/// The longest `Retry-After` a 429 may ask for and still be waited out.
 const MAX_RETRY_AFTER: Duration = Duration::from_secs(10);
 
-/// Sends the request `request` builds, again after a transient failure: a 502, 503 or 504, a 429
-/// whose `Retry-After` is at most ten seconds, or a connection that failed before any answer
-/// (not a timeout). Every other answer, a 404 included, comes back at once. After the last
-/// attempt the caller gets that attempt's answer or error, as if it had sent only once.
-///
-/// `deadline`, when given, bounds every attempt together, as one request timeout bounded the
-/// single attempt: each one gets the time that is left, and no wait runs past it. Dropping the
-/// future (a cancelled install) stops it between or during attempts. `attempts` counts the
-/// requests sent.
 async fn send_retrying(
     request: impl Fn() -> crate::net::Builder,
     deadline: Option<Instant>,
@@ -266,7 +220,6 @@ async fn send_retrying(
     }
 }
 
-/// How long a transient failure asks to be waited out at least; `None` when it is final.
 fn retry_wait(
     outcome: &std::result::Result<reqwest::Response, crate::net::NetError>,
 ) -> Option<Duration> {
@@ -282,24 +235,20 @@ fn retry_wait(
     }
 }
 
-/// A 429's `Retry-After`, when it is short enough to wait out.
 fn retry_after(headers: &HeaderMap) -> Option<Duration> {
     crate::net::retry_after(headers).filter(|wait| *wait <= MAX_RETRY_AFTER)
 }
 
-/// How often one download may resume, and how long it waits before each attempt.
 const RESUME_WAITS: [Duration; 3] = [
     Duration::from_secs(1),
     Duration::from_secs(3),
     Duration::from_secs(8),
 ];
 
-/// A download body read chunk by chunk, resumed after a dropped connection.
 pub(crate) struct Resumable {
     client: crate::net::Http,
     url: reqwest::Url,
     response: reqwest::Response,
-    /// The file's length and validator, when resuming is possible.
     resume: Option<(u64, String)>,
     received: u64,
     resumed: usize,
@@ -307,8 +256,6 @@ pub(crate) struct Resumable {
 }
 
 impl Resumable {
-    /// Read `response`, the answer to a plain GET of `response.url()` by `client`. `deadline`
-    /// bounds the resumed requests as a request timeout bounds the first.
     pub(crate) fn new(
         client: &crate::net::Http,
         response: reqwest::Response,
@@ -328,12 +275,10 @@ impl Resumable {
         }
     }
 
-    /// How many times the download has resumed (each one a request).
     pub(crate) fn resumed(&self) -> usize {
         self.resumed
     }
 
-    /// The next chunk of the body; `None` once it has all arrived.
     pub(crate) async fn chunk(&mut self) -> reqwest::Result<Option<bytes::Bytes>> {
         loop {
             match self.response.chunk().await {
@@ -352,10 +297,12 @@ impl Resumable {
         }
     }
 
-    /// Asks for the rest of the file; whether the read can go on.
+    fn ran_out_of_time(&self, error: &reqwest::Error) -> bool {
+        error.is_timeout() && self.deadline.is_some_and(|at| Instant::now() >= at)
+    }
+
     async fn resume_after(&mut self, error: &reqwest::Error) -> bool {
-        // A body read past its deadline has run out of time, not lost its connection.
-        if error.is_timeout() && self.deadline.is_some_and(|at| Instant::now() >= at) {
+        if self.ran_out_of_time(error) {
             return false;
         }
         let Some((length, validator)) = self.resume.clone() else {
@@ -379,7 +326,6 @@ impl Resumable {
                 continue;
             };
             if response.status() != StatusCode::PARTIAL_CONTENT {
-                // A changed file comes back whole (`If-Range`): the bytes so far are not its.
                 return false;
             }
             let expected = format!("bytes {}-{}/{length}", self.received, length - 1);
@@ -397,14 +343,11 @@ impl Resumable {
     }
 }
 
-/// The file's length and validator when the server offers byte ranges for it. A weak ETag
-/// cannot be used with `If-Range`; `Last-Modified` stands in for it.
 fn resume_terms(headers: &HeaderMap) -> Option<(u64, String)> {
     let text = |name| headers.get(name).and_then(|value| value.to_str().ok());
     if !text(ACCEPT_RANGES).is_some_and(|value| value.eq_ignore_ascii_case("bytes")) {
         return None;
     }
-    // A coded body's length is not the file's: such a body is not resumed.
     if headers.contains_key(reqwest::header::CONTENT_ENCODING) {
         return None;
     }
@@ -421,12 +364,9 @@ mod tests {
 
     use kchess_testkit::loopback::{self, Reply, Step};
 
-    /// What the fixture does with a request.
     #[derive(Clone, Copy, PartialEq)]
     enum Serve {
-        /// Sends half of what was asked for, then drops the connection.
-        Drop,
-        /// Answers as asked: the whole file, or the requested range.
+        HalfThenDrop,
         Whole,
         Unavailable,
     }
@@ -436,8 +376,6 @@ mod tests {
         served: loopback::Fixture,
     }
 
-    /// A file server answering requests in turn by `plan` (the last entry repeats); `ranges`
-    /// says whether it offers byte ranges.
     async fn fixture(body: Vec<u8>, plan: Vec<Serve>, ranges: bool) -> Fixture {
         let mut turn = 0;
         let served = loopback::serve(move |request| {
@@ -501,7 +439,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn a_dropped_download_resumes_from_the_byte_it_reached() {
-        let fixture = fixture(file(), vec![Serve::Drop, Serve::Whole], true).await;
+        let fixture = fixture(file(), vec![Serve::HalfThenDrop, Serve::Whole], true).await;
         let started = Instant::now();
         let (bytes, resumed) = read_all(&fixture).await;
         assert_eq!(bytes.unwrap(), file());
