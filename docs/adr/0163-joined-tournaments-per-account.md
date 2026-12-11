@@ -19,4 +19,4 @@ A change to the stored entry must keep the account in its key, and sign-out must
 
 ## Where
 - `crates/kchess-core-store/src/store/library.rs`: `remember_tournament`, `forget_tournament`, `forget_tournaments_of`
-- `crates/kchess-core/src/facade.rs`: `forget_tournaments_of`
+- `crates/kchess-core/src/facade.rs`: `forget_tournaments_of`, `Core::end_account_work`
