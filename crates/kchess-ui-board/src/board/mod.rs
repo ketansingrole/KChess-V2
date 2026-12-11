@@ -1,8 +1,3 @@
-//! The chessboard: the chosen board
-//! and pieces, the last move, check, the selected piece and where it can go, coordinates,
-//! click-to-move and drag-and-drop, and the promotion picker. Squares, highlights and pieces are
-//! painted in one pass; the page gives the board its position and hears its moves.
-
 mod input;
 mod keyboard;
 pub mod looks;
@@ -38,32 +33,21 @@ use shakmaty::{Board, ByColor, ByRole, Color, File, Piece, Position as _, Rank, 
 use crate::settings::SettingsHandle;
 use crate::theme::radii;
 
-/// The strip right of and below the board that holds coordinates drawn outside it, inside the
-/// board's own bounds so the controls beside it cannot cover them.
 const OUTSIDE_GUTTER: Pixels = px(16.);
-/// After a click-to-move, a press moves this far before it is a drag (Chessground's
-/// `draggable.distance`); otherwise the piece lifts as it is pressed (`autoDistance`).
 const DRAG_THRESHOLD: Pixels = px(3.);
 
 struct Drag {
     from: Square,
     piece: Piece,
-    /// Where the pointer is, in window coordinates.
     position: Point<Pixels>,
     start: Point<Pixels>,
     moved: bool,
-    /// The piece was already selected when pressed: let go of it on release unless dragged.
     again: bool,
-    /// The pointer left the piece's square (Chessground's `keyHasChanged`).
     left: bool,
 }
 
-/// Pieces sliding from one square to another, timed by the executor's clock: the real one in the
-/// app, the test's own in tests, where a slide holds still until the test moves the clock.
 struct Animation {
     moves: Vec<(Piece, Square, Square)>,
-    /// Pieces taken, shown faded on their square until the slide ends (Chessground's
-    /// `fadings`).
     fadings: Vec<(Piece, Square)>,
     start: std::time::Instant,
     duration: std::time::Duration,
@@ -74,7 +58,6 @@ impl Animation {
         now.saturating_duration_since(self.start) >= self.duration
     }
 
-    /// How far along at `now`, eased as Chessground eases (cubic in, then out).
     fn progress(&self, now: std::time::Instant) -> f32 {
         let elapsed = now.saturating_duration_since(self.start);
         let t = (elapsed.as_secs_f32() / self.duration.as_secs_f32()).min(1.);
@@ -86,18 +69,10 @@ impl Animation {
     }
 }
 
-/// Whether a new position slides its pieces, for the Settings speed in milliseconds:
-/// - not with Reduce motion on, which stills movement;
-/// - not while the last slide is still under way: positions coming faster than a slide (an
-///   arrow key held through a game, moves played back quickly) are shown at once, where
-///   restarting each slide would keep the pieces always in motion and behind the moves;
-/// - not when the board turned: a flipped board is redrawn, not slid.
 fn slides_now(duration_ms: f64, reduce_motion: bool, running: bool, flipped: bool) -> bool {
     duration_ms > 0. && !reduce_motion && !running && !flipped
 }
 
-/// The pieces that moved from `old` to `new`: each piece that left a square, paired with the
-/// nearest square a like piece arrived on. More than a few is a new position, not a move.
 fn slides(old: &Board, new: &Board) -> Vec<(Piece, Square, Square)> {
     let left: Vec<(Square, Piece)> = old
         .occupied()
@@ -131,7 +106,6 @@ fn slides(old: &Board, new: &Board) -> Vec<(Piece, Square, Square)> {
     if moves.len() > 4 { Vec::new() } else { moves }
 }
 
-/// The pieces of `old` that are gone in `new` without sliding anywhere: the ones taken.
 fn fadings(old: &Board, new: &Board, moves: &[(Piece, Square, Square)]) -> Vec<(Piece, Square)> {
     old.occupied()
         .into_iter()
@@ -144,10 +118,6 @@ fn fadings(old: &Board, new: &Board, moves: &[(Piece, Square, Square)]) -> Vec<(
         .collect()
 }
 
-/// Move a piece on `pieces` as Chessground does for the player's own move: a king moved onto its
-/// own rook, or two squares from the e-file towards one, castles, the rook landing beside it
-/// (`tryAutoCastle`); a pawn moving diagonally onto an empty square takes the pawn beside it
-/// (`tryEnPassant`); a promotion puts the new piece down.
 fn apply_move(pieces: &mut Board, from: Square, to: Square, promotion: Option<Role>) {
     let Some(piece) = pieces.piece_at(from) else {
         return;
@@ -199,65 +169,37 @@ fn apply_move(pieces: &mut Board, from: Square, to: Square, promotion: Option<Ro
 }
 
 pub struct ChessBoard {
-    /// What the board shows: the page's state, and the player's move on it until the page's
-    /// next state (Chessground's own turn after a move).
     state: BoardState,
-    /// The page's last state, so the same state again does not take back a move just made.
     given: BoardState,
-    /// The last move was dragged, not clicked: the next piece pressed lifts at once
-    /// (Chessground's `stats.dragged`).
     dragged: bool,
-    /// The square under the pointer, where a selected piece could go.
     hover: Option<Square>,
     pieces: Board,
-    /// The player's right-button drawings, until a left click clears them.
     drawn: Vec<Drawn>,
-    /// A drawing under way.
     drawing: Option<input::Drawing>,
-    /// The premoves waiting, first to play first: one, which a new premove replaces as on
-    /// Lichess, or a line of them with Settings' premove queue (`queue_mode`).
     queued: Vec<(Square, Square)>,
-    /// Settings' premove queue was on when the player last pressed.
     queue_mode: bool,
-    /// Pieces sliding to where the new position put them.
     animation: Option<Animation>,
     _animating: Option<Task<()>>,
     selected: Option<Square>,
-    /// A Crazyhouse pocket piece picked to be dropped.
     selected_drop: Option<Role>,
     drag: Option<Drag>,
-    /// A pawn move waiting for its promotion piece: the pawn stands on the last rank meanwhile,
-    /// or, for a premove (`promotion_pre`), the piece chosen waits with the premove.
     promotion: Option<(Square, Square)>,
     promotion_pre: bool,
-    /// The player's move the board played and the page has not answered yet.
     landed: Option<(Square, Square)>,
-    /// The pieces queued promotion premoves become, chosen when they were queued.
     pre_promotion: Vec<(Square, Square, Role)>,
-    /// Ctrl was held as the move was made: the picker asks, whatever Settings say (lila's
-    /// `ctrlKey`).
     ctrl: bool,
-    /// The promotion piece the keyboard has marked (`keyboard::PROMOTION`).
     promotion_choice: usize,
     bounds: Rc<Cell<Bounds<Pixels>>>,
-    /// The board's own keys, which Tab gives it: made with its first frame.
     focus: Option<FocusHandle>,
-    /// The square the keyboard is on; it starts where `keyboard::start` puts it.
     cursor: Option<Square>,
 }
 
-/// What a press on a square does, from the mouse or the keyboard alike.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Press {
-    /// The picked pocket piece is dropped there.
     Drop(Role),
-    /// The selected piece moves there, from this square.
     Play(Square),
-    /// A premove was queued, or one waiting was taken back.
     Queued,
-    /// A piece that may move was picked up; `again` when it was already selected.
     Pick { piece: Piece, again: bool },
-    /// Nothing to move there: the selection goes.
     Clear,
 }
 
@@ -292,7 +234,6 @@ impl ChessBoard {
         }
     }
 
-    /// The position shown, and how.
     #[cfg(any(test, feature = "test-support"))]
     pub fn state(&self) -> &BoardState {
         &self.state
@@ -303,16 +244,10 @@ impl ChessBoard {
         &self.drawn
     }
 
-    /// Show another position (after a move, a takeback, a new game). The same state again
-    /// changes nothing, so a page drawn again before it has the player's move leaves the move
-    /// on the board.
     pub fn set_state(&mut self, state: BoardState, cx: &mut Context<Self>) {
         if state == self.given {
             return;
         }
-        // The page drew the position the player's move was made on again, with the same turn:
-        // only its marks changed (an engine's arrows, say), and the move stays until the page
-        // answers it. The same position with another turn is the page refusing it.
         let kept = self.landed.filter(|_| {
             state.fen == self.given.fen
                 && state.movable == self.given.movable
@@ -330,7 +265,6 @@ impl ChessBoard {
         }
         self.landed = None;
         let next = board_of(&state.fen);
-        // The player's own move is on the board already, and does not slide again.
         if next != self.pieces {
             if !state.preview {
                 self.animate(&next, state.orientation, cx);
@@ -338,8 +272,6 @@ impl ChessBoard {
             self.pieces = next;
             self.promotion = None;
         }
-        // A selection survives while its piece can still move or premove, as Chessground keeps
-        // it: a piece picked on the opponent's turn shows its moves once the turn comes.
         if let Some(square) = self.selected
             && !self.pieces.piece_at(square).is_some_and(|piece| {
                 Some(piece.color) == state.movable
@@ -348,7 +280,6 @@ impl ChessBoard {
         {
             self.selected = None;
         }
-        // A premove's picker stays while its premove waits, until the position changes.
         if self.promotion.is_some_and(|(from, to)| {
             if self.promotion_pre {
                 !self.queued.contains(&(from, to))
@@ -369,20 +300,15 @@ impl ChessBoard {
         cx.notify();
     }
 
-    /// Put the pieces back as the state has them: a move the board played at once and the page
-    /// refused goes back, which `set_state` cannot see when the position did not change.
     pub fn undo_move(&mut self, cx: &mut Context<Self>) {
         self.state = self.given.clone();
         self.pieces = board_of(&self.state.fen);
         self.promotion = None;
         self.landed = None;
-        // A refused move does not go on sliding over the piece put back.
         self.animation = None;
         cx.notify();
     }
 
-    /// Slide the pieces from `self.pieces` to `next` (Chessground's `animate`): each piece that
-    /// left a square goes to the nearest square a like piece arrived on.
     fn animate(&mut self, next: &Board, orientation: Color, cx: &mut Context<Self>) {
         let choice = crate::settings::frontend(cx).piece_animation;
         let choice = serde_json::to_value(choice)
@@ -408,10 +334,6 @@ impl ChessBoard {
             start: now,
             duration,
         });
-        // The frames between are drawn on the display's own clock (`render` asks for the next
-        // one while the slide runs), so a 120 Hz screen slides at 120 Hz, in step with its
-        // refresh; this only ends the slide, for a window that draws no more frames (hidden,
-        // or a test's, which has no frame clock).
         self._animating = Some(kchess_ui_app::timer::after(duration, cx, |this, cx| {
             let now = cx.background_executor().now();
             if this
@@ -425,8 +347,6 @@ impl ChessBoard {
         }));
     }
 
-    /// The first premove waiting plays once its side is to move and it is legal, and the rest
-    /// wait for their turns; one that can no longer be played drops it and all after it.
     fn play_queued(&mut self, cx: &mut Context<Self>) {
         let Some(&(from, to)) = self.queued.first() else {
             return;
@@ -444,7 +364,6 @@ impl ChessBoard {
         }
     }
 
-    /// Take back every premove waiting, and the pieces chosen for them.
     fn clear_queue(&mut self) -> bool {
         let had = !self.queued.is_empty();
         self.queued.clear();
@@ -452,8 +371,6 @@ impl ChessBoard {
         had
     }
 
-    /// Queue a premove: after the others with the premove queue, else in place of the one
-    /// waiting.
     fn queue(&mut self, from: Square, to: Square) {
         if !self.queue_mode {
             self.clear_queue();
@@ -461,15 +378,12 @@ impl ChessBoard {
         self.queued.push((from, to));
     }
 
-    /// A pawn moving to the last rank.
     fn promotes(board: &Board, from: Square, to: Square) -> bool {
         board.piece_at(from).is_some_and(|piece| {
             piece.role == Role::Pawn && matches!(to.rank(), Rank::First | Rank::Eighth)
         })
     }
 
-    /// The board as it will stand after the premoves waiting, where the next one is planned
-    /// with the premove queue on; the board as it stands without it.
     fn planned(&self) -> Board {
         let mut board = self.pieces.clone();
         if self.queue_mode {
@@ -490,7 +404,6 @@ impl ChessBoard {
         self.bounds.get().size.width / 8.
     }
 
-    /// Where a square is drawn, relative to the board: column and row from the top left.
     fn cell(&self, square: Square) -> (u32, u32) {
         let (file, rank) = (u32::from(square.file()), u32::from(square.rank()));
         match self.state.orientation {
@@ -499,7 +412,6 @@ impl ChessBoard {
         }
     }
 
-    /// The square under a point in window coordinates.
     fn square_at(&self, point: Point<Pixels>) -> Option<Square> {
         let bounds = self.bounds.get();
         let side = self.square_size();
@@ -518,8 +430,6 @@ impl ChessBoard {
         Some(Square::from_coords(File::new(file), Rank::new(rank)))
     }
 
-    /// Where the piece on `from` may be premoved, after the move just made (and, with the
-    /// premove queue, after the premoves waiting).
     fn premove_targets(&self, from: Square) -> Vec<Square> {
         let last = if self.queue_mode {
             self.queued.last().copied().or(self.state.last_move)
@@ -529,7 +439,6 @@ impl ChessBoard {
         premove::targets(&self.planned(), from, last, self.state.premove_rules)
     }
 
-    /// A premove from `from` to `to` can be queued.
     fn premoves_to(&self, from: Square, to: Square) -> bool {
         self.state.movable.is_none()
             && self
@@ -546,19 +455,14 @@ impl ChessBoard {
             .is_some_and(|targets| targets.contains(&to))
     }
 
-    /// A pocket piece of this role can be dropped on the square.
     fn drops_to(&self, role: Role, square: Square) -> bool {
         self.state
             .drops
             .get(&role)
             .is_some_and(|squares| squares.contains(&square))
     }
-
-    /* ── The keyboard ─────────────────────────────────────────────────── */
 }
 
-/// The pieces of a FEN's placement; a Crazyhouse pocket (`[Pn]`, or a ninth rank) and promoted
-/// marks (`~`) are not pieces on the board.
 fn board_of(fen: &str) -> Board {
     let field = fen.split(' ').next().unwrap_or_default();
     let field = field.split('[').next().unwrap_or_default();
@@ -571,10 +475,6 @@ fn board_of(fen: &str) -> Board {
     Board::from_ascii_board_fen(placement.as_bytes()).unwrap_or_else(|_| Board::empty())
 }
 
-/// The board as a cached view (`Entity::cached`): its last frame is reused while only its parent
-/// redraws (a clock tick, an engine line) and drawn again when the board itself changes
-/// (`set_state`, a drag, an animation step) or the windows refresh (settings). It
-/// fills its slot's width and is square, as its own root is.
 pub fn cached(board: &Entity<ChessBoard>) -> AnyElement {
     let mut style = StyleRefinement::default();
     style.size.width = Some(relative(1.).into());
@@ -582,12 +482,8 @@ pub fn cached(board: &Entity<ChessBoard>) -> AnyElement {
     board.clone().cached(style).into_any_element()
 }
 
-/// Whether a page's keys reach it (`kchess_ui::keys::page_has_keys`), under the board's name the
-/// pages use.
 pub use kchess_ui::keys::page_has_keys;
 
-/// The strip a board that follows Settings keeps right of and below its squares for coordinates
-/// drawn outside, so what stands beside it (the evaluation bar) can end where the squares end.
 pub fn outside_gutter(cx: &App) -> Pixels {
     let settings = &cx.global::<SettingsHandle>().0.read(cx).settings;
     if settings.frontend.coordinates == CoordinateMode::Outside {

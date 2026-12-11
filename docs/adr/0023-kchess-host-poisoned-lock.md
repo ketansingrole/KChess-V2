@@ -24,4 +24,12 @@ open, so `usable_connection` drops the connection instead.
 ## Where
 - `crates/kchess-host/src/lib.rs`: `lock`
 - `crates/kchess-core-base/src/tasks.rs`: `lock`, `the_core_reaches_a_poisoned_lock_only_through_lock`
+A SQLite lane's connection slot keeps the lock but not its data: a call that panicked holding it
+may have left its transaction open, and a failed ROLLBACK leaves one open too, so
+`usable_connection` drops the connection (SQLite rolls the transaction back) and the next call
+opens the file again.
+
+## Where
+- `crates/kchess-host/src/lib.rs`: `lock`
 - `crates/kchess-core-store/src/store/sql.rs`: `usable_connection`
+- `crates/kchess-standin/src/lichess.rs`: `Handle::lock`
