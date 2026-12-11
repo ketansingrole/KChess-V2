@@ -35,3 +35,4 @@ not start with.
 - `crates/kchess-page-settings/src/lib.rs`: crate attributes
 - `crates/kchess-page-history/src/lib.rs`: crate attributes
 - `crates/kchess-delta/src/lib.rs`: crate attributes
+- `crates/kchess-page-practice/src/lib.rs`: crate attributes

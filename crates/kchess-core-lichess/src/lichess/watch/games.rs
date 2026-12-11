@@ -1,14 +1,3 @@
-//! Games streams: the games a list of players play against each other, as they start and end
-//! (`/api/stream/games-by-users`), and boards watched side by side (`/api/stream/games/{id}`,
-//! with `/add`). Each stream is a session of its own, beside the one watch (`Spectator`): its
-//! updates go to the client that opened it, as `watch:games`, the whole list each time, and stop
-//! with it.
-//!
-//! A games stream says only when a game starts and ends. The boards' positions come from
-//! Lichess's export of their games: after each record and, while one is being played, every
-//! `REFRESH`. The export leaves out an ongoing game's last three plies, as every spectator's
-//! view of Lichess does.
-
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -27,21 +16,15 @@ use kchess_contracts::CoreEvent;
 use kchess_contracts::error::{CoreError, Result as CoreResult};
 use kchess_contracts::types::{GamesUpdate, LiveGame, UsageKind};
 
-/// How often the boards' positions are read while one of their games is being played.
 pub(crate) const REFRESH: Duration = Duration::from_secs(10);
-/// The most boards one view follows: Lichess's export of a page of games.
 const MOST_BOARDS: usize = 100;
 
-/// What a viewer is told when a stream's task panicked (the panic hook logged it).
 const PANICKED: &str = "The games stopped after an internal error. Try again.";
 
-/// The boards of a side-by-side view: which games, what is known of each, and whether Lichess
-/// has opened the stream yet (`/add` names an open one).
 struct Boards {
     stream_id: String,
     ids: Mutex<Vec<String>>,
     opened: tokio::sync::watch::Sender<bool>,
-    /// Rung by each record and each game added: the positions are read again.
     changed: Notify,
 }
 
@@ -58,7 +41,6 @@ struct Registry {
     running: HashMap<u64, Running>,
 }
 
-/// Every client's games streams. Cloning shares them.
 #[derive(Clone)]
 pub struct GameStreams {
     lichess: Arc<Lichess>,
@@ -72,7 +54,6 @@ impl GameStreams {
         GameStreams::with_refresh(lichess, host, REFRESH)
     }
 
-    /// Streams whose boards are read every `refresh` while a game goes on.
     #[doc(hidden)]
     pub fn with_refresh(lichess: Arc<Lichess>, host: Arc<dyn Host>, refresh: Duration) -> Self {
         GameStreams {
@@ -83,7 +64,6 @@ impl GameStreams {
         }
     }
 
-    /// Follows the games `names` play against each other; answers the session its updates carry.
     pub fn follow_players(&self, names: Vec<String>) -> u64 {
         let (session, token, games) = self.begin(None);
         let this = self.clone();
@@ -95,7 +75,6 @@ impl GameStreams {
         session
     }
 
-    /// Follows `ids` side by side; answers the session its updates carry.
     pub fn follow_boards(&self, ids: Vec<String>) -> CoreResult<u64> {
         let stream_id = format!("kchess-{}", crate::ids::random_uuid()?);
         let (opened, _) = tokio::sync::watch::channel(false);
@@ -126,7 +105,6 @@ impl GameStreams {
         Ok(session)
     }
 
-    /// Adds `ids` to the boards of `session`, once Lichess has opened its stream.
     pub async fn add_boards(&self, session: u64, ids: Vec<String>) -> CoreResult<()> {
         let closed = || CoreError::new("These boards are no longer being watched.");
         let (boards, token) = {
@@ -167,7 +145,6 @@ impl GameStreams {
         Ok(())
     }
 
-    /// Ends `session`; its updates are no longer reported.
     pub fn stop(&self, session: u64) {
         let running = lock(&self.registry).running.remove(&session);
         if let Some(running) = running {
@@ -175,7 +152,6 @@ impl GameStreams {
         }
     }
 
-    /// Ends every client's streams: a live game, closing.
     pub(crate) fn stop_all(&self) {
         let running: Vec<Running> = lock(&self.registry)
             .running
@@ -187,7 +163,6 @@ impl GameStreams {
         }
     }
 
-    /// A client went away: its streams end.
     pub(crate) fn forget(&self, connection: u64) {
         let ended: Vec<Running> = {
             let mut registry = lock(&self.registry);
@@ -229,7 +204,6 @@ impl GameStreams {
         (session, token, games)
     }
 
-    /// Sends what `session` knows now, unless it was stopped.
     fn emit(
         &self,
         session: u64,
@@ -258,7 +232,6 @@ impl GameStreams {
         );
     }
 
-    /// The stream ended: a failure is logged and said, a stop says nothing.
     async fn finish(
         &self,
         session: u64,
@@ -292,8 +265,6 @@ impl GameStreams {
         lock(&self.registry).running.remove(&session);
     }
 
-    /// The games `names` play against each other: those in progress when it opens, then each
-    /// one as it starts, until it ends. A stream that goes quiet for too long opens again.
     async fn players_stream(
         &self,
         session: u64,
@@ -315,7 +286,6 @@ impl GameStreams {
                 .cancel(token)
                 .follow(
                     || {
-                        // It opens with the games in progress: what was known before is not.
                         lock(games).clear();
                         self.emit(session, token, None, None);
                     },
@@ -345,8 +315,6 @@ impl GameStreams {
         }
     }
 
-    /// The boards' stream: each game's start and end, until it closes. A stream that goes quiet
-    /// for too long opens again, with every board added since.
     async fn boards_stream(
         &self,
         session: u64,
@@ -390,9 +358,6 @@ impl GameStreams {
         }
     }
 
-    /// Reads the boards' positions from Lichess's export: at once, after each change, and every
-    /// `refresh` while one of their games is being played. A failed read is logged and tried
-    /// at the next turn; the stream goes on.
     async fn read_boards(
         &self,
         session: u64,
@@ -451,7 +416,6 @@ impl GameStreams {
     }
 }
 
-/// `ids` in order, each once.
 fn dedupe(ids: Vec<String>) -> Vec<String> {
     let mut kept: Vec<String> = Vec::with_capacity(ids.len());
     for id in ids {
@@ -462,13 +426,10 @@ fn dedupe(ids: Vec<String>) -> Vec<String> {
     kept
 }
 
-/// Adopts what is now known of `game`. An export (`exported`) has the position and the players'
-/// names; a stream record has neither, so it keeps those already known.
 fn merge(games: &mut Vec<LiveGame>, game: LiveGame, exported: bool) {
     match games.iter_mut().find(|known| known.id == game.id) {
         None => games.push(game),
         Some(known) if exported => {
-            // A game the stream saw end is not taken back by an export made before it ended.
             let finished = known.finished;
             let (status, winner) = (known.status.clone(), known.winner);
             *known = game;

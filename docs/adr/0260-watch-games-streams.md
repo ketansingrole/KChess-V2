@@ -12,6 +12,16 @@ by their ids, lower case, not as the player spells their name. Updates reach the
 and one can arrive before the request that opened its stream has answered with the session it
 belongs to.
 
+In the core, each games stream is a session of its own, beside the one watch (`Spectator`): its
+updates go to the client that opened it, as `watch:games`, the whole list each time, and stop
+with it. A games stream (`/api/stream/games-by-users`, `/api/stream/games/{id}`) says only when a
+game starts and ends; its records carry neither the position nor the players' names. Lichess's
+export of games (`/api/games/export/_ids`) has both, but leaves out an ongoing game's last three
+plies, as every spectator's view of Lichess does. Lichess's `/add` names a boards' stream that is
+already open. The players' stream opens with the games in progress (`withCurrentGames`), so what
+was known before it reopened is not. An export can be made before a game ended that the stream
+has already reported as ended.
+
 ## Decision
 - The followed players sent to `watchPlayersGames` are the first `LICHESS_MOST_STREAMED_PLAYERS`
   (300).
@@ -24,14 +34,29 @@ belongs to.
 - The Following tab shows a streamed player's name as the followed list spells it, matched
   without regard to case, and lists a followed player playing someone else only when they are
   not already in one of the listed games.
+- The boards' positions are read from the export at once, after each stream record and each
+  board added, and every `REFRESH` (10 seconds) while one of their games is being played; a
+  failed read is logged and tried at the next turn.
+- One view follows at most `MOST_BOARDS` (100) boards, read back in one export.
+- `GameStreams::add_boards` waits until Lichess has opened the boards' stream before calling
+  `/add`.
+- The players' stream clears its known games each time it opens.
+- `merge` lets a stream record keep the position and names an export gave, and never lets an
+  export restart a game the stream saw end.
 
 ## Consequences
 A change that removes a game from the open boards' stream in place must first find Lichess
 letting it go. Raising the followed players past 300 needs a second stream. An update that
 comes more than eight updates before its session's answer is lost.
 
+A spectator's boards lag the game by up to three plies and up to `REFRESH`. A change to `merge`
+must keep `an_older_export_does_not_restart_a_game_the_stream_saw_end` passing.
+
 ## Where
 - `crates/kchess-page-watch/src/games.rs`: `WatchPage::follow_players_games`,
   `WatchPage::receive_games`, `WatchPage::replay_early_games`, `WatchPage::remove_board`,
   `WatchPage::start_boards`, `WatchPage::following_rows`
 - `crates/kchess-page-watch/src/feed.rs`: `WatchPage::receive`
+- `crates/kchess-core-lichess/src/lichess/watch/games.rs`: `REFRESH`, `MOST_BOARDS`,
+  `GameStreams::add_boards`, `GameStreams::players_stream`, `GameStreams::boards_stream`,
+  `GameStreams::read_boards`, `merge`
