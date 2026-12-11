@@ -29,6 +29,10 @@ promotion picker. A premove's promotion picker stays while its premove waits.
 as Chessground does for a `manipulable` board, the closed hand while dragging and the arrow
 otherwise.
 
+`BoardEvent::Move` reports the player's move in UCI, castling as the king onto
+its rook or two squares as it was made, and a Crazyhouse drop as `N@f3`; pages read castling in
+both forms.
+
 ## Consequences
 A change to pressing, dragging, selection, premoves or the own-move preview must be checked
 against Chessground's and lila's behaviour, not designed afresh. The board carries extra state
@@ -39,3 +43,4 @@ against Chessground's and lila's behaviour, not designed afresh. The board carri
 - `crates/kchess-ui-board/src/board/input/pointer.rs`
 - `crates/kchess-ui-board/src/board/input/moves.rs`
 - `crates/kchess-ui-board/src/board/view.rs`: `ChessBoard::pointer_style`
+- `crates/kchess-ui-board/src/board/state.rs`: `BoardEvent::Move`
