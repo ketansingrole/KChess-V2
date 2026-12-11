@@ -225,6 +225,16 @@ the old one's status `Superseded by NNNN`.
 | [0252](0252-library-documents-read-as-written.md) | Library documents are read as the earlier release wrote them, and written back in the form they were read |
 | [0253](0253-contract-arguments-are-parsed-by-their-deserialize.md) | A contract argument is parsed by its type's `Deserialize`; there is no separate check |
 | [0254](0254-argument-fields-are-made-through-their-check.md) | An argument with fields is a checked newtype over a public fields type |
+| [0266](0266-realtime-game-holds-online-board.md) | A real-time game holds the online board; a correspondence game gives way to one |
+| [0267](0267-voice-model-cache-trusted-by-its-marker.md) | The voice model is trusted only while its marker lists every file's size and SHA-256 |
+| [0268](0268-voice-model-one-shared-preparation.md) | Voice model preparation is one shared task that only its deadline or the core closing stops |
+| [0269](0269-kchess-recognise-reading-a-board-picture.md) | A board picture is read on this computer alone: grid, squares against drawn pieces, then a position the rules settle |
+| [0270](0270-core-work-in-its-scope.md) | Every task the core spawns belongs to its scope, and closing the core stops it |
+| [0271](0271-one-keyed-lock-map.md) | The core keeps one map of async locks by key |
+| [0272](0272-single-flight-and-drop-guards.md) | Runs of one key are joined, and bookkeeping around an await is undone on drop |
+| [0273](0273-spawned-panics-end-as-failures.md) | Spawned work that panics ends the way failed work does |
+| [0274](0274-started-keeps-call-order.md) | Work that must keep its caller's order starts before it is spawned |
+| [0275](0275-xtask-sweep-other-worktrees.md) | Every sweep also deletes the idle build folders of the repository's other worktrees |
 | [0289](0289-stored-game-encodings-outlive-shakmaty.md) | A database's move, line and position encodings depend on nothing a shakmaty upgrade could change |
 | [0290](0290-stored-game-columns-and-extra.md) | A stored game keeps its kept headers as columns and only what they cannot hold in `extra` |
 | [0291](0291-kchess-contracts-tournament-wire-meanings.md) | The tournament wire types carry fixed units, Lichess's keys and meanings of absence |
