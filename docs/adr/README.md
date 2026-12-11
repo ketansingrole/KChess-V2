@@ -292,6 +292,18 @@ the old one's status `Superseded by NNNN`.
 | [0303](0303-voice-phrases-read-strictly.md) | Spoken phrases are read as the JavaScript reader read them, correcting only known mishearings, never by fuzzy matching |
 | [0304](0304-voice-board-settles-choices-before-the-board-changes.md) | A voice board records what was heard and the move then meant, and settles a waiting choice before the board changes |
 | [0305](0305-voice-board-tests-use-a-scripted-core.md) | The voice board's tests run against a scripted core |
+| [0306](0306-study-library-one-writer-retries-refused-saves.md) | The study library sends its commands through one writer, and sends refused chapter saves again before quitting |
+| [0307](0307-studies-grid-rows-in-view.md) | The Studies page makes, lays out and draws only the rows of cards in view |
+| [0308](0308-studies-header-actions-under-tabs.md) | The Studies page's header actions sit under its tabs |
+| [0309](0309-studies-summaries-kept-by-id.md) | The Studies page keeps each study's summary by its id, and lets go only of what is no longer listed or found |
+| [0310](0310-tablebase-download-checked-and-resumed.md) | The offline tablebases download file by file, kept only when they match a pinned hash, and resume from the files on disk |
+| [0311](0311-tablebase-probe-answers-as-lichess.md) | A probe of the offline tablebases answers as Lichess's tablebase does, and leaves to others what it does not cover |
+| [0312](0312-lichess-answers-read-loosely.md) | Every field of a Lichess answer is read loosely |
+| [0313](0313-lichess-social-requests-follow-lichess.md) | Following, notes, bookmarks, imports and player lists follow what Lichess's endpoints do |
+| [0314](0314-lichess-timeline-from-public-activity.md) | The Following timeline is built from each followed player's public activity, worded in the core |
+| [0315](0315-watch-wire-meanings.md) | Watching's wire types carry fixed units, sessions and meanings of absence |
+| [0316](0316-watch-live-board-ahead-of-moves.md) | The watched game's board follows the feed, and its move list never names a move Lichess has not |
+| [0317](0317-watch-past-boards-let-go.md) | A TV channel's earlier-game boards live only while the channel lists the game |
 | [0318](0318-core-handle-connection.md) | A frontend's core handle queues calls at once, reconnects with a growing wait and reports focus again |
 | [0319](0319-core-runtime-stack.md) | Every thread a core runs on has an 8 MiB stack |
 | [0320](0320-client-connection-order-cancel-close.md) | A client sends each call as it is made, cancels one dropped unanswered, and fails every waiting call when its connection closes |
