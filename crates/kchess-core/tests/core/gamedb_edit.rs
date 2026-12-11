@@ -490,8 +490,7 @@ async fn games_are_merged_into_a_study_chapter() {
         kchess_domain::tree::merge::merge_games(&kchess_domain::pgn::parse_pgn(&merged_games))
             .expect("merged here")
             .tree
-            .to_pgn()
-            .expect("written");
+            .to_pgn();
     assert_eq!(pgn, expected);
     assert!(
         pgn.contains("1. e4 { Best by test } e5 ( 1... c5 2. Nf3 d6"),
