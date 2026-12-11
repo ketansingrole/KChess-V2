@@ -149,7 +149,6 @@ crates/kchess-core-base/src/test_host.rs 10
 crates/kchess-core-base/src/time.rs 9
 crates/kchess-core-base/src/zst.rs 7
 crates/kchess-core-engine/build.rs 3
-crates/kchess-core-engine/src/engine/bridge.rs 40
 crates/kchess-core-engine/src/engine/job.rs 22
 crates/kchess-core-engine/src/engine/managed/tests.rs 17
 crates/kchess-core-engine/src/engine/mod.rs 19
@@ -175,7 +174,6 @@ crates/kchess-core-engine/tests/engine/main.rs 3
 crates/kchess-core-engine/tests/engine/uci_lifecycle.rs 7
 crates/kchess-core-engine/tests/support/mod.rs 6
 crates/kchess-core-gamedb/src/gamedb/databases.rs 18
-crates/kchess-core-gamedb/src/gamedb/deep.rs 40
 crates/kchess-core-gamedb/src/gamedb/edit.rs 27
 crates/kchess-core-gamedb/src/gamedb/editing.rs 20
 crates/kchess-core-gamedb/src/gamedb/endgames.rs 9
@@ -191,7 +189,6 @@ crates/kchess-core-gamedb/src/gamedb/scan.rs 14
 crates/kchess-core-gamedb/src/gamedb/search.rs 28
 crates/kchess-core-gamedb/src/gamedb/tcec.rs 35
 crates/kchess-core-gamedb/src/gamedb/tournament.rs 11
-crates/kchess-core-gamedb/src/gamedb/tree.rs 40
 crates/kchess-core-gamedb/src/lib.rs 6
 crates/kchess-core-gamedb/tests/gamedb/gamedb_explore_scale.rs 13
 crates/kchess-core-gamedb/tests/gamedb/gamedb_scale.rs 14
@@ -405,7 +402,6 @@ crates/kchess-domain/src/training/repertoire_lines.rs 10
 crates/kchess-domain/src/training/rush.rs 20
 crates/kchess-domain/src/training/today.rs 17
 crates/kchess-domain/src/training/uci_info.rs 23
-crates/kchess-domain/src/training/visualise.rs 39
 crates/kchess-domain/src/variant.rs 33
 crates/kchess-domain/src/watch_chat.rs 19
 crates/kchess-domain/src/wire.rs 10
@@ -437,7 +433,6 @@ crates/kchess-page-analysis/src/practice.rs 29
 crates/kchess-page-analysis/src/review/actions.rs 8
 crates/kchess-page-analysis/src/review/chart.rs 9
 crates/kchess-page-analysis/src/review/data.rs 29
-crates/kchess-page-analysis/src/review/mod.rs 40
 crates/kchess-page-analysis/src/review/open.rs 19
 crates/kchess-page-analysis/src/review/render.rs 32
 crates/kchess-page-analysis/src/session.rs 13
@@ -467,7 +462,6 @@ crates/kchess-page-books/src/testing.rs 9
 crates/kchess-page-computer/src/actions.rs 13
 crates/kchess-page-computer/src/draw.rs 21
 crates/kchess-page-computer/src/lib.rs 34
-crates/kchess-page-computer/src/options.rs 40
 crates/kchess-page-computer/src/page.rs 14
 crates/kchess-page-computer/src/record.rs 12
 crates/kchess-page-computer/src/search.rs 19
@@ -762,7 +756,6 @@ tooling/xtask/src/package/windows.rs 31
 tooling/xtask/src/pinned.rs 27
 tooling/xtask/src/pins.rs 18
 tooling/xtask/src/review_guard.rs 19
-tooling/xtask/src/slow.rs 39
 tooling/xtask/src/store_notes.rs 23
 tooling/xtask/src/sums.rs 6
 tooling/xtask/src/update_key.rs 16

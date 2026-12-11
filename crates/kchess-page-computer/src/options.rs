@@ -1,10 +1,3 @@
-//! New game against Stockfish: where the game starts (the standard
-//! position, a Chess960 start, another variant, which Fairy-Stockfish plays, or a FEN), the clock,
-//! the side the player takes, the engine's strength, and from the standard position who the
-//! computer plays as: Stockfish, people of a rating band (their moves in the opening, then their
-//! kind of mistakes, at no Stockfish strength), or a player whose downloaded games it imitates in
-//! the opening (Player's games on the Database page). It opens on the current game's options.
-
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{IndexPath, WindowExt as _, v_flex};
@@ -43,7 +36,6 @@ enum Start {
     Fen,
 }
 
-/// The variants Fairy-Stockfish plays, in the variant list's order.
 fn fairy_variants() -> impl Iterator<Item = Variant> {
     Variant::ALL
         .iter()
@@ -51,8 +43,6 @@ fn fairy_variants() -> impl Iterator<Item = Variant> {
         .filter(|variant| !variant.standard_rules())
 }
 
-/// What the dialog starts: the setup, the clock, the player's side, Stockfish's level and who the
-/// computer plays as.
 pub(crate) struct Chosen {
     pub setup: Setup,
     pub clock: Option<Clock>,
@@ -64,7 +54,6 @@ pub(crate) struct Chosen {
 pub(crate) struct GameOptions {
     start: Start,
     variant: Choices,
-    /// The variant game's position, when not its usual start.
     variant_fen: Entity<InputState>,
     number: Entity<InputState>,
     fen: Entity<InputState>,
@@ -72,21 +61,16 @@ pub(crate) struct GameOptions {
     color: Choices,
     level: Choices,
     levels: Vec<EngineLevel>,
-    /// Stockfish, the rating bands (`human::BANDS`), then each player whose games were downloaded,
-    /// as `opponents` lists them.
     opponent: Choices,
     opponents: Vec<Sparring>,
-    /// Their rating, read to set the strength to it.
-    rating: Option<Task<()>>,
+    rating_lookup: Option<Task<()>>,
     preview: Entity<ChessBoard>,
     on_start: OnStart,
     _subscriptions: Vec<Subscription>,
 }
 
-/// What starts the chosen game.
 type OnStart = Box<dyn Fn(Chosen, &mut Window, &mut App)>;
 
-/// The current game's options, to open on.
 pub(crate) struct Current {
     pub setup: Setup,
     pub clock: Option<Clock>,
@@ -123,8 +107,6 @@ impl GameOptions {
             }
             input
         });
-        // A variant game from another position (the analysis board's "Play from here") opens
-        // with that position.
         let default_fen = variant.default_fen();
         let variant_fen = cx.new(|cx| {
             let label = fairy_variants()
@@ -171,24 +153,22 @@ impl GameOptions {
             levels: ids,
             opponent,
             opponents,
-            rating: None,
+            rating_lookup: None,
             preview,
             on_start: Box::new(on_start),
             _subscriptions: subscriptions,
         };
-        if start == Start::Chess960 {
-            // Open on the position number of the current Chess960 game when it is one.
-            if let Some(n) = new_game::chess960_number(&fen) {
-                options
-                    .number
-                    .update(cx, |input, cx| input.set_value(n.to_string(), window, cx));
-            }
+        if start == Start::Chess960
+            && let Some(n) = new_game::chess960_number(&fen)
+        {
+            options
+                .number
+                .update(cx, |input, cx| input.set_value(n.to_string(), window, cx));
         }
         options.refresh_preview(cx);
         options
     }
 
-    /// Who is picked under _Opponent_: Stockfish, a band, or a player.
     fn opponent(&self, cx: &App) -> Opponent {
         let Some(row) = self.opponent.read(cx).selected_index(cx).map(|at| at.row) else {
             return Opponent::Engine;
@@ -205,10 +185,9 @@ impl GameOptions {
             .map_or(Opponent::Engine, Opponent::Player)
     }
 
-    /// Set the strength to the picked player's latest rating in their games.
     fn match_rating(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Opponent::Player(sparring) = self.opponent(cx) else {
-            self.rating = None;
+            self.rating_lookup = None;
             return;
         };
         let report = cx.global::<AppCore>().request(calls::build(|| {
@@ -217,7 +196,7 @@ impl GameOptions {
                 name: PlayerName::new(sparring.player)?,
             })
         }));
-        self.rating = Some(cx.spawn_in(window, async move |this, cx| {
+        self.rating_lookup = Some(cx.spawn_in(window, async move |this, cx| {
             let Some(report) = report.await.warn_on_err() else {
                 return;
             };
@@ -240,13 +219,11 @@ impl GameOptions {
         }));
     }
 
-    /// The Chess960 number typed, when it is a whole number from 0 to 959 (`valid960`).
     fn number960(&self, cx: &App) -> Option<i64> {
         new_game::number960(&self.number.read(cx).value())
     }
 
-    /// The variant chosen under _Variant_.
-    fn variant_text(&self, cx: &App) -> Option<Variant> {
+    fn chosen_variant(&self, cx: &App) -> Option<Variant> {
         fairy_variants().nth(new_game::row(&self.variant, cx))
     }
 
@@ -258,7 +235,6 @@ impl GameOptions {
         cx.notify();
     }
 
-    /// The variant's FEN when one is typed: None while it is empty.
     fn variant_fen(&self, cx: &App) -> Option<String> {
         let text = self.variant_fen.read(cx).value().trim().to_string();
         (!text.is_empty()).then_some(text)
@@ -266,7 +242,7 @@ impl GameOptions {
 
     fn fen_problem(&self, cx: &App) -> Option<SharedString> {
         if self.start == Start::Variant {
-            let variant = self.variant_text(cx)?;
+            let variant = self.chosen_variant(cx)?;
             let fen = self.variant_fen(cx)?;
             return crate::game::setup_problem(variant, &fen)
                 .map(|problem| text::said(&problem).into());
@@ -295,13 +271,12 @@ impl GameOptions {
                 fen: chess960(self.number960(cx).unwrap_or(518)),
             },
             Start::Variant => {
-                let variant = self.variant_text(cx).unwrap_or(Variant::Crazyhouse);
+                let variant = self.chosen_variant(cx).unwrap_or(Variant::Crazyhouse);
                 let fen = self
                     .variant_fen(cx)
                     .unwrap_or_else(|| variant.default_fen());
                 Setup { variant, fen }
             }
-            // A Chess960 position pasted here castles as Chess960 (`setup_from_fen`).
             Start::Fen => crate::game::setup_from_fen(self.fen.read(cx).value().trim()),
         };
         let row = |select: &Choices| new_game::row(select, cx);
@@ -320,7 +295,6 @@ impl GameOptions {
                 .get(row(&self.level))
                 .copied()
                 .unwrap_or(EngineLevel::Club),
-            // Their games start from the usual position; another start leaves them out.
             opponent: if self.start == Start::Standard {
                 self.opponent(cx)
             } else {
@@ -344,7 +318,6 @@ impl GameOptions {
         }
     }
 
-    /// Where the game starts: the standard position, Chess960, a variant or a position.
     fn render_start(&self, selected: Start, palette: &Palette, cx: &Context<Self>) -> AnyElement {
         widgets::field(
             text::computer::START_FROM.as_str(),
@@ -376,7 +349,6 @@ impl GameOptions {
         .into_any_element()
     }
 
-    /// The clock and the side you play.
     fn render_clock_side(&self, palette: &Palette) -> AnyElement {
         h_flex()
             .gap(space::M)
@@ -402,7 +374,6 @@ impl GameOptions {
     }
 }
 
-/// Where the dialog opens: the variant's start, Chess960, the standard start or a position.
 fn start_of(variant: Variant, fen: &str) -> Start {
     if variant == Variant::Chess960 {
         Start::Chess960
@@ -415,7 +386,6 @@ fn start_of(variant: Variant, fen: &str) -> Start {
     }
 }
 
-/// The clock list, on the current game's clock.
 fn clock_select(
     clock: Option<Clock>,
     window: &mut Window,
@@ -429,7 +399,6 @@ fn clock_select(
     new_game::clock_select(clock_row, window, cx)
 }
 
-/// The opponents to choose from, and their list on the current opponent.
 fn opponent_select(
     current: &Opponent,
     window: &mut Window,
@@ -459,7 +428,6 @@ fn opponent_select(
     (opponents, opponent)
 }
 
-/// What the dialog follows: the opponent picked, the Chess960 number, the variant and its position.
 fn subscribe(
     opponent: &Choices,
     number: &Entity<InputState>,
@@ -469,8 +437,6 @@ fn subscribe(
     cx: &mut Context<GameOptions>,
 ) -> Vec<Subscription> {
     vec![
-        // A player picked: Stockfish takes their strength once their games run out. A band
-        // picked: no Stockfish strength to choose.
         cx.subscribe_in(
             opponent,
             window,
@@ -486,17 +452,15 @@ fn subscribe(
                 this.refresh_preview(cx);
             }
         }),
-        // The FEN's placeholder names the start it replaces: "Crazyhouse start".
         cx.subscribe_in(
             variant_select,
             window,
             |this, _, _: &SelectEvent<Vec<SharedString>>, window, cx| {
-                let label = this.variant_text(cx).map_or(
+                let label = this.chosen_variant(cx).map_or(
                     text::computer::VARIANT_START.to_string(),
                     new_game::start_label,
                 );
-                // A position the new variant refuses is the old variant's: it goes.
-                let refused = match (this.variant_text(cx), this.variant_fen(cx)) {
+                let old_variant_position = match (this.chosen_variant(cx), this.variant_fen(cx)) {
                     (Some(variant), Some(fen)) => {
                         kchess_domain::rules::setup_start(variant, &fen).is_none()
                     }
@@ -504,7 +468,7 @@ fn subscribe(
                 };
                 this.variant_fen.update(cx, |input, cx| {
                     input.set_placeholder(label, window, cx);
-                    if refused {
+                    if old_variant_position {
                         input.set_value("", window, cx);
                     }
                 });
@@ -519,8 +483,6 @@ fn subscribe(
     ]
 }
 
-/// The players whose games were downloaded (Player's games), each with the label it is offered
-/// under, after Stockfish and the rating bands.
 fn opponents(cx: &App) -> (Vec<Sparring>, Vec<SharedString>) {
     let mut labels = vec![text::computer::STOCKFISH.text()];
     labels.extend(
@@ -547,7 +509,6 @@ fn opponents(cx: &App) -> (Vec<Sparring>, Vec<SharedString>) {
     (opponents, labels)
 }
 
-/// The Chess960 start shown beside its number.
 fn preview_state(fen: &str) -> BoardState {
     BoardState::preview(
         fen,
@@ -566,7 +527,7 @@ impl Render for GameOptions {
         let people =
             self.start == Start::Standard && matches!(self.opponent(cx), Opponent::People(_));
         let hint = self
-            .variant_text(cx)
+            .chosen_variant(cx)
             .map(|variant| text::variant_hint(variant).as_str().to_string());
         v_flex()
             .gap(space::L)
@@ -609,7 +570,6 @@ impl Render for GameOptions {
                     &palette,
                 ))
             })
-            // People of a band play at their own strength.
             .when(!people, |form| {
                 form.child(widgets::field(
                     text::computer::STOCKFISH_STRENGTH.as_str(),
@@ -628,7 +588,6 @@ impl Render for GameOptions {
     }
 }
 
-/// Open the dialog over the window.
 pub(crate) fn open(options: Entity<GameOptions>, window: &mut Window, cx: &mut App) {
     crate::widgets::open_dialog(window, cx, move |dialog, _, _| {
         dialog

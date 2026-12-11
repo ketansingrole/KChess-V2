@@ -1,25 +1,13 @@
-//! `check-fast --slow`: the tests run as on a CI runner, on a share of this machine.
-//!
-//! CI's runners have 3 or 4 slow cores, a developer's Mac 10 or more fast ones, and most tests
-//! that went red only on CI passed here first: an event that came after an answer (#487), a wait
-//! that ran out, work that started a thread per core. `--slow` builds the tests as usual, then runs
-//! them held to a few slow cores with `KCHESS_CORES=2`, the app's core answers and events late by
-//! a seeded delay (`KCHESS_TEST_JITTER`, `kchess-ui-app`'s `jitter.rs`), and runs the tests the branch
-//! changed `--repeat` times over (10 by default), since a race shows in one run of many.
-
 use std::path::Path;
 use std::process::Command;
 
 use crate::util::{Result, available, say};
 
-/// How `check-fast --slow` runs the tests.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Slow {
-    /// How many times the tests the branch changed run once the others passed.
     pub repeat: u32,
 }
 
-/// `check-fast`'s arguments: `--slow`, with `--repeat <n>`.
 pub fn parse(args: &[String]) -> Result<Option<Slow>> {
     let mut slow = false;
     let mut repeat = 10;
@@ -44,20 +32,10 @@ pub fn parse(args: &[String]) -> Result<Option<Slow>> {
     }
 }
 
-/// The cores a slow run tells KChess it has (`KCHESS_CORES`): a runner's 3 or 4, less one for the
-/// tests beside it.
 const CORES: &str = "2";
 
-/// The longest delay, in milliseconds, of the app's core answers and events in a slow run
-/// (`KCHESS_TEST_JITTER`): about a frame and a half, as long as a loaded runner kept one waiting.
 const JITTER: &str = "20";
 
-/// `cargo <args>` held to a runner's share of this machine: on macOS at the utility quality of
-/// service (`taskpolicy -c`, inherited by every process it starts), on Linux on two cores
-/// (`taskset`), which the tests also see as the machine's count. Windows has no such command:
-/// there only the switches apply. Measured on a 10-core M-series Mac, 2026-12-02, eight processes
-/// busy at once: 5.1 s as usual, 12.8 s at utility, about a runner's pace, and 37.5 s at
-/// background, at which 71 of 80 runs of one engine test failed on waits a runner meets.
 pub fn command(args: &[String]) -> Command {
     let mut command = match held() {
         Some(prefix) => {
@@ -70,13 +48,11 @@ pub fn command(args: &[String]) -> Command {
     command
         .args(args)
         .env("KCHESS_CORES", CORES)
-        // Tokio's runtimes (the core's among them) start a worker per core unless told.
         .env("TOKIO_WORKER_THREADS", CORES)
         .env("KCHESS_TEST_JITTER", JITTER);
     command
 }
 
-/// The command that holds a process to fewer, slower cores here, when there is one.
 fn held() -> Option<&'static [&'static str]> {
     if cfg!(target_os = "macos") {
         Some(&["taskpolicy", "-c", "utility"])
@@ -87,7 +63,6 @@ fn held() -> Option<&'static [&'static str]> {
     }
 }
 
-/// Says how the tests are held, once, before they run.
 pub fn announce(slow: &Slow) {
     let how = match held() {
         Some(prefix) => format!("under `{}`", prefix.join(" ")),
@@ -101,8 +76,6 @@ pub fn announce(slow: &Slow) {
     ));
 }
 
-/// The commands that run `tests` (names, as `fn` declares them) of `packages` `repeat` times:
-/// nextest's stress run for the packages it runs, and the app's `cargo test` once per round.
 pub fn repeat_commands(
     packages: &[String],
     tests: &[String],
@@ -156,13 +129,10 @@ pub fn repeat_commands(
     commands
 }
 
-/// nextest's filter for tests named `tests` in any module.
 fn filter(tests: &[String]) -> String {
     format!("test(/(^|::)({})$/)", tests.join("|"))
 }
 
-/// The tests whose lines changed since `base`, the working tree's changes and new files included:
-/// for each changed line of a Rust file, the `fn` it is in, when a test attribute marks it.
 pub fn changed_tests(repo: &Path, base: &str) -> Result<Vec<String>> {
     let git = |args: &[&str]| crate::util::git(repo, args, &[0]);
     let diff = git(&[
@@ -190,8 +160,6 @@ pub fn changed_tests(repo: &Path, base: &str) -> Result<Vec<String>> {
     Ok(tests)
 }
 
-/// Each file of a `git diff -U0` with the lines (from 1) it added or changed, and for a removal
-/// the line before it, where git places it. A deleted file has no lines.
 fn changed_lines(diff: &str) -> Vec<(String, Vec<usize>)> {
     let mut files: Vec<(String, Vec<usize>)> = Vec::new();
     let mut deleted = false;
@@ -215,8 +183,6 @@ fn changed_lines(diff: &str) -> Vec<(String, Vec<usize>)> {
     files
 }
 
-/// The tests in `source` that contain one of `lines`, or every test when `lines` is `None`. A
-/// line of a test's attributes or doc comment counts as the test's.
 fn tests_at(source: &str, lines: Option<&[usize]>) -> Vec<String> {
     let text: Vec<&str> = source.lines().collect();
     let mut tests = Vec::new();
@@ -231,15 +197,9 @@ fn tests_at(source: &str, lines: Option<&[usize]>) -> Vec<String> {
         Some(lines) => {
             for &line in lines {
                 let index = line.saturating_sub(1).min(text.len().saturating_sub(1));
-                // Above a `fn`, the `fn` below; else the nearest `fn` at or above the line.
-                let below = (index..text.len())
-                    .take_while(|&index| fn_name(text[index]).is_some() || preamble(text[index]))
-                    .find(|&index| fn_name(text[index]).is_some());
-                if let Some(index) = below.or_else(|| {
-                    (0..=index)
-                        .rev()
-                        .find(|&index| fn_name(text.get(index).copied().unwrap_or("")).is_some())
-                }) {
+                if let Some(index) =
+                    fn_below_preamble(&text, index).or_else(|| fn_at_or_above(&text, index))
+                {
                     add(index);
                 }
             }
@@ -249,8 +209,18 @@ fn tests_at(source: &str, lines: Option<&[usize]>) -> Vec<String> {
     tests
 }
 
-/// Whether `line` may stand between a `fn` and what comes before it: an attribute, a line of one
-/// written over several, or a comment.
+fn fn_below_preamble(text: &[&str], index: usize) -> Option<usize> {
+    (index..text.len())
+        .take_while(|&index| fn_name(text[index]).is_some() || preamble(text[index]))
+        .find(|&index| fn_name(text[index]).is_some())
+}
+
+fn fn_at_or_above(text: &[&str], index: usize) -> Option<usize> {
+    (0..=index)
+        .rev()
+        .find(|&index| fn_name(text.get(index).copied().unwrap_or("")).is_some())
+}
+
 fn preamble(line: &str) -> bool {
     let line = line.trim();
     line.starts_with("#[")
@@ -260,8 +230,6 @@ fn preamble(line: &str) -> bool {
         || line.ends_with('(')
 }
 
-/// The name of the test declared at line `index` of `text`: a `fn` whose attributes above it name
-/// a test (`#[test]`, `#[tokio::test(…)]`, `#[gpui::test]`).
 fn test_named_at(text: &[&str], index: usize) -> Option<String> {
     let name = fn_name(text[index])?;
     let attributes = text[..index]
@@ -282,7 +250,6 @@ fn test_named_at(text: &[&str], index: usize) -> Option<String> {
         .then_some(name)
 }
 
-/// The name a line declares with `fn`, if it does.
 fn fn_name(line: &str) -> Option<String> {
     let mut rest = line.trim_start();
     if let Some(visible) = rest.strip_prefix("pub") {

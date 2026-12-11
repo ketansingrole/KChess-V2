@@ -1,11 +1,3 @@
-//! How the engine services reach the rest of the core: the battery reading the scheduler
-//! consults, the database the review queue stores through, the host the reviews talk to
-//! (settings, accounts, Lichess, events), and the handoff that suspends engines while an
-//! executable is replaced.
-//!
-//! The battery reading never makes a lease wait: a refresh reads the OS in the background and
-//! the next lease uses whatever reading has arrived.
-
 use kchess_contracts::CoreEvent;
 use std::future::Future;
 use std::pin::Pin;
@@ -30,29 +22,21 @@ use crate::host::Host;
 use crate::store::{Database, chesscom, games};
 use kchess_contracts::error::Result;
 
-/// How often the battery reading is refreshed while the core runs.
 const REFRESH_EVERY: Duration = Duration::from_secs(15);
 
-/// How the battery is read: `crate::power::on_battery` outside tests.
+const COMPUTER_GAME_GOES_ON_MS: i64 = 60_000;
+
 pub(crate) type PowerReader = Arc<dyn Fn() -> bool + Send + Sync>;
 
-/// The battery reading the scheduler consults. A refresh reads the OS once at a time, on a
-/// blocking thread.
-///
-/// Intentionally stale-tolerant: refreshed at most every 15 s and before each lease without
-/// waiting, never blocking lease admission. A plug/unplug flip mid-queue uses the last reading
-/// (at most 2 threads on battery until refresh).
 pub struct Battery {
     value: AtomicBool,
     refreshing: AtomicBool,
     closed: AtomicBool,
-    /// Ends the refresh loop the moment the core closes rather than at its next tick.
     stopped: CancellationToken,
     read: PowerReader,
 }
 
 impl Battery {
-    /// The computer's own battery.
     pub fn new() -> Arc<Battery> {
         Battery::reading(Arc::new(crate::power::on_battery))
     }
@@ -67,13 +51,10 @@ impl Battery {
         })
     }
 
-    /// The latest reading.
     pub(crate) fn value(&self) -> bool {
         self.value.load(Ordering::SeqCst)
     }
 
-    /// Reads the battery without waiting for the reading. A refresh already in flight is not
-    /// repeated. Outside a runtime, or once closed, nothing is read.
     pub fn refresh(self: &Arc<Self>) {
         if self.closed.load(Ordering::SeqCst) || self.refreshing.swap(true, Ordering::SeqCst) {
             return;
@@ -89,7 +70,6 @@ impl Battery {
         });
     }
 
-    /// Refreshes the reading on a slow interval until the core closes or is dropped.
     pub fn start_refreshing(self: &Arc<Self>) {
         let Ok(runtime) = tokio::runtime::Handle::try_current() else {
             return;
@@ -113,7 +93,6 @@ impl Battery {
         });
     }
 
-    /// Stops refreshing; the last reading stays.
     pub fn close(&self) {
         self.closed.store(true, Ordering::SeqCst);
         self.stopped.cancel();
@@ -136,23 +115,16 @@ impl Power for Arc<Battery> {
     }
 }
 
-/// Asks Lichess for its analysis of these games of an account (`ReviewHost::fetch_lichess`):
-/// the core's Lichess client, which this crate does not build.
 pub type FetchLichess =
     Arc<dyn Fn(String, Vec<String>) -> BoxFuture<'static, Result<Vec<StoredReview>>> + Send + Sync>;
 
-/// The review queue's host: settings and accounts from the store, the busy
-/// state from the engines and online play, Lichess through the core, and updates and status as
-/// `review:update` and `review:status` events.
 pub struct ReviewBridge {
     pub database: Arc<Database>,
     pub host: Arc<dyn Host>,
     pub capabilities: Arc<Capabilities>,
-    /// Fetches Lichess's analysis of games to review.
     pub fetch_lichess: FetchLichess,
     pub search: Search,
     pub analysis: Analysis,
-    /// Whether a live online game (or its recovery) is in progress, read when the queue works.
     pub online: Arc<dyn Fn() -> bool + Send + Sync>,
 }
 
@@ -179,8 +151,6 @@ impl ReviewHost for ReviewBridge {
                 .database
                 .read_async(|ctx| games::load_app_data(ctx.db))
                 .await?;
-            // Your own accounts: the connected ones, or the first one added when none is, and
-            // every Chess.com player added (they are added by name, as your own).
             let mut own: Vec<String> = data
                 .accounts
                 .iter()
@@ -211,8 +181,9 @@ impl ReviewHost for ReviewBridge {
     fn busy(&self) -> Option<Pause> {
         if (self.online)() {
             Some(Pause::Online)
-        } else if self.analysis.analysis_running() || self.search.computer_playing(60_000) {
-            // The computer opponent counts as busy for a minute after its move: the game goes on.
+        } else if self.analysis.analysis_running()
+            || self.search.computer_playing(COMPUTER_GAME_GOES_ON_MS)
+        {
             Some(Pause::Engine)
         } else {
             None
@@ -242,12 +213,8 @@ impl ReviewBridge {
     }
 }
 
-/// How long an engine replacement, or closing the core, waits for a stopped analysis to end after
-/// its engine exited.
 pub const SETTLE_DEADLINE: Duration = super::uci::EXIT_DEADLINE;
 
-/// The engine owners a replacement of the executable stops: the computer's search, the analysis
-/// engine and the review engine. Their processes must have exited before the file changes.
 pub struct EngineOwners {
     pub hub: Arc<EngineHub>,
     pub search: Search,
@@ -262,10 +229,6 @@ impl EngineHandoff for EngineOwners {
                 .hub
                 .suspend(|| super::stop_engines(&self.search, &self.analysis, &self.reviews, true))
                 .await?;
-            // The engines have exited; the stopped analysis also ends (its final `interrupted`
-            // update sent, no longer running) before the executable changes. Waiting only for
-            // the processes left it still winding down when a slow CI run published the
-            // replacement. Bounded: with its engine gone it ends at once.
             let _ = tokio::time::timeout(SETTLE_DEADLINE, self.analysis.settled()).await;
             Ok(Box::new(hold) as EngineGuard)
         })
