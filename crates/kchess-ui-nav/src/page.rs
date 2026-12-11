@@ -1,11 +1,3 @@
-//! The app's pages as the shell drives them, one per sidebar entry, created when first shown and
-//! kept while the app runs.
-//!
-//! Each page describes itself once, as a `PageView`: its name, icon and place in the sidebar, the
-//! words Quick Pick finds it by, its tabs and actions, and what it does as it is shown or left.
-//! How each page is named and where it sits in the sidebar is fixed here (`PageExt::info`); what a
-//! page does, the app hands the shell as it starts (`set_registry`).
-
 use kchess_ui_app::log::ResultExt as _;
 pub use kchess_ui_app::prefs::{ViewPreference, ViewPreferences};
 use std::collections::HashMap;
@@ -20,7 +12,6 @@ use crate::swipe::Direction;
 
 pub use kchess_contracts::types::Page;
 
-/// The sidebar's groups, in order: home, playing, training, your own games and boards, Lichess.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NavGroup {
     Home,
@@ -31,7 +22,6 @@ pub enum NavGroup {
 }
 
 impl NavGroup {
-    /// The heading over the group in the open sidebar; Home stands alone.
     pub fn heading(self) -> Option<&'static str> {
         match self {
             NavGroup::Home => None,
@@ -43,28 +33,19 @@ impl NavGroup {
     }
 }
 
-/// How a page is named and placed.
 pub struct PageInfo {
-    /// Its full name: the window's title, the rail's tooltip, Quick Pick and screen readers.
     pub label: &'static str,
-    /// Its name under its group's heading, where the heading already says the rest ("Computer"
-    /// under Play).
     pub short: &'static str,
     pub icon: &'static str,
-    /// Its group in the sidebar; Settings, opened from the sidebar's footer, has none.
     pub group: Option<NavGroup>,
-    /// Words Quick Pick finds it by that are not shown.
     pub keywords: &'static str,
 }
 
-/// A page as the shell names and places it (`PAGE_INFO`), in the sidebar's order.
 pub trait PageExt: Sized {
     fn info(self) -> &'static PageInfo;
 
-    /// Every page, in the sidebar's order.
     fn all() -> impl Iterator<Item = Page>;
 
-    /// The pages in the sidebar, in its order.
     fn in_sidebar() -> impl Iterator<Item = Page>;
 
     const MORE: [Page; 5] = [
@@ -79,12 +60,8 @@ pub trait PageExt: Sized {
 
     fn in_sidebar_groups() -> impl Iterator<Item = Page>;
 
-    /// The page `cargo xtask app --watch` was on before it restarted the app, from
-    /// `KCHESS_PAGE_FILE`.
     fn remembered() -> Option<Page>;
 
-    /// Notes the page in `KCHESS_PAGE_FILE`, when a watch set it. A development aid: a failed
-    /// write only means the next restart opens on Home.
     fn remember(self);
 }
 
@@ -339,19 +316,13 @@ const _: () = {
     }
 };
 
-/// What an action does besides its own entry: the app-wide key that runs it on its page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ActionRole {
-    /// Copy outside a text field (⌘C): the page's game or position.
     Copy,
-    /// New (⌘N): what the page starts.
     New,
-    /// F: turns the page's board.
     Flip,
 }
 
-/// How a page's action (or one of its places) is named: its id (kept in Quick Pick's recent
-/// entries), label, icon and search words, and the key that also runs it.
 #[derive(Clone)]
 pub struct ActionInfo {
     pub id: SharedString,
@@ -377,7 +348,6 @@ impl ActionInfo {
         }
     }
 
-    /// Every board's Flip board (`id`, kept in Quick Pick's recent entries), which F runs.
     pub fn flip(id: &'static str) -> ActionInfo {
         ActionInfo::new(id, "Flip board", "arrow-up-down", "turn rotate orientation")
             .role(ActionRole::Flip)
@@ -389,7 +359,6 @@ impl ActionInfo {
     }
 }
 
-/// A page's action, as its buttons, Quick Pick and its key offer it.
 pub trait PageAction: Clone + 'static {
     fn info(&self) -> ActionInfo;
 }
@@ -400,40 +369,28 @@ impl PageAction for std::convert::Infallible {
     }
 }
 
-/// What runs a command, on the window it was chosen in.
 pub type Run = Rc<dyn Fn(&mut Window, &mut App)>;
 
-/// Something Quick Pick can run on a page: one of its actions, or one of its places (a tab).
 #[derive(Clone)]
 pub struct PageCommand {
     pub info: ActionInfo,
-    /// Dimmed text after the label: the page a place is on.
     pub detail: Option<SharedString>,
     pub run: Run,
 }
 
-/// A page as the shell drives it.
 pub trait PageView: Render + Focusable + Sized {
     const PAGE: Page;
 
-    /// Its actions' type; `Infallible` for a page without any.
     type Action: PageAction;
 
     fn create(window: &mut Window, cx: &mut Context<Self>) -> Self;
 
-    /// The page is shown; `again` when it already was (the sidebar's row pressed again, a link
-    /// into it). Called on the entity, so a page without the hook is never borrowed.
     fn shown(_this: &Entity<Self>, _again: bool, _window: &mut Window, _cx: &mut App) {}
 
-    /// Another page is shown in its place.
     fn hidden(_this: &Entity<Self>, _window: &mut Window, _cx: &mut App) {}
 
-    /// Show what another page links to here (`crate::link::follow`); the page is shown already.
-    /// A page that no `Link` names keeps the default, which shows nothing more.
     fn follow(&mut self, _link: crate::link::Link, _window: &mut Window, _cx: &mut Context<Self>) {}
 
-    /// The page has a level to step out of (or into) going `direction`, before the pages visited:
-    /// a game in Game history, a broadcast's game.
     fn can_step(&self, _direction: Direction, _cx: &App) -> bool {
         false
     }
@@ -444,46 +401,37 @@ pub trait PageView: Render + Focusable + Sized {
         None
     }
 
-    /// Its own search fields, which Find focuses when one is drawn.
     fn search_fields(&self) -> Vec<Entity<InputState>> {
         Vec::new()
     }
 
-    /// Zen mode applies to what the page shows now: only the game and its panel stay.
     fn zen(&self, _cx: &App) -> bool {
         false
     }
 
-    /// Z turns zen mode on or off here now.
     fn zen_key(&self, cx: &App) -> bool {
         self.zen(cx)
     }
 
-    /// The actions its buttons allow now.
     fn actions(&self, _cx: &App) -> Vec<Self::Action> {
         Vec::new()
     }
 
-    /// Run one of its actions. Called on the entity: an action may reach another view first.
     fn act(_this: &Entity<Self>, _action: Self::Action, _window: &mut Window, _cx: &mut App) {}
 
-    /// New (⌘N) on the page: its action for it, if it has one now.
     fn new_here(this: &Entity<Self>, window: &mut Window, cx: &mut App) {
         run_role(this, ActionRole::New, window, cx);
     }
 
-    /// The places inside the page Quick Pick goes to, such as its tabs.
     fn places(_cx: &App) -> Vec<PageCommand> {
         Vec::new()
     }
 
-    /// The app-wide action that opens the page, if one does (Settings' ⌘,).
     fn opened_by() -> Option<Box<dyn gpui_kit::Action>> {
         None
     }
 }
 
-/// Run the page's action with `role`, if it has one now.
 fn run_role<V: PageView>(this: &Entity<V>, role: ActionRole, window: &mut Window, cx: &mut App) {
     let action = this
         .read(cx)
@@ -495,18 +443,13 @@ fn run_role<V: PageView>(this: &Entity<V>, role: ActionRole, window: &mut Window
     }
 }
 
-/// The tabs of page `V`, as its row of pills and Quick Pick show them.
 pub trait PageTab<V>: WireKey + PartialEq {
-    /// Every tab, in order; the first is shown until another is chosen.
     const ALL: &'static [Self];
-    /// Where the tab shown is kept: the preference read, and the change that keeps a tab.
     const KEPT: fn(&ViewPreferences) -> Option<Self>;
     const KEEP: fn(Option<Self>) -> ViewPreference;
 
-    /// Its label and icon on the page, and its name and search words in Quick Pick.
     fn info(self) -> TabInfo;
 
-    /// The tab shown; the first until one is kept.
     fn stored(cx: &App) -> Self {
         (Self::KEPT)(kchess_ui_app::prefs::get(cx)).unwrap_or(Self::ALL[0])
     }
@@ -519,7 +462,6 @@ pub trait PageTab<V>: WireKey + PartialEq {
         kchess_ui_app::prefs::set(cx, (Self::KEEP)(Some(self)));
     }
 
-    /// The tabs as pills, for `widgets::pills`.
     fn pills() -> Vec<kchess_ui::widgets::Pill> {
         Self::ALL
             .iter()
@@ -542,14 +484,11 @@ pub trait PageTab<V>: WireKey + PartialEq {
 
 pub struct TabInfo {
     pub label: &'static str,
-    /// Its name in Quick Pick, beside the page's.
     pub title: &'static str,
     pub icon: &'static str,
     pub keywords: &'static str,
 }
 
-/// The tabs of page `V` as Quick Pick's places (`{prefix}:{key}`), each kept, then shown by
-/// `show` on the page.
 pub fn tab_places<V: PageView, T: PageTab<V>>(
     prefix: &'static str,
     show: fn(&mut V, T, &mut Window, &mut Context<V>),
@@ -566,7 +505,6 @@ pub fn tab_places<V: PageView, T: PageTab<V>>(
                     info.keywords,
                 ),
                 detail: Some(V::PAGE.info().label.into()),
-                // Kept first, so a page made or shown now opens at it.
                 run: Rc::new(move |window, cx| {
                     tab.store(cx);
                     crate::shell::show::<V>(window, cx, move |page, window, cx| {
@@ -578,7 +516,6 @@ pub fn tab_places<V: PageView, T: PageTab<V>>(
         .collect()
 }
 
-/// A page made, as the shell drives it whatever its type.
 trait AnyPage {
     fn view(&self) -> AnyView;
     fn focus(&self, cx: &App) -> FocusHandle;
@@ -678,18 +615,15 @@ impl<V: PageView> AnyPage for Entity<V> {
     }
 }
 
-/// A page as the registry makes it (`register`).
 pub struct Registered {
     page: Page,
     create: fn(&mut Window, &mut App) -> Rc<dyn AnyPage>,
     places: fn(&App) -> Vec<PageCommand>,
     opened_by: fn() -> Option<Box<dyn gpui_kit::Action>>,
-    /// Shows what a `Link` asks on the page's view.
     follow: fn(AnyView, crate::link::Link, &mut Window, &mut App),
 }
 
 impl Registered {
-    /// The page it makes.
     pub const fn page(&self) -> Page {
         self.page
     }
@@ -716,7 +650,6 @@ pub(crate) fn follow_on<V: PageView>(
     }
 }
 
-/// Have `page`'s `view` show what `link` asks.
 pub(crate) fn follow(
     page: Page,
     view: AnyView,
@@ -733,12 +666,10 @@ fn create<V: PageView>(window: &mut Window, cx: &mut App) -> Rc<dyn AnyPage> {
     Rc::new(cx.new(|cx| V::create(window, cx)))
 }
 
-/// The app's pages (`register`), each at its `Page`'s place.
 struct Registry(&'static [Registered]);
 
 impl Global for Registry {}
 
-/// Register the app's pages, `registry[page as usize]` being `page`'s.
 pub fn set_registry(registry: &'static [Registered], cx: &mut App) {
     cx.set_global(Registry(registry));
 }
@@ -750,7 +681,6 @@ fn registry(cx: &App) -> &'static [Registered] {
     }
 }
 
-/// Quick Pick's places on every page.
 pub fn places(cx: &App) -> Vec<PageCommand> {
     registry(cx)
         .iter()
@@ -758,14 +688,12 @@ pub fn places(cx: &App) -> Vec<PageCommand> {
         .collect()
 }
 
-/// The app-wide action that opens `page`, if one does.
 pub fn opened_by(page: Page, cx: &App) -> Option<Box<dyn gpui_kit::Action>> {
     (registry(cx)[page as usize].opened_by)()
 }
 
 pub struct Pages {
     current: Page,
-    /// The current page, made: what the window draws.
     shown: Rc<dyn AnyPage>,
     views: HashMap<Page, Rc<dyn AnyPage>>,
 }
@@ -792,15 +720,12 @@ impl Pages {
             .clone()
     }
 
-    /// Show a page, creating it the first time, with its keys going to it.
     fn show(&mut self, page: Page, window: &mut Window, cx: &mut App) {
         self.current = page;
         self.shown = self.made(page, window, cx);
         window.focus(&self.shown.focus(cx), cx);
     }
 
-    /// Show `page` in place of the current one, as the sidebar does: the page left is told, then
-    /// the page shown.
     pub fn choose(&mut self, page: Page, window: &mut Window, cx: &mut App) {
         let current = self.current;
         if page != current
@@ -822,29 +747,24 @@ impl Pages {
         window.focus(&self.shown.focus(cx), cx);
     }
 
-    /// Make the page now, without showing it.
     pub fn prepare(&mut self, page: Page, window: &mut Window, cx: &mut App) {
         self.made(page, window, cx);
     }
 
-    /// The page itself (or its board) has the keys, not one of its text fields or menus.
     pub fn page_focused(&self, window: &Window, cx: &App) -> bool {
         self.views
             .get(&self.current)
             .is_some_and(|shown| kchess_ui::keys::page_has_keys(&shown.focus(cx), window, cx))
     }
 
-    /// Page `V`'s view, once it has been made.
     pub fn get<V: PageView>(&self) -> Option<Entity<V>> {
         self.views.get(&V::PAGE)?.view().downcast().ok()
     }
 
-    /// `page`'s view, made now if it has not been.
     pub fn made_view(&mut self, page: Page, window: &mut Window, cx: &mut App) -> AnyView {
         self.made(page, window, cx).view()
     }
 
-    /// A page's view, if it has been made.
     pub fn view_for(&self, page: Page) -> Option<AnyView> {
         self.views.get(&page).map(|shown| shown.view())
     }
@@ -857,7 +777,6 @@ impl Pages {
         self.views.get(&self.current)
     }
 
-    /// The current page has a level to step out of going `direction`.
     pub fn can_step(&self, direction: Direction, cx: &App) -> bool {
         self.current_page()
             .is_some_and(|page| page.can_step(direction, cx))
@@ -882,46 +801,37 @@ impl Pages {
         Some(page.observe(Box::new(on_change), cx))
     }
 
-    /// The current page's focus and its search fields.
     pub fn search_fields(&self, cx: &App) -> Option<(FocusHandle, Vec<Entity<InputState>>)> {
         let page = self.current_page()?;
         Some((page.focus(cx), page.search_fields(cx)))
     }
 
-    /// Zen mode applies to the current page now.
     pub fn zen(&self, cx: &App) -> bool {
         self.current_page().is_some_and(|page| page.zen(cx))
     }
 
-    /// Z turns zen mode on or off on the current page now.
     pub fn zen_key(&self, cx: &App) -> bool {
         self.current_page().is_some_and(|page| page.zen_key(cx))
     }
 
-    /// The current page's actions, as Quick Pick offers them.
     pub fn commands(&self, cx: &App) -> Vec<PageCommand> {
         self.current_page()
             .map(|page| page.commands(cx))
             .unwrap_or_default()
     }
 
-    /// The current page, to act on outside the workspace's update (its action may open
-    /// another page).
     pub fn current_handle(&self) -> Option<PageHandle> {
         self.current_page().cloned().map(PageHandle)
     }
 }
 
-/// A page made, held to act on.
 pub struct PageHandle(Rc<dyn AnyPage>);
 
 impl PageHandle {
-    /// Run the page's action with `role`, if it has one now.
     pub fn run_role(&self, role: ActionRole, window: &mut Window, cx: &mut App) {
         self.0.run_role(role, window, cx);
     }
 
-    /// The page has an action with `role` now.
     pub fn has_role(&self, role: ActionRole, cx: &App) -> bool {
         self.0.has_role(role, cx)
     }
@@ -931,8 +841,6 @@ impl PageHandle {
     }
 }
 
-/// A key a page takes while no text field has the keys: the key names it matches, how the
-/// shortcuts list shows them, and what it does there.
 pub struct PageKey<A> {
     pub action: A,
     pub keys: &'static [&'static str],
@@ -940,7 +848,6 @@ pub struct PageKey<A> {
     pub does: &'static str,
 }
 
-/// The action of `key` among a page's `keys`.
 pub fn page_key<A: Copy>(keys: &[PageKey<A>], key: &str) -> Option<A> {
     keys.iter()
         .find(|entry| entry.keys.contains(&key))
@@ -954,14 +861,5 @@ pub use actions::*;
     reason = "GPUI builds an action from its JSON in a keymap (Action::build)"
 )]
 mod actions {
-    gpui_kit::actions!(
-        kchess,
-        [
-            /// A new game on the page shown (⌘N): a page's `ActionRole::New` action.
-            New,
-            /// Settings (⌘,), which opens the Settings page (`PageView::opened_by`).
-            OpenSettings,
-            ReportProblem
-        ]
-    );
+    gpui_kit::actions!(kchess, [New, OpenSettings, ReportProblem]);
 }

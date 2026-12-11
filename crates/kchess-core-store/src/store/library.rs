@@ -1,7 +1,3 @@
-//! The local library: studies, played games, mistake drills,
-//! unfinished sessions, joined tournaments and repertoire notes, each a bounded, versioned
-//! document in `kchess.db`. The decoders and semantic validation are `kchess_domain`'s.
-
 use kchess_contracts::types::{
     BroadcastAlert, ClearedMisses, Drill, InsightsQueryFields, JoinedTournament, Judgment, Keyed,
     MissedTactic, MistakeGame, MistakesAdded, Named, PlayedGame, RepertoireMisses,
@@ -27,16 +23,12 @@ pub(crate) const STUDIES: &str = "studies";
 pub(crate) const MISTAKES: &str = "mistakes";
 pub(crate) const JOINED: &str = "tournaments:joined";
 pub(crate) const MISSES: &str = "repertoire:misses";
-/// The broadcasts the player is alerted to (`lichess::watch::alerts`).
 pub(crate) const BROADCAST_ALERTS: &str = "broadcasts:alerts";
-/// The repertoire lines' spaced-repetition schedule (`kchess_domain::training::repetition`).
 pub(crate) const SCHEDULE: &str = "repertoire:schedule";
 
 const GAMES_FULL: &str = "This game was not saved because Your games has no room left. Export \
                           the games you want to keep, then delete them in Your games to make room.";
 
-/// The unfinished session of a page, or null: a page resuming its session reads that alone, as
-/// the library replays every played game.
 pub fn session(
     host: &dyn Host,
     db: &Connection,
@@ -45,8 +37,6 @@ pub fn session(
     read_session(host, db, kind)
 }
 
-/// Runs a study command. `based_on` is the content the editor started from: a save over a study
-/// changed since is refused rather than lost. `incremental` names a save of one chapter's moves.
 pub fn run_study_command(
     db: &Connection,
     mut command: StudyCommandFields,
@@ -56,7 +46,6 @@ pub fn run_study_command(
 ) -> Result<StudyCommandResult> {
     if let Some(based_on) = based_on {
         let stored = check_based_on(db, &command, based_on)?;
-        // A content save changes the chapter's moves only, never the study's name.
         if let (Some(stored), StudyCommandFields::Save { name, .. }) = (stored, &mut command) {
             *name = stored;
         }
@@ -70,15 +59,9 @@ pub fn remove_archived_game(db: &Connection, id: &str) -> Result<()> {
     Ok(())
 }
 
-/// A session save refused because the profile's session changed since the frontend read it.
 pub(crate) const STALE_SESSION: &str =
     "This game was continued elsewhere. Open it again to see the latest moves.";
 
-/// Saves a page's unfinished session over `based_on`, the session as the frontend last read or
-/// saved it (`None` inside when the profile had none), and refuses it when the profile's session
-/// has changed since: 2026-11-24, closing an idle window replaced a game the command line had
-/// continued. Both are compared as this release reads them, so a session stored by an earlier
-/// version is the one read from it. Without `based_on` the session is replaced.
 pub fn save_session_over(
     host: &dyn Host,
     db: &Connection,
@@ -124,7 +107,6 @@ pub(crate) fn save_session(
     .map(|_| ())
 }
 
-/// A JSON number: whole numbers without a fraction.
 fn whole(n: f64) -> serde_json::Number {
     if n.fract() == 0.0 && n.abs() < 9.0e15 {
         (n as i64).into()
@@ -148,19 +130,13 @@ pub(crate) use super::library_import::{
 };
 pub(crate) use super::studies::{check_based_on, study_command};
 
-/* ── Played games: one row each, so a move rewrites only its own game ── */
-
-/// The size the archive had as one document, so its limit stays what it was.
-fn archive_overhead() -> i64 {
+fn one_document_archive_overhead() -> i64 {
     utf16_len(&js_json(&json!({ "version": 1, "games": [] }))) as i64
 }
 
-/// The other games' count and size, read from their index alone: a move's save never reads every
-/// game's text.
 const ARCHIVE_SIZE: &str = "SELECT COUNT(*) AS count, COALESCE(SUM(length(body)), 0) AS bytes
      FROM archived_games INDEXED BY idx_archived_games_size WHERE id != ?1";
 
-/// Add or replace a game; it becomes the most recent.
 pub fn write_game(db: &Connection, game: &PlayedGame) -> Result<()> {
     let id = game.id.as_str();
     let body = js_json(
@@ -172,8 +148,7 @@ pub fn write_game(db: &Connection, game: &PlayedGame) -> Result<()> {
             Ok((row.get(0)?, row.get(1)?))
         })
         .sql()?;
-    // Never silently discard older games to make room for a new one.
-    let size = archive_overhead() + bytes + count + utf16_len(&body) as i64;
+    let size = one_document_archive_overhead() + bytes + count + utf16_len(&body) as i64;
     if count + 1 > MAX_ARCHIVED_GAMES as i64 || size > MAX_DOCUMENT as i64 {
         return Err(CoreError::new(GAMES_FULL));
     }
@@ -187,9 +162,6 @@ pub fn write_game(db: &Connection, game: &PlayedGame) -> Result<()> {
     Ok(())
 }
 
-/* ── Mistake drills ── */
-
-/// The mistakes document as this release stores it: version 1 with a list of items.
 fn mistakes_readable(raw: &Value) -> bool {
     super::documents::version(raw) == Some(1.0) && super::documents::item_count(raw).is_some()
 }
@@ -205,7 +177,6 @@ fn write_mistakes(db: &Connection, items: Vec<Drill>) -> Result<()> {
     .map(|_| ())
 }
 
-/// Drills from a completed review's mistakes.
 pub fn add_mistakes(
     host: &dyn Host,
     db: &Connection,
@@ -229,13 +200,8 @@ pub fn add_mistakes(
     })
 }
 
-/// The most drills one kind of tactic adds at a time, so practising it never pushes many older
-/// drills out of the library.
 pub(crate) const TACTIC_DRILLS: usize = 30;
 
-/// Drills of `tactic` alone from the player's mistakes and blunders in the reviewed games of
-/// `query`, the newest games first and `TACTIC_DRILLS` new ones at most; drills already saved
-/// for those positions learn their tactic.
 pub fn practise_tactic(
     host: &dyn Host,
     db: &Connection,
@@ -262,7 +228,6 @@ pub fn practise_tactic(
             }
         };
         let color = kchess_domain::color::from_name(&color);
-        // A review that cannot be analysed is left out, as Insights leaves it out.
         match drills_from(&review, &mut items, color, Some(tactic), room, now) {
             Ok(more) => found += more,
             Err(cause) => host.log(
@@ -282,30 +247,25 @@ pub fn practise_tactic(
     })
 }
 
-/// What reading a review into drills did.
 #[derive(Default)]
 struct Found {
     added: u32,
-    /// Drills already saved that learned their tactic.
-    named: u32,
+    tactics_learned: u32,
 }
 
 impl Found {
     fn changed(&self) -> bool {
-        self.added + self.named > 0
+        self.added + self.tactics_learned > 0
     }
 }
 
 impl std::ops::AddAssign for Found {
     fn add_assign(&mut self, other: Found) {
         self.added += other.added;
-        self.named += other.named;
+        self.tactics_learned += other.tactics_learned;
     }
 }
 
-/// Drills from `review`'s mistakes (`color`'s, when given; behind `tactic` alone, when given)
-/// added to `items`, `room` new ones at most. A drill already there takes the tactic named now
-/// when it had none.
 fn drills_from(
     review: &StoredReview,
     items: &mut Vec<Drill>,
@@ -314,7 +274,6 @@ fn drills_from(
     room: usize,
     now: f64,
 ) -> Result<Found> {
-    // A variant game's drills are played by its rules (Fairy-Stockfish reviewed it).
     let variant = review.variant.as_ref().and_then(Named::known);
     let replay = |fen: &str, moves: &[String]| match variant {
         Some(variant) => kchess_domain::replay::replay_positions_in(variant, fen, moves),
@@ -342,7 +301,6 @@ fn drills_from(
         let (Some(best), Some(evaluation), Some(position)) = (best, evaluation, position) else {
             continue;
         };
-        // Insights counts the tactics behind mistakes and blunders, so only theirs are named.
         let named = matches!(judgment, Judgment::Mistake | Judgment::Blunder)
             .then(|| kchess_domain::tactics::missed_at(review, index, position.clone()))
             .flatten();
@@ -353,7 +311,7 @@ fn drills_from(
         if let Some(item) = items.iter_mut().find(|item| item.id == id) {
             if item.tactic.is_none() && named.is_some() {
                 item.tactic = named;
-                found.named += 1;
+                found.tactics_learned += 1;
             }
             continue;
         }
@@ -387,8 +345,6 @@ fn drills_from(
     Ok(found)
 }
 
-/// The review key of a line: that of its legal moves from its normalized start, as a review of
-/// it is stored. None when no move replays.
 fn line_review_key(fen: &str, moves: &[String]) -> Option<String> {
     let positions = kchess_domain::replay::replay_positions(fen, moves);
     let start = positions.first()?;
@@ -402,13 +358,10 @@ fn line_review_key(fen: &str, moves: &[String]) -> Option<String> {
     ))
 }
 
-/// The latest synced game a review links, found by its id (`idx_games_id`).
 const REVIEW_SYNCED_GAME: &str = "SELECT g.id, g.account, g.color, g.opponent, g.createdAt
      FROM game_reviews gr JOIN games g ON g.id = gr.gameId
      WHERE gr.reviewKey = ?1 ORDER BY g.createdAt DESC LIMIT 1";
 
-/// The games played here by the review key of their line, the latest first for each, read on
-/// the first call.
 fn played_games<'a>(
     host: &dyn Host,
     db: &Connection,
@@ -426,9 +379,6 @@ fn played_games<'a>(
     Ok(played.get_or_insert_default())
 }
 
-/// Each review with positions in practice, most recently played first, with
-/// its game when that is known: a synced Lichess game through its review link, or a game played
-/// here whose line it reviews (with the player's side of a computer game).
 pub fn mistake_games(host: &dyn Host, db: &Connection) -> Result<Vec<MistakeGame>> {
     let mut keys: Vec<String> = Vec::new();
     let mut seen = std::collections::HashSet::new();
@@ -443,8 +393,6 @@ pub fn mistake_games(host: &dyn Host, db: &Connection) -> Result<Vec<MistakeGame
     if keys.is_empty() {
         return Ok(Vec::new());
     }
-    // The games played here by the review key of their line, read and replayed only once a
-    // review has no synced game.
     let mut played: Option<std::collections::HashMap<String, PlayedGame>> = None;
     let mut lichess = db.prepare(REVIEW_SYNCED_GAME).sql()?;
     let mut games = Vec::new();
@@ -507,7 +455,6 @@ pub fn mistake_games(host: &dyn Host, db: &Connection) -> Result<Vec<MistakeGame
     Ok(games)
 }
 
-/// Schedules a drill again.
 pub fn answer_mistake(db: &Connection, id: &str, solved: bool, now: f64) -> Result<Vec<Drill>> {
     let mut items = read_mistakes(db)?;
     let Some(item) = items.iter_mut().find(|entry| entry.id == id) else {
@@ -527,8 +474,6 @@ pub fn answer_mistake(db: &Connection, id: &str, solved: bool, now: f64) -> Resu
     Ok(items)
 }
 
-/* ── Tournaments joined from KChess ── */
-
 fn write_joined(db: &Connection, entries: Vec<JoinedTournament>) -> Result<()> {
     assert_replaceable(db, JOINED, None, Value::is_array)?;
     write_document(db, JOINED, &json!(entries), "Too many joined tournaments.").map(|_| ())
@@ -544,7 +489,6 @@ pub fn joined_tournaments(
     Ok(entries)
 }
 
-/// Memberships belong to an account: the same event joined by another account is another entry.
 pub fn remember_tournament(
     host: &dyn Host,
     db: &Connection,
@@ -560,7 +504,6 @@ pub fn remember_tournament(
     write_joined(db, entries)
 }
 
-/// Forgets one account's membership, or every account's when `account` is `None` (the event ended).
 pub fn forget_tournament(
     host: &dyn Host,
     db: &Connection,
@@ -575,7 +518,6 @@ pub fn forget_tournament(
     write_joined(db, kept)
 }
 
-/// Signed-out accounts must not reopen event streams for their tournaments.
 pub fn forget_tournaments_of(host: &dyn Host, db: &Connection, accounts: &[String]) -> Result<()> {
     let entries = read_joined(host, db)?;
     let total = entries.len();
@@ -595,14 +537,9 @@ pub fn forget_tournaments_of(host: &dyn Host, db: &Connection, accounts: &[Strin
     Ok(())
 }
 
-/* ── Broadcast alerts ── */
-
-/// The most broadcast alerts kept.
 pub const MAX_BROADCAST_ALERTS: usize = 100;
 
-/// The broadcast alerts, as stored: each one readable, at most `MAX_BROADCAST_ALERTS`.
 pub fn broadcast_alerts(host: &dyn Host, db: &Connection) -> Result<Vec<BroadcastAlert>> {
-    // Not a list: none. An entry that does not read is left out.
     let entries: Vec<Loose<BroadcastAlert>> = read_document(host, db, BROADCAST_ALERTS)?
         .and_then(|raw| serde_json::from_value(raw).ok())
         .unwrap_or_default();
@@ -614,7 +551,6 @@ pub fn broadcast_alerts(host: &dyn Host, db: &Connection) -> Result<Vec<Broadcas
         .collect())
 }
 
-/// Saves `alerts` in place of the stored ones.
 pub fn write_broadcast_alerts(db: &Connection, alerts: &[BroadcastAlert]) -> Result<()> {
     assert_replaceable(db, BROADCAST_ALERTS, None, Value::is_array)?;
     write_document(
@@ -626,7 +562,6 @@ pub fn write_broadcast_alerts(db: &Connection, alerts: &[BroadcastAlert]) -> Res
     .map(|_| ())
 }
 
-/// The alerts after `change`, saved.
 pub fn change_broadcast_alerts(
     host: &dyn Host,
     db: &Connection,
@@ -637,8 +572,6 @@ pub fn change_broadcast_alerts(
     write_broadcast_alerts(db, &alerts)?;
     Ok(alerts)
 }
-
-/* ── Repertoire training ── */
 
 fn write_misses(db: &Connection, misses: &RepertoireMisses) -> Result<()> {
     assert_replaceable(db, MISSES, None, Value::is_object)?;
@@ -653,7 +586,6 @@ fn write_misses(db: &Connection, misses: &RepertoireMisses) -> Result<()> {
     .map(|_| ())
 }
 
-/// A count added to the one a position has: `now` is none for a position never missed.
 fn add_count(now: Option<&serde_json::Number>, count: f64) -> serde_json::Number {
     whole(now.and_then(serde_json::Number::as_f64).unwrap_or(0.0) + count)
 }
@@ -690,7 +622,6 @@ pub fn clear_repertoire_misses(
     Ok(ClearedMisses { misses, removed })
 }
 
-/// Undo of a clear: the cleared table's counts, added to any missed since.
 pub fn restore_repertoire_misses(
     host: &dyn Host,
     db: &Connection,
@@ -706,7 +637,6 @@ pub fn restore_repertoire_misses(
     Ok(misses)
 }
 
-/// Answer one line of a repertoire: its schedule moves on, and the whole schedule is returned.
 pub fn review_repertoire_line(
     host: &dyn Host,
     db: &Connection,
@@ -717,7 +647,6 @@ pub fn review_repertoire_line(
 ) -> Result<RepertoireSchedule> {
     let mut lines = read_schedule_lines(host, db)?;
     repetition::record(&mut lines, key, line, correct, now).map_err(CoreError::new)?;
-    // An unversioned schedule (a development format) is replaced; a newer one is kept.
     assert_replaceable(db, SCHEDULE, Some(repetition::SCHEDULE_VERSION), |_| true)?;
     write_document(
         db,
@@ -769,8 +698,6 @@ mod tests {
         );
         write_game(&db, &game(0)).expect("replacing a kept game needs no room");
     }
-
-    // The store's calls with what the window sends and reads: JSON in, JSON out.
 
     fn json_of<T: serde::Serialize>(value: T) -> Value {
         serde_json::to_value(value).expect("json")
@@ -848,8 +775,6 @@ mod tests {
         super::review_repertoire_line(host, db, key, line, correct, now).map(json_of)
     }
 
-    // Viewing an arena as Bob (not in it) forgot Alice's membership, and Bob joining the same
-    // event replaced hers: memberships were keyed without the account.
     #[test]
     fn tournament_memberships_belong_to_their_account() {
         let db = Connection::open_in_memory().expect("database");
@@ -880,13 +805,10 @@ mod tests {
         forget(Some("Carol"));
         assert_eq!(accounts(), ["Alice"]);
         remember("Bob");
-        // The event ending forgets every account's place.
         forget(None);
         assert!(accounts().is_empty());
     }
 
-    /// A save names the session it replaces: one made over a session continued elsewhere since
-    /// (or over none, when one was saved since) is refused, and the profile keeps the newer.
     #[test]
     fn a_session_save_over_one_changed_since_is_refused() {
         use kchess_domain::games::local::LocalGame;
@@ -1025,15 +947,11 @@ mod tests {
         assert_eq!(read_studies(&db).expect("repeat"), studies);
     }
 
-    /// Two windows edit one study (`docs/shared-core.md`): the second save, based on the chapter
-    /// as it was before the first, is refused instead of overwriting it. Saved in the same
-    /// millisecond or after a rename, the comparison still holds: it is of the chapter's moves.
     #[test]
     fn a_save_based_on_an_older_chapter_is_refused() {
         let db = study_db();
         let save = |pgn: &str| json!({"op":"save", "id":"a", "name":"A", "pgn":pgn});
         study_command(&db, &save("1. e4 *"), 1.0, true).expect("create");
-        // A study removed since the chapter was read is not created again under its old id.
         let removed = check_based_on(
             &db,
             &json!({"op":"save", "id":"removed", "name":"N", "pgn":"1. e4 *"}),
@@ -1064,8 +982,6 @@ mod tests {
         check_based_on(&db, &save("1. c4 *"), "1. d4 *").expect("a rename changes no moves");
     }
 
-    /// Undoing a removal carries what it brings back: a restored study is never stale, and a
-    /// restored chapter is checked against the chapter the window showed, the study's first.
     #[test]
     fn a_restore_is_checked_against_what_the_window_showed() {
         let db = study_db();
@@ -1106,9 +1022,6 @@ mod tests {
         );
     }
 
-    /// A content save from one window, based on the chapter it shows, after another window
-    /// renamed the study or removed it: the rename stays, and the removed study is not recreated
-    /// with a new chapter id that the open board can never save to.
     #[test]
     fn a_based_on_chapter_save_keeps_another_windows_rename_and_removal() {
         let db = rusqlite::Connection::open_in_memory().unwrap();
@@ -1214,7 +1127,6 @@ mod tests {
     }
 
     const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-    /// 1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6?? 4. Qxf7#
     const BLUNDER: [&str; 7] = ["e2e4", "e7e5", "d1h5", "b8c6", "f1c4", "g8f6", "h5f7"];
 
     fn drills_db() -> Connection {
@@ -1223,13 +1135,10 @@ mod tests {
         db
     }
 
-    /// A complete review of `BLUNDER`: level until Black's sixth move hands White mate in one.
     fn store_blunder_review(db: &Connection, source: &str, depth: u32) -> String {
         store_review_of_blunder(db, source, depth, true, "g7g6")
     }
 
-    /// `store_blunder_review`, `complete` or not, with the engine's line before the blunder
-    /// starting on `line` (its best move is g7g6).
     fn store_review_of_blunder(
         db: &Connection,
         source: &str,
@@ -1261,8 +1170,6 @@ mod tests {
         key.as_str().expect("key").to_string()
     }
 
-    /// A Crazyhouse game's mistake is drilled by Crazyhouse's rules: its answer is a drop, and
-    /// the drill keeps the variant to be played in.
     #[test]
     fn a_variant_games_mistake_becomes_a_drill_in_its_variant() {
         let db = drills_db();
@@ -1298,14 +1205,11 @@ mod tests {
             drill["fen"].as_str().is_some_and(|fen| fen.contains('[')),
             "{drill}"
         );
-        // The drill is kept, variant and all, as the document is read back.
         let answered =
             answer_mistake(&db, drill["id"].as_str().unwrap(), true, 2.0).expect("answer");
         assert_eq!(answered[0]["variant"], json!("crazyhouse"), "{answered}");
     }
 
-    /// A won endgame the tablebases saw let go is a drill, though tablebase scores have no depth:
-    /// its answer is the tables' move.
     #[test]
     fn a_tablebase_blunder_becomes_a_drill() {
         let db = drills_db();
@@ -1350,7 +1254,6 @@ mod tests {
         };
         type Write = fn(&Connection, &str) -> Result<Value>;
         let cases: Vec<(&str, &str, &str, Write)> = vec![
-            // A schedule a newer release wrote: answering one line used to keep only that line.
             (
                 SCHEDULE,
                 r#"{"version":2,"lines":{"study:white":{"e2e4":{"due":0}}}}"#,
@@ -1366,7 +1269,6 @@ mod tests {
                     )
                 },
             ),
-            // One damaged byte in the drills: the next review's drills used to replace them all.
             (
                 MISTAKES,
                 r#"{"version":1,"items":[{"id":"a"#,
@@ -1403,7 +1305,6 @@ mod tests {
             assert_eq!(error.message, DAMAGED_DOCUMENT, "{method}");
             let kept = read_document_text(&db, key).expect("read").expect("kept");
             assert_eq!(kept, body, "{method} replaced {key}");
-            // Reading still works, so the rest of the library opens.
             snapshot_of(&QUIET, &db, now).expect("library");
         }
     }
@@ -1411,7 +1312,6 @@ mod tests {
     #[test]
     fn a_profile_from_before_the_schedule_has_every_line_new() {
         let db = drills_db();
-        // What an earlier release left: repertoire misses, and no schedule.
         db.execute(
             "INSERT INTO documents (key, body, updatedAt) VALUES (?1, ?2, 0)",
             params![MISSES, r#"{"study:white":{"fen1":2}}"#],
@@ -1425,7 +1325,6 @@ mod tests {
             json!({ "study:white": { "fen1": 2 } })
         );
 
-        // A schedule document of another shape (unversioned) is no schedule either.
         db.execute(
             "INSERT INTO documents (key, body, updatedAt) VALUES (?1, ?2, 0)",
             params![SCHEDULE, r#"{"study:white":{"e2e4":{"due":0}}}"#],
@@ -1434,7 +1333,6 @@ mod tests {
         let library = snapshot_of(&QUIET, &db, now).expect("library");
         assert_eq!(library["repertoireSchedule"], json!({}));
 
-        // Answering a line schedules it; the misses stay as they were.
         let review = |line: &str, correct: bool, at: f64| {
             review_repertoire_line(&QUIET, &db, "study:white", line, correct, at)
         };
@@ -1457,7 +1355,6 @@ mod tests {
             .expect("stored");
         assert!(stored.starts_with(r#"{"version":1,"lines":"#), "{stored}");
 
-        // A line that is not moves, or a missing key, is refused and changes nothing.
         assert!(review("not moves", true, now).is_err());
         let after = snapshot_of(&QUIET, &db, now).expect("library");
         assert_eq!(after["repertoireSchedule"], schedule);
