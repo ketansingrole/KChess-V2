@@ -518,3 +518,11 @@ the old one's status `Superseded by NNNN`.
 | [0513](0513-watch-page-streams-only-while-shown.md) | The Watch page streams only while it is shown, and opens its streams again after a reconnect |
 | [0514](0514-watch-clock-ticks-every-half-second.md) | The Watch page looks at its clocks every 500 ms and redraws only the clock face that changed |
 | [0515](0515-variants-follow-lichess.md) | Variants are Lichess's: its keys, its picker order and its draw rules |
+| [0516](0516-puzzle-auto-next-keeps-one-countdown.md) | Train's automatic next puzzle keeps one countdown and moves on only from its own puzzle |
+| [0517](0517-domain-wire-unions-and-lichess-tables.md) | The domain's wire unions carry fixed meanings, and its Lichess tables are Lichess's own |
+| [0518](0518-stored-review-wire-meanings.md) | A stored review's fields and key carry meanings their names do not show |
+| [0519](0519-tcec-latest-release-download.md) | TCEC's engine games come as its latest GitHub release, fetched by tag, checked by GitHub's digest and replaced whole |
+| [0520](0520-clickables-press-and-focus-as-kit-buttons.md) | A clickable element that is not a kit button presses and takes the keyboard as a kit button does |
+| [0521](0521-broadcast-board-clocks-restart-only-on-change.md) | A broadcast board's clock restarts only when its position, clocks or state change |
+| [0522](0522-mac-app-signed-from-the-inside-out.md) | The Mac app is signed from the inside out, with only the microphone excepted from the hardened runtime |
+| [0523](0523-mac-zip-and-disk-image.md) | The Mac zip is made with ditto and checked, and the disk image is retried and staged in a temporary folder |

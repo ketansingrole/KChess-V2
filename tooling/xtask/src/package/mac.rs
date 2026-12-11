@@ -1,11 +1,3 @@
-//! macOS: the `.app` bundle, signed (ad hoc, or Developer ID with the hardened runtime and
-//! notarization), as a `.zip` (what the updater installs) and a `.dmg` (what people download).
-//! Electron installations never install this zip: they step through the frozen release
-//! (`electron_step`), whose zip carries the bridge for `com.kchess.electron`.
-//!
-//! Compiled for the tests on every Unix too, so the plists, the zip check and the bundle's layout
-//! are tested on Linux CI too; only macOS packages with it.
-
 #![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 
 use std::path::{Path, PathBuf};
@@ -24,7 +16,6 @@ fn escape(text: &str) -> String {
         .replace('>', "&gt;")
 }
 
-/// A value in a property list.
 #[derive(Clone, Copy)]
 pub enum Value<'a> {
     Text(&'a str),
@@ -32,7 +23,6 @@ pub enum Value<'a> {
     False,
 }
 
-/// A property list of `entries`, in order: a bundle's Info.plist or a signature's entitlements.
 pub fn plist(entries: &[(&str, Value)]) -> String {
     let mut out = String::from(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n",
@@ -49,8 +39,6 @@ pub fn plist(entries: &[(&str, Value)]) -> String {
     out
 }
 
-/// The bundle's Info.plist. The Mac App Store's (`store`) also says KChess uses only exempt
-/// encryption (HTTPS), which App Store Connect otherwise asks about for every build.
 pub fn info_plist(identity: &Identity, store: bool) -> String {
     let mut entries = vec![
         ("CFBundleName", Value::Text(identity.name)),
@@ -76,13 +64,10 @@ pub fn info_plist(identity: &Identity, store: bool) -> String {
     plist(&entries)
 }
 
-/// The Developer ID app's entitlements: the microphone is for voice input, and nothing else needs
-/// an exception to the hardened runtime.
 fn developer_id_entitlements() -> String {
     plist(&[("com.apple.security.device.audio-input", Value::True)])
 }
 
-/// KChess's Mac packages are for Apple Silicon only.
 pub fn apple_silicon() -> Result {
     if std::env::consts::ARCH == "aarch64" {
         Ok(())
@@ -99,7 +84,6 @@ fn sign_identity() -> String {
     std::env::var("KCHESS_SIGN_IDENTITY").unwrap_or_default()
 }
 
-/// Sign the nested programs before the app that seals them.
 fn sign(app: &Path, nested: &[PathBuf], stage: &Path) -> Result {
     let identity = sign_identity();
     if identity.is_empty() {
@@ -135,7 +119,6 @@ fn sign(app: &Path, nested: &[PathBuf], stage: &Path) -> Result {
     Ok(())
 }
 
-/// Notarize `apps` in one submission and staple each; nothing to do when signed ad hoc.
 fn notarize(apps: &[&Path], stage: &Path) -> Result {
     if sign_identity().is_empty() {
         return Ok(());
@@ -184,10 +167,6 @@ fn notarize(apps: &[&Path], stage: &Path) -> Result {
     Ok(())
 }
 
-/// The unsigned bundle at `app`, the Mac App Store's with `store`; the programs and libraries in
-/// it that are signed before it. The app finds Stockfish, Fairy-Stockfish, the core service and
-/// the voice runtime beside itself (crates/kchess-client/src/layout.rs); the command line only
-/// where it can reach the core, which a sandboxed (store) app's core is not.
 pub fn assemble(
     identity: &Identity,
     built: &Built,
@@ -201,7 +180,6 @@ pub fn assemble(
         copy_program(from, &macos.join(name))?;
     }
     let resources = contents.join("Resources");
-    // Resources, not MacOS: the notices beside the helper are not code, which codesign rejects there.
     let mut nested = copy_voice(built, &resources)?;
     std::fs::copy(
         root().join("apps/gpui/build/icon.icns"),
@@ -211,12 +189,11 @@ pub fn assemble(
     copy_licenses(built, &resources)?;
     std::fs::write(contents.join("Info.plist"), info_plist(identity, store))
         .map_err(|cause| cause.to_string())?;
-    // Every program but the app, which seals them.
-    nested.extend(programs.iter().skip(1).map(|(_, name)| macos.join(name)));
+    let helpers = programs.iter().skip(1).map(|(_, name)| macos.join(name));
+    nested.extend(helpers);
     Ok(nested)
 }
 
-/// The `.zip` and `.dmg`.
 pub fn package(
     identity: &Identity,
     built: &Built,
@@ -239,7 +216,6 @@ pub fn package(
 
     let zip = out.join(identity.asset(Asset::MacZip));
     say("Making the zip…");
-    // ditto keeps the bundles' symlinks, permissions and signatures, as Squirrel.Mac expects.
     run(
         "ditto",
         &["-c", "-k", "--sequesterRsrc", &text(&zipped), &text(&zip)],
@@ -254,8 +230,6 @@ pub fn package(
         ],
     )?;
     let dmg = out.join(identity.asset(Asset::MacDmg));
-    // hdiutil sometimes finds the disk-image driver busy ("Resource busy") on a runner that just
-    // made the zip; it succeeds when tried again.
     retrying(3, std::time::Duration::from_secs(10), || {
         run(
             "hdiutil",
@@ -283,8 +257,6 @@ pub fn package(
     Ok(vec![zip, dmg])
 }
 
-/// Keep the Applications shortcut only while building the disk image. The CI cache action
-/// follows symlinks when it scans `target/`, so a leftover shortcut traverses the runner's apps.
 fn stage_disk_image(stage: &Path) -> Result<tempfile::TempDir> {
     let image = tempfile::Builder::new()
         .prefix("dmg-")
@@ -300,7 +272,6 @@ fn stage_disk_image(stage: &Path) -> Result<tempfile::TempDir> {
     Ok(image)
 }
 
-/// `work`, tried up to `attempts` times with `pause` between: the last failure is the error.
 fn retrying(attempts: u32, pause: std::time::Duration, mut work: impl FnMut() -> Result) -> Result {
     let mut tried = 1;
     loop {
@@ -315,15 +286,12 @@ fn retrying(attempts: u32, pause: std::time::Duration, mut work: impl FnMut() ->
     }
 }
 
-/// The value of `key` in a plist written by `plist`.
 fn plist_value<'a>(plist: &'a str, key: &str) -> Option<&'a str> {
     let after = plist.split_once(&format!("<key>{key}</key>"))?.1;
     let value = after.trim_start().strip_prefix("<string>")?;
     value.split_once("</string>").map(|(value, _)| value)
 }
 
-/// What the updater installs must be in the zip: this KChess, signed. `entry` reads one file of
-/// the zip.
 fn check_zip(identity: &Identity, mut entry: impl FnMut(&str) -> Option<Vec<u8>>) -> Result {
     let contents = format!("{}.app/Contents", identity.name);
     let plist = entry(&format!("{contents}/Info.plist"))
@@ -369,8 +337,6 @@ fn verify_zip(identity: &Identity, zip: &Path) -> Result {
 
 #[cfg(test)]
 mod tests {
-    /// 2026-11-07: `hdiutil create` failed with "Resource busy" on a CI runner, once, and
-    /// failed the package job; a second try makes the image.
     #[test]
     fn a_busy_tool_is_tried_again() {
         let mut calls = 0;

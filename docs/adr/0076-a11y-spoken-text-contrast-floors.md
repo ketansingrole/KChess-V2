@@ -32,6 +32,13 @@ it is sent, so any partial redraw (a clock's tick) took the rest of the page out
 - With motion reduced the spinner is a still hourglass. A function asking for frame after frame
   must read `reduce_motion` (`gpui_lints` `unreduced_motion`). Durations and curves come from
   `kchess_ui::motion` (`SHORT`, `MEDIUM`, `LONG`, `decelerate`, `standard`).
+- `kchess_ui::widgets::LiveRegion` (`live_region`, `unseen_heading`) speaks text whenever it
+  changes, without moving the reader's place (a move just played, a game's result). GPUI's
+  elements cannot mark themselves live, so it sets AccessKit's `live` to polite and puts its text
+  in both the node's label and its value, since each platform adapter announces a live node when
+  its text changes and macOS reads the value while Windows and Linux read the name. Its `id` keeps
+  it the same node from frame to frame, so only a change of text is announced. It is unseen but not
+  empty: a 1 px box in its parent's corner, since a node with no area may be left out of the tree.
 
 ## Consequences
 A preset's own colours may be darkened or lightened where they fail a floor. New text that matters
@@ -44,3 +51,4 @@ to a reader is drawn through these widgets; new notices cannot bypass the live r
 - `crates/kchess-ui/src/contrast.rs`, `crates/kchess-ui/src/motion.rs`
 - `tooling/xtask/src/gpui_lints/motion.rs`
 - `vendor/gpui-pre/src/view.rs`; `apps/gpui/src/e2e/audit.rs` reads the tree after a partial redraw
+- `crates/kchess-ui/src/widgets/mod.rs`: `LiveRegion`, `live_region`, `unseen_heading`
