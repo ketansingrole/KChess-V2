@@ -22,6 +22,8 @@ decide how it is read:
   this holds for a printed diagram alone.
 - Coordinates printed in the edge squares, or around the board, say which way up it is more
   surely than where the pieces stand.
+- Books print their diagrams from White's side, and in an endgame both kings may stand far up
+  the board; a board on a screen is as often seen from Black's side.
 
 ## Decision
 `Recogniser::read_picture` reads in four steps:
@@ -51,6 +53,20 @@ decide how it is read:
 
 A failure is a `Refusal` (`Unreadable`, `NoBoard`), never a panic.
 
+- A square is doubtful when its nearest piece is further than `DOUBTFUL_BEYOND` (0.45) from
+  every bundled one, or less than `DOUBTFUL_WITHIN_NEXT` (0.06) nearer than the next
+  (`doubtful_ranking`).
+- Without coordinates, `white_at_bottom` weighs where each side's pieces stand from the
+  picture's top (pawn 1, king 1.5, others 0.2, in rows past the middle). With nothing to tell,
+  White is at the bottom; on a printed diagram it stays there unless the pieces tell of White at
+  the top by more than `PRINTED_WHITE_BELOW` (3) rows of a pawn.
+- `settle` keeps one king a side (the likeliest; the others become their nearest allowed
+  piece), gives a side without one its king from the piece that came closest to being it, turns
+  a pawn on the first or last rank into another piece, and turns the least certain pawns past
+  eight a side into another piece. A rule may only choose a piece at most `RULE_MAY_COST` (0.35)
+  further than the nearest; a square a rule touches is doubtful whether or not it changed, and
+  no piece is ever invented on an empty square.
+
 ## Consequences
 A change to a threshold or step is measured with the picture sweep
 ([0070](0070-kchess-ui-reader-picture-reading-measured.md)), which holds what this reads on the
@@ -71,3 +87,7 @@ side to move and castling are guesses the player can correct.
 - `crates/kchess-recognise/src/lib.rs`: `Recogniser::read_squares`
 - `crates/kchess-recognise/src/lib.rs`: `Recognised`
 - `crates/kchess-recognise/src/position.rs`: `assemble`
+- `crates/kchess-recognise/src/position.rs`: `doubtful_ranking`
+- `crates/kchess-recognise/src/position.rs`: `white_at_bottom`
+- `crates/kchess-recognise/src/position.rs`: `PRINTED_WHITE_BELOW`
+- `crates/kchess-recognise/src/position.rs`: `settle`

@@ -1,10 +1,8 @@
-//! Studies → Lichess: the studies on a connected
-//! account, opened (kept offline first) or kept offline to open later, and the analysis board sent
-//! to one of them or to a new private study.
-
 use kchess_contracts::calls;
 use kchess_contracts::check::{ChapterName, LichessId, PgnText, StudyId, Username};
-use kchess_contracts::types::{LichessStudy, RemoteStudy, Reply, Study, StudyCommandFields};
+use kchess_contracts::types::{
+    ChapterInput, LichessStudy, RemoteStudy, Reply, Study, StudyCommandFields,
+};
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -27,22 +25,18 @@ use kchess_games::now_ms;
 use kchess_ui::icon;
 use kchess_ui_app::loading::Loading;
 
-/// A list fetched this recently is shown without asking again; a failure waits this long.
-const FRESH_FOR: f64 = 5. * 60_000.;
-const RETRY_AFTER: f64 = 60_000.;
+const FRESH_FOR_MS: f64 = 5. * 60_000.;
+const RETRY_AFTER_MS: f64 = 60_000.;
 const NEW_STUDY: &str = "new-study";
 
-/// One account's list (`Entry`).
 #[derive(Default)]
 pub(crate) struct Entry {
     items: Option<Vec<LichessStudy>>,
     fetched_at: f64,
     attempted_at: f64,
-    /// Its load: whether it waits, what failed, and whether the account must connect again.
     loading: Loading,
 }
 
-/// The Lichess tab's state on the Studies page.
 pub(crate) struct LichessTab {
     pub(crate) account: String,
     pub(crate) entries: HashMap<String, Entry>,
@@ -100,7 +94,6 @@ impl StudiesPage {
             .get(&self.lichess.account.to_lowercase())
     }
 
-    /// The account's studies, unless fetched (or failed) a moment ago.
     pub(super) fn load_lichess(
         &mut self,
         force: bool,
@@ -117,8 +110,8 @@ impl StudiesPage {
         if entry.loading.busy()
             || (!force
                 && (entry.loading.needs_reconnect()
-                    || (entry.items.is_some() && at - entry.fetched_at < FRESH_FOR)
-                    || (entry.attempted_at > 0. && at - entry.attempted_at < RETRY_AFTER)))
+                    || (entry.items.is_some() && at - entry.fetched_at < FRESH_FOR_MS)
+                    || (entry.attempted_at > 0. && at - entry.attempted_at < RETRY_AFTER_MS)))
         {
             return;
         }
@@ -139,7 +132,6 @@ impl StudiesPage {
                 if !entry.loading.settle_reply(turn, "studies", &result) {
                     return;
                 }
-                // Asked to reconnect, or failed: its `loading` says so.
                 if let Ok(Reply::Done(studies)) = result {
                     entry.items = Some(studies);
                     entry.fetched_at = now_ms() as f64;
@@ -152,8 +144,6 @@ impl StudiesPage {
         entry.loading.hold(task);
     }
 
-    /// The account the tab shows follows the one playing online. Done as the accounts change,
-    /// never while drawing: each Select told its items asks for its page to be drawn again.
     pub(super) fn sync_lichess_account(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let accounts = crate::accounts::handle(cx);
         let (connected, active) = {
@@ -173,7 +163,6 @@ impl StudiesPage {
             window,
             cx,
         );
-        // Accounts that are gone take their lists with them.
         let kept: Vec<String> = connected.iter().map(|name| name.to_lowercase()).collect();
         self.lichess.entries.retain(|key, _| kept.contains(key));
         self.sync_targets(window, cx);
@@ -182,7 +171,6 @@ impl StudiesPage {
         }
     }
 
-    /// Where Send can go: a new study, or one of the account's studies, once they have come.
     pub(crate) fn sync_targets(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let mut targets = vec![Choice::new(NEW_STUDY, text::studies::A_NEW_PRIVATE_STUDY)];
         if let Some(items) = self.entry().and_then(|entry| entry.items.clone()) {
@@ -197,7 +185,6 @@ impl StudiesPage {
             .update(cx, |state, cx| state.set_items(targets, window, cx));
     }
 
-    /// The offline copy of a cloud study on this account.
     fn offline_copy(&self, id: &str, cx: &App) -> Option<Study> {
         let account = self.lichess.account.to_lowercase();
         cx.global::<StudyHandle>()
@@ -214,8 +201,6 @@ impl StudiesPage {
             .cloned()
     }
 
-    /// Keep a cloud study on this computer (`library.offline`); its id in the library, and whether
-    /// offline edits were kept apart from the cloud version.
     fn keep_offline(
         account: String,
         item: LichessStudy,
@@ -250,12 +235,7 @@ impl StudiesPage {
                         return;
                     }
                 };
-                // A chapter in a variant KChess does not play cannot be replayed.
-                if download
-                    .chapters
-                    .iter()
-                    .any(|chapter| !crate::game::pgn_analysable(&chapter.pgn))
-                {
+                if has_unplayable_chapter(&download.chapters) {
                     let note = super::VARIANT_IMPORT.to_string();
                     cx.update(|window, cx| fail(note, window, cx)).ok();
                     return;
@@ -294,7 +274,6 @@ impl StudiesPage {
             .detach();
     }
 
-    /// Open the offline copy, or keep the study offline first.
     fn open_remote(&mut self, item: LichessStudy, window: &mut Window, cx: &mut Context<Self>) {
         let id = item.id.clone();
         if let Some(saved) = self.offline_copy(&id, cx) {
@@ -331,17 +310,10 @@ impl StudiesPage {
         );
     }
 
-    /// `download`: keep (or refresh) the offline copy; the study on the board takes it in. An
-    /// offline copy Lichess has not changed since is not downloaded again: Lichess is asked when
-    /// the study last changed, without sending it, and its answer is compared with the time
-    /// Lichess gave the copy when it was downloaded, never with this computer's clock. A copy
-    /// Lichess gave no time (an upload, an older copy) is downloaded.
     fn download(&mut self, item: LichessStudy, window: &mut Window, cx: &mut Context<Self>) {
         self.lichess.busy = true;
         self.lichess.message.clear();
         cx.notify();
-        // The account asked for it is used throughout: switched meanwhile, the download once
-        // went on with the other account's login.
         let account = self.lichess.account.clone();
         let kept_modified = self
             .offline_copy(&item.id, cx)
@@ -366,7 +338,6 @@ impl StudiesPage {
                     this.lichess.message = text::studies::ALREADY_UP_TO_DATE.into();
                     cx.notify();
                 }
-                // Lichess did not say, or asking failed: the download says what is wrong.
                 _ => this.fetch(item, account, window, cx),
             })
             .ok();
@@ -374,7 +345,6 @@ impl StudiesPage {
         .detach();
     }
 
-    /// Downloads the study whole and keeps it offline.
     fn fetch(
         &mut self,
         item: LichessStudy,
@@ -382,7 +352,6 @@ impl StudiesPage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // The board's own edits reach the library before the cloud copy is merged in.
         let flushed = kchess_ui_board::analysis::save_study(window, cx);
         cx.spawn_in(window, async move |this, cx| {
             if let Some(flushed) = flushed {
@@ -396,7 +365,6 @@ impl StudiesPage {
         .detach();
     }
 
-    /// Keep the cloud copy, then reopen it on the board when the board shows that study.
     fn merge_cloud(
         &mut self,
         item: LichessStudy,
@@ -440,8 +408,6 @@ impl StudiesPage {
         );
     }
 
-    /// Every study of the account's kept offline, downloaded in one request. A study in a
-    /// variant KChess does not play is left out and counted.
     fn download_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let account = self.lichess.account.clone();
         if account.is_empty() || self.lichess.busy {
@@ -468,11 +434,7 @@ impl StudiesPage {
                     let (mut kept, mut skipped) = (0, 0);
                     let mut failure = None;
                     for study in studies {
-                        if study
-                            .chapters
-                            .iter()
-                            .any(|chapter| !crate::game::pgn_analysable(&chapter.pgn))
-                        {
+                        if has_unplayable_chapter(&study.chapters) {
                             skipped += 1;
                             continue;
                         }
@@ -500,7 +462,6 @@ impl StudiesPage {
                                 .ok();
                                 kept += 1;
                             }
-                            // The library is full: the rest would fail the same way.
                             Err(cause) => {
                                 failure = Some(cause);
                                 break;
@@ -520,7 +481,6 @@ impl StudiesPage {
         .detach();
     }
 
-    /// `send`: the analysis board as a chapter of a study (or a new private one).
     fn send(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(board) = kchess_ui_board::analysis::shown(window, cx) else {
             return;
@@ -585,7 +545,6 @@ impl StudiesPage {
         .detach();
     }
 
-    /// Send the analysis board to a study: which, and Send.
     fn render_send(&self, busy: bool, cx: &Context<Self>, palette: &Palette) -> Div {
         h_flex()
             .flex_wrap()
@@ -617,7 +576,6 @@ impl StudiesPage {
             )
     }
 
-    /// A Lichess study's card: its picture once kept offline, and a way to keep it or its latest.
     fn lichess_card(
         &mut self,
         item: &LichessStudy,
@@ -703,8 +661,6 @@ impl StudiesPage {
             String::new()
         };
         let busy = self.lichess.busy;
-        // Sending goes in the toolbar, over the list: under it, the list pushed it down as it
-        // loaded, under the pointer.
         let send = self.render_send(busy, cx, palette);
         let toolbar = h_flex()
             .flex_wrap()
@@ -764,7 +720,6 @@ impl StudiesPage {
             .when(needs_reconnect && status.is_empty(), |tab| {
                 tab.child(studies_reconnect(&self.lichess.account))
             })
-            // Named and announced: what a download or a send came to, or why it failed.
             .when(!status.is_empty(), |tab| {
                 tab.child(
                     div()
@@ -785,6 +740,12 @@ impl StudiesPage {
     }
 }
 
+fn has_unplayable_chapter(chapters: &[ChapterInput]) -> bool {
+    chapters
+        .iter()
+        .any(|chapter| !crate::game::pgn_analysable(&chapter.pgn))
+}
+
 fn studies_reconnect(account: &str) -> widgets::StatusBanner {
     widgets::reconnect_banner(
         "lichess-studies-reconnect",
@@ -803,8 +764,6 @@ fn ask_study_permission(account: &str, window: &mut Window, cx: &mut App) {
     );
 }
 
-/// What Download all says once it ends: the studies kept offline, those in variants KChess does
-/// not play left out, and why it stopped early (`failure`).
 fn downloaded_note(kept: usize, skipped: usize, failure: Option<impl std::fmt::Display>) -> String {
     let mut note = text::studies::available_offline(text::studies::studies_count(text::Count::of(
         kept as f64,
@@ -818,8 +777,6 @@ fn downloaded_note(kept: usize, skipped: usize, failure: Option<impl std::fmt::D
     note
 }
 
-/// Where a Lichess study is: on Lichess, and offline too when it is kept (`offline`) with its
-/// `chapters`.
 fn location(offline: bool, chapters: Option<usize>) -> String {
     format!(
         "{}{}",

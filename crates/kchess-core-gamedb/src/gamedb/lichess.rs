@@ -1,17 +1,3 @@
-//! Strong Lichess games: a month of Lichess's rated games (`database.lichess.org/standard`, CC0,
-//! one `.pgn.zst` file a month of some 30 GB and 90 million games), of which only the games whose
-//! players were both rated at least a floor are kept, bullet and bots' games left out. Each floor
-//! has a database of its own (`lichess-2400`, "Lichess 2400+") that gathers months, as the
-//! broadcast games do: each import records the file it read.
-//!
-//! A month is far too large to save first: it is read as it downloads. The download sends its
-//! bytes to the import's thread (`Arriving`), which decodes them as it reads a `.pgn.zst` file
-//! and passes over every game the floor leaves out by its header lines alone
-//! (`import::HeaderFilter`), so only about one game in a hundred is parsed. The bytes are hashed
-//! as they arrive; a digest other than the archive's, a lost connection or Cancel reaches the
-//! import as a failed read, so it ends as a failed import does: the month's games are removed,
-//! and the database stays as it was.
-
 use std::collections::HashSet;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::sync::Arc;
@@ -35,26 +21,20 @@ use kchess_domain::perf::Speed;
 use kchess_domain::time_control;
 
 const PREFIX: &str = "lichess_db_standard_rated_";
-/// The most one month may bring: the largest was some 33 GB (2026).
 const MAX_MONTH: u64 = 128 * 1024 * 1024 * 1024;
-/// How long Lichess may take to say how large a month is.
 const SIZE_TIMEOUT: Duration = Duration::from_secs(30);
-/// Chunks of the download held for the import at most: a few MB.
-const AHEAD: usize = 64;
+const CHUNKS_HELD_AHEAD: usize = 64;
 
 const ID_PREFIX: &str = "lichess-";
 
-/// The database of the strong games of floor `min_rating`.
 pub(crate) fn id(min_rating: u32) -> String {
     format!("{ID_PREFIX}{min_rating}")
 }
 
-/// Its name as first listed; the person may rename it.
 pub(crate) fn name(min_rating: u32) -> String {
     format!("Lichess {min_rating}+")
 }
 
-/// The floor of the database `id`, when it is one of these.
 pub(crate) fn rating_of(id: &str) -> Option<u32> {
     id.strip_prefix(ID_PREFIX)?.parse().ok()
 }
@@ -63,8 +43,6 @@ fn file_of(month: &str) -> String {
     format!("{PREFIX}{month}.pgn.zst")
 }
 
-/// Whether a game with these header lines is one of the strong games of floor `min_rating`:
-/// both players rated at least that, neither a bot, and slower than bullet.
 pub(crate) fn strong(headers: &[u8], min_rating: u32) -> bool {
     let (mut white, mut black, mut speed_of, mut bot) = (None, None, None, false);
     for line in headers.split(|&b| b == b'\n') {
@@ -95,8 +73,6 @@ pub(crate) fn strong(headers: &[u8], min_rating: u32) -> bool {
         && speed_of.is_some_and(|speed| !matches!(speed, Speed::UltraBullet | Speed::Bullet))
 }
 
-/// The download's bytes as the import reads them, chunk by chunk; a failed download is a failed
-/// read. It cannot seek: it is read as a `.pgn.zst` file, front to back.
 struct Arriving {
     receive: tokio::sync::mpsc::Receiver<io::Result<bytes::Bytes>>,
     chunk: bytes::Bytes,
@@ -125,13 +101,11 @@ impl Seek for Arriving {
     }
 }
 
-/// What the import tells along the way: only that the tree is being built. The download reports
-/// its own progress, as it knows the bytes received.
-struct Quiet {
+struct IndexingOnly {
     reporter: Reporter,
 }
 
-impl import::Watch for Quiet {
+impl import::Watch for IndexingOnly {
     fn reading(&mut self, _: import::Count) {}
 
     fn indexing(&mut self, count: import::Count) {
@@ -143,16 +117,12 @@ impl import::Watch for Quiet {
     }
 }
 
-/// How the Lichess games download words its failures.
 static WORDING: download::Wording = download::Wording {
     what: kchess_contracts::said::THE_LICHESS_GAMES,
     from: kchess_contracts::said::LICHESS,
 };
 
 impl GameDbService {
-    /// The archive's months (`archive`, `Downloads::lichess_games`: `list.txt`,
-    /// `sha256sums.txt` and the months beside them), newest first, with a digest
-    /// each, and the months each database of strong Lichess games holds.
     pub async fn lichess_months(&self, archive: &str, meter: &dyn Meter) -> Result<LichessArchive> {
         let client = download::client(&*self.inner.host, Some(SILENCE))?;
         let cancel = CancellationToken::new();
@@ -185,7 +155,6 @@ impl GameDbService {
         })
     }
 
-    /// How many bytes `month` downloads, when Lichess says.
     pub async fn lichess_size(
         &self,
         archive: &str,
@@ -205,7 +174,6 @@ impl GameDbService {
         if !response.status().is_success() {
             return Err(WORDING.status(response.status().as_u16()));
         }
-        // A HEAD's body is empty: the length is the file's, from its header.
         Ok(response
             .headers()
             .get(reqwest::header::CONTENT_LENGTH)
@@ -213,9 +181,6 @@ impl GameDbService {
             .filter(|&bytes: &u64| bytes > 0))
     }
 
-    /// Downloads the month `request` names (or the newest the floor's database lacks) from
-    /// `archive` and keeps its strong games in that database. Progress arrives as
-    /// `gamedb:progress`; `cancel` stops it and keeps the database as it was.
     pub async fn lichess_install(
         &self,
         archive: &str,
@@ -282,7 +247,7 @@ impl GameDbService {
         )
         .await?;
         let total_bytes = body.total().unwrap_or(0);
-        let (send, receive) = tokio::sync::mpsc::channel(AHEAD);
+        let (send, receive) = tokio::sync::mpsc::channel(CHUNKS_HELD_AHEAD);
         let kept = Arc::new(AtomicU64::new(0));
         let keep = strong_games(Arc::clone(&kept), request.min_rating);
         let input = import::Input {
@@ -301,7 +266,7 @@ impl GameDbService {
         } else {
             inner.new_target(id, name.clone(), DatabaseSource::Lichess, None)
         };
-        let mut watch = Quiet {
+        let mut watch = IndexingOnly {
             reporter: Reporter::new(&inner.host, id, cancel),
         };
         watch.reporter.month = Some(month.month.clone());
@@ -317,13 +282,11 @@ impl GameDbService {
         });
         let downloading = pass_on(body, send, &mut reporter, &kept, total_bytes, &month);
         let (downloaded, read) = tokio::join!(downloading, reading);
-        // The download's failure is the cause of the import's.
         downloaded?;
         read.map_err(|_| CoreError::new(kchess_contracts::said::THE_IMPORT_STOPPED_TRY_AGAIN))?
     }
 }
 
-/// The month `wanted`, or the newest the database (`name`, which holds the files `held`) lacks.
 fn month_to_bring(
     months: &[Month],
     held: &HashSet<String>,
@@ -359,7 +322,6 @@ fn month_to_bring(
     .clone())
 }
 
-/// Keeps the games of players rated `floor` and above, counted in `kept`.
 fn strong_games(kept: Arc<AtomicU64>, floor: u32) -> import::Keep {
     Box::new(move |headers| {
         let strong = strong(headers, floor);
@@ -370,9 +332,6 @@ fn strong_games(kept: Arc<AtomicU64>, floor: u32) -> import::Keep {
     })
 }
 
-/// Passes a month's archive on to its import (`send`, which it holds alone: the import reads to
-/// the end once it is dropped) as it downloads, with its progress, and checks it is the
-/// archive's. The import stopping first, on its own failure, says why.
 async fn pass_on(
     mut body: download::Body<'_>,
     send: tokio::sync::mpsc::Sender<io::Result<bytes::Bytes>>,
@@ -390,7 +349,6 @@ async fn pass_on(
     loop {
         let next = tokio::select! {
             next = body.next() => next,
-            // The import stopped (its own failure): it says why.
             () = send.closed() => return Ok(()),
         };
         let chunk = match next {
@@ -404,7 +362,6 @@ async fn pass_on(
             }
         };
         hasher.update(&chunk);
-        // The import stopped (its own failure): it says why.
         if send.send(Ok(chunk)).await.is_err() {
             return Ok(());
         }

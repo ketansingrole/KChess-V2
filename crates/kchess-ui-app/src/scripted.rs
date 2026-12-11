@@ -1,14 +1,3 @@
-//! A scripted core for tests: the app's `AppCore` answered by the test itself, in the call's own
-//! types, on GPUI's test executor. No core runs, so nothing answers on another thread or in real
-//! time: an answer is ready once the executor runs (`run_until_parked`), and a test decides the
-//! order answers and events arrive in (`Script::hold`, `Script::emit`). The crates the app is built
-//! from test their pages against it without building the core.
-//!
-//! A call nobody scripted fails, as a core that cannot answer it would, and is listed in
-//! `Script::unscripted`, so a test sees what a page asked that it did not expect. A test starts
-//! one (`start`, or `kchess_ui_board::testing::Started::scripted`), says what calls answer
-//! (`Script::answer`, `on`, `fail`), drives the page, and reads what was asked (`calls`, `count`).
-
 use kchess_ui::text;
 use std::any::Any;
 use std::collections::HashMap;
@@ -24,26 +13,18 @@ use serde_json::Value;
 
 use crate::core::{AppCore, ClientEvent, CoreBridge, CoreEvents};
 
-/// The connection the scripted core gives this app: the `origin` of its own writes.
 pub(crate) const CONNECTION: u64 = 1;
 
-/// What answers one method: the call in, its answer out.
 type Handler<C> = Box<dyn FnMut(C) -> Result<<C as CoreCall>::Answer, CoreError> + Send>;
 
-/// The scripted core a test holds: what each method answers, and what was asked of it. Cloning
-/// shares it.
 #[derive(Clone, Default)]
 pub struct Script(Arc<Mutex<Inner>>);
 
 #[derive(Default)]
 struct Inner {
-    /// Each method's handler (a `Handler<C>`), by method.
     handlers: HashMap<&'static str, Box<dyn Any + Send>>,
-    /// Every call made, in order: its method and its arguments as the core's checks read them.
     calls: Vec<(&'static str, Vec<Value>)>,
-    /// The methods whose answers are held, and the answers held so far, in the order asked.
     holding: HashMap<&'static str, Vec<oneshot::Sender<()>>>,
-    /// The methods called that nobody scripted, in order.
     unscripted: Vec<&'static str>,
 }
 
@@ -52,7 +33,6 @@ impl Script {
         kchess_host::lock(&self.0)
     }
 
-    /// `C`'s calls are answered by `handler`, from now on.
     pub fn on<C: CoreCall>(
         &self,
         handler: impl FnMut(C) -> Result<C::Answer, CoreError> + Send + 'static,
@@ -62,7 +42,6 @@ impl Script {
         self
     }
 
-    /// `C`'s calls are answered with `answer`, every time.
     pub fn answer<C: CoreCall>(&self, answer: C::Answer) -> &Script
     where
         C::Answer: Clone + Send,
@@ -70,7 +49,6 @@ impl Script {
         self.on::<C>(move |_| Ok(answer.clone()))
     }
 
-    /// `C`'s calls fail with `message`, every time.
     pub fn fail<C: CoreCall>(&self, message: &str) -> &Script {
         let message = message.to_string();
         self.on::<C>(move |_| {
@@ -80,7 +58,6 @@ impl Script {
         })
     }
 
-    /// The arguments of every call to `C` so far, in order, as the core's checks read them.
     pub fn calls<C: CoreCall>(&self) -> Vec<Vec<Value>> {
         self.inner()
             .calls
@@ -90,7 +67,6 @@ impl Script {
             .collect()
     }
 
-    /// How many times `C` was called so far.
     pub fn count<C: CoreCall>(&self) -> usize {
         self.inner()
             .calls
@@ -99,14 +75,10 @@ impl Script {
             .count()
     }
 
-    /// The methods called that nobody scripted, in order: each failed.
     pub fn unscripted(&self) -> Vec<&'static str> {
         self.inner().unscripted.clone()
     }
 
-    /// `C`'s answers, made as each call comes, reach the app only once released: a test makes a
-    /// later call's answer arrive first, as an answer from the core's threads can on a loaded
-    /// machine. Dropping the hold releases what it holds.
     pub fn hold<C: CoreCall>(&self) -> Hold {
         self.inner().holding.entry(C::METHOD).or_default();
         Hold {
@@ -115,13 +87,11 @@ impl Script {
         }
     }
 
-    /// The core sends `event`: the app's views hear it as they would the core's.
     pub fn emit(&self, cx: &mut App, event: CoreEvent) {
         let events = cx.global::<AppCore>().events.clone();
         events.update(cx, |_, cx| cx.emit(ClientEvent::Event(event)));
     }
 
-    /// Another client of the core changed `areas` of the profile: views reading them read again.
     pub fn changed_elsewhere(&self, cx: &mut App, areas: Vec<ProfileArea>) {
         self.emit(
             cx,
@@ -132,8 +102,6 @@ impl Script {
         );
     }
 
-    /// The answer to `call`: made now, in the order calls are made, and handed over once nothing
-    /// holds it.
     pub(crate) fn request<C: CoreCall>(
         &self,
         call: C,
@@ -178,7 +146,6 @@ impl Script {
         };
         async move {
             if let Some(released) = held {
-                // A dropped sender releases it too: the hold or the script went.
                 released.await.ok();
             }
             answer
@@ -186,14 +153,12 @@ impl Script {
     }
 }
 
-/// `Script::hold`'s answers, held until released.
 pub struct Hold {
     script: Script,
     method: &'static str,
 }
 
 impl Hold {
-    /// How many answers are held now.
     pub fn held(&self) -> usize {
         self.script
             .inner()
@@ -202,8 +167,6 @@ impl Hold {
             .map_or(0, Vec::len)
     }
 
-    /// How many held answers a caller still waits for: a call whose wait was dropped (a load a
-    /// later one superseded, cancelled) no longer does.
     pub fn waiting(&self) -> usize {
         self.script
             .inner()
@@ -214,8 +177,6 @@ impl Hold {
             })
     }
 
-    /// The answer to the `index`th call still held (0 the oldest) reaches the app; later calls
-    /// are still held.
     pub fn release_one(&self, index: usize) {
         let release = {
             let mut inner = self.script.inner();
@@ -227,7 +188,6 @@ impl Hold {
         release.send(()).ok();
     }
 
-    /// Every answer held reaches the app, oldest first, and later calls are answered at once.
     pub fn release(self) {}
 }
 
@@ -240,8 +200,6 @@ impl Drop for Hold {
     }
 }
 
-/// A scripted core of the test's own, as the app holds its core (`cx.global::<AppCore>()`): what
-/// it answers is the test's to say.
 pub fn start(cx: &mut App) -> Script {
     let script = Script::default();
     let core = AppCore {
