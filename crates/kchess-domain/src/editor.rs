@@ -78,8 +78,8 @@ pub fn with_piece(
 ) -> Result<String, crate::refusal::Refusal> {
     let mut rows: Vec<String> = board.split('/').map(expand_digits).collect();
     let units: Vec<u16> = square.encode_utf16().collect();
-    let rank =
-        at_index(8.0 - unit_number(units.get(1)), rows.len()).ok_or(crate::refusal::Refusal::NoSuchBoardRow)?;
+    let rank = at_index(8.0 - unit_number(units.get(1)), rows.len())
+        .ok_or(crate::refusal::Refusal::NoSuchBoardRow)?;
     let letter = match piece {
         None => '.',
         Some((color, role)) => {

@@ -63,6 +63,9 @@ mod tests {
             Refusal::SessionNotSavable.to_string(),
             "This session cannot be saved."
         );
-        assert_eq!(String::from(Refusal::IllegalSetup), Refusal::IllegalSetup.message());
+        assert_eq!(
+            String::from(Refusal::IllegalSetup),
+            Refusal::IllegalSetup.message()
+        );
     }
 }

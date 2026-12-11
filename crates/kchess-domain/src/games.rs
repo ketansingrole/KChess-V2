@@ -105,7 +105,8 @@ impl Board {
     pub fn new(setup: Setup, moves: Vec<String>) -> Result<Board, Refusal> {
         let replayed =
             replay::replay_setup(setup.variant, &setup.fen, &moves).ok_or(Refusal::IllegalSetup)?;
-        let position = rules::setup_start(setup.variant, &replayed.fen).ok_or(Refusal::IllegalSetup)?;
+        let position =
+            rules::setup_start(setup.variant, &replayed.fen).ok_or(Refusal::IllegalSetup)?;
         let texts: Vec<&str> = moves.iter().map(String::as_str).collect();
         let draw =
             results::setup_draw_reason(setup.variant, &setup.fen, &texts).map(str::to_string);

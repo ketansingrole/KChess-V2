@@ -153,7 +153,8 @@ impl Serialize for SessionDocument {
 impl<'de> Deserialize<'de> for SessionDocument {
     fn deserialize<D: serde::Deserializer<'de>>(sent: D) -> Result<Self, D::Error> {
         let value = crate::decode::as_sent(sent)?;
-        SessionDocument::deserialize(value).map_err(|_| serde::de::Error::custom(crate::refusal::Refusal::SessionNotSavable))
+        SessionDocument::deserialize(value)
+            .map_err(|_| serde::de::Error::custom(crate::refusal::Refusal::SessionNotSavable))
     }
 }
 

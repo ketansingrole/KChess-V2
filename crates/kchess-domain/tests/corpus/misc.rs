@@ -1,9 +1,9 @@
 use serde_json::Value;
 
 use kchess_domain::games::session::SessionDocument;
-use kchess_domain::refusal::Refusal;
 use kchess_domain::misc::constants::{SESSION_KINDS, SessionKind};
 use kchess_domain::misc::documents;
+use kchess_domain::refusal::Refusal;
 
 use kchess_contracts::{check, types};
 

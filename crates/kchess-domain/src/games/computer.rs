@@ -894,9 +894,7 @@ mod tests {
         );
         game.set_color(Color::Black);
         game.start(None, None, &host(4.)).unwrap();
-        let request = game
-            .search_start(&host(5.))
-            .expect("White's search");
+        let request = game.search_start(&host(5.)).expect("White's search");
         game.search_reply(&request, "e2e4", &host(6.));
         game.resign();
         assert_eq!(GameResult::from(game.outcome()).as_str(), "1-0");
@@ -1091,8 +1089,7 @@ mod tests {
     #[test]
     fn a_search_starts_only_when_due() {
         let fresh = || game_of(&["e2e4"], Color::White);
-        let starts =
-            |game: &mut ComputerGame, host: Host| game.search_start(&host).is_some();
+        let starts = |game: &mut ComputerGame, host: Host| game.search_start(&host).is_some();
         assert!(starts(&mut fresh(), host(1.)));
 
         let mut disposed = fresh();
@@ -1195,10 +1192,7 @@ mod tests {
         let read: ComputerSession = serde_json::from_value(text).unwrap();
         let resumed = ComputerGame::resume(Some(read.into()), &host(0.)).unwrap();
         assert_eq!(resumed.opponent(), Opponent::People(1600));
-        assert_eq!(
-            resumed.archive_snapshot().black,
-            "Players rated 1600"
-        );
+        assert_eq!(resumed.archive_snapshot().black, "Players rated 1600");
         let sparring = Sparring {
             database: "player-lichess-carlsen".into(),
             player: "Carlsen".into(),
