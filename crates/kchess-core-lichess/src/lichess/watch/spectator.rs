@@ -1,5 +1,3 @@
-//! The spectator: one watch at a time, its streams and what it reports.
-
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
@@ -23,8 +21,6 @@ use kchess_contracts::error::{CoreError, Result as CoreResult};
 use kchess_contracts::types::{Named, UsageKind, WatchPhase, WatchSource};
 use kchess_domain::color::Color;
 
-/// A TV feed record, `{ t, d }`: a featured game or a move. Other kinds, and records whose
-/// `d` is not an object, are ignored; each field is read when it has the right type.
 #[derive(Deserialize)]
 #[serde(tag = "t", content = "d")]
 enum TvRecord {
@@ -48,8 +44,6 @@ struct TvFeatured {
     orientation: Loose<String>,
 }
 
-/// A featured game's player: its side and clock, and the player as `player_of` reads one. An
-/// entry of another shape has no side.
 struct TvPlayer {
     side: TvSide,
     player: Object<RawPlayer>,
@@ -72,11 +66,8 @@ struct TvSide {
     seconds: Loose<f64>,
 }
 
-/// A featured game as a TV feed sends it, with a position and an id.
 struct Featured {
-    /// Its id, at most 12 characters.
     game_id: String,
-    /// Its position for the board, and as the feed sent it.
     fen: String,
     raw: String,
     white: Object<RawPlayer>,
@@ -122,8 +113,6 @@ impl Featured {
         })
     }
 
-    /// The game shown, sent again: its clocks, and its position when it moved meanwhile.
-    /// Answers whether it moved.
     fn go_on(self, frame: &mut WatchFrame, follow: &TvFollow) -> bool {
         let (moved, missed) = {
             let mut track = lock(&follow.track);
@@ -143,8 +132,6 @@ impl Featured {
         frame.white_clock = self.white_clock.or(frame.white_clock);
         frame.black_clock = self.black_clock.or(frame.black_clock);
         if moved {
-            // The moves made while it was away are not named: the list stops short
-            // of them until the export names them.
             frame.fen = self.fen;
             frame.last_move = None;
             match missed.filter(|missed| *missed > 0) {
@@ -160,8 +147,7 @@ impl Featured {
         moved
     }
 
-    /// The first frame of a new featured game.
-    fn frame(&self, session: u64, channel: &str) -> WatchFrame {
+    fn first_frame(&self, session: u64, channel: &str) -> WatchFrame {
         WatchFrame {
             session,
             source: WatchSource::Tv,
@@ -174,8 +160,6 @@ impl Featured {
             last_move: None,
             white_clock: self.white_clock,
             black_clock: self.black_clock,
-            // A variant's channel shows that variant; any other (a speed, the best
-            // players, bots) shows standard chess until the export says otherwise.
             variant: Named::Known(
                 kchess_domain::variant::Variant::from_key(channel).unwrap_or_default(),
             ),
@@ -194,7 +178,6 @@ impl Featured {
     }
 }
 
-/// A move of a feed: the position, the move and the clocks.
 #[derive(Deserialize)]
 struct FeedMove {
     #[serde(default)]
@@ -219,13 +202,11 @@ struct Keyed {
     key: Loose<String>,
 }
 
-/// A record of a game's stream: its description (with an `id`) or a move.
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct GameRecord {
     #[serde(default)]
     fen: Loose<String>,
-    /// Where the game started; Lichess's description of a game carries this, not its `fen`.
     #[serde(default)]
     initial_fen: Loose<String>,
     #[serde(default)]
@@ -248,59 +229,42 @@ struct GameRecord {
     bc: Loose<f64>,
 }
 
-/// The standard start, for a game described without a position.
 const STANDARD_START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
-/// What a viewer is told when a feed's task panicked (the panic hook logged it).
 const FEED_PANICKED: kchess_contracts::said::Said =
     kchess_contracts::said::THE_FEED_STOPPED_AFTER_AN_INTERNAL_ERROR;
-
-/* ── Spectator ── */
 
 #[derive(Default)]
 struct Control {
     session: u64,
-    /// The running session's token, cancelled whenever `session` moves on, in the same lock: a
-    /// cancelled token is a session no longer current.
     cancel: Option<CancellationToken>,
-    /// Earlier games per TV channel, kept for the app's lifetime.
     past: HashMap<String, Vec<TvPastGame>>,
 }
 
-/// What a viewer is told when the featured game is in a variant KChess does not play.
 const UNPLAYABLE: kchess_contracts::said::Said =
     kchess_contracts::said::KCHESS_DOES_NOT_PLAY_THIS_VARIANT;
 
-/// The TV game being followed, with what the feed has shown of it.
 #[derive(Default)]
 struct TvLive {
     current: Option<WatchFrame>,
     follow: Option<Arc<TvFollow>>,
 }
 
-/// What the feed has shown of the featured game, to line it up with Lichess's export.
 #[derive(Default)]
 struct TvFollow {
     track: Mutex<TvTrack>,
-    /// Rung by each move the feed sends while the line-up runs: the export has one more ply.
     moved: Notify,
 }
 
 #[derive(Default)]
 struct TvTrack {
-    /// The positions the feed showed, as `position_key`s.
     feed: Vec<String>,
-    /// `raw[i]` is the FEN the feed sent for `feed[i]`, with its move number and clock.
     raw: Vec<String>,
-    /// `live[i]` is the move from `feed[i]` to `feed[i + 1]`, when the feed named it.
     live: Vec<Option<String>>,
-    /// A line-up task is running for this game.
     lining_up: bool,
-    /// The export is in a variant KChess does not play: there are no moves to line up.
     unplayable: bool,
 }
 
-/// A line-up worked out while the feed had shown `seen` positions.
 struct Lined {
     seen: usize,
     moves: TvMoves,
@@ -321,7 +285,6 @@ struct Inner {
 
 use crate::tasks::lock;
 
-/// Watches one game or TV channel, or a broadcast round, at a time.
 #[derive(Clone)]
 pub struct Spectator {
     inner: Arc<Inner>,
@@ -348,13 +311,11 @@ impl Spectator {
         }
     }
 
-    /// Stops the running watch; its frames and states are no longer reported.
     #[doc(hidden)]
     pub fn stop(&self) {
         self.inner.stop();
     }
 
-    /// Ends `session` if it is still the running one; a newer watch carries on.
     #[doc(hidden)]
     pub fn stop_session(&self, session: u64) {
         let mut control = lock(&self.inner.control);
@@ -367,7 +328,6 @@ impl Spectator {
         }
     }
 
-    /// Watches a TV channel or a game; returns the session number its frames carry.
     pub fn watch(&self, target: WatchTarget) -> u64 {
         let (session, token) = self.inner.begin();
         let inner = Arc::clone(&self.inner);
@@ -388,7 +348,6 @@ impl Spectator {
             let what = format!("Watch failed: {label}");
             match inner.outcome(&token, &what, followed).await {
                 None => {}
-                // Lichess closes a game's stream once the game is over: nothing to reconnect to.
                 Some(Ok(true)) => inner.report(session, &token, WatchPhase::Ended, None),
                 Some(Ok(false)) => inner.report(
                     session,
@@ -408,15 +367,11 @@ impl Spectator {
         session
     }
 
-    /// Follows a broadcast round's live PGN; returns the session number.
     pub fn watch_round(&self, round_id: &str) -> u64 {
         let path = format!("/api/stream/broadcast/round/{}.pgn", path_segment(round_id));
         self.watch_pgn(path, round_id, true)
     }
 
-    /// Follows every live round of a broadcast tournament, or of the group `group_id` it is in,
-    /// in one PGN feed: each round's games are reported under that round. Returns the session
-    /// number.
     pub fn watch_tour(&self, tour_id: &str, group_id: Option<&str>) -> u64 {
         let (path, id) = match group_id {
             Some(group) => (
@@ -431,9 +386,6 @@ impl Spectator {
         self.watch_pgn(path, id, false)
     }
 
-    /// Follows the broadcast PGN feed at `path`, of the round or tournament `id`: every game is
-    /// that round's (`one_round`), or else the round its `BroadcastURL` names. The feed's end is
-    /// reported under `id`.
     fn watch_pgn(&self, path: String, id: &str, one_round: bool) -> u64 {
         let (session, token) = self.inner.begin();
         let inner = Arc::clone(&self.inner);
@@ -461,7 +413,6 @@ impl Spectator {
     }
 }
 
-/// The round a broadcast game's PGN is in: the last part of its `BroadcastURL`.
 fn round_of(pgn: &str) -> Option<String> {
     let url = pgn
         .lines()
@@ -471,7 +422,6 @@ fn round_of(pgn: &str) -> Option<String> {
     crate::lichess::is_lichess_id(id).then(|| id.to_string())
 }
 
-/// A failure's message, or `fallback` when it says nothing.
 fn said_or(
     cause: CoreError,
     fallback: kchess_contracts::said::Said,
@@ -484,8 +434,6 @@ fn said_or(
 }
 
 impl Inner {
-    /// How a feed ended: a panic as a failure, so the viewer is offered a retry; a stop or a
-    /// newer watch as `None`, since nothing failed; and a failure logged as `what`.
     async fn outcome<T>(
         &self,
         token: &CancellationToken,
@@ -505,12 +453,10 @@ impl Inner {
         }
     }
 
-    /// Who the watch's requests are made as: nobody, counted as watching.
     fn watcher(&self) -> Auth {
         self.lichess.anonymous(UsageKind::Watch)
     }
 
-    /// Starts a session: stops the running one and returns the new session and its token.
     fn begin(&self) -> (u64, CancellationToken) {
         let mut control = lock(&self.control);
         if let Some(previous) = control.cancel.take() {
@@ -522,7 +468,6 @@ impl Inner {
         (control.session, token)
     }
 
-    /// Ends the running session, if any: its frames and states stop being reported.
     fn stop(&self) {
         let mut control = lock(&self.control);
         control.session += 1;
@@ -556,7 +501,6 @@ impl Inner {
         }
     }
 
-    /// The feed failed: its state says what kind of failure, for the viewer's next step.
     fn report_failure(
         &self,
         session: u64,
@@ -574,12 +518,10 @@ impl Inner {
         }
     }
 
-    /// The TV channel's past games, as frames carry them.
     fn previous_of(&self, channel: &str) -> Option<Vec<TvPastGame>> {
         lock(&self.control).past.get(channel).cloned()
     }
 
-    /// Emits a TV frame with the channel's current history.
     fn emit_tv(&self, channel: &str, mut frame: WatchFrame) {
         frame.previous = self.previous_of(channel);
         self.sink.frame(frame);
@@ -591,7 +533,6 @@ impl Inner {
         session: u64,
         token: &CancellationToken,
     ) -> CoreResult<()> {
-        // Lichess's featured game has a feed of its own, of the same records.
         let path = if channel == kchess_contracts::types::FEATURED_CHANNEL {
             "/api/tv/feed".to_string()
         } else {
@@ -615,7 +556,6 @@ impl Inner {
                         if token_for_lines.is_cancelled() || !inner.is_current(session) {
                             return Ok(());
                         }
-                        // A malformed record ends the feed as it arrives.
                         inner.handle_tv_line(
                             &channel_owned,
                             session,
@@ -628,15 +568,12 @@ impl Inner {
                 )
                 .await;
             match followed {
-                // The TV feed has no keep-alive: it is silent while a player thinks. A new
-                // request answers with the featured game at once.
                 Ok(Followed::Stalled) if !token.is_cancelled() && self.is_current(session) => {}
                 other => return other.and_then(Followed::ended),
             }
         }
     }
 
-    /// One line of a TV feed: a featured game (`featured`) or a move (`fen`).
     fn handle_tv_line(
         self: &Arc<Self>,
         channel: &str,
@@ -666,8 +603,6 @@ impl Inner {
         }
     }
 
-    /// The channel's featured game: the game shown goes on when it is the same, as after the
-    /// feed reconnected, or the next game replaces it.
     fn tv_featured(
         self: &Arc<Self>,
         channel: &str,
@@ -678,8 +613,6 @@ impl Inner {
     ) {
         let game_id = game.game_id.clone();
         let mut state = lock(live);
-        // The feed has no keep-alive, so it reconnects after a long think and sends its
-        // game again: the game goes on, with its moves and details.
         if let (Some(mut frame), Some(follow)) = (state.current.clone(), state.follow.clone())
             && frame.game_id == game_id
         {
@@ -699,7 +632,7 @@ impl Inner {
             let previous = previous.clone();
             self.remember(channel, &previous, token);
         }
-        let frame = game.frame(session, channel);
+        let frame = game.first_frame(session, channel);
         let follow = Arc::new(TvFollow::default());
         {
             let mut track = lock(&follow.track);
@@ -714,7 +647,6 @@ impl Inner {
         self.line_up(channel, live, &follow, &game_id, session, token);
     }
 
-    /// A move of the featured game, which the move list follows when the feed names it.
     fn tv_move(
         self: &Arc<Self>,
         channel: &str,
@@ -739,8 +671,6 @@ impl Inner {
             track.live.push(last_move.clone());
         }
         let behind = current.moves_behind.unwrap_or(0);
-        // A move follows the list when it reaches the board and the feed named the move;
-        // otherwise the list stops one more ply short, never takes a wrong one.
         let (moves, moves_behind) = match (current.moves.clone(), last_move.as_ref()) {
             (Some(mut moves), Some(last)) if behind == 0 => {
                 moves.push(last.clone());
@@ -761,7 +691,6 @@ impl Inner {
         let game_id = frame.game_id.clone();
         let lined_up = frame.moves.is_some() && frame.moves_behind.is_none();
         state.current = Some(frame.clone());
-        // Sent under the lock, so a line-up's frame never overtakes a newer move.
         self.report_connected(session);
         self.emit_tv(channel, frame);
         drop(state);
@@ -779,9 +708,6 @@ impl Inner {
         });
     }
 
-    /// Lines the featured game up with Lichess's export, which leaves out an ongoing game's last
-    /// three moves: it reaches a position the feed showed only three moves after the feed
-    /// started (or reconnected), however long those take. A running line-up tries again now.
     fn line_up(
         self: &Arc<Self>,
         channel: &str,
@@ -813,9 +739,6 @@ impl Inner {
         });
     }
 
-    /// Fetches the export until it lines up: at once after each move the feed sends, and every
-    /// `timing.delay` for `timing.attempts` tries after the last one. A quiet feed ends the
-    /// tries; its next move starts them again (`line_up`).
     async fn lining_up(
         self: &Arc<Self>,
         channel: &str,
@@ -853,8 +776,6 @@ impl Inner {
                 return;
             }
             {
-                // Decided under the track's lock, which a move takes to ask for a line-up: a
-                // move either restarts the tries here or finds no line-up running.
                 let mut track = lock(&follow.track);
                 if track.feed.len() == seen {
                     left = left.saturating_sub(1);
@@ -874,9 +795,6 @@ impl Inner {
         }
     }
 
-    /// The export's moves lined up with what the feed has shown so far, and how many positions
-    /// the feed had shown then. Worked out away from the track's lock: finding the moves the
-    /// export leaves out searches thousands of positions.
     async fn line_up_export(&self, game: &TvGame, follow: &TvFollow) -> Option<Lined> {
         let setup = game.setup.clone()?;
         let san = game.san.clone();
@@ -891,9 +809,6 @@ impl Inner {
         Some(Lined { seen, moves })
     }
 
-    /// Adopts an export: the time control and rated flag, and the moves `lined` found. A failure
-    /// shows where the moves go. True when there is nothing more to wait for: every move, a
-    /// variant KChess does not play, or another game.
     fn apply_line_up(
         &self,
         channel: &str,
@@ -933,7 +848,6 @@ impl Inner {
                     }
                     Some(setup) => {
                         current.variant = Named::Known(setup.variant);
-                        // Brought up to the feed as it is now, under the lock its moves take.
                         let moves = lined.map_or(TvMoves::Unknown, |lined| lined.caught_up(&track));
                         let (moves, behind) = match moves {
                             TvMoves::Lined(moves) => (Some(moves), None),
@@ -941,7 +855,6 @@ impl Inner {
                             TvMoves::Unknown => (None, None),
                         };
                         let lined_up = moves.is_some() && behind.is_none();
-                        // An export that says less than the list already shows changes nothing.
                         let known = |moves: &Option<Vec<String>>, behind: Option<u32>| {
                             moves.as_ref().map(|moves| (moves.len(), behind.is_none()))
                         };
@@ -976,8 +889,6 @@ impl Inner {
             ("evals", "false".to_string()),
             ("opening", "false".to_string()),
         ];
-        // Lichess exports games as PGN unless the request asks for NDJSON: one line per game.
-        // One game does not wait for the bulk export lane.
         let text = self
             .lichess
             .client()
@@ -1001,7 +912,6 @@ impl Inner {
         Ok(parse_tv_game(&raw))
     }
 
-    /// Keeps a game the channel moved on from, and fetches how it ended.
     fn remember(self: &Arc<Self>, channel: &str, frame: &WatchFrame, token: &CancellationToken) {
         let entry = TvPastGame {
             game_id: frame.game_id.clone(),
@@ -1058,11 +968,6 @@ impl Inner {
         });
     }
 
-    /// Follows one game until its stream closes; answers whether the game was over by then.
-    /// The stream has no keep-alive: it is silent while a player thinks, and a new request
-    /// answers at once with the game as it stands, as the TV feed's does. 2026-12-03: a think
-    /// past the read's deadline ended the watch with "Reconnecting…" and nothing reconnected
-    /// (`simulation::simuls`, a simul's host going round his boards).
     async fn follow_game(
         &self,
         id: &str,
@@ -1086,7 +991,6 @@ impl Inner {
         }
     }
 
-    /// One request of `follow_game`: its records until the stream closes, onto `current`.
     async fn follow_game_once(
         &self,
         path: &str,
@@ -1102,18 +1006,13 @@ impl Inner {
             .follow(
                 || {},
                 |line| {
-                    // Its token is cancelled as its session stops being current (`Control`).
                     if token.is_cancelled() {
                         return Ok(());
                     }
-                    // A malformed record ends the game as it arrives.
                     let (data, record) = game_record(line)?;
                     let fen = display_fen(record.fen.0.as_deref().unwrap_or(""));
                     if let Some(id) = record.id.0.as_deref() {
                         let game_id = kchess_domain::js::slice_utf16(id, 12).to_string();
-                        // The description has no `fen` of its own: the game is shown from its
-                        // start until the position that follows it, and the description sent
-                        // again as it ends keeps the position reached.
                         let reached = current
                             .as_ref()
                             .filter(|frame| fen.is_none() && frame.game_id == game_id);
@@ -1126,7 +1025,6 @@ impl Inner {
                         else {
                             return Ok(());
                         };
-                        // The description of the game: first, and again when it ends.
                         let status = record
                             .status
                             .0
@@ -1196,10 +1094,6 @@ impl Inner {
             .await
     }
 
-    /// A broadcast feed: the PGN text is read as it arrives and split at the two blank lines
-    /// Lichess ends every game with. Each read hands over the games that parsed, so the sink gets
-    /// one batch per round per chunk; the last part of the feed is taken at its end. Every game
-    /// is `round`'s, or else the round it names (a game naming none is passed over).
     async fn follow_pgn(
         &self,
         path: &str,
@@ -1258,9 +1152,6 @@ impl Inner {
     }
 }
 
-/// The games of a PGN buffer: every part before the last two-blank-line
-/// separator parses into a game; the last part stays in the buffer until more text arrives, unless
-/// the feed has ended, when it is parsed too.
 fn take_pgn_games(buffer: &mut String, finished: bool) -> Vec<BroadcastGame> {
     let text = std::mem::take(buffer);
     let mut parts: Vec<&str> = text.split("\n\n\n").collect();

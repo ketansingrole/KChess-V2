@@ -1,9 +1,3 @@
-//! Settings: one category at a time, picked in the sidebar while Settings is
-//! open. Every change saves itself (`kchess_ui_app::settings`). Other pages open it at a category
-//! (`kchess_ui_nav::shell::open_settings`); what only the app has (its updater, its tray icon,
-//! its version) it asks the app for (`host`).
-
-// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![warn(unreachable_pub)]
@@ -15,16 +9,12 @@
     )
 )]
 
-// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
 use kchess_ui::text;
 
-// The app's services, the design system and the board, under the names this page's modules use.
 use kchess_ui::{dates, name_dialog, theme};
-// The sections `accounts`, `ai`, `lichess_engines` and `voice` are this crate's own modules: the
-// services of those names are named in full.
 use kchess_ui_app::{core, loading, log, network, prefs, reviews, setting_notice, settings};
 use kchess_ui_board::{board, export, game, microphone, widgets};
 use kchess_ui_data::{game_db, puzzle_db, room};
@@ -79,17 +69,14 @@ use crate::widgets::Pressable as _;
 use crate::widgets::columns;
 use kchess_ui::icon;
 
-// Its categories, as other pages open Settings at one (`kchess_ui_nav::sections`).
 pub use kchess_ui_nav::sections::{Section, SectionExt, SectionGroup};
 
-/// The light and dark choice, as Settings and Quick Pick offer it: its name and icon.
 pub const APPEARANCES: [(Appearance, kchess_ui::text::Message, &str); 3] = [
     (Appearance::System, text::settings::SYSTEM, "monitor"),
     (Appearance::Light, text::settings::LIGHT, "sun"),
     (Appearance::Dark, text::settings::DARK, "moon"),
 ];
 
-/// Where the board's coordinates go, as Settings and Quick Pick offer it.
 pub const COORDINATES: [(CoordinateMode, kchess_ui::text::Message); 4] = [
     (CoordinateMode::Inside, text::settings::INSIDE),
     (CoordinateMode::Outside, text::settings::OUTSIDE),
@@ -97,7 +84,6 @@ pub const COORDINATES: [(CoordinateMode, kchess_ui::text::Message); 4] = [
     (CoordinateMode::None, text::settings::HIDDEN),
 ];
 
-/// How fast pieces move, as Settings offers it.
 const ANIMATIONS: [(PieceAnimation, kchess_ui::text::Message); 4] = [
     (PieceAnimation::None, text::settings::OFF),
     (PieceAnimation::Fast, text::settings::FAST),
@@ -105,33 +91,28 @@ const ANIMATIONS: [(PieceAnimation, kchess_ui::text::Message); 4] = [
     (PieceAnimation::Slow, text::settings::SLOW),
 ];
 
-/// What closing the window does.
 const CLOSES: [(CloseAction, kchess_ui::text::Message); 2] = [
     (CloseAction::Background, text::settings::KEEP_RUNNING),
     (CloseAction::Quit, text::settings::QUIT),
 ];
 
-/// How moves name their pieces.
 const NOTATIONS: [(bool, kchess_ui::text::Message); 2] = [
     (false, text::settings::LETTERS),
     (true, text::settings::SYMBOLS),
 ];
 
-/// What a promoting pawn becomes.
 const PROMOTIONS: [(PromotionMode, kchess_ui::text::Message); 3] = [
     (PromotionMode::Ask, text::settings::ASK_ME),
     (PromotionMode::Queen, text::settings::ALWAYS_QUEEN),
     (PromotionMode::Premove, text::settings::QUEEN_WHEN_PREMOVING),
 ];
 
-/// A segmented choice's items, from its values and names.
 fn items<T: Copy, const N: usize>(
     named: &[(T, text::Message); N],
 ) -> [(T, text::Message, Option<Icon>); N] {
     named.map(|(value, name)| (value, name, None))
 }
 
-/// The name of `value` among `named` (a choice's default, as its reset names it).
 fn name_of<T: PartialEq>(named: &[(T, text::Message)], value: T) -> SharedString {
     named
         .iter()
@@ -140,7 +121,6 @@ fn name_of<T: PartialEq>(named: &[(T, text::Message)], value: T) -> SharedString
         .unwrap_or_default()
 }
 
-/// How the interface size changes anywhere: "⌘ + and ⌘ − adjust it anywhere."
 fn zoom_hint(cx: &App) -> String {
     let (Some(bigger), Some(smaller)) = (
         kchess_ui::keys::keys(&crate::interface_zoom::ZoomIn, cx),
@@ -155,8 +135,6 @@ fn zoom_hint(cx: &App) -> String {
     )
 }
 
-/// The titles of a category's rows, as they are drawn (a test checks every drawn title is here,
-/// so a new row is found too): ⌘K finds the category by each, and opens it at that row.
 fn kept_section(cx: &App) -> Option<Section> {
     crate::prefs::get(cx)
         .settings_section
@@ -169,8 +147,6 @@ pub fn section_rows(section: Section) -> Vec<text::Message> {
         .collect()
 }
 
-/// What finds a category in ⌘K besides its name: its rows' titles, what the custom rows hold,
-/// and other names for it.
 pub fn section_keywords(section: Section) -> String {
     section_rows(section)
         .into_iter()
@@ -182,7 +158,6 @@ pub fn section_keywords(section: Section) -> String {
 
 const CHATGPT: text::Message = text::Message::verbatim("ChatGPT");
 
-/// The titles of a category's rows that are not toggles.
 fn other_rows(section: Section) -> &'static [text::Message] {
     match section {
         Section::Appearance => &[
@@ -231,7 +206,6 @@ fn other_rows(section: Section) -> &'static [text::Message] {
     }
 }
 
-/// A category's other search words: what its custom rows hold, and other names for it.
 fn other_keywords(section: Section) -> &'static str {
     match section {
         Section::Appearance => "zoom figurine symbols letters colours colors",
@@ -259,8 +233,7 @@ fn other_keywords(section: Section) -> &'static str {
     }
 }
 
-/// Minutes between correspondence checks.
-const POLL: [(f64, kchess_ui::text::Message); 6] = [
+const POLL_MINUTES: [(f64, kchess_ui::text::Message); 6] = [
     (0., text::settings::OFF),
     (2., text::settings::N2_MIN),
     (5., text::settings::N5_MIN),
@@ -270,89 +243,85 @@ const POLL: [(f64, kchess_ui::text::Message); 6] = [
 ];
 
 fn poll_row(minutes: f64) -> Option<IndexPath> {
-    POLL.iter()
+    POLL_MINUTES
+        .iter()
         .position(|(choice, _)| *choice == minutes)
         .map(IndexPath::new)
 }
 
-/// The theme pickers' and piece pickers' columns: at least 92px wide, 8px apart.
 const OPTION_MIN: Pixels = px(92.);
 const APP_THEME_MIN: Pixels = px(112.);
 const OPTION_GAP: Pixels = px(8.);
+const CARD_PADDING_AND_BORDER: Pixels = px(42.);
+const ROW_PADDING: Pixels = px(8.);
 
-/// A rung of the engine ladder, as Settings lists it.
 struct Rung {
     id: EngineLevel,
     label: String,
     elo: Option<f64>,
 }
 
+fn levels_in_ladder_order_keeping_one(
+    ladder: &[EngineLevel],
+    levels: &[EngineLevel],
+    toggled: EngineLevel,
+    on: bool,
+) -> Option<Vec<EngineLevel>> {
+    let mut next = levels.to_vec();
+    next.retain(|level| *level != toggled);
+    if on {
+        next.push(toggled);
+    }
+    (!next.is_empty()).then(|| {
+        ladder
+            .iter()
+            .copied()
+            .filter(|level| next.contains(level))
+            .collect()
+    })
+}
+
 pub struct SettingsPage {
     section: Section,
     area: Measured,
-    /// The page's scroll, which a revealed row moves.
     scroll: ScrollHandle,
-    /// The row ⌘K opened the category at, lit for a moment.
     reveal: Option<Reveal>,
-    /// How many rows ⌘K has revealed, which tells each reveal's light from the last.
     reveals: u64,
     volume: Entity<SliderState>,
     poll: Entity<SelectState<Vec<SharedString>>>,
-    /// Interface size: Auto (its percent here) and the steps; refilled when either changes.
     zoom: Entity<SelectState<Vec<SharedString>>>,
     zoom_shown: Option<(crate::interface_zoom::Setting, u16, u16)>,
     ai_model: Entity<SelectState<Vec<SharedString>>>,
     ai_effort: Entity<SelectState<Vec<SharedString>>>,
-    /// The models and choices the pickers show.
     ai_shown: Option<ai::Shown>,
     ladder: Vec<Rung>,
-    /// The engine the core finds, and whether it is being downloaded or deleted.
     engine: Option<EngineStatus>,
     engine_busy: bool,
-    /// What the notification test says, and whether it is counting down.
     test_note: Option<SharedString>,
     test_pending: bool,
-    /// The microphone test, and why it could not start.
     mic_test: Option<voice::MicTest>,
-    /// The microphone the test is opening; dropped, its answer goes nowhere.
     mic_opening: Option<Task<()>>,
     mic_error: Option<kchess_ui_board::voice::capture::CaptureError>,
-    /// What the system says about the microphone.
     mic: crate::microphone::Host,
     mic_asking: bool,
-    /// Storage: the bytes free on the profile's disk, when the system says.
     free_space: Option<u64>,
-    /// Storage: every file in the profile, and the installed app with its service's copy.
     profile_bytes: Option<u64>,
     app_bytes: Option<u64>,
-    /// Storage: what the Electron app left in the profile, whether Clean up runs, and why it
-    /// failed.
     leftover_bytes: Option<u64>,
-    /// The reads of the sizes above: the core answers them in any order, so only the latest
-    /// counts. Sizes read before Clean up, answered after the read it started, brought the
-    /// removed files back.
     size_reads: crate::loading::Epoch,
     leftovers_busy: bool,
     leftovers_error: Option<kchess_contracts::said::Said>,
-    /// Storage: what clearing the scores and exporting diagnostics said.
     runs_note: Option<kchess_contracts::said::Said>,
     exports: data::Exports,
     voice_history: Option<Entity<voice_history::VoiceHistory>>,
-    /// The offline speech model, and whether this page is downloading it.
     voice_model: Option<kchess_contracts::voice::Status>,
     voice_model_error: Option<kchess_contracts::said::Said>,
     voice_downloading: bool,
-    /// The endgame tablebases, a download's progress and what went wrong.
     tablebases: Entity<kchess_ui_app::live::Live<kchess_contracts::calls::TablebaseStatus>>,
     downloads: Entity<kchess_ui_data::downloads::Downloads>,
-    /// Why the last download or delete failed, until the next one.
     tablebase_error: Option<kchess_contracts::said::Said>,
-    /// The reads of `engine`, in any order as `size_reads`. A read from before a new engine
-    /// path was chosen showed the engine it replaced.
     engine_reads: crate::loading::Epoch,
-    /// Updates: the Lichess server code running now, read when the section opens.
     lichess_server: Option<kchess_contracts::types::LichessServer>,
-    /// My accounts: the Chess.com username to add.
     chesscom_input: Entity<gpui_kit::component::input::InputState>,
     focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
@@ -364,7 +333,10 @@ impl Focusable for SettingsPage {
     }
 }
 
-/// The sound volume's slider, at the volume set.
+fn volume_in_hundredths(slider_step: f32) -> f64 {
+    (f64::from(slider_step) * 100.).round() / 100.
+}
+
 fn volume_slider(volume: f64) -> SliderState {
     SliderState::new()
         .min(0.)
@@ -373,7 +345,6 @@ fn volume_slider(volume: f64) -> SliderState {
         .default_value(volume as f32)
 }
 
-/// Stockfish's levels, as the engine settings list them.
 fn level_ladder() -> Vec<Rung> {
     engine_levels::ladder()
         .iter()
@@ -386,7 +357,6 @@ fn level_ladder() -> Vec<Rung> {
 }
 
 impl SettingsPage {
-    /// An interface size chosen, with a notice that puts the one before back.
     fn zoom_chosen(
         &mut self,
         state: &Entity<SelectState<Vec<SharedString>>>,
@@ -415,7 +385,6 @@ impl SettingsPage {
             text::settings::INTERFACE_SIZE_CHANGED,
             move |window, cx| {
                 choose(before, window, cx);
-                // The list shows the size again.
                 page.update(cx, |this, cx| {
                     this.zoom_shown = None;
                     this.sync_zoom(window, cx);
@@ -428,7 +397,6 @@ impl SettingsPage {
         );
     }
 
-    /// Settings changed elsewhere (the other app, a reload) show in the controls too.
     fn settings_changed(
         &mut self,
         handle: &Entity<kchess_ui_app::settings::AppSettings>,
@@ -456,20 +424,16 @@ impl SettingsPage {
         cx.notify();
     }
 
-    /// What the page shows from the rest of the app: the background review, the puzzle and game
-    /// databases, accounts, Lichess engines, and settings changed elsewhere.
     fn follow_app(
         handle: &Entity<kchess_ui_app::settings::AppSettings>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<Subscription> {
         vec![
-            // The background review's progress and the puzzle database show as they change.
             cx.observe(
                 &cx.global::<crate::reviews::ReviewHandle>().0.clone(),
                 |_, _, cx| cx.notify(),
             ),
-            // A download or delete that ended changes what Storage measures.
             cx.observe(
                 &cx.global::<crate::puzzle_db::PuzzleDbHandle>().0.clone(),
                 |this, db, cx| {
@@ -479,7 +443,6 @@ impl SettingsPage {
                     cx.notify()
                 },
             ),
-            // Storage lists the game databases and their size.
             cx.observe(
                 &cx.global::<crate::game_db::GameDbHandle>().0.clone(),
                 |this, db, cx| {
@@ -497,8 +460,6 @@ impl SettingsPage {
         ]
     }
 
-    /// What the page follows from the core: the engine, the tablebases and their download, and
-    /// the voice history.
     fn follow_core(
         tablebases: &Entity<kchess_ui_app::live::Live<kchess_contracts::calls::TablebaseStatus>>,
         cx: &mut Context<Self>,
@@ -512,10 +473,8 @@ impl SettingsPage {
                     page.update(cx, |page, cx| page.engine_changed(cx)).ok();
                 }
             }),
-            // The tablebases as the profile keeps them, whichever window changed them.
             cx.observe(tablebases, |_, _, cx| cx.notify()),
             cx.observe(&download, |_, _, cx| cx.notify()),
-            // A tablebase download's progress, whichever window started it.
             cx.subscribe(
                 &cx.global::<crate::core::AppCore>().events.clone(),
                 |this, _, event: &crate::core::ClientEvent, cx| {
@@ -545,7 +504,6 @@ impl SettingsPage {
         ]
     }
 
-    /// Return in the Chess.com field adds the player; typing shows Add.
     fn chesscom_event(
         &mut self,
         _: &Entity<gpui_kit::component::input::InputState>,
@@ -562,7 +520,6 @@ impl SettingsPage {
         }
     }
 
-    /// An AI model or effort chosen is saved.
     fn ai_chosen(
         &mut self,
         _: Entity<SelectState<Vec<SharedString>>>,
@@ -572,7 +529,6 @@ impl SettingsPage {
         self.save_ai(cx);
     }
 
-    /// The sound volume set.
     fn volume_changed(
         &mut self,
         _: Entity<SliderState>,
@@ -580,12 +536,10 @@ impl SettingsPage {
         cx: &mut Context<Self>,
     ) {
         let (SliderEvent::Change(value) | SliderEvent::Release(value)) = event;
-        // The slider's steps are f32: keep the hundredths the setting stores.
-        let volume = (f64::from(value.start()) * 100.).round() / 100.;
+        let volume = volume_in_hundredths(value.start());
         crate::settings::change(cx, move |s| s.frontend.sound_volume = volume);
     }
 
-    /// How often correspondence games are checked.
     fn poll_chosen(
         &mut self,
         state: &Entity<SelectState<Vec<SharedString>>>,
@@ -594,7 +548,7 @@ impl SettingsPage {
         cx: &mut Context<Self>,
     ) {
         let row = state.read(cx).selected_index(cx).map(|index| index.row);
-        if let Some(&(minutes, _)) = row.and_then(|row| POLL.get(row)) {
+        if let Some(&(minutes, _)) = row.and_then(|row| POLL_MINUTES.get(row)) {
             crate::settings::change(cx, move |s| s.core.correspondence_poll = minutes);
         }
     }
@@ -609,8 +563,9 @@ impl SettingsPage {
             )
         };
         let volume = cx.new(|_| volume_slider(volume_now));
-        let poll = cx
-            .new(|cx| kchess_ui::relabel::select(labels_of(&POLL), poll_row(poll_now), window, cx));
+        let poll = cx.new(|cx| {
+            kchess_ui::relabel::select(labels_of(&POLL_MINUTES), poll_row(poll_now), window, cx)
+        });
         let zoom = cx.new(|cx| SelectState::new(Vec::<SharedString>::new(), None, window, cx));
         let ai_model = cx.new(|cx| SelectState::new(Vec::<SharedString>::new(), None, window, cx));
         let ai_effort = cx.new(|cx| {
@@ -628,8 +583,6 @@ impl SettingsPage {
             "tablebases",
             cx,
         );
-        // The app's updater, and whether the tray icon shows, which decides what closing the
-        // window can do.
         let mut subscriptions = crate::host::follow(cx);
         subscriptions.extend(Self::follow_core(&tablebases, cx));
         subscriptions.extend([
@@ -637,12 +590,7 @@ impl SettingsPage {
             cx.subscribe(&ai_model, Self::ai_chosen),
             cx.subscribe(&ai_effort, Self::ai_chosen),
             cx.subscribe_in(&zoom, window, Self::zoom_chosen),
-            // Back from System Settings: the microphone permission may have changed there.
-            cx.observe_window_activation(window, |this, window, cx| {
-                if window.is_window_active() && this.section == Section::Voice {
-                    this.refresh_microphone(cx);
-                }
-            }),
+            cx.observe_window_activation(window, Self::recheck_microphone_permission_on_return),
             cx.subscribe(&volume, Self::volume_changed),
             cx.subscribe_in(&poll, window, Self::poll_chosen),
         ]);
@@ -702,8 +650,6 @@ impl SettingsPage {
         page
     }
 
-    /// The pickers that show what is chosen elsewhere: the account's AI models, and the
-    /// Interface size, wherever it is changed, with what Auto means on the window's display.
     fn follow_pickers(window: &mut Window, cx: &mut Context<Self>) -> [Subscription; 3] {
         [
             cx.observe_in(
@@ -721,11 +667,20 @@ impl SettingsPage {
         ]
     }
 
+    fn recheck_microphone_permission_on_return(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if window.is_window_active() && self.section == Section::Voice {
+            self.refresh_microphone(cx);
+        }
+    }
+
     pub fn section(&self) -> Section {
         self.section
     }
 
-    /// Show one category, from the top.
     pub fn show(&mut self, section: Section, cx: &mut Context<Self>) {
         if section != Section::Voice {
             self.stop_mic_test(cx);
@@ -774,21 +729,18 @@ impl SettingsPage {
         cx.notify();
     }
 
-    /// Another window installed or deleted the engine: the engine shown is read again.
     fn engine_changed(&mut self, cx: &mut Context<Self>) {
         if matches!(self.section, Section::Engine | Section::Storage) {
             self.refresh_engine(cx);
         }
     }
 
-    /// Another window saved or cleared voice practice: the history shown is read again.
     fn voice_history_changed(&mut self, cx: &mut Context<Self>) {
         if let Some(history) = &self.voice_history {
             history.update(cx, |history, cx| history.load(cx));
         }
     }
 
-    /// The Interface size select shows the setting, and what Auto means on this display.
     fn sync_zoom(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         use crate::interface_zoom::{PERCENTS, Setting, auto_for, largest_for};
         let shown = (
@@ -823,7 +775,6 @@ impl SettingsPage {
         });
     }
 
-    /// The width inside a category's card, for the pickers' columns.
     fn inner_width(&self, window: &Window) -> Pixels {
         let page = self.area.size().width;
         let page = if page > px(0.) {
@@ -831,8 +782,7 @@ impl SettingsPage {
         } else {
             window.viewport_size().width
         };
-        // The page's sides, the card's padding and border, and the row's own padding.
-        page - side_padding(window) * 2. - px(42.) - px(8.)
+        page - side_padding(window) * 2. - CARD_PADDING_AND_BORDER - ROW_PADDING
     }
 
     fn narrow(&self) -> bool {
@@ -840,11 +790,8 @@ impl SettingsPage {
         width > px(0.) && kchess_ui_nav::size_class::SizeClass::of(width).is_compact()
     }
 
-    /// Show one category scrolled to the row titled `title` (as `section_rows` names it), which
-    /// is lit for a moment so the eye finds it: ⌘K found the category by that row.
     pub fn reveal(&mut self, section: Section, title: &'static str, cx: &mut Context<Self>) {
         self.show(section, cx);
-        // With motion reduced the light goes at once, as it came.
         let fade = !cx.reduce_motion();
         let lit = if fade {
             REVEAL_LIT + REVEAL_FADE
@@ -867,13 +814,11 @@ impl SettingsPage {
         cx.notify();
     }
 
-    /// The row the page is revealing, if any.
     #[cfg(any(test, feature = "test-support"))]
     pub fn revealed(&self) -> Option<&'static str> {
         self.reveal.as_ref().map(|reveal| reveal.title)
     }
 
-    /// A category's rows, the row being revealed among them marked.
     fn rows(&self) -> Rows {
         Rows {
             narrow: self.narrow(),
@@ -914,18 +859,13 @@ impl SettingsPage {
                         let checked = *checked;
                         let ladder_ids = ladder_ids.clone();
                         crate::settings::change(cx, move |s| {
-                            // Keep ladder order and at least one level.
-                            let mut next = s.core.engine_levels.clone();
-                            next.retain(|level| *level != id);
-                            if checked {
-                                next.push(id);
-                            }
-                            if !next.is_empty() {
-                                s.core.engine_levels = ladder_ids
-                                    .iter()
-                                    .copied()
-                                    .filter(|level| next.contains(level))
-                                    .collect();
+                            if let Some(levels) = levels_in_ladder_order_keeping_one(
+                                &ladder_ids,
+                                &s.core.engine_levels,
+                                id,
+                                checked,
+                            ) {
+                                s.core.engine_levels = levels;
                             }
                         });
                     })
@@ -996,7 +936,7 @@ impl SettingsPage {
                 Some(defaults::Reset::new(
                     kchess_ui_app::settings::SettingKey::CorrespondencePoll,
                     settings,
-                    |d| name_of(&POLL, d.core.correspondence_poll),
+                    |d| name_of(&POLL_MINUTES, d.core.correspondence_poll),
                 )),
                 palette,
             )
@@ -1031,8 +971,6 @@ impl SettingsPage {
             .card(palette)
     }
 
-    /// Delayed so there is time to switch to another app: macOS shows no banners for the app in
-    /// front.
     fn send_test(&mut self, cx: &mut Context<Self>) {
         const DELAY: u64 = 5;
         self.test_pending = true;
@@ -1081,12 +1019,9 @@ impl SettingsPage {
         .detach();
     }
 
-    /// Running in the background: what closing the window does, the menu bar or tray icon, and
-    /// opening at login.
     fn background(&self, settings: &Settings, palette: &Palette, cx: &App) -> Div {
         let frontend = &settings.frontend;
         let shown = kchess_ui_app::background::chosen(frontend.close_action);
-        // Where keeping running is chosen but cannot be: nothing would show KChess runs.
         let hint = (shown == CloseAction::Background
             && !kchess_ui_app::background::keeps_running_with(
                 frontend.close_action,
@@ -1109,8 +1044,6 @@ impl SettingsPage {
                     &items(&CLOSES),
                     shown,
                     |s, value| {
-                        // The platform's own choice is kept as the default, so it follows the
-                        // platform and shows no reset.
                         s.frontend.close_action =
                             if kchess_ui_app::background::chosen(CloseAction::Default) == value {
                                 CloseAction::Default
@@ -1171,7 +1104,6 @@ impl SettingsPage {
                         .icon(icon("settings-2"))
                         .label(text::settings::SYSTEM_SETTINGS)
                         .on_click(cx.listener(|this, _, _, cx| {
-                            // Fixed addresses only.
                             let url = if cfg!(target_os = "macos") {
                                 Some("x-apple.systempreferences:com.apple.Notifications-Settings.extension")
                             } else if cfg!(target_os = "windows") {
@@ -1272,7 +1204,6 @@ impl PageView for SettingsPage {
         Some(self.section().label().into())
     }
 
-    /// The microphone test runs only while its section is shown.
     fn hidden(this: &Entity<Self>, _window: &mut Window, cx: &mut App) {
         this.update(cx, |settings, cx| settings.stop_mic_test(cx));
     }

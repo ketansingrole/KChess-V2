@@ -32,3 +32,4 @@ opens the file again.
 ## Where
 - `crates/kchess-host/src/lib.rs`: `lock`
 - `crates/kchess-core-store/src/store/sql.rs`: `usable_connection`
+- `crates/kchess-standin/src/lichess.rs`: `Handle::lock`

@@ -164,7 +164,26 @@ the old one's status `Superseded by NNNN`.
 | [0154](0154-xtask-program-cache.md) | CI's `changes` job and the release tag's jobs run xtask's program from a cache keyed by every source it is built from |
 | [0155](0155-executables-written-and-started-under-one-lock.md) | An executable is written and a child process started under one lock |
 | [0156](0156-core-caches-on-tokios-clock-not-moka.md) | The core's caches and shared runs are its own, on Tokio's clock, not moka |
+| [0156](0156-kchess-ui-board-cached-view.md) | The board is drawn as a cached view |
 | [0157](0157-tests-pass-their-switches-in.md) | Tests pass their switches in; nothing sets a switch for the whole process |
+| [0157](0157-kchess-ui-board-follows-chessground.md) | The board's pointer, own moves and premoves behave as Chessground and lila do |
+| [0158](0158-kchess-ui-board-move-kept-until-answered.md) | The board keeps the player's move until the page answers it |
+| [0159](0159-kchess-ui-board-outside-coordinates-gutter.md) | Coordinates drawn outside the board sit in a gutter inside its own bounds |
+| [0160](0160-kchess-ui-board-piece-slides.md) | Pieces slide as Chessground animates, and only when a slide can keep up |
+| [0161](0161-lesson-castling-as-king-takes-rook.md) | Lesson moves are UCI with castling written as the king taking its rook |
+| [0162](0162-lesson-steps-judged-in-domain.md) | Lesson steps are judged in the domain, mate steps by an exhaustive solver held to three moves |
+| [0163](0163-joined-tournaments-per-account.md) | Joined tournaments belong to an account, and a signed-out account's are forgotten |
+| [0164](0164-library-documents-kept-when-unreadable.md) | A library document that is damaged or from a newer release is kept, not replaced |
+| [0165](0165-library-saves-refuse-a-changed-base.md) | A save of a session or a study names what it was based on, and is refused when the profile changed since |
+| [0166](0166-mistake-drills-follow-insights.md) | Mistake drills name tactics as Insights counts them, and a tactic adds at most 30 at a time |
+| [0167](0167-played-games-one-row-each.md) | Played games are stored one row each, within the limits the single archive document had |
+| [0168](0168-settings-close-action-default-kept.md) | Choosing the platform's own close action keeps the setting at Default |
+| [0169](0169-settings-latest-read-wins.md) | Settings keeps only the latest answer to its storage size and engine reads |
+| [0170](0170-settings-test-notification-delay.md) | A test notification is sent five seconds after it is asked for |
+| [0171](0171-lichess-spectator-one-session.md) | The spectator runs one watch at a time, its token cancelled in the lock that moves it on |
+| [0172](0172-lichess-tv-move-list-line-up.md) | A TV game's move list is lined up with Lichess's export and never shows a wrong move |
+| [0173](0173-lichess-watch-feeds.md) | Watching a Lichess TV channel or game asks again when its feed goes quiet |
+| [0174](0174-kchess-standin-lichess-per-test.md) | Each test owns its stand-in Lichess, telling sign-ins apart by their login |
 | [0175](0175-core-calls-take-turns.md) | Core calls start one at a time in the order they came, after the import, and a panic is an answer |
 | [0176](0176-core-clients-share-state-under-locks.md) | State several clients change is changed under one lock, and a client is asked only what it can answer |
 | [0177](0177-e2e-app-started-fresh-and-at-rest.md) | The app's end-to-end tests start it over a fresh profile, against stand-ins, roomy and without motion |
