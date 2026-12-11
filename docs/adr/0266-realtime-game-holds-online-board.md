@@ -26,6 +26,9 @@ is queued (`State::queued_game`) rather than dropped.
 - A game's start is announced once: the games announced (`State::announced`, the last
   `ANNOUNCED_MAX`) are not announced again after a reconnect.
 
+A start is refused while a real-time game is on the board or protected, but a correspondence game
+on the board may be left for a real-time one (`OnlineSession::start`).
+
 ## Consequences
 Nothing may replace a real-time game on the board while it lasts. A change to how a game opens
 must go through `State::started` so the three cases stay one rule.
@@ -34,3 +37,4 @@ must go through `State::started` so the three cases stay one rule.
 - `crates/kchess-core-lichess/src/lichess/online/state.rs`: `State::started`, `Started`, `State::realtime_live`, `LiveGame`, `State::live`, `State::queued_game`, `State::announced`
 - `crates/kchess-core-lichess/src/lichess/online/session.rs`: `OnlineSession::on_event_stream`, `OnlineSession::announce`
 - `crates/kchess-core-lichess/src/lichess/online/session/play.rs`: `OnlineSession::open_queued`
+- `crates/kchess-core-lichess/src/lichess/online/session/start.rs`: `OnlineSession::start`
