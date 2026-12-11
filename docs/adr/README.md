@@ -370,6 +370,19 @@ the old one's status `Superseded by NNNN`.
 | [0370](0370-merged-games-make-a-move-tree.md) | Merged games make a move tree, the most played move first, with only the notes that belong to a move |
 | [0371](0371-gamedb-service-files-and-imports.md) | Each game database is its own SQLite file read through its own lane, and one import at a time writes |
 | [0372](0372-online-accepted-challenge-opens-by-its-id.md) | An accepted real-time challenge opens by its id at once, and challenge answers are read as JSON |
+| [0373](0373-release-assets-only-on-a-draft.md) | A tag-push build attaches its files only to a draft release, and only the latest release's checked Snap reaches the store |
+| [0374](0374-release-verify-requires-the-commits-push-ci.md) | `release-verify` requires the release commit's push CI to have run and passed every job but the nightly-only ones |
+| [0375](0375-release-version-writes-notes-then-every-lock.md) | `release-version` refuses before it changes anything, then moves the notes and every Cargo.lock to the new version |
+| [0376](0376-xtask-ci-times-flaky-tests.md) | `ci-times` finds flaky tests in every failed job's log, not only in runs of one commit that failed and then passed |
+| [0377](0377-xtask-ci-times-reads-github.md) | `ci-times` reads GitHub eight at a time, asks a read again on a server error, and leaves out a run it still cannot read |
+| [0378](0378-voice-confidence-of-real-words.md) | A phrase's confidence is the average over its real words, noise markers left out |
+| [0379](0379-voice-history-best-effort.md) | The voice history is saved best effort and never disturbs play |
+| [0380](0380-voice-input-one-recognizer-by-utterance-epoch.md) | Voice input is one recognizer for the app, fed in order by one task, and answers to an earlier utterance are dropped |
+| [0381](0381-watch-listings-follow-lichess-addressing.md) | Broadcast players, round links, game chats and simul lists follow how Lichess addresses and answers them |
+| [0382](0382-analysis-board-search-asks-and-releases.md) | The analysis board searches afresh each time it asks, and releases the engine only when analysis is turned off |
+| [0383](0383-analysis-engine-lines-played-from-panel.md) | An engine line played from the panel sounds once, a threat is never played, and the cloud's play is its best move alone |
+| [0384](0384-guess-scored-against-the-engine.md) | Guess the move scores a guess against the engine, not only against the move played |
+| [0385](0385-release-notes-items-one-file-each.md) | The next release's notes are one file per item, in three groups, each item a short line |
 | [0400](0400-one-scripted-loopback-server.md) | Tests serve HTTP through one scripted loopback server, faults included |
 | [0401](0401-owner-pull-requests-kept-in-the-merge-queue.md) | The owner's pull requests are kept in the merge queue: main merged into them where only generated or append-only files conflict, and queued again once after a batch's failure |
 | [0402](0402-a-reqwest-client-is-never-made-by-default.md) | A reqwest client is never made by `Default`, which takes no TLS provider; a source check refuses it |

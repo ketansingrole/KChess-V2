@@ -1,21 +1,12 @@
-//! `cargo xtask ci-times [--days <n>]`: how long CI took over the last n days (7), job by job, the
-//! tests that failed on main or on more than one branch, and those that failed and then passed on
-//! the same commit. The weekly CI times workflow writes it to its run's summary, so a slower job or
-//! a new flaky test shows within a week.
-
 use std::collections::BTreeMap;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::util::{Result, output, repository, say};
 
-/// Asks GitHub through `gh` with these arguments; the tests answer it themselves.
 type Gh<'a> = &'a (dyn Fn(&[&str]) -> Result<String> + Sync);
 
-/// How many reads are asked of GitHub at once. A read waits on GitHub one to four seconds, so a
-/// week of 887 CI runs read one at a time outlasted the workflow's 35 minutes on 2026-12-07.
 const READS_AT_ONCE: usize = 8;
 
-/// `gh`'s answer to each of `requests`, in their order, `READS_AT_ONCE` asked at a time.
 fn answers(gh: Gh, requests: &[Vec<String>]) -> Vec<Result<String>> {
     let next = std::sync::atomic::AtomicUsize::new(0);
     let answers: Vec<std::sync::Mutex<Option<Result<String>>>> = requests
@@ -47,12 +38,8 @@ fn answers(gh: Gh, requests: &[Vec<String>]) -> Vec<Result<String>> {
         .collect()
 }
 
-/// The completed CI runs, one per line: id, event, branch, commit, conclusion, created (Unix
-/// seconds).
 const RUNS: &str = r#".workflow_runs[] | select(.status == "completed") | [.id, .event, .head_branch, .head_sha, .conclusion, (.created_at | fromdate)] | @tsv"#;
 
-/// A run's jobs over all its attempts, one per line: id, attempt, name, conclusion, started and
-/// completed (Unix seconds).
 const JOBS: &str = r#".jobs[] | select(.started_at and .completed_at) | [.id, .run_attempt, .name, .conclusion, (.started_at | fromdate), (.completed_at | fromdate)] | @tsv"#;
 
 pub fn run(args: &[String]) -> Result {
@@ -72,16 +59,11 @@ pub fn run(args: &[String]) -> Result {
     Ok(())
 }
 
-/// How many times a read is asked in all while GitHub answers it with a server error.
-const READS: u32 = 3;
+const ATTEMPTS_PER_READ: u32 = 3;
 
-/// Asks `gh` again, after a pause, while GitHub answers a server error (HTTP 5xx): every call this
-/// report makes only reads, so asking again changes nothing. GitHub answered 502 to one of a
-/// week's hundreds of reads on 2026-11-16, and the whole report failed. Any other error is final.
 fn read_again_on_server_error(gh: Gh, pause: &dyn Fn(u32), args: &[&str]) -> Result<String> {
     let mut answer = gh(args);
-    // Bounded by its attempts, whatever the answers: never a loop that waits on GitHub forever.
-    for attempt in 1..READS {
+    for attempt in 1..ATTEMPTS_PER_READ {
         match &answer {
             Err(error) if server_error(error) => {
                 say(&format!(
@@ -96,12 +78,10 @@ fn read_again_on_server_error(gh: Gh, pause: &dyn Fn(u32), args: &[&str]) -> Res
     answer
 }
 
-/// The pause before asking a read again for the `attempt`th time: ten seconds more each time.
 fn pause_before(attempt: u32) -> std::time::Duration {
     std::time::Duration::from_secs(10 * u64::from(attempt))
 }
 
-/// `gh`'s report of an HTTP 5xx answer ("gh: Server Error (HTTP 502)").
 fn server_error(error: &str) -> bool {
     error
         .split("(HTTP ")
@@ -121,7 +101,6 @@ fn days(args: &[String]) -> Result<u64> {
     }
 }
 
-/// The report of the `days` before `now` (Unix seconds), from what `gh` answers.
 fn report_for(days: u64, now: u64, gh: Gh) -> Result<String> {
     let since = date(now.saturating_sub(days * 86_400));
     let repo = repository();
@@ -134,8 +113,6 @@ fn report_for(days: u64, now: u64, gh: Gh) -> Result<String> {
         RUNS,
     ])?);
     let (runs, jobs, unread) = read_jobs(&repo, runs, gh)?;
-    // Every failed job's log: a flaky test is mostly met by a new push, not by running the same
-    // commit again (2026-11-13 to 11-20: 22 failed runs, none run again, and "no flaky test").
     let failed_jobs: Vec<&Job> = jobs
         .iter()
         .filter(|job| job.conclusion == "failure" && job.name != "ci-passed")
@@ -150,7 +127,6 @@ fn report_for(days: u64, now: u64, gh: Gh) -> Result<String> {
             ]
         })
         .collect();
-    // A log GitHub no longer keeps names no test; the job still counts.
     let failed: Vec<(Job, Vec<String>)> = failed_jobs
         .into_iter()
         .zip(answers(gh, &requests))
@@ -170,11 +146,6 @@ fn report_for(days: u64, now: u64, gh: Gh) -> Result<String> {
     Ok(out)
 }
 
-/// Each run's jobs, with the runs whose jobs were read and the ids of those GitHub kept answering
-/// with a server error. GitHub has spells of answering 502 to a share of reads, minutes long: on
-/// 2026-12-07 one run's three reads in a row did, and the whole week's report failed with them
-/// (#938), while minutes later 80 reads in a row were answered. Such a run is left out and named;
-/// any other error, or no run read at all, still fails the report.
 fn read_jobs(repo: &str, runs: Vec<Run>, gh: Gh) -> Result<(Vec<Run>, Vec<Job>, Vec<u64>)> {
     let (mut read, mut jobs, mut unread) = (Vec::new(), Vec::new(), Vec::new());
     let mut last_error = None;
@@ -212,7 +183,6 @@ fn read_jobs(repo: &str, runs: Vec<Run>, gh: Gh) -> Result<(Vec<Run>, Vec<Job>, 
     }
 }
 
-/// The runs left out because GitHub answered their jobs with a server error, or nothing.
 fn unread_note(repo: &str, unread: &[u64]) -> String {
     if unread.is_empty() {
         return String::new();
@@ -253,7 +223,6 @@ impl Job {
         self.completed.saturating_sub(self.started) as f64 / 60.0
     }
 
-    /// Ran to a result: neither skipped nor cancelled.
     fn finished(&self) -> bool {
         matches!(self.conclusion.as_str(), "success" | "failure")
     }
@@ -292,9 +261,7 @@ fn parse_jobs(run: u64, tsv: &str) -> Vec<Job> {
         .collect()
 }
 
-/// A matrix job under its job's name and platform: `fuzz (3)` is `fuzz`, and
-/// `headless (windows-latest, -p kchess-cli …)` is `headless (windows-latest)`.
-fn normalize(name: &str) -> String {
+fn job_and_platform(name: &str) -> String {
     let Some((job, rest)) = name.split_once(" (") else {
         return name.to_string();
     };
@@ -306,12 +273,9 @@ fn normalize(name: &str) -> String {
     format!("{job} ({platform})")
 }
 
-/// The jobs that failed on a commit where the same job, by its full name, also passed: in a
-/// later attempt of the run, or in another run of that commit.
 fn flaky_failures(runs: &[Run], jobs: &[Job]) -> Vec<Job> {
     let sha: BTreeMap<u64, &str> = runs.iter().map(|run| (run.id, run.sha.as_str())).collect();
     let mut by_job: BTreeMap<(&str, &str), (bool, Vec<&Job>)> = BTreeMap::new();
-    // `ci-passed` fails whenever another job does, and passes once they all do.
     for job in jobs
         .iter()
         .filter(|job| job.finished() && job.name != "ci-passed")
@@ -333,8 +297,6 @@ fn flaky_failures(runs: &[Run], jobs: &[Job]) -> Vec<Job> {
         .collect()
 }
 
-/// A test that failed in more than one place: how many times, on how many branches, whether on
-/// main, and the newest run it failed in.
 #[derive(Debug, PartialEq)]
 struct Recurring {
     name: String,
@@ -344,9 +306,6 @@ struct Recurring {
     last_run: u64,
 }
 
-/// The tests of `failed` (each failed job with the tests its log names) that failed on main, which
-/// every change reaches only after passing them in its pull request, or on two branches or more:
-/// most likely flaky, though no run of one commit both failed and passed them. Most first.
 fn recurring_failures(runs: &[Run], failed: &[(Job, Vec<String>)]) -> Vec<Recurring> {
     let by_id: BTreeMap<u64, &Run> = runs.iter().map(|run| (run.id, run)).collect();
     let mut tests: BTreeMap<&str, (usize, Vec<&str>, bool, u64)> = BTreeMap::new();
@@ -380,9 +339,6 @@ fn recurring_failures(runs: &[Run], failed: &[(Job, Vec<String>)]) -> Vec<Recurr
     recurring
 }
 
-/// The tests a job's log reports failed, each once: nextest's `FAIL [` and `TIMEOUT [` lines, or
-/// where nextest did not run, `cargo test`'s `test … ... FAILED`. nextest's output also carries the
-/// failed test's own `cargo test` lines, under a shorter name.
 fn failed_tests(log: &str) -> Vec<String> {
     let mut nextest: Vec<String> = Vec::new();
     let mut libtest: Vec<String> = Vec::new();
@@ -391,7 +347,6 @@ fn failed_tests(log: &str) -> Vec<String> {
         {
             let name = line[at..].split_once("] ").map(|(_, rest)| {
                 let rest = rest.trim();
-                // nextest numbers each test: `( 687/1109) crate::binary name`.
                 match rest.strip_prefix('(') {
                     Some(numbered) => numbered.split_once(") ").map_or(rest, |(_, name)| name),
                     None => rest,
@@ -416,7 +371,6 @@ fn failed_tests(log: &str) -> Vec<String> {
     if nextest.is_empty() { libtest } else { nextest }
 }
 
-/// A log line without its terminal colours (`ESC [ … m`).
 fn strip_escapes(line: &str) -> String {
     let mut plain = String::with_capacity(line.len());
     let mut chars = line.chars();
@@ -434,7 +388,6 @@ fn strip_escapes(line: &str) -> String {
     plain
 }
 
-/// The value below which `share` of the `sorted` values fall (nearest rank).
 fn percentile(sorted: &[f64], share: f64) -> f64 {
     if sorted.is_empty() {
         return 0.0;
@@ -454,7 +407,6 @@ fn row(label: &str, mut minutes: Vec<f64>, extra: &str) -> String {
     )
 }
 
-/// The Markdown report.
 fn report(
     days: u64,
     since: &str,
@@ -472,8 +424,6 @@ fn report(
     out
 }
 
-/// A run's own time: from its creation to its first attempt's last job, for the runs no newer
-/// push cancelled.
 fn run_times(runs: &[Run], jobs: &[Job]) -> String {
     let mut out =
         "| Runs | Count | Median | 90% within | Slowest |\n|---|---|---|---|---|\n".to_string();
@@ -490,8 +440,6 @@ fn run_times(runs: &[Run], jobs: &[Job]) -> String {
                     .iter()
                     .filter(|job| job.run == run.id && job.attempt == 1)
                     .collect();
-                // A run whose first attempt was cancelled took no full time to measure; one with
-                // no jobs has no last job either.
                 if first.iter().any(|job| job.conclusion == "cancelled") {
                     return None;
                 }
@@ -506,11 +454,10 @@ fn run_times(runs: &[Run], jobs: &[Job]) -> String {
     out
 }
 
-/// Each job's times, slowest first by the time 90% of its runs finish within.
 fn job_times(jobs: &[Job]) -> String {
     let mut by_name: BTreeMap<String, (Vec<f64>, usize)> = BTreeMap::new();
     for job in jobs.iter().filter(|job| job.finished()) {
-        let entry = by_name.entry(normalize(&job.name)).or_default();
+        let entry = by_name.entry(job_and_platform(&job.name)).or_default();
         entry.0.push(job.minutes());
         entry.1 += usize::from(job.conclusion == "failure");
     }
@@ -535,7 +482,6 @@ fn job_times(jobs: &[Job]) -> String {
     out
 }
 
-/// The tests that failed on main or on more than one branch.
 fn recurring_table(repo: &str, runs: &[Run], failed: &[(Job, Vec<String>)]) -> String {
     let mut out = "\n### Tests that failed in more than one place\n\n".to_string();
     let recurring = recurring_failures(runs, failed);
@@ -559,7 +505,6 @@ fn recurring_table(repo: &str, runs: &[Run], failed: &[(Job, Vec<String>)]) -> S
     out
 }
 
-/// The tests, and the jobs naming none, that failed and then passed on the same commit.
 fn flaky_tables(repo: &str, flaky: &[(Job, Vec<String>)]) -> String {
     let mut out = "\n### Flaky tests\n\n".to_string();
     if flaky.is_empty() {
@@ -570,7 +515,10 @@ fn flaky_tables(repo: &str, flaky: &[(Job, Vec<String>)]) -> String {
     let mut unnamed: BTreeMap<String, Vec<&Job>> = BTreeMap::new();
     for (job, names) in flaky {
         if names.is_empty() {
-            unnamed.entry(normalize(&job.name)).or_default().push(job);
+            unnamed
+                .entry(job_and_platform(&job.name))
+                .or_default()
+                .push(job);
         }
         for name in names {
             let entry = tests.entry(name).or_insert((0, job.run));
@@ -590,7 +538,6 @@ fn flaky_tables(repo: &str, flaky: &[(Job, Vec<String>)]) -> String {
         }
     }
     if !unnamed.is_empty() {
-        // Linked job by job: their logs are what tell why they failed.
         out += "\nJobs that failed, then passed, with no failed test in their log:\n\n";
         for (name, jobs) in unnamed {
             let links: Vec<String> = jobs
@@ -608,7 +555,6 @@ fn flaky_tables(repo: &str, flaky: &[(Job, Vec<String>)]) -> String {
     out
 }
 
-/// `YYYY-MM-DD` of a Unix time in seconds (UTC).
 fn date(seconds: u64) -> String {
     let (year, month, day) = crate::util::civil_date(seconds as i64);
     format!("{year:04}-{month:02}-{day:02}")
