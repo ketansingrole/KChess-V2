@@ -1,52 +1,34 @@
-//! Guess the move: a game is played through and one side's moves are guessed. The engine looks at
-//! the move played as well as the guess: the move played scores full points when it holds up by
-//! today's engines, and a guess as good as the engine's best scores full points too when the
-//! player went wrong there. Otherwise a guess scores by how much worse the engine finds it than
-//! its best, so a guess about as good as the best still scores.
-
 use serde::{Deserialize, Serialize};
 
 use crate::review::js_exp;
 
-/// Points for guessing the move played, or a better one where it went wrong.
 pub(crate) const FULL_POINTS: u32 = 5;
 
-/// Evaluations past this are clamped: in a won position, any move that keeps it won is fine.
 const CLAMP_CP: i32 = 1000;
-/// A mate counts as this, less the moves it takes, before clamping.
 const MATE_CP: i32 = 100_000;
 
-/// How a guess compares with the best move, in centipawns lost: the most a grade allows, and
-/// the points it is worth.
 const BANDS: [(u32, Grade, u32); 3] = [
     (20, Grade::Best, 4),
     (50, Grade::Good, 2),
     (100, Grade::Fair, 1),
 ];
 
-/// The share of the winning chances (from -1 to 1) a move gives away to be each flaw, worst
-/// first: Lichess's analysis's thresholds.
 const FLAWS: [(f64, Flaw); 3] = [
     (0.3, Flaw::Blunder),
     (0.2, Flaw::Mistake),
     (0.1, Flaw::Inaccuracy),
 ];
 
-/// The least flaw that costs the move played its full points and lets a better guess have them:
-/// an inaccuracy is marked, but separate searches differ by about that much.
 const WENT_WRONG: Flaw = Flaw::Mistake;
 
-/// An engine evaluation from the point of view of the side that moves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum Eval {
     Cp(i32),
-    /// Mate in this many moves: positive when the side moving mates, negative when it is mated.
     Mate(i32),
 }
 
 impl Eval {
-    /// The evaluation from White's side (the engine's lines are), turned to `white`'s side.
     pub fn for_side(self, white: bool) -> Eval {
         if white {
             return self;
@@ -57,22 +39,18 @@ impl Eval {
         }
     }
 
-    /// In centipawns, clamped to what still matters.
     fn centipawns(self) -> i32 {
         let raw = match self {
             Eval::Cp(cp) => cp,
-            // Mate 0 is the side to move already mated.
             Eval::Mate(moves) if moves <= 0 => -MATE_CP - moves,
             Eval::Mate(moves) => MATE_CP - moves,
         };
         raw.clamp(-CLAMP_CP, CLAMP_CP)
     }
 
-    /// The side's winning chances, from -1 (lost) to 1 (won), on Lichess's curve.
     fn chances(self) -> f64 {
         let curve = |cp: f64| 2. / (1. + js_exp(-0.003_682_08 * cp)) - 1.;
         match self {
-            // Mate 0 is the side to move already mated.
             Eval::Mate(0) => -1.,
             Eval::Mate(moves) => {
                 let cp = f64::from(21 - moves.abs().min(10)) * 100.;
@@ -83,18 +61,13 @@ impl Eval {
     }
 }
 
-/// What the engine made of one move of the game, each from the guessing side's point of view.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Evals {
-    /// The position before the move, with the engine's best move.
     pub best: Option<Eval>,
-    /// After the guess.
     pub guessed: Option<Eval>,
-    /// After the move played.
     pub played: Option<Eval>,
 }
 
-/// How far wrong a move went, by today's engines.
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, schemars::JsonSchema,
 )]
@@ -106,7 +79,6 @@ pub enum Flaw {
 }
 
 impl Flaw {
-    /// Its sign after the move: ?!, ? or ??.
     pub fn glyph(self) -> &'static str {
         match self {
             Flaw::Inaccuracy => "?!",
@@ -123,13 +95,11 @@ impl Flaw {
         }
     }
 
-    /// Whether the move went wrong enough to score against it: a mistake or a blunder.
     pub fn went_wrong(self) -> bool {
         self >= WENT_WRONG
     }
 }
 
-/// The flaw in a move that leaves the position at `after`, where the best move keeps `best`.
 pub(crate) fn flaw(best: Eval, after: Eval) -> Option<Flaw> {
     let lost = best.chances() - after.chances();
     FLAWS
@@ -138,51 +108,37 @@ pub(crate) fn flaw(best: Eval, after: Eval) -> Option<Flaw> {
         .map(|(_, flaw)| *flaw)
 }
 
-/// How good a guess was.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum Grade {
-    /// The move played, and it holds up (an inaccuracy at worst).
     Master,
-    /// The move played, though it was a mistake or a blunder: it scores what it was worth.
     Played,
-    /// As good as the engine's best where the move played went wrong.
     Better,
-    /// About as good as the engine's best move.
     Best,
     Good,
     Fair,
     Miss,
 }
 
-/// A scored guess.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Judged {
     pub grade: Grade,
     pub points: u32,
-    /// Centipawns lost against the engine's best move, when the engine judged it.
     pub loss: Option<u32>,
-    /// What was wrong with the move played, when the engine found it flawed.
     pub flaw: Option<Flaw>,
 }
 
-/// Whether two UCI moves are the same move, both written as `position::canonical_uci` writes
-/// them in the position they are played from. Comparing the squares alone took a rook's move
-/// from e1 to h1 for castling short.
 pub fn same_move(a: &str, b: &str) -> bool {
     a == b
 }
 
-/// Centipawns lost by a move leaving `after` against the best move's `best`. A move the engine
-/// finds better than its own best (a shallower search) lost nothing.
 pub(crate) fn loss(best: Eval, after: Eval) -> u32 {
     (best.centipawns() - after.centipawns())
         .max(0)
         .unsigned_abs()
 }
 
-/// The grade and points a move losing `loss` centipawns earns.
 fn banded(loss: u32) -> (Grade, u32) {
     BANDS
         .iter()
@@ -190,8 +146,6 @@ fn banded(loss: u32) -> (Grade, u32) {
         .map_or((Grade::Miss, 0), |(_, grade, points)| (*grade, *points))
 }
 
-/// Score `guess` against the move `played` and what the engine made of both. Without the
-/// engine only the move played scores, in full.
 pub fn judge(guess: &str, played: &str, evals: Evals) -> Judged {
     let flaw = evals
         .best
@@ -238,11 +192,9 @@ pub fn judge(guess: &str, played: &str, evals: Evals) -> Judged {
     }
 }
 
-/// How close the guesses came over a game.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum Closeness {
-    /// Nothing guessed yet.
     None,
     Master,
     Close,
@@ -262,26 +214,19 @@ impl Closeness {
     }
 }
 
-/// The total over a game's guesses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Summary {
     pub points: u32,
-    /// What every guess scoring full points would have made.
     pub most: u32,
-    /// Guesses that were the move played.
     pub matched: u32,
-    /// Guesses as good as the engine's best where the move played went wrong.
     pub better: u32,
-    /// Moves guessed at that were mistakes or blunders.
     pub flawed: u32,
     pub guesses: u32,
-    /// Points as a share of the most, rounded to a whole percent.
     pub percent: u32,
     pub closeness: Closeness,
 }
 
-/// Add up a game's guesses.
 pub fn summarize(guesses: &[Judged]) -> Summary {
     let count = |keep: fn(&Judged) -> bool| {
         u32::try_from(guesses.iter().filter(|guess| keep(guess)).count()).unwrap_or(u32::MAX)
@@ -330,7 +275,6 @@ mod tests {
         assert!(!crate::position::same_move(&castles, "e1g1", "e1c1"));
     }
 
-    /// A rook's move from e1 to h1 was taken for castling short, played as e1g1.
     #[test]
     fn a_rook_move_is_not_castling() {
         let rook =

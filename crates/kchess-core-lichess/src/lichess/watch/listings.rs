@@ -1,5 +1,3 @@
-//! Broadcast listings and the TV and broadcast requests.
-
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -18,10 +16,6 @@ use kchess_contracts::types::{
 };
 use kchess_domain::js;
 
-/* ── Broadcast listings (pure) ── */
-
-/// The listing's entries that have a readable tournament;
-/// only Lichess's own images are kept. A round's section follows its state.
 pub fn broadcast_summaries(entries: &[Value], section: BroadcastSection) -> Vec<BroadcastSummary> {
     entries
         .iter()
@@ -65,7 +59,6 @@ fn lichess_image(url: &str) -> bool {
     reqwest::Url::parse(url).is_ok_and(|url| crate::lichess::pictures::on_lichess(&url))
 }
 
-/// An entry of a listing: a tournament and, unless null, its current round.
 #[derive(Deserialize)]
 struct ListingRaw {
     tour: TourRaw,
@@ -73,7 +66,6 @@ struct ListingRaw {
     round: Option<RoundRaw>,
 }
 
-/// What a tournament says of itself: each line read when it is text of a likely length.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct InfoRaw {
@@ -114,7 +106,6 @@ impl InfoRaw {
     }
 }
 
-/// A broadcast tournament: absent or null optional fields are fine, other shapes are not.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct TourRaw {
@@ -130,14 +121,12 @@ struct TourRaw {
     team_table: bool,
 }
 
-/// The broadcasts a tournament is grouped with.
 #[derive(Deserialize)]
 struct GroupRaw {
     id: Text<12>,
     name: Text<200>,
 }
 
-/// A broadcast round; absent or null flags are false.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct RoundRaw {
@@ -153,12 +142,10 @@ pub(super) struct RoundRaw {
     starts_at: Option<Millis>,
 }
 
-/// A flag that may be null (false).
 fn flag<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error> {
     Option::<bool>::deserialize(deserializer).map(Option::unwrap_or_default)
 }
 
-/// A page of broadcast search results.
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct PageRaw {
@@ -166,7 +153,6 @@ struct PageRaw {
     current_page_results: Loose<Vec<Value>>,
 }
 
-/// `/api/broadcast/top`: live, upcoming, then a page of finished broadcasts.
 #[derive(Default, Deserialize)]
 struct TopRaw {
     #[serde(default)]
@@ -177,7 +163,6 @@ struct TopRaw {
     past: Loose<PageRaw>,
 }
 
-/// A broadcast round on its own: the tournament it is in.
 #[derive(Deserialize)]
 struct RoundPlaceRaw {
     #[serde(default)]
@@ -190,7 +175,6 @@ struct TourIdRaw {
     id: Loose<String>,
 }
 
-/// A broadcast tournament with its rounds.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct TourDetailRaw {
@@ -212,7 +196,6 @@ struct ChannelUserRaw {
     title: Loose<String>,
 }
 
-/// A TV channel: every field is optional and read when it has the right type.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ChannelRaw {
@@ -224,9 +207,6 @@ struct ChannelRaw {
     game_id: Loose<String>,
 }
 
-/* ── Requests ── */
-
-/// The TV channels with who is playing on each right now.
 pub async fn tv_channels(lichess: &Lichess) -> CoreResult<Vec<TvChannel>> {
     let raw: Value = lichess
         .client()
@@ -258,8 +238,6 @@ pub async fn tv_channels(lichess: &Lichess) -> CoreResult<Vec<TvChannel>> {
         .collect())
 }
 
-/// `broadcasts(query)`: the search results for a query, or the broadcasts Lichess features: live,
-/// upcoming, then recently finished.
 pub async fn broadcasts(
     lichess: &Lichess,
     query: Option<&str>,
@@ -305,8 +283,6 @@ pub async fn broadcasts(
     Ok(all)
 }
 
-/// The tournament a broadcast round is in, as a round's link names only
-/// the round.
 pub async fn broadcast_round(lichess: &Lichess, id: &str) -> CoreResult<BroadcastRoundPlace> {
     let path = format!("/api/broadcast/-/-/{}", path_segment(id));
     let raw: Loose<RoundPlaceRaw> = lichess
@@ -326,7 +302,6 @@ pub async fn broadcast_round(lichess: &Lichess, id: &str) -> CoreResult<Broadcas
     })
 }
 
-/// A broadcast tournament and its rounds (at most 100).
 pub async fn broadcast_tour(lichess: &Lichess, id: &str) -> CoreResult<BroadcastTourDetail> {
     let path = format!("/api/broadcast/{}", path_segment(id));
     let raw: Loose<TourDetailRaw> = lichess
@@ -338,7 +313,6 @@ pub async fn broadcast_tour(lichess: &Lichess, id: &str) -> CoreResult<Broadcast
     tour_detail(raw.0.ok_or_else(unreadable)?)
 }
 
-/// A tournament with its rounds (at most 100), as Lichess describes one.
 pub(super) fn tour_detail(raw: TourDetailRaw) -> CoreResult<BroadcastTourDetail> {
     let TourDetailRaw {
         tour,
@@ -387,13 +361,8 @@ impl RoundRaw {
     }
 }
 
-/* ── Official broadcasts, a creator's, and a tournament's players and teams ── */
-
-/// How many official broadcasts are listed.
 const OFFICIAL: usize = 30;
 
-/// The round a listing shows for a tournament: the one on now, else the next to come, else the
-/// last.
 fn shown_round(rounds: &[Value]) -> Option<Value> {
     let state = |round: &Value| read::<RoundRaw>(round);
     rounds
@@ -410,7 +379,6 @@ fn shown_round(rounds: &[Value]) -> Option<Value> {
         .cloned()
 }
 
-/// `officialBroadcasts()`: Lichess's official broadcasts, those with a round on or to come first.
 pub async fn official_broadcasts(lichess: &Lichess) -> CoreResult<Vec<BroadcastSummary>> {
     let entries = lichess
         .client()
@@ -424,8 +392,6 @@ pub async fn official_broadcasts(lichess: &Lichess) -> CoreResult<Vec<BroadcastS
     Ok(broadcast_summaries(&entries, BroadcastSection::Past))
 }
 
-/// A line of `GET /api/broadcast`: a tournament and its rounds, each kept as Lichess sent it for
-/// `broadcast_summaries`, which reads a tournament and a round wherever one is listed.
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct OfficialRaw {
@@ -433,7 +399,6 @@ struct OfficialRaw {
     rounds: Loose<Vec<Value>>,
 }
 
-/// An official broadcast as `broadcast_summaries` reads one: `{ tour, round }`, the round shown.
 fn official_entry(raw: Object<OfficialRaw>) -> Value {
     let raw = raw.0.unwrap_or_default();
     let rounds = raw.rounds.0.unwrap_or_default();
@@ -441,7 +406,6 @@ fn official_entry(raw: Object<OfficialRaw>) -> Value {
     serde_json::json!({ "tour": raw.tour, "round": round })
 }
 
-/// A page of a creator's broadcasts.
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct CreatorPageRaw {
@@ -453,8 +417,6 @@ struct CreatorPageRaw {
     current_page_results: Loose<Vec<Value>>,
 }
 
-/// `userBroadcasts(username, page)`: the broadcasts `username` made, newest first; as that
-/// player when they are connected here, which shows their private ones too.
 pub async fn user_broadcasts(
     lichess: &Lichess,
     username: &str,
@@ -487,7 +449,6 @@ pub async fn user_broadcasts(
     })
 }
 
-/// A player of a broadcast tournament, each field read when it has the right shape.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct PlayerRaw {
@@ -514,7 +475,6 @@ impl PlayerRaw {
     fn player(self) -> BroadcastPlayer {
         let name = String::from(self.name);
         BroadcastPlayer {
-            // Lichess finds a player by their FIDE id, or else by their name.
             id: self
                 .fide_id
                 .0
@@ -533,10 +493,8 @@ impl PlayerRaw {
     }
 }
 
-/// The most players or teams a tournament lists here.
 const PLAYERS_KEPT: usize = 1000;
 
-/// `broadcastPlayers(tourId)`: a broadcast tournament's players, as Lichess ranks them.
 pub async fn broadcast_players(lichess: &Lichess, tour: &str) -> CoreResult<Vec<BroadcastPlayer>> {
     let path = format!("/broadcast/{}/players", path_segment(tour));
     let raw: Loose<Vec<Loose<PlayerRaw>>> = lichess
@@ -555,7 +513,6 @@ pub async fn broadcast_players(lichess: &Lichess, tour: &str) -> CoreResult<Vec<
         .collect())
 }
 
-/// One game of a broadcast player.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct PlayerGameRaw {
@@ -579,7 +536,6 @@ struct PlayerDetailRaw {
     games: Loose<Vec<Loose<PlayerGameRaw>>>,
 }
 
-/// `broadcastPlayerGames(tourId, player)`: a broadcast player and their games in the tournament.
 pub async fn broadcast_player_games(
     lichess: &Lichess,
     tour: &str,
@@ -621,7 +577,6 @@ pub async fn broadcast_player_games(
     })
 }
 
-/// A team of a broadcast's team standings.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct TeamRaw {
@@ -636,7 +591,6 @@ struct TeamRaw {
     matches: Loose<Vec<Value>>,
 }
 
-/// `broadcastTeams(tourId)`: a broadcast tournament's team standings, as Lichess ranks them.
 pub async fn broadcast_teams(lichess: &Lichess, tour: &str) -> CoreResult<Vec<BroadcastTeam>> {
     let path = format!("/broadcast/{}/teams/standings", path_segment(tour));
     let raw: Loose<Vec<Loose<TeamRaw>>> = lichess
@@ -661,14 +615,9 @@ pub async fn broadcast_teams(lichess: &Lichess, tour: &str) -> CoreResult<Vec<Br
         .collect())
 }
 
-/* ── Players' games, chat and streamers ── */
-
-/// The most a spectator chat keeps: its last lines.
 const CHAT_KEPT: usize = 200;
-/// How many games a TV channel's list asks for.
 const CHANNEL_GAMES: usize = 10;
 
-/// A game as `current-game` answers it: kept only with its id and status.
 #[derive(Deserialize)]
 struct CurrentRaw {
     id: Text<12>,
@@ -676,7 +625,6 @@ struct CurrentRaw {
     status: Loose<String>,
 }
 
-/// `currentGame(username)`: the player's game in progress, or else the last one they played.
 pub async fn current_game(lichess: &Lichess, username: &str) -> CoreResult<PlayerGame> {
     let path = format!("/api/user/{}/current-game", path_segment(username));
     let raw: CurrentRaw = lichess
@@ -711,8 +659,6 @@ struct ChatLineRaw {
     text: String,
 }
 
-/// `gameChat(id)`: the spectators' chat of a game, its last lines. Lichess has none until someone
-/// speaks in it, and answers "not found" (`Api.gameChat`): that is an empty chat.
 pub async fn game_chat(lichess: &Lichess, id: &str) -> CoreResult<Vec<ChatLine>> {
     let path = format!("/api/game/{}/chat", path_segment(id));
     let raw: ChatRaw = match lichess
@@ -743,8 +689,6 @@ pub async fn game_chat(lichess: &Lichess, id: &str) -> CoreResult<Vec<ChatLine>>
         .collect())
 }
 
-/// `tvChannelGames(channel)`: the channel's best games in progress, each where its moves have
-/// reached.
 pub async fn tv_channel_games(lichess: &Lichess, channel: &str) -> CoreResult<Vec<LiveGame>> {
     let path = format!("/api/tv/{}", path_segment(channel));
     lichess
@@ -776,7 +720,6 @@ struct StreamerRaw {
     headline: Loose<Text<400>>,
 }
 
-/// A live streamer: a Lichess user with their stream.
 #[derive(Deserialize)]
 struct LiveStreamerRaw {
     name: Text<40>,
@@ -788,7 +731,6 @@ struct LiveStreamerRaw {
     streamer: Loose<StreamerRaw>,
 }
 
-/// `liveStreamers()`: who is streaming chess now, as Lichess lists them.
 pub async fn live_streamers(lichess: &Lichess) -> CoreResult<Vec<LiveStreamer>> {
     let raw: Loose<Vec<Loose<LiveStreamerRaw>>> = lichess
         .client()
@@ -817,8 +759,6 @@ pub async fn live_streamers(lichess: &Lichess) -> CoreResult<Vec<LiveStreamer>> 
         })
         .collect())
 }
-
-/* ── Simuls ── */
 
 #[derive(Deserialize)]
 struct SimulHostRaw {
@@ -886,8 +826,6 @@ fn simuls_of(list: Loose<Vec<Loose<SimulRaw>>>, running: bool) -> impl Iterator<
         })
 }
 
-/// `currentSimuls()`: the simuls running now, then those still taking players. Lichess lists
-/// only those with a strong enough host, as its own simul page does.
 pub async fn current_simuls(lichess: &Lichess) -> CoreResult<Vec<Simul>> {
     let raw: Loose<SimulsRaw> = lichess
         .client()

@@ -68,3 +68,4 @@ wire.
 - `crates/kchess-core-lichess/src/lichess/watch/spectator.rs`
 - `crates/kchess-core-lichess/src/lichess/watch/feed.rs`: `strip_trailing_pocket`
 - `crates/kchess-core-store/src/store/library.rs`
+- `crates/kchess-core-lichess/src/lichess/watch/listings.rs`: `current_game`
