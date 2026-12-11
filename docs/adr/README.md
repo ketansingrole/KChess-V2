@@ -507,3 +507,10 @@ the old one's status `Superseded by NNNN`.
 | [0510](0510-core-socket-location.md) | A profile's core is named by its plain canonical path, and its socket sits in a short private folder |
 | [0511](0511-core-token-compared-in-constant-time.md) | The core's token is compared in time that does not depend on where it differs |
 | [0512](0512-game-pictures-opaque-with-lichess-pockets.md) | A game picture is drawn opaque, with Crazyhouse pockets in Lichess's order on light tiles |
+| [0524](0524-famous-games-from-wikipedia-list.md) | Famous games are the games of Wikipedia's "List of chess games" that have their own article |
+| [0525](0525-broadcast-one-engine-for-board-and-grid.md) | The broadcast page runs one engine: the open board's search first, else short grid estimates one board at a time |
+| [0526](0526-computer-failed-search-retried-once-then-waits.md) | A failed computer search is searched again once, after an engine check; a second failure waits for Try again |
+| [0527](0527-real-engine-tests-gated-at-build.md) | The tests that need a real engine run only when its path was set as they were built |
+| [0528](0528-rating-history-card-holds-still.md) | The rating history card keeps its height whether or not it has points |
+| [0529](0529-lichess-rating-points-utc-days.md) | A Lichess rating history point is a UTC day whose month counts from 0 |
+| [0530](0530-rating-speeds-chart-colours-ranges-and-height.md) | The rating speeds chart colours each speed by a fixed slot, offers ranges by rating source, and keeps its height in every state |
