@@ -18,3 +18,7 @@ rules:
   dangerous-triggers:
     ignore:
       - runner-retry.yml
+      # Keep queued runs after each Runner retry run. It checks out main and runs main's xtask,
+      # reads from the event only whether to run, and `cargo xtask keep-queued` touches only the
+      # owner's branches of this repository.
+      - keep-queued.yml

@@ -45,6 +45,8 @@ sha2 = { version = "0.11", default-features = false }
 zip = { version = "9", default-features = false, features = ["deflate"] }
 # The wire recordings' check (`wire`).
 kchess-core-testkit.workspace = true
+# The scripted loopback server that stands in for the model's host (`tests/voice/voice_model.rs`).
+kchess-testkit.workspace = true
 
 # A scripted speech recognition helper for the voice tests (see tests/support/fake_voice.rs).
 [[bin]]

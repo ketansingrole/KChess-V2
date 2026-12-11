@@ -1,6 +1,6 @@
 [package]
 name = "kchess-core-testkit"
-description = "What the core crates' integration tests share: the scripted loopback HTTP server, the wire recordings' check, the tests' host and waits, the store's profile, the Lichess fixtures and the engine services' surroundings. Only ever a dev-dependency."
+description = "What the core crates' integration tests share: the wire recordings' check, the tests' host and waits, the store's profile, the Lichess fixtures and the engine services' surroundings. Only ever a dev-dependency."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -18,11 +18,11 @@ lichess = ["store", "dep:kchess-core-lichess", "dep:futures-util", "dep:reqwest"
 engine = ["store", "dep:kchess-core-engine", "dep:futures-util"]
 
 [dependencies]
-# The test host (`kchess_core_base::test_host`) and the loopback connections' close.
+# The test host (`kchess_core_base::test_host`).
 kchess-core-base = { workspace = true, features = ["test-support"] }
 # `KCHESS_WRITE_WIRE` (`wire`) and the engine paths (`engines`), read as every switch is.
 kchess-host.workspace = true
-# The loopback fixture's request parsing and response heads (`loopback_http`).
+# The scripted loopback server the Lichess fixtures answer through (`lichess_http`).
 kchess-testkit.workspace = true
 serde.workspace = true
 serde_json.workspace = true
