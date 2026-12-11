@@ -77,3 +77,4 @@ watch.
 - `crates/kchess-domain/src/online_game.rs`: `move_uci`, `settle_move`, `an_unconfirmed_move_fails_and_is_not_retried`
 - `crates/kchess-core/tests/core/simulation/chat.rs`: `simulate`
 - `apps/cli/src/main.rs`: `watch_frames`
+- `crates/kchess-core-lichess/src/lichess/watch/listings.rs`: `official_broadcasts`, `shown_round`, `user_broadcasts`, `current_simuls`

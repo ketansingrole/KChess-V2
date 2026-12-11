@@ -1,49 +1,22 @@
-//! The release notes (`apps/gpui/WHATS_NEW.md`): what the app shows after an update, the GitHub
-//! release's text and the App Store's What's New. A `## Unreleased` section collects what the next
-//! release brings; `cargo xtask release-version` dates it as `## 2026.11.4 (2026-11-20)`.
-//!
-//! A section opens with a short summary, a paragraph or two, then lists its items under
-//! `### Added`, `### Changed` and `### Fixed`: each a `- ` line, one plain sentence, carried on by
-//! indented lines. Sections released before the groups list `- **Title**: text` items alone, and
-//! read as they were published.
-//!
-//! The next release's items are not written in the file: each is a note of its own in
-//! [`NEXT`], `<name>.<added|changed|fixed>.md`, which [`with_next`] lists under `## Unreleased`.
-//! Pull requests that each added a line to the same list conflicted whenever two were open at
-//! once; a file of their own never does. `release-version` writes them into the file as it dates
-//! the section, and deletes them.
-
 use crate::Version;
 
-/// The notes, from the repository's root.
 pub const FILE: &str = "apps/gpui/WHATS_NEW.md";
-/// The folder of the next release's items, one file each, from the repository's root.
 pub const NEXT: &str = "apps/gpui/whats-new";
-/// The one file in [`NEXT`] that is not an item: what the folder is for.
 pub const NEXT_README: &str = "README.md";
-/// The heading of the section the next release's notes go in.
 pub const UNRELEASED: &str = "Unreleased";
-/// The longest item, title and text together: a player reads a line at a glance, and skips a
-/// longer one however much it holds.
 pub(crate) const MAX_ITEM: usize = 280;
-/// The longest summary: a few sentences on what the release is about.
 pub(crate) const MAX_SUMMARY: usize = 400;
 
-/// The group an item is listed in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind {
-    /// Something a player can do now that they could not before.
     Added,
-    /// Something that works differently, or better.
     Changed,
-    /// Something that went wrong and no longer does.
     Fixed,
 }
 
 impl Kind {
     pub const ALL: [Kind; 3] = [Kind::Added, Kind::Changed, Kind::Fixed];
 
-    /// Its `### ` heading.
     pub fn heading(self) -> &'static str {
         match self {
             Kind::Added => "Added",
@@ -59,9 +32,6 @@ impl Kind {
     }
 }
 
-/// The item a file in [`NEXT`] holds: its group, from its name (`<name>.added.md`, `.changed.md`
-/// or `.fixed.md`), and its sentence as one `- ` line. Refused when the name names no group, or
-/// the file holds no sentence, more than one item, or a heading.
 pub(crate) fn next_item(name: &str, text: &str) -> Result<(Kind, String), String> {
     let kind = name
         .strip_suffix(".md")
@@ -101,10 +71,6 @@ pub(crate) fn next_item(name: &str, text: &str) -> Result<(Kind, String), String
     Ok((kind, format!("- {sentence}")))
 }
 
-/// `notes` with the items of `next` (each file of [`NEXT`], its name and text) listed under
-/// `## Unreleased`, after those already there, each group in file name order. Unchanged when
-/// `next` is empty. Refused with every file that does not read (`next_item`), or when the notes
-/// have no `## Unreleased` or a group there that is not Added, Changed or Fixed.
 pub fn with_next(notes: &str, next: &[(&str, &str)]) -> Result<String, Vec<String>> {
     if next.is_empty() {
         return Ok(notes.to_string());
@@ -132,10 +98,8 @@ pub fn with_next(notes: &str, next: &[(&str, &str)]) -> Result<String, Vec<Strin
         .skip(start + 1)
         .position(|line| line.starts_with("## "))
         .map_or(lines.len(), |offset| start + 1 + offset);
-    // The section as written: its summary, then each item's lines by group.
     let mut summary: Vec<&str> = Vec::new();
     let mut loose: Vec<String> = Vec::new();
-    // In `Kind::ALL`'s order, as a section lists them.
     let mut grouped: [Vec<String>; 3] = Default::default();
     let mut group: Option<Kind> = None;
     let mut in_items = false;
@@ -158,7 +122,6 @@ pub fn with_next(notes: &str, next: &[(&str, &str)]) -> Result<String, Vec<Strin
         } else if !in_items {
             summary.push(line);
         } else if !trimmed.is_empty() {
-            // An item carried on by an indented line.
             let last = match group {
                 Some(kind) => bucket(&mut grouped, kind).last_mut(),
                 None => loose.last_mut(),
@@ -215,32 +178,26 @@ fn bucket(groups: &mut [Vec<String>; 3], kind: Kind) -> &mut Vec<String> {
     }
 }
 
-/// One `## ` section: its heading's version (or `Unreleased`) and date, and its lines.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Section<'a> {
     pub version: &'a str,
-    /// `YYYY-MM-DD`.
     pub date: Option<&'a str>,
     pub lines: Vec<&'a str>,
 }
 
-/// One item, its Markdown marks dropped.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Item {
-    /// The group it is listed under; none in a section released before the groups.
     pub kind: Option<Kind>,
     pub title: Option<String>,
     pub text: String,
 }
 
 impl Item {
-    /// The characters a player reads.
     pub(crate) fn length(&self) -> usize {
         self.title.as_deref().unwrap_or_default().chars().count() + self.text.chars().count()
     }
 }
 
-/// Every `## ` section of `text`, in its order; anything before the first is left out.
 pub fn sections(text: &str) -> Vec<Section<'_>> {
     let mut sections: Vec<Section> = Vec::new();
     for line in text.lines() {
@@ -261,7 +218,6 @@ pub fn sections(text: &str) -> Vec<Section<'_>> {
     sections
 }
 
-/// The section of release `version`, if `text` has one.
 pub fn section<'a>(text: &'a str, version: &str) -> Option<Section<'a>> {
     sections(text)
         .into_iter()
@@ -269,17 +225,14 @@ pub fn section<'a>(text: &'a str, version: &str) -> Option<Section<'a>> {
 }
 
 impl Section<'_> {
-    /// The release this section is for; none for `Unreleased`.
     pub fn release(&self) -> Option<Version> {
         Version::parse(self.version)
     }
 
-    /// The section's Markdown, as the GitHub release holds it.
     pub fn body(&self) -> String {
         self.lines.join("\n").trim().to_string()
     }
 
-    /// The summary: the lines before its first item or group, as one paragraph each.
     pub fn summary(&self) -> Option<String> {
         let mut paragraphs: Vec<String> = Vec::new();
         let mut open = false;
@@ -301,12 +254,10 @@ impl Section<'_> {
         (!paragraphs.is_empty()).then(|| paragraphs.join("\n\n"))
     }
 
-    /// Whether its items are listed under `### Added`, `### Changed` and `### Fixed`.
     pub fn grouped(&self) -> bool {
         self.lines.iter().any(|line| line.starts_with("### "))
     }
 
-    /// The `### ` headings that name no group.
     fn unknown_groups(&self) -> Vec<&str> {
         self.lines
             .iter()
@@ -315,7 +266,6 @@ impl Section<'_> {
             .collect()
     }
 
-    /// The section's items.
     pub fn items(&self) -> Vec<Item> {
         let mut items: Vec<Item> = Vec::new();
         let mut kind = None;
@@ -358,7 +308,6 @@ fn item_of(text: &str) -> Item {
     }
 }
 
-/// `text` with each Markdown link `[label](target)` as its label.
 pub(crate) fn unlink(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -379,15 +328,10 @@ pub(crate) fn unlink(text: &str) -> String {
     out
 }
 
-/// `text` without Markdown's emphasis and code marks, links as their labels.
 pub fn plain(text: &str) -> String {
     unlink(text).replace("**", "").replace('`', "")
 }
 
-/// Why `text`'s sections would read badly: an item over [`MAX_ITEM`], a summary over
-/// [`MAX_SUMMARY`], a group that is not Added, Changed or Fixed, an item outside the groups of a
-/// grouped section; and of the released ones, an undated section, one without items, an item of
-/// one before the groups without a title, or versions out of order.
 pub fn problems(text: &str) -> Vec<String> {
     let mut problems = Vec::new();
     let mut previous: Option<Version> = None;

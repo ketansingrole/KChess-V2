@@ -242,7 +242,6 @@ crates/kchess-core-lichess/src/lichess/watch.rs 28
 crates/kchess-core-lichess/src/lichess/watch/alerts.rs 41
 crates/kchess-core-lichess/src/lichess/watch/following.rs 17
 crates/kchess-core-lichess/src/lichess/watch/games.rs 38
-crates/kchess-core-lichess/src/lichess/watch/listings.rs 56
 crates/kchess-core-lichess/src/lichess/watch/organise.rs 25
 crates/kchess-core-lichess/tests/lichess/lichess_accounts.rs 7
 crates/kchess-core-lichess/tests/lichess/lichess_client.rs 4
@@ -379,7 +378,6 @@ crates/kchess-core/tests/support/mod.rs 6
 crates/kchess-core/tests/support/signed_in.rs 10
 crates/kchess-delta/src/assets.rs 22
 crates/kchess-delta/src/installed.rs 15
-crates/kchess-delta/src/notes.rs 55
 crates/kchess-delta/src/sums.rs 21
 crates/kchess-delta/src/tests.rs 20
 crates/kchess-delta/src/tree.rs 6
@@ -441,7 +439,6 @@ crates/kchess-domain/src/training/clock.rs 12
 crates/kchess-domain/src/training/data.rs 2
 crates/kchess-domain/src/training/endgames.rs 12
 crates/kchess-domain/src/training/engine_levels.rs 10
-crates/kchess-domain/src/training/guess.rs 55
 crates/kchess-domain/src/training/openings.rs 47
 crates/kchess-domain/src/training/puzzle.rs 53
 crates/kchess-domain/src/training/repertoire_check.rs 17
@@ -470,7 +467,6 @@ crates/kchess-domain/tests/rules_corpus.rs 23
 crates/kchess-page-analysis/src/computer_practice.rs 38
 crates/kchess-page-analysis/src/document.rs 25
 crates/kchess-page-analysis/src/edits.rs 16
-crates/kchess-page-analysis/src/engine.rs 55
 crates/kchess-page-analysis/src/evaluations.rs 9
 crates/kchess-page-analysis/src/follow.rs 15
 crates/kchess-page-analysis/src/import.rs 18
@@ -730,7 +726,6 @@ crates/kchess-ui-audio/src/sound/synth.rs 16
 crates/kchess-ui-audio/src/voice/bar.rs 24
 crates/kchess-ui-audio/src/voice/capture.rs 42
 crates/kchess-ui-audio/src/voice/control.rs 25
-crates/kchess-ui-audio/src/voice/mod.rs 56
 crates/kchess-ui-board/src/ai.rs 29
 crates/kchess-ui-board/src/analysis.rs 52
 crates/kchess-ui-board/src/assets.rs 6
@@ -838,7 +833,6 @@ tooling/xtask/src/boundaries/test_only.rs 9
 tooling/xtask/src/boundaries/tests_last.rs 9
 tooling/xtask/src/boundaries/typed_calls.rs 7
 tooling/xtask/src/calls_corpus.rs 6
-tooling/xtask/src/ci_times.rs 56
 tooling/xtask/src/deb.rs 22
 tooling/xtask/src/dependencies.rs 38
 tooling/xtask/src/electron_step.rs 43
@@ -866,7 +860,6 @@ tooling/xtask/src/package/mod.rs 55
 tooling/xtask/src/package/windows.rs 31
 tooling/xtask/src/pinned.rs 27
 tooling/xtask/src/pins.rs 18
-tooling/xtask/src/release.rs 58
 tooling/xtask/src/review_guard.rs 19
 tooling/xtask/src/slow.rs 39
 tooling/xtask/src/store_notes.rs 23
