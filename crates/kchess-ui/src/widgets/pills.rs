@@ -1,8 +1,5 @@
-//! Pill tabs and pill choices.
-
 use super::*;
 
-/// A setting's choices: pills as wide as their labels, at the row's right edge.
 pub fn setting_pills(
     id: &'static str,
     tabs: Vec<(Option<Icon>, SharedString)>,
@@ -31,8 +28,7 @@ pub fn setting_pills(
         palette,
     )
 }
-/// A full-width row of choices, the chosen one a step up from the row: the
-/// accent is left to the page's main action. `choose` gets the choice picked.
+
 pub fn pill_tabs<T: Copy + Eq + 'static>(
     id: &'static str,
     tabs: Vec<(T, Option<Icon>, SharedString)>,
@@ -66,7 +62,6 @@ pub fn pill_tabs<T: Copy + Eq + 'static>(
     )
 }
 
-/// One choice of `pills`: its label, an icon or a count beside it, and whether it can be chosen.
 pub struct Pill {
     pub icon: Option<Icon>,
     pub label: SharedString,
@@ -74,7 +69,6 @@ pub struct Pill {
     pub disabled: bool,
 }
 
-/// Pill tabs, full width or as wide as its choices.
 pub fn pills(
     id: &'static str,
     tabs: Vec<Pill>,
@@ -98,9 +92,6 @@ pub fn pills(
     )
 }
 
-/// A page header's tabs: full-size pills, only as wide as their labels, at the start of the
-/// row. In a row of their own: a column or a block stretches its child to its width, and Game
-/// history's tabs were 995 px wide in a 1320 px window.
 pub fn header_pills(
     id: &'static str,
     tabs: Vec<Pill>,
@@ -123,8 +114,6 @@ pub fn header_pills(
     ))
 }
 
-/// Full-width pills that take another row when they do not fit on one, each row's pills
-/// filling it (the coordinates drill's modes).
 pub fn wrapping_pills(
     id: &'static str,
     tabs: Vec<Pill>,
@@ -147,14 +136,10 @@ pub fn wrapping_pills(
     )
 }
 
-/// How a pill row is drawn: small pills, wrapping to more rows, or filling the width.
 struct PillRow {
     compact: bool,
     wrap: bool,
     fill: bool,
-    /// A segmented choice in a panel: one row whatever its width, each segment its label's width
-    /// and an equal share of the room left. A label that still does not fit ends in "…" rather
-    /// than taking a row of its own.
     segments: bool,
 }
 
@@ -172,8 +157,6 @@ fn pill_row(
         .test_support()
         .role(Role::TabList)
         .when(fill, |row| row.w_full())
-        // Pills too wide for one row take another rather than run past the edge; segments
-        // stay on their row and shorten their labels instead.
         .when(!segments, |row| row.flex_wrap())
         .p(BAR_PADDING)
         .gap(PILL_GAP)
@@ -186,19 +169,14 @@ fn pill_row(
         }))
 }
 
-/// Around a bar's pills: 2px of padding inside a 1px border, on each side.
 const BAR_PADDING: Pixels = px(2.);
 const BAR_BORDER: Pixels = px(1.);
-/// Between two pills, and between two rows of them.
 const PILL_GAP: Pixels = px(4.);
-/// A full-size pill's height, the side padding beside its label and the gap between its parts.
 const PILL_HEIGHT: Pixels = px(26.);
 const PILL_PADDING: Pixels = px(12.);
 const PILL_INNER_GAP: Pixels = px(8.);
 const PILL_ICON: Pixels = crate::theme::icon_size::NAV;
 const PILL_TEXT: Pixels = crate::theme::font::LARGE;
-/// A segment's side padding, the gap between its parts, its icon and its text: smaller than a
-/// tab's, so a panel's five lengths or two modes with icons share one row of a 300 px panel.
 const SEGMENT_PADDING: Pixels = px(8.);
 const SEGMENT_INNER_GAP: Pixels = px(6.);
 const SEGMENT_ICON: Pixels = crate::theme::icon_size::MEDIUM;
@@ -206,25 +184,17 @@ const SEGMENT_TEXT: Pixels = crate::theme::font::BODY;
 const BADGE_TEXT: Pixels = crate::theme::font::CAPTION;
 const BADGE_PADDING: Pixels = px(4.);
 
-/// Which of a bar's pills go on each of its rows: as many in order as fit at their labels'
-/// widths, then another row. A page's tabs decide this as they draw, so the page knows the
-/// bar's height before layout: a bar left to wrap itself is only as tall as it turns out once
-/// laid out, a frame after whatever was sized below it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PillRows {
-    /// How many pills each row holds, in order; none for no pills.
     counts: Vec<usize>,
 }
 
 impl PillRows {
-    /// The rows of full-size `tabs` in a bar `width` wide, measured with the window's font.
     pub fn new(tabs: &[Pill], width: Pixels, window: &Window) -> PillRows {
         let widths: Vec<Pixels> = tabs.iter().map(|tab| pill_width(tab, window)).collect();
         PillRows::fitting(&widths, width - (BAR_PADDING + BAR_BORDER) * 2.)
     }
 
-    /// Pills `widths` wide, in rows at most `room` wide; a pill wider than the room has a row
-    /// to itself.
     fn fitting(widths: &[Pixels], room: Pixels) -> PillRows {
         let mut counts = Vec::new();
         let mut used = px(0.);
@@ -291,15 +261,12 @@ impl PillRows {
         counts
     }
 
-    /// The bar's height, border included.
     pub fn height(&self) -> Pixels {
         let rows = self.counts.len().max(1) as f32;
         PILL_HEIGHT * rows + PILL_GAP * (rows - 1.) + (BAR_PADDING + BAR_BORDER) * 2.
     }
 }
 
-/// A full-size pill's width at its content's: its label in the window's font, its icon and its
-/// badge, and the padding beside them, as `pill` lays them out.
 fn pill_width(tab: &Pill, window: &Window) -> Pixels {
     let mut style = window.text_style();
     style.font_weight = FontWeight::MEDIUM;
@@ -324,12 +291,9 @@ fn pill_width(tab: &Pill, window: &Window) -> Pixels {
     if let Some(badge) = &tab.badge {
         width += PILL_INNER_GAP + BADGE_PADDING * 2. + text(badge, BADGE_TEXT);
     }
-    // The pill is laid out on whole pixels; a fraction short would squeeze its label.
     width.ceil()
 }
 
-/// A page's tabs above its board: full-width pills on the rows `rows` puts them in, each row's
-/// pills filling it, so the bar is `rows.height()` tall whatever its labels.
 pub fn pill_bar(
     id: &'static str,
     tabs: Vec<Pill>,
@@ -367,7 +331,6 @@ pub fn pill_bar(
         .children(rows.collect::<Vec<_>>())
 }
 
-/// One pill: its icon, label and badge, chosen or not.
 fn pill<Choose: Fn(usize, &mut Window, &mut App) + 'static>(
     id: &'static str,
     index: usize,
@@ -411,8 +374,6 @@ fn pill<Choose: Fn(usize, &mut Window, &mut App) + 'static>(
         .when(wrap, |tab| tab.flex_grow(1.))
         .justify_center()
         .gap(gap)
-        // One height for every bar, 32 px with its border: the fields, selects and buttons beside
-        // it are the kit's default size, the same.
         .h(PILL_HEIGHT)
         .px(padding)
         .rounded(radii::BOX)

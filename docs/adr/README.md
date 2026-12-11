@@ -471,3 +471,9 @@ the old one's status `Superseded by NNNN`.
 | [0466](0466-session-saver-saves-only-after-the-read.md) | A page's unfinished session is saved only once it has been read, and never over one that could not be read |
 | [0467](0467-microphone-opened-off-the-main-thread.md) | The microphone opens on its own thread, waited for off the main thread, and closes if it answers after the wait |
 | [0468](0468-microphone-level-in-decibels.md) | The microphone level meter reads in decibels, and a microphone test names a silent or quiet input |
+| [0489](0489-frontends-keep-out-of-the-core.md) | A frontend's shipped code names no core crate and makes no HTTP request, and a source check holds it there |
+| [0490](0490-pill-bars-sized-before-layout.md) | A pill bar's rows and height are worked out as it draws, at one fixed pill size |
+| [0491](0491-export-saving.md) | A saved export keeps its extension, and each export answers only to its own cancel token |
+| [0492](0492-game-file-reading.md) | A game file is read off the main thread, only from a regular file, up to 2 MB |
+| [0493](0493-puzzle-history-loading.md) | Puzzle history shows its loading line until the first progress answer, and drops Lichess activity once no account is shown |
+| [0494](0494-home-account-card-saved-first-then-each-answer.md) | Home's account card paints what was saved first, shows each Lichess answer on its own, and builds a Chess.com player's card from the synced games |
