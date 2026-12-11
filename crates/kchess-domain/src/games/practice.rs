@@ -1,17 +1,3 @@
-//! Practice with the computer: from any position, a game against the engine at full strength in
-//! which each of the player's moves is rated as it is played, a hint names the engine's move, and
-//! a move that went wrong can be taken back.
-//!
-//! The game itself is the computer game's (`computer::ComputerGame`): its start (a root FEN and
-//! the moves since, so repetitions count), its turns, its epochs and its takeback. Beside it the
-//! practice looks at each position the player is to move in (`Kind::Look`): the engine's best
-//! move there is the hint, and its score the bar the player's move is rated against. The engine's
-//! reply (`Kind::Reply`) scores the position after the player's move, which rates it
-//! (`guess::flaw`, Lichess's thresholds, as reviews and Guess the Move judge moves).
-//!
-//! One search runs at a time: the frontend asks `next` for the search to send after every
-//! change, answers it with `answer` or `failed`, and stops the engine on `Effect::StopEngine`.
-
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -22,13 +8,10 @@ use super::{Board, Host};
 use crate::training::guess::{self, Eval, Flaw};
 use crate::variant::{Setup, Variant};
 
-/// How long the engine thinks over each position, its look and its reply alike.
 pub(crate) const MOVETIME: f64 = 1000.;
 
-/// Centipawns a move may lose against the engine's best and still be rated best.
 const BEST_LOSS: u32 = 20;
 
-/// How good a move was, against the engine's best.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum Rating {
@@ -50,7 +33,6 @@ impl Rating {
         }
     }
 
-    /// The review's name for it (`classification_look`).
     pub fn classification(self) -> &'static str {
         match self {
             Rating::Best => "best",
@@ -61,14 +43,11 @@ impl Rating {
         }
     }
 
-    /// A mistake or a blunder: worth taking back.
     pub fn went_wrong(self) -> bool {
         matches!(self, Rating::Mistake | Rating::Blunder)
     }
 }
 
-/// The rating of `played`, which leaves the position at `after` where the engine's `best_move`
-/// keeps `best`, both from the mover's side.
 pub(crate) fn rate(played: &str, best_move: &str, best: Eval, after: Eval) -> Rating {
     if played == best_move {
         return Rating::Best;
@@ -82,17 +61,12 @@ pub(crate) fn rate(played: &str, best_move: &str, best: Eval, after: Eval) -> Ra
     }
 }
 
-/// What a search is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
-    /// The position the player is to move in: its best move and score.
     Look,
-    /// The engine's move, after the player's.
     Reply,
 }
 
-/// A search to send: the engine's best line (`bestLine`) after `moves` from the options' start.
-/// Its answer counts only while the practice still wants it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Request {
     pub kind: Kind,
@@ -101,38 +75,25 @@ pub struct Request {
     pub options: SearchOptions,
 }
 
-/// The engine's best move from a position, and its score for the side to move.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Line {
     pub uci: String,
     pub score: Option<Eval>,
 }
 
-/// A game against the engine from a position, rated move by move.
 #[derive(Clone, Debug)]
 pub struct Practice {
     game: ComputerGame,
-    /// The moves before practice started: they are the position's history, never taken back.
     start: usize,
-    /// The engine's line from each position the player was to move in, by the moves before it.
     looked: BTreeMap<usize, Line>,
-    /// The player's moves rated, by their index in the moves.
     ratings: BTreeMap<usize, Rating>,
-    /// What the player's moves left, from the player's side, by their index: waiting for the
-    /// look at the position before it, when that came later.
     after: BTreeMap<usize, Eval>,
-    /// Bumped by every cancel: a look's answer from before is not wanted.
     epoch: u64,
-    /// The look being searched: its epoch and the moves it searches after.
     looking: Option<(u64, usize)>,
-    /// A search failed: practice waits until it is started again.
     failed: bool,
 }
 
 impl Practice {
-    /// Practice from the position `moves` reach from `setup`, playing the side to move. Only
-    /// positions played by standard rules (Chess960 included) are practised: the ratings are
-    /// chess's. An illegal setup or move is refused.
     pub fn new(setup: Setup, moves: Vec<String>, host: &Host) -> Result<Practice, String> {
         if !setup.variant.standard_rules() {
             return Err("Only chess and Chess960 are practised".into());
@@ -182,27 +143,22 @@ impl Practice {
         self.game.moves()
     }
 
-    /// The player's side.
     pub fn color(&self) -> Color {
         self.game.color()
     }
 
-    /// A search is running.
     pub fn busy(&self) -> bool {
         self.game.thinking() || self.looking.is_some()
     }
 
-    /// The engine is to move.
     pub fn engine_turn(&self) -> bool {
         !self.game.over() && self.game.board().turn() != self.game.color()
     }
 
-    /// The rating of the player's move at `index` in the moves, once known.
     pub fn rating(&self, index: usize) -> Option<Rating> {
         self.ratings.get(&index).copied()
     }
 
-    /// The player's latest move: its index, and its rating once known.
     pub fn last_move(&self) -> Option<(usize, Option<Rating>)> {
         let board = self.game.board();
         let index = (self.start..self.moves().len())
@@ -211,12 +167,10 @@ impl Practice {
         Some((index, self.rating(index)))
     }
 
-    /// The engine's best move where the player's move at `index` was played, once looked at.
     pub fn best_at(&self, index: usize) -> Option<&str> {
         self.looked.get(&index).map(|line| line.uci.as_str())
     }
 
-    /// The engine's best move in the position the player is to move in now, once it has looked.
     pub fn hint(&self) -> Option<&str> {
         if self.engine_turn() || self.game.over() {
             return None;
@@ -224,8 +178,6 @@ impl Practice {
         self.best_at(self.moves().len())
     }
 
-    /// The search to send now, if one is due: the engine's reply on its turn, else a look at the
-    /// player's position not yet looked at. None while one runs.
     pub fn next(&mut self, host: &Host) -> Result<Option<Request>, String> {
         if self.busy() || self.failed || self.game.over() || !host.ready || !host.allowed {
             return Ok(None);
@@ -264,13 +216,10 @@ impl Practice {
         }
     }
 
-    /// The look of `request` is the one still wanted.
     fn wanted_look(&self, request: &Request) -> bool {
         self.looking == Some((request.epoch, request.moves.len())) && request.epoch == self.epoch
     }
 
-    /// The engine's answer to `request`: a look is kept (and rates a move waiting for it), a
-    /// reply rates the player's move and is played.
     pub fn answer(&mut self, request: &Request, line: Line, host: &Host) -> Vec<Effect> {
         match request.kind {
             Kind::Look => {
@@ -288,8 +237,8 @@ impl Practice {
                     && count == self.moves().len()
                     && !self.game.over();
                 if current && let (Some(index), Some(score)) = (count.checked_sub(1), line.score) {
-                    // The engine's score is its own; the player's is the other way round.
-                    self.after.insert(index, score.for_side(false));
+                    let for_player = score.for_side(false);
+                    self.after.insert(index, for_player);
                     self.rate_at(index);
                 }
                 let search = super::computer::SearchRequest {
@@ -304,7 +253,6 @@ impl Practice {
         }
     }
 
-    /// The search of `request` failed: `Failed` unless it was cancelled meanwhile.
     pub fn failed_search(&mut self, request: &Request) -> Vec<Effect> {
         match request.kind {
             Kind::Look => {
@@ -330,7 +278,6 @@ impl Practice {
         }
     }
 
-    /// Rate the player's move at `index` once both the look before it and what it left are in.
     fn rate_at(&mut self, index: usize) {
         let (Some(look), Some(after)) = (self.looked.get(&index), self.after.get(&index)) else {
             return;
@@ -342,10 +289,7 @@ impl Practice {
         self.ratings.insert(index, rating);
     }
 
-    /// The player's move, on their turn: whether it was played. A move that ends the game is
-    /// rated at once: mate is the best there is, a draw scores even.
     pub fn play(&mut self, uci: &str, host: &Host) -> (bool, Vec<Effect>) {
-        // A look still running carries on: it rates this move once it answers.
         let (played, mut effects) = self.game.play(uci, host);
         if !played {
             return (false, effects);
@@ -363,7 +307,6 @@ impl Practice {
         (true, effects)
     }
 
-    /// Back to the player's last turn, the move that went wrong undone; any search stops.
     pub fn takeback(&mut self, host: &Host) -> Vec<Effect> {
         if self.last_move().is_none() {
             return Vec::new();
@@ -372,7 +315,6 @@ impl Practice {
         if effects.is_empty() {
             return effects;
         }
-        // The game cancelled its reply; a look stops with it.
         self.epoch += 1;
         self.looking = None;
         self.failed = false;
@@ -384,7 +326,6 @@ impl Practice {
         effects
     }
 
-    /// Practice stops: a search still running is stopped.
     pub fn stop(self) -> Vec<Effect> {
         if self.busy() {
             vec![Effect::StopEngine]

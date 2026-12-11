@@ -38,6 +38,10 @@ one the Board API cannot play (started on another device).
   is blocked once it is its turn. Every run ends with `report_assistance`, which emits
   `CoreEvent::Assistance` whenever the help lent differs from what frontends were last told.
 
+A real-time game Lichess starts beside the board's game (`Started::ListedOnly`) also goes through
+`started_elsewhere` and locks help until it ends, as a game the Board API cannot play does;
+otherwise the board's game ending would lend help in the middle of it.
+
 ## Consequences
 Every path that ends a live or protected game must call `refresh_assistance` after releasing the
 state lock. A new reader of whether help is blocked inside the hook must read it under the turn.
@@ -47,3 +51,4 @@ told.
 ## Where
 - `crates/kchess-core-lichess/src/lichess/online/session/play.rs`: `OnlineSession::begin_game`, `OnlineSession::on_game_event`, `OnlineSession::started_elsewhere`, `OnlineSession::open_queued`, `OnlineSession::refresh_assistance`, `OnlineSession::run_state_hook`, `OnlineSession::report_assistance`, `OnlineSession::assistance`
 - `crates/kchess-core-lichess/src/lichess/online/state.rs`: `State::stream_ended`, `State::started_elsewhere`, `State::finished_elsewhere`
+- `crates/kchess-core-lichess/src/lichess/online/session.rs`: `OnlineSession::on_event_stream`
