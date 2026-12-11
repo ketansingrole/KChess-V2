@@ -156,7 +156,7 @@ crates/kchess-core-base/src/zst.rs 7
 crates/kchess-core-engine/build.rs 3
 crates/kchess-core-engine/src/engine/bridge.rs 40
 crates/kchess-core-engine/src/engine/job.rs 22
-crates/kchess-core-engine/src/engine/managed/tests.rs 17
+crates/kchess-core-engine/src/engine/managed/tests.rs 18
 crates/kchess-core-engine/src/engine/mod.rs 19
 crates/kchess-core-engine/src/engine/provider.rs 52
 crates/kchess-core-engine/src/engine/review/background.rs 13
@@ -189,7 +189,6 @@ crates/kchess-core-gamedb/src/gamedb/endgames.rs 9
 crates/kchess-core-gamedb/src/gamedb/event.rs 11
 crates/kchess-core-gamedb/src/gamedb/lichess.rs 42
 crates/kchess-core-gamedb/src/gamedb/master.rs 44
-crates/kchess-core-gamedb/src/gamedb/mod.rs 57
 crates/kchess-core-gamedb/src/gamedb/names.rs 8
 crates/kchess-core-gamedb/src/gamedb/novelty.rs 20
 crates/kchess-core-gamedb/src/gamedb/opening.rs 19
@@ -224,7 +223,6 @@ crates/kchess-core-lichess/src/lichess/oauth/page.rs 6
 crates/kchess-core-lichess/src/lichess/online.rs 16
 crates/kchess-core-lichess/src/lichess/online/ongoing.rs 19
 crates/kchess-core-lichess/src/lichess/online/requests.rs 13
-crates/kchess-core-lichess/src/lichess/online/session.rs 59
 crates/kchess-core-lichess/src/lichess/online/session/arenas.rs 15
 crates/kchess-core-lichess/src/lichess/online/session/watchers.rs 8
 crates/kchess-core-lichess/src/lichess/play.rs 15
@@ -294,6 +292,7 @@ crates/kchess-core-testkit/src/engines/reviews.rs 18
 crates/kchess-core-testkit/src/host.rs 2
 crates/kchess-core-testkit/src/lib.rs 15
 crates/kchess-core-testkit/src/lichess_http.rs 26
+crates/kchess-core-testkit/src/loopback_http.rs 34
 crates/kchess-core-testkit/src/store.rs 45
 crates/kchess-core-testkit/src/waits.rs 7
 crates/kchess-core-testkit/src/wire.rs 26
@@ -301,11 +300,11 @@ crates/kchess-core-voice/src/lib.rs 6
 crates/kchess-core-voice/src/voice/recognizer.rs 30
 crates/kchess-core-voice/tests/support/fake_voice.rs 17
 crates/kchess-core-voice/tests/voice/main.rs 4
-crates/kchess-core-voice/tests/voice/voice_model.rs 7
+crates/kchess-core-voice/tests/voice/voice_model.rs 12
 crates/kchess-core-voice/tests/voice/voice_recognizer.rs 6
 crates/kchess-core/examples/fetch_stockfish.rs 7
 crates/kchess-core/examples/http_compression.rs 28
-crates/kchess-core/src/ai.rs 59
+crates/kchess-core/src/ai.rs 60
 crates/kchess-core/src/downloads.rs 16
 crates/kchess-core/src/facade/accounts.rs 3
 crates/kchess-core/src/facade/ai.rs 23
@@ -328,7 +327,7 @@ crates/kchess-core/src/facade/voice.rs 13
 crates/kchess-core/src/leftovers.rs 13
 crates/kchess-core/src/lib.rs 6
 crates/kchess-core/src/puzzles/attempts.rs 25
-crates/kchess-core/src/puzzles/mod.rs 59
+crates/kchess-core/src/puzzles/mod.rs 60
 crates/kchess-core/src/puzzles/queries.rs 45
 crates/kchess-core/src/themes.rs 6
 crates/kchess-core/tests/core/ai_connection.rs 6
@@ -378,7 +377,7 @@ crates/kchess-core/tests/store_speed.rs 10
 crates/kchess-core/tests/support/lichess_sim_chat.rs 22
 crates/kchess-core/tests/support/lichess_sim_teams.rs 39
 crates/kchess-core/tests/support/lichess_sim_tv.rs 13
-crates/kchess-core/tests/support/mod.rs 6
+crates/kchess-core/tests/support/mod.rs 8
 crates/kchess-core/tests/support/signed_in.rs 10
 crates/kchess-delta/src/assets.rs 22
 crates/kchess-delta/src/installed.rs 15
@@ -404,7 +403,6 @@ crates/kchess-domain/src/games/archive.rs 28
 crates/kchess-domain/src/games/human.rs 44
 crates/kchess-domain/src/games/local.rs 36
 crates/kchess-domain/src/games/otb_clock.rs 23
-crates/kchess-domain/src/games/practice.rs 59
 crates/kchess-domain/src/games/session.rs 15
 crates/kchess-domain/src/js.rs 45
 crates/kchess-domain/src/keyed.rs 7
@@ -417,7 +415,6 @@ crates/kchess-domain/src/misc/patterns.rs 33
 crates/kchess-domain/src/misc/unicode_tables.rs 2
 crates/kchess-domain/src/named.rs 23
 crates/kchess-domain/src/online_game/connection.rs 12
-crates/kchess-domain/src/online_game/events.rs 58
 crates/kchess-domain/src/online_game/server.rs 26
 crates/kchess-domain/src/pasted.rs 17
 crates/kchess-domain/src/perf.rs 11
@@ -456,7 +453,6 @@ crates/kchess-domain/src/training/rush.rs 20
 crates/kchess-domain/src/training/today.rs 17
 crates/kchess-domain/src/training/uci_info.rs 23
 crates/kchess-domain/src/training/visualise.rs 40
-crates/kchess-domain/src/tree/merge.rs 57
 crates/kchess-domain/src/variant.rs 36
 crates/kchess-domain/src/watch_chat.rs 19
 crates/kchess-domain/src/wire.rs 10
@@ -834,7 +830,6 @@ crates/kchess-updater/src/tests.rs 27
 crates/kchess-updater/src/tests/tools.rs 24
 crates/kchess-upstream/src/sources.rs 40
 crates/kchess-upstream/src/stockfish.rs 8
-tooling/xtask/src/app.rs 58
 tooling/xtask/src/app_icon.rs 45
 tooling/xtask/src/bench.rs 40
 tooling/xtask/src/boundaries.rs 39
@@ -882,7 +877,6 @@ tooling/xtask/src/pins.rs 18
 tooling/xtask/src/release.rs 58
 tooling/xtask/src/review_guard.rs 19
 tooling/xtask/src/slow.rs 39
-tooling/xtask/src/source_check.rs 58
 tooling/xtask/src/store_notes.rs 23
 tooling/xtask/src/sums.rs 6
 tooling/xtask/src/update_key.rs 16

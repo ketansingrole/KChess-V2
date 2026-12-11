@@ -1,41 +1,19 @@
-//! Games merged into one move tree, for one study chapter (the Database page's "Merge into a
-//! study"): every game's moves from their common start, the most played move the main line at
-//! each branch (the first game's on a tie) and the others its variations, the most played
-//! first. Each game's own variations come along, played by none of them.
-//!
-//! It is a move tree, not a position graph: a node is the moves that lead to it, so two games
-//! that reach one position by different move orders (a transposition) stay on branches of their
-//! own, as they were played.
-//!
-//! The games' comments and NAGs on a move are kept, a comment two games share once; the clock
-//! times and evaluations a comment carries (`[%clk]`, `[%emt]`, `[%eval]`) belong to one game's
-//! moment and are left out. Each game's line ends with a comment naming it: its players, result,
-//! event and year.
-
 use super::{MAX_NODES, TreeNode, continues_line, tree_from_game};
 use crate::pgn::Game;
 use crate::variant::Variant;
 
-/// The most games one chapter merges.
 pub(crate) const MAX_GAMES: usize = 200;
 
-/// The commands of a comment that describe one game's moment, not its move.
-const MOMENT: [&str; 3] = ["clk", "emt", "eval"];
+const MOMENT_COMMANDS: [&str; 3] = ["clk", "emt", "eval"];
 
-/// What a merge made.
 #[derive(Debug)]
 pub struct Merged {
     pub tree: TreeNode,
-    /// The games whose moves are in the tree.
     pub merged: usize,
-    /// Games left out for starting from another position, or in another variant, than the first
-    /// game merged; or whose moves could not be read.
     pub elsewhere: usize,
-    /// Games left out for want of room: past `MAX_GAMES`, or moves past what a chapter holds.
     pub no_room: usize,
 }
 
-/// What became of a game offered to a `Merger`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Added {
     Merged,
@@ -43,20 +21,14 @@ pub enum Added {
     NoRoom,
 }
 
-/// A move of the tree being built: the node (its children apart), how many games played it on
-/// their main line, and its moves, by their place in `Merger::slots`. A move is always placed
-/// after the move before it, and the earlier of two siblings was met first.
 struct Slot {
     node: TreeNode,
     played: usize,
     children: Vec<usize>,
 }
 
-/// Merges games one at a time, so a caller reading them from a database stops once it is full.
 pub struct Merger {
-    /// The root first.
     slots: Vec<Slot>,
-    /// The first game's variant and start, which every other game must share.
     start: Option<(Variant, String)>,
     merged: usize,
     elsewhere: usize,
@@ -80,22 +52,18 @@ impl Merger {
         }
     }
 
-    /// Whether `MAX_GAMES` games are in: any other is left out.
     pub fn full(&self) -> bool {
         self.merged >= MAX_GAMES
     }
 
-    /// Counts `count` more games left out for want of room, unread.
     pub fn no_room_for(&mut self, count: usize) {
         self.no_room += count;
     }
 
-    /// Counts a game left out that could not be read at all.
     pub fn unreadable(&mut self) {
         self.elsewhere += 1;
     }
 
-    /// Merges `game`, or says why it is left out.
     pub fn add(&mut self, game: &Game) -> Added {
         let Some(tree) = tree_from_game(game) else {
             self.elsewhere += 1;
@@ -117,7 +85,7 @@ impl Merger {
                 });
             }
         }
-        if self.full() || self.moves() + self.fresh(&tree) > MAX_NODES {
+        if self.full() || self.moves() + self.moves_missing_from(&tree) > MAX_NODES {
             self.no_room += 1;
             return Added::NoRoom;
         }
@@ -126,24 +94,19 @@ impl Merger {
         Added::Merged
     }
 
-    /// The tree, each position's moves the most played first; None when no game was merged.
     pub fn finish(mut self) -> Option<Merged> {
         if self.merged == 0 {
             return None;
         }
-        // A move's slot comes after its parent's, so the moves after it are built before it.
         let mut built: Vec<Option<TreeNode>> = (0..self.slots.len()).map(|_| None).collect();
         for at in (0..self.slots.len()).rev() {
             let mut order = std::mem::take(&mut self.slots[at].children);
-            // Stable, and siblings are in the order they were met: a tie keeps the first game's.
             order.sort_by_key(|&child| std::cmp::Reverse(self.slots[child].played));
             let mut node = std::mem::take(&mut self.slots[at].node);
             node.children = order
                 .into_iter()
                 .filter_map(|child| built.get_mut(child).and_then(Option::take))
                 .collect();
-            // The main line's next move: a note written before it would read as the move
-            // before's, so it leads the move's own comments.
             continues_line(&mut node.children);
             if let Some(place) = built.get_mut(at) {
                 *place = Some(node);
@@ -158,12 +121,10 @@ impl Merger {
         })
     }
 
-    /// The moves in the tree.
     fn moves(&self) -> usize {
         self.slots.len().saturating_sub(1)
     }
 
-    /// The slot of `uci` after the move at `at`, when the tree has it.
     fn child(&self, at: usize, uci: &str) -> Option<usize> {
         self.slots[at]
             .children
@@ -172,8 +133,7 @@ impl Merger {
             .find(|&child| self.slots[child].node.uci == uci)
     }
 
-    /// How many of `tree`'s moves the tree lacks.
-    fn fresh(&self, tree: &TreeNode) -> usize {
+    fn moves_missing_from(&self, tree: &TreeNode) -> usize {
         let mut count = 0;
         let mut stack: Vec<(Option<usize>, &TreeNode)> = vec![(Some(0), tree)];
         while let Some((at, node)) = stack.pop() {
@@ -186,14 +146,12 @@ impl Merger {
         count
     }
 
-    /// Adds `tree`'s moves, its main line played once more, and `label` where that line ends.
     fn join(&mut self, tree: &TreeNode, label: String) {
         note(&mut self.slots[0].node.comments, tree.comments.as_deref());
         let mut end = 0;
-        // Each move with its slot, and whether it is on the game's main line.
         let mut stack: Vec<(usize, &TreeNode, bool)> = vec![(0, tree, true)];
-        while let Some((at, node, main)) = stack.pop() {
-            if main {
+        while let Some((at, node, on_main_line)) = stack.pop() {
+            if on_main_line {
                 if at > 0 {
                     self.slots[at].played += 1;
                 }
@@ -201,7 +159,6 @@ impl Merger {
                     end = at;
                 }
             }
-            // Placed in the game's order, so its own variations keep it.
             let mut next = Vec::with_capacity(node.children.len());
             for (index, child) in node.children.iter().enumerate() {
                 let slot = match self.child(at, &child.uci) {
@@ -234,7 +191,7 @@ impl Merger {
                         nags.push(nag);
                     }
                 }
-                next.push((slot, child, main && index == 0));
+                next.push((slot, child, on_main_line && index == 0));
             }
             stack.extend(next.into_iter().rev());
         }
@@ -248,7 +205,6 @@ impl Merger {
     }
 }
 
-/// The games merged into one tree (`Merger`); None when none could be.
 pub fn merge_games<'a>(games: impl IntoIterator<Item = &'a Game>) -> Option<Merged> {
     let mut merger = Merger::new();
     for game in games {
@@ -257,7 +213,6 @@ pub fn merge_games<'a>(games: impl IntoIterator<Item = &'a Game>) -> Option<Merg
     merger.finish()
 }
 
-/// The merged tree's root: the first game's start, in its variant, with nothing of its own.
 fn root_of(tree: &TreeNode) -> TreeNode {
     let mut root = TreeNode::leaf(String::new(), String::new(), tree.fen.clone(), tree.ply);
     root.headers = Some(
@@ -271,7 +226,6 @@ fn root_of(tree: &TreeNode) -> TreeNode {
     root
 }
 
-/// Adds the comments `from` that `into` lacks, without the commands of one game's moment.
 fn note(into: &mut Option<Vec<String>>, from: Option<&[String]>) {
     for comment in from.into_iter().flatten() {
         let Some(comment) = without_moment(comment) else {
@@ -284,8 +238,6 @@ fn note(into: &mut Option<Vec<String>>, from: Option<&[String]>) {
     }
 }
 
-/// `comment` without its clock times and evaluations (`MOMENT`); None when nothing else is left.
-/// A comment without them is kept exactly as written.
 fn without_moment(comment: &str) -> Option<String> {
     let mut kept = String::new();
     let mut dropped = false;
@@ -297,7 +249,7 @@ fn without_moment(comment: &str) -> Option<String> {
         let command = &rest[at + 2..at + end];
         let name = command.split_whitespace().next().unwrap_or_default();
         kept.push_str(&rest[..at]);
-        if MOMENT.contains(&name) {
+        if MOMENT_COMMANDS.contains(&name) {
             dropped = true;
             kept.push(' ');
         } else {
@@ -314,8 +266,6 @@ fn without_moment(comment: &str) -> Option<String> {
     (!kept.trim().is_empty()).then_some(kept)
 }
 
-/// What names a game at the end of its line: "Carlsen, Magnus – Gukesh D, 1-0, Tata Steel 2024",
-/// without what its headers leave unknown.
 pub(crate) fn label(game: &Game) -> String {
     let known = |name: &str| {
         game.header(name)
@@ -340,7 +290,6 @@ pub(crate) fn label(game: &Game) -> String {
         (None, Some(year)) => parts.push(year.to_string()),
         (None, None) => {}
     }
-    // A comment ends at `}`.
     parts.join(", ").replace(['{', '}'], "")
 }
 
@@ -361,7 +310,6 @@ mod tests {
         merge_games(&parse_pgn(pgn)).expect("games merged")
     }
 
-    /// Each position's moves in the tree's order, as SAN, from `path` (UCI moves).
     fn moves_at(tree: &TreeNode, path: &str) -> Vec<String> {
         tree.node_at(path)
             .children
@@ -395,7 +343,6 @@ mod tests {
         assert_eq!(main_line(&merged.tree), ["e4", "e5", "Nf3", "Nc6"]);
     }
 
-    /// The same position by two move orders stays two branches: the tree is of moves.
     #[test]
     fn a_transposition_stays_on_its_own_branch() {
         let pgn = [
@@ -439,7 +386,6 @@ mod tests {
         let nf3 = tree.node_at("e2e4 e7e5 g1f3");
         assert_eq!(nf3.nags.as_deref(), Some(&[1, 14][..]));
         let ends: Vec<&str> = nf3.comments.iter().flatten().map(String::as_str).collect();
-        // Its evaluation left out, its own note is none; the two games end there.
         assert_eq!(ends, ["A – B, 1-0, Open 2024", "C – D, 0-1, Open 2024"]);
     }
 
@@ -457,7 +403,6 @@ mod tests {
         let both = merged(&pgn);
         assert_eq!((both.merged, both.elsewhere), (2, 2));
         assert_eq!(moves_at(&both.tree, ""), ["e4", "d4"]);
-        // The first game sets the start: the endgame's games merge among themselves.
         let pgn = [elsewhere.to_string(), game("A", "B", "1-0", "1. e4")].concat();
         let merged = merged(&pgn);
         assert_eq!((merged.merged, merged.elsewhere), (1, 1));
@@ -479,13 +424,10 @@ mod tests {
         ]
         .concat();
         let tree = merged(&pgn).tree;
-        // After 1. e4, c5 twice (and once more as A–B's own variation) before e5 once.
         assert_eq!(moves_at(&tree, "e2e4"), ["c5", "e5"]);
-        // Nc3 and Nf3 once each: Nf3, A–B's own variation, came first.
         assert_eq!(moves_at(&tree, "e2e4 c7c5"), ["Nf3", "Nc3"]);
         let written = tree.to_pgn();
         let mut read = tree_from_pgn(&written).expect("reads back");
-        // Read back, the root has the headers PGN writes.
         read.headers = tree.headers.clone();
         assert_eq!(read, tree, "{written}");
         assert_eq!(read.to_pgn(), written);
