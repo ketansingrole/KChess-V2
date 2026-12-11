@@ -243,3 +243,12 @@ the old one's status `Superseded by NNNN`.
 | [0294](0294-kchess-cli-failures-are-answers.md) | kchess-cli answers every failure with a message and an exit code, never a panic, and opens the core only for commands that need it |
 | [0295](0295-kchess-cli-analysis-sends-history.md) | kchess-cli sends a game's moves to the engine with their starting position, and a variant's to Fairy-Stockfish |
 | [0296](0296-gpui-lints-read-from-syntax.md) | GPUI mistakes that compile are caught by lints over the app's syntax, run by xtask |
+| [0297](0297-guess-engine-looks-while-you-think.md) | Guess the move asks the engine while you think, and a guess waits for the engine's answer |
+| [0298](0298-online-find-a-game-form.md) | The find-a-game form asks Lichess AI games as a direct challenge, and keeps Start in view |
+| [0299](0299-online-held-and-queued-moves.md) | A correspondence move waits for Confirm, and a premove is allowed on the player's own turn |
+| [0300](0300-online-game-link-opens-on-open-page.md) | A link to a live Lichess game acts on the page the shell has already opened |
+| [0301](0301-local-resumes-from-its-sessions.md) | Over the board resumes from its sessions alone, and takes no move or new game before they are read |
+| [0302](0302-local-turned-faces-release-textures.md) | The chess clock's turned faces release their textures when replaced, unturned or let go with the page |
+| [0303](0303-voice-phrases-read-strictly.md) | Spoken phrases are read as the JavaScript reader read them, correcting only known mishearings, never by fuzzy matching |
+| [0304](0304-voice-board-settles-choices-before-the-board-changes.md) | A voice board records what was heard and the move then meant, and settles a waiting choice before the board changes |
+| [0305](0305-voice-board-tests-use-a-scripted-core.md) | The voice board's tests run against a scripted core |
