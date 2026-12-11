@@ -1,31 +1,18 @@
-//! The moves between two positions a few plies apart, when only one line joins them.
-//!
-//! Lichess's export of an ongoing game leaves out its last three plies, while its TV feed shows
-//! the position now: the moves between them are found here, so a watched game's move list need
-//! not wait for three more moves to be played.
-
 use shakmaty::variant::VariantPosition;
 use shakmaty::{Bitboard, Move, Position, Role, Setup};
 
 use crate::rules;
 
-/// How many positions a search may visit before it gives up: three plies of a middlegame visit
-/// about 30 000, a Crazyhouse game with full pockets far more.
 const BUDGET: usize = 400_000;
 
-/// More lines than this reaching the position cannot be told apart by its clock either.
 const MOST_LINES: usize = 16;
 
-/// The one line of exactly `plies` moves, in UCI, that leads from `from` to the position `to`
-/// describes: its pieces, side to move, and its pockets and checks left where `to` has them.
-/// When several lines lead there (two moves of one side played in either order), the half-move
-/// clock picks the one that matches it. None when no line, or more than one, does, or when the
-/// search would visit more than its budget: a wrong move is worse than none.
+const MOST_SQUARES_ONE_MOVE_CHANGES: usize = 4;
+
 pub fn line_between(from: &VariantPosition, to: &Setup, plies: u32) -> Option<Vec<String>> {
     let mut search = Search {
         to,
-        // An explosion empties up to nine squares: the bound on changed squares does not hold.
-        bounded: !matches!(from, VariantPosition::Atomic(_)),
+        moves_change_few_squares: !matches!(from, VariantPosition::Atomic(_)),
         path: Vec::new(),
         found: Vec::new(),
         left: BUDGET,
@@ -33,15 +20,14 @@ pub fn line_between(from: &VariantPosition, to: &Setup, plies: u32) -> Option<Ve
     search.visit(from, plies)?;
     let found = search.found;
     let line = match found.as_slice() {
-        [(line, _)] => line,
+        [only] => &only.moves,
         _ => {
-            // Crazyhouse's clock after a drop is Lichess's own: only the board is trusted there.
-            if matches!(from, VariantPosition::Crazyhouse(_)) {
+            if !half_move_clock_is_trusted(from) {
                 return None;
             }
-            let mut clocked = found.iter().filter(|(_, clock)| *clock);
+            let mut clocked = found.iter().filter(|line| line.clock_matches);
             match (clocked.next(), clocked.next()) {
-                (Some((line, _)), None) => line,
+                (Some(line), None) => &line.moves,
                 _ => return None,
             }
         }
@@ -49,32 +35,40 @@ pub fn line_between(from: &VariantPosition, to: &Setup, plies: u32) -> Option<Ve
     Some(line.iter().map(rules::make_uci).collect())
 }
 
+fn half_move_clock_is_trusted(pos: &VariantPosition) -> bool {
+    !matches!(pos, VariantPosition::Crazyhouse(_))
+}
+
+struct Line {
+    moves: Vec<Move>,
+    clock_matches: bool,
+}
+
 struct Search<'a> {
     to: &'a Setup,
-    bounded: bool,
+    moves_change_few_squares: bool,
     path: Vec<Move>,
-    /// Each line that reaches `to`, and whether its half-move clock matches too.
-    found: Vec<(Vec<Move>, bool)>,
+    found: Vec<Line>,
     left: usize,
 }
 
 impl Search<'_> {
-    /// Every line of `plies` moves from `pos`; None once the search is over its budget or has
-    /// found more lines than can be told apart.
     fn visit(&mut self, pos: &VariantPosition, plies: u32) -> Option<()> {
         self.left = self.left.checked_sub(1)?;
         if plies == 0 {
             if self.reached(pos) {
-                let clock = pos.halfmoves() == self.to.halfmoves;
-                self.found.push((self.path.clone(), clock));
+                self.found.push(Line {
+                    moves: self.path.clone(),
+                    clock_matches: pos.halfmoves() == self.to.halfmoves,
+                });
                 if self.found.len() > MOST_LINES {
                     return None;
                 }
             }
             return Some(());
         }
-        // A move changes at most four squares (castling): further away, nothing gets there.
-        if self.bounded && changed(pos, &self.to.board).count() > 4 * plies as usize {
+        let most_changed = MOST_SQUARES_ONE_MOVE_CHANGES * plies as usize;
+        if self.moves_change_few_squares && changed(pos, &self.to.board).count() > most_changed {
             return Some(());
         }
         if ended(pos) {
@@ -106,7 +100,6 @@ impl Search<'_> {
     }
 }
 
-/// The squares whose piece differs between `pos` and `board`.
 fn changed(pos: &VariantPosition, board: &shakmaty::Board) -> Bitboard {
     let ours = pos.board();
     let mut changed = ours.white() ^ board.white();
@@ -116,7 +109,6 @@ fn changed(pos: &VariantPosition, board: &shakmaty::Board) -> Bitboard {
     changed
 }
 
-/// Antichess ends only when the side to move has no pieces left; every other variant as it says.
 fn ended(pos: &VariantPosition) -> bool {
     match pos {
         VariantPosition::Antichess(_) => pos.us().is_empty(),
@@ -162,8 +154,6 @@ mod tests {
         );
     }
 
-    /// Two quiet moves of one side reach the same position in either order: nothing tells
-    /// which came first, so no line is offered.
     #[test]
     fn moves_that_could_come_in_either_order_give_no_line() {
         let from = played(Variant::Standard, START, &["e2e4", "e7e5"]);
@@ -175,7 +165,6 @@ mod tests {
         assert_eq!(between(&from, &to, 3), None);
     }
 
-    /// A pawn move resets the half-move clock, which tells when it was played.
     #[test]
     fn the_clock_tells_which_order_the_moves_came_in() {
         let from = played(Variant::Standard, START, &["e2e4", "e7e5"]);
@@ -227,7 +216,6 @@ mod tests {
     fn variants_are_searched_by_their_own_rules() {
         let from = played(Variant::Atomic, START, &["e2e4"]);
         let to = played(Variant::Atomic, START, &["e2e4", "d7d5", "e4d5", "d8d5"]);
-        // The explosion on d5 takes both pawns: the queen comes to an empty square.
         assert_eq!(
             between(&from, &to, 3),
             Some(vec!["d7d5".into(), "e4d5".into(), "d8d5".into()])
