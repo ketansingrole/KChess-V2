@@ -158,7 +158,9 @@ mod tests {
     };
 
     fn now() -> kchess_contracts::types::FrontendPreferences {
-        let mut now = kchess_contracts::defaults::default_settings().frontend;
+        let mut now = kchess_contracts::defaults::default_settings()
+            .into_inner()
+            .frontend;
         now.board_theme = "brown".into();
         now.piece_set = "cburnett".into();
         now.piece_animation = PieceAnimation::Normal;

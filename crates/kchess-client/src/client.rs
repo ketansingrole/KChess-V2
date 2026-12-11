@@ -419,14 +419,9 @@ fn late_start(profile: &Path) -> kchess_contracts::said::Said {
 }
 
 async fn released(profile: &Path, deadline: tokio::time::Instant) -> Result<(), ConnectError> {
-    let lock = profile.join(kchess_host::config::PROFILE_LOCK);
-    let waited = tokio::task::spawn_blocking(move || {
-        match std::fs::OpenOptions::new().read(true).open(&lock) {
-            Ok(file) => file.lock_shared(),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(error) => Err(error),
-        }
-    });
+    let profile = profile.to_path_buf();
+    let waited =
+        tokio::task::spawn_blocking(move || kchess_host::config::wait_until_profile_free(&profile));
     match tokio::time::timeout_at(deadline, waited).await {
         Ok(Ok(Ok(()))) => Ok(()),
         Ok(Ok(Err(error))) => Err(ConnectError::Failed(

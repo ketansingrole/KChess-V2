@@ -8,9 +8,9 @@ use crate::writer::{Store, Writer};
 use futures::StreamExt as _;
 use futures::channel::mpsc;
 use gpui_kit::{App, AppContext as _, Entity, EventEmitter, Global, WeakEntity};
-use kchess_contracts::calls::{CustomThemes, DesktopSettings, SaveDesktopSettings};
+use kchess_contracts::calls::{self, CustomThemes, DesktopSettings, SaveDesktopSettings};
 pub use kchess_contracts::setting_key::SettingKey;
-use kchess_contracts::types::{AppTheme, CustomThemeReport, Settings};
+use kchess_contracts::types::{AppTheme, CustomThemeReport, Settings, SettingsFields};
 use kchess_contracts::{CoreError, Level};
 
 const SAVE_DELAY: Duration = Duration::from_millis(400);
@@ -18,14 +18,14 @@ const SAVE_DELAY: Duration = Duration::from_millis(400);
 const EDIT_WINDOW: Duration = Duration::from_secs(5);
 
 pub struct AppSettings {
-    pub settings: Settings,
-    stored: Settings,
+    pub settings: SettingsFields,
+    stored: SettingsFields,
     pub custom_themes: Vec<AppTheme>,
     pub themes_dir: String,
     pub theme_problems: Vec<kchess_contracts::said::Said>,
     dirty: bool,
     pending: usize,
-    queued: Settings,
+    queued: SettingsFields,
     failed: bool,
     save_soon: crate::timer::Debounce,
     writes: Writer<Save>,
@@ -44,8 +44,8 @@ pub struct Edit {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Change {
     pub key: SettingKey,
-    pub before: Settings,
-    pub after: Settings,
+    pub before: SettingsFields,
+    pub after: SettingsFields,
 }
 
 impl Change {
@@ -74,8 +74,8 @@ pub struct SettingsEdited(pub Edit);
 impl EventEmitter<SettingsEdited> for AppSettings {}
 
 struct Save {
-    sent: Settings,
-    base: Settings,
+    sent: SettingsFields,
+    base: SettingsFields,
 }
 
 const CLOSED: kchess_ui::text::Message = text::services::THE_SETTINGS_WRITER_STOPPED;
@@ -114,8 +114,8 @@ pub fn init_for_tests(cx: &mut App) -> Entity<AppSettings> {
 }
 
 #[cfg(any(test, feature = "test-support"))]
-fn defaults() -> Settings {
-    kchess_contracts::defaults::default_settings()
+fn defaults() -> SettingsFields {
+    kchess_contracts::defaults::default_settings().into_inner()
 }
 
 pub fn init(settings: Settings, themes: Result<CustomThemeReport, CoreError>, cx: &mut App) {
@@ -131,6 +131,7 @@ pub fn init(settings: Settings, themes: Result<CustomThemeReport, CoreError>, cx
         stored,
     };
     let writes = Writer::start(saving, CLOSED.as_str(), cx);
+    let settings = settings.into_inner();
     let entity = cx.new(|_| AppSettings {
         stored: settings.clone(),
         queued: settings.clone(),
@@ -195,6 +196,7 @@ impl AppSettings {
                     }
                     match settings {
                         Ok(settings) => {
+                            let settings = settings.into_inner();
                             this.settings = if this.dirty {
                                 adopt(&this.settings, &this.stored, &settings)
                             } else {
@@ -231,8 +233,8 @@ impl AppSettings {
 
 struct Saving {
     core: AppCore,
-    failed: Option<(Settings, Settings, String)>,
-    stored: mpsc::UnboundedSender<(Settings, Result<Settings, CoreError>)>,
+    failed: Option<(SettingsFields, SettingsFields, String)>,
+    stored: mpsc::UnboundedSender<(SettingsFields, Result<SettingsFields, CoreError>)>,
 }
 
 impl Store for Saving {
@@ -242,11 +244,14 @@ impl Store for Saving {
         let base = rebased(base, self.failed.as_ref());
         let saved = self
             .core
-            .request(SaveDesktopSettings {
-                settings: sent.clone(),
-                base: Some(base.clone()),
-            })
-            .await;
+            .request(calls::build(|| {
+                Ok(SaveDesktopSettings {
+                    settings: Settings::new(sent.clone())?,
+                    base: Some(Settings::new(base.clone())?),
+                })
+            }))
+            .await
+            .map(Settings::into_inner);
         self.failed = saved
             .as_ref()
             .err()
@@ -264,7 +269,7 @@ impl Store for Saving {
 
 fn show_saves(
     entity: WeakEntity<AppSettings>,
-    mut results: mpsc::UnboundedReceiver<(Settings, Result<Settings, CoreError>)>,
+    mut results: mpsc::UnboundedReceiver<(SettingsFields, Result<SettingsFields, CoreError>)>,
     cx: &mut App,
 ) {
     cx.spawn(async move |cx| {
@@ -305,7 +310,11 @@ fn show_saves(
 
 impl AppSettings {
     #[doc(hidden)]
-    pub fn update(&mut self, change: impl FnOnce(&mut Settings), cx: &mut gpui_kit::Context<Self>) {
+    pub fn update(
+        &mut self,
+        change: impl FnOnce(&mut SettingsFields),
+        cx: &mut gpui_kit::Context<Self>,
+    ) {
         let before = self.settings.clone();
         change(&mut self.settings);
         if self.settings == before {
@@ -397,14 +406,17 @@ impl AppSettings {
     }
 }
 
-fn rebased(base: Settings, failed: Option<&(Settings, Settings, String)>) -> Settings {
+fn rebased(
+    base: SettingsFields,
+    failed: Option<&(SettingsFields, SettingsFields, String)>,
+) -> SettingsFields {
     match failed {
         Some((sent, failed_base, _)) if *sent == base => failed_base.clone(),
         _ => base,
     }
 }
 
-fn adopt(shown: &Settings, stored: &Settings, next: &Settings) -> Settings {
+fn adopt(shown: &SettingsFields, stored: &SettingsFields, next: &SettingsFields) -> SettingsFields {
     let mut merged = shown.clone();
     for key in SettingKey::ALL {
         if key.same(shown, stored) {
@@ -414,7 +426,7 @@ fn adopt(shown: &Settings, stored: &Settings, next: &Settings) -> Settings {
     merged
 }
 
-pub fn changes(before: &Settings, after: &Settings) -> Vec<Change> {
+pub fn changes(before: &SettingsFields, after: &SettingsFields) -> Vec<Change> {
     kchess_contracts::setting_key::changed(before, after)
         .map(|key| Change {
             key,
@@ -424,7 +436,7 @@ pub fn changes(before: &Settings, after: &Settings) -> Vec<Change> {
         .collect()
 }
 
-fn restored(settings: &Settings, changes: &[Change]) -> Settings {
+fn restored(settings: &SettingsFields, changes: &[Change]) -> SettingsFields {
     let mut shown = settings.clone();
     for change in changes {
         if change.key.same(settings, &change.after) {
@@ -434,7 +446,11 @@ fn restored(settings: &Settings, changes: &[Change]) -> Settings {
     shown
 }
 
-pub fn reset(settings: &Settings, defaults: &Settings, keys: &[SettingKey]) -> Settings {
+pub fn reset(
+    settings: &SettingsFields,
+    defaults: &SettingsFields,
+    keys: &[SettingKey],
+) -> SettingsFields {
     let mut shown = settings.clone();
     for key in keys {
         key.copy(defaults, &mut shown);
@@ -446,7 +462,7 @@ pub fn frontend(cx: &App) -> &kchess_contracts::types::FrontendPreferences {
     &cx.global::<SettingsHandle>().0.read(cx).settings.frontend
 }
 
-pub fn change(cx: &mut App, change: impl FnOnce(&mut Settings) + 'static) {
+pub fn change(cx: &mut App, change: impl FnOnce(&mut SettingsFields) + 'static) {
     let handle = cx.global::<SettingsHandle>().0.clone();
     handle.update(cx, |settings, cx| settings.update(change, cx));
 }

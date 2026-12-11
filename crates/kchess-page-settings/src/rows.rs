@@ -233,7 +233,7 @@ impl Rows {
     pub(super) fn switch(
         mut self,
         id: &'static str,
-        settings: &Settings,
+        settings: &SettingsFields,
         enabled: bool,
         palette: &Palette,
     ) -> Rows {
@@ -319,7 +319,7 @@ pub(super) fn choice<T: Copy + PartialEq + 'static>(
     id: &'static str,
     items: &[(T, kchess_ui::text::Message, Option<Icon>)],
     current: T,
-    set: impl Fn(&mut Settings, T) + Clone + 'static,
+    set: impl Fn(&mut SettingsFields, T) + Clone + 'static,
     palette: &Palette,
 ) -> impl IntoElement {
     let values: Vec<T> = items.iter().map(|(value, _, _)| *value).collect();

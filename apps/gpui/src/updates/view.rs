@@ -9,7 +9,7 @@ use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use kchess_contracts::types::Settings;
+use kchess_contracts::types::SettingsFields;
 use kchess_ui::direction::h_flex;
 use kchess_ui::space;
 use kchess_ui::text;
@@ -219,7 +219,7 @@ fn badge(phase: Phase) -> Option<(&'static str, Look, &'static str)> {
 }
 
 /// One line under the version: what is happening, or what can be done next (`summary`).
-fn summary(updates: &Updates, settings: &Settings) -> String {
+fn summary(updates: &Updates, settings: &SettingsFields) -> String {
     match updates.phase {
         Phase::Checking => text::app::CHECKING_FOR_UPDATES.into(),
         Phase::Downloading => match updates.progress {
@@ -243,7 +243,7 @@ fn summary(updates: &Updates, settings: &Settings) -> String {
 
 /// Settings → Updates' card: this version and its update's state, the update's next step and
 /// its error, over `about` (`kchess_page_settings::host::Updater::card`).
-pub(crate) fn card(about: Div, settings: &Settings, palette: &Palette, cx: &App) -> Div {
+pub(crate) fn card(about: Div, settings: &SettingsFields, palette: &Palette, cx: &App) -> Div {
     let handle = cx.global::<UpdatesHandle>().0.clone();
     let updates = handle.read(cx);
     let phase = updates.phase;

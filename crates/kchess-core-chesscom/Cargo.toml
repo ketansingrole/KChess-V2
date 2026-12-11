@@ -28,8 +28,8 @@ packaged = ["kchess-core-base/packaged", "kchess-core-store/packaged", "kchess-h
 [dev-dependencies]
 # The test host (`kchess_core_base::test_host`), which shipped builds leave out.
 kchess-core-base = { workspace = true, features = ["test-support"] }
-# The scripted loopback HTTP server (`loopback_http`).
-kchess-core-testkit.workspace = true
+# The scripted loopback HTTP server (`kchess_testkit::loopback`).
+kchess-testkit.workspace = true
 tempfile = "3"
 # A body that arrives slowly, as a simulated network sends it (`chesscom.rs`'s tests).
 futures-util = "0.3"

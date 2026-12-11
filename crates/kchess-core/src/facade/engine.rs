@@ -25,7 +25,7 @@ impl Core {
         let settings = self.get_settings().await?;
         // A game can start while the settings were read.
         self.assistance_allowed(gate)?;
-        Ok(settings.core.engine_path)
+        Ok(settings.into_inner().core.engine_path)
     }
 }
 
@@ -35,7 +35,7 @@ impl EngineApi for Core {
         let mut status = if variant.and_then(Variant::fairy_name).is_some() {
             variant_engine_status(host, &self.ctx.locations).await
         } else {
-            let configured = self.get_settings().await?.core.engine_path;
+            let configured = self.get_settings().await?.into_inner().core.engine_path;
             engine_status(host, &self.ctx.locations, &configured).await
         };
         if status.ready {

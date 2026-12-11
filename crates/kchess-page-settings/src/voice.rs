@@ -16,7 +16,7 @@ use super::SettingsPage;
 use crate::microphone::Access;
 use crate::theme::Palette;
 use crate::widgets::{self, Look};
-use kchess_contracts::types::Settings;
+use kchess_contracts::types::SettingsFields;
 use kchess_ui::icon;
 use kchess_ui_board::voice::capture::{self, Capture, CaptureError};
 
@@ -207,7 +207,7 @@ impl SettingsPage {
 
     pub(super) fn voice(
         &self,
-        settings: &Settings,
+        settings: &SettingsFields,
         cx: &mut Context<Self>,
         palette: &Palette,
     ) -> Div {

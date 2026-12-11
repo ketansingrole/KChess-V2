@@ -370,6 +370,9 @@ the old one's status `Superseded by NNNN`.
 | [0370](0370-merged-games-make-a-move-tree.md) | Merged games make a move tree, the most played move first, with only the notes that belong to a move |
 | [0371](0371-gamedb-service-files-and-imports.md) | Each game database is its own SQLite file read through its own lane, and one import at a time writes |
 | [0372](0372-online-accepted-challenge-opens-by-its-id.md) | An accepted real-time challenge opens by its id at once, and challenge answers are read as JSON |
+| [0400](0400-one-scripted-loopback-server.md) | Tests serve HTTP through one scripted loopback server, faults included |
+| [0401](0401-owner-pull-requests-kept-in-the-merge-queue.md) | The owner's pull requests are kept in the merge queue: main merged into them where only generated or append-only files conflict, and queued again once after a batch's failure |
+| [0402](0402-a-reqwest-client-is-never-made-by-default.md) | A reqwest client is never made by `Default`, which takes no TLS provider; a source check refuses it |
 | [0420](0420-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0421](0421-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0422](0422-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

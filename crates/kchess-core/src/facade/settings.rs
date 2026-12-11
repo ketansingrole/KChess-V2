@@ -14,7 +14,7 @@ impl SettingsApi for Core {
     }
 
     async fn stored_settings(&self) -> Result<CoreSettings> {
-        Ok(self.get_settings().await?.core)
+        Ok(self.get_settings().await?.core())
     }
 
     async fn desktop_settings(&self) -> Result<Settings> {
@@ -23,9 +23,9 @@ impl SettingsApi for Core {
 
     async fn save_settings(&self, settings: CoreSettings) -> Result<CoreSettings> {
         let _writing = self.settings_writes.lock().await;
-        let mut merged = self.get_settings().await?;
-        merged.core = settings;
-        Ok(self.persist_settings(merged).await?.core)
+        let mut merged = self.get_settings().await?.into_inner();
+        merged.core = settings.into_inner();
+        Ok(self.persist_settings(Settings::new(merged)?).await?.core())
     }
 
     // With `base`, the settings the window's edits started from, only what the window changed
@@ -38,13 +38,13 @@ impl SettingsApi for Core {
         let _writing = self.settings_writes.lock().await;
         let settings = match base {
             Some(base) => {
-                let mut merged = self.get_settings().await?;
+                let mut merged = self.get_settings().await?.into_inner();
                 for key in SettingKey::ALL {
                     if !key.same(&settings, &base) {
                         key.copy(&settings, &mut merged);
                     }
                 }
-                merged
+                Settings::new(merged)?
             }
             None => settings,
         };
@@ -68,11 +68,14 @@ impl SettingsApi for Core {
     }
 
     async fn settings_import(&self, path: SettingsFilePath) -> Result<Settings> {
-        let mut restored = read_backup(std::path::Path::new(path.as_str()))?;
+        let mut restored = read_backup(std::path::Path::new(path.as_str()))?.into_inner();
         let _writing = self.settings_writes.lock().await;
         let current = self.get_settings().await?;
-        restored.core.engine_path = current.core.engine_path;
-        self.persist_settings(restored).await
+        restored
+            .core
+            .engine_path
+            .clone_from(&current.core.engine_path);
+        self.persist_settings(Settings::new(restored)?).await
     }
 }
 

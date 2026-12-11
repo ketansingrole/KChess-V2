@@ -56,7 +56,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{
     AppTheme, Appearance, CloseAction, CoordinateMode, EngineLevel, EngineStatus, PieceAnimation,
-    ProfileArea, PromotionMode, Settings,
+    ProfileArea, PromotionMode, SettingsFields,
 };
 use kchess_ui::direction::h_flex;
 use shakmaty::{Color, Piece, Role};
@@ -830,7 +830,7 @@ impl SettingsPage {
 }
 
 impl SettingsPage {
-    fn gameplay(&self, settings: &Settings, window: &Window, palette: &Palette) -> Div {
+    fn gameplay(&self, settings: &SettingsFields, window: &Window, palette: &Palette) -> Div {
         let frontend = &settings.frontend;
         let levels = settings.core.engine_levels.clone();
         let ladder_ids: Vec<EngineLevel> = self.ladder.iter().map(|rung| rung.id).collect();
@@ -909,7 +909,7 @@ impl SettingsPage {
         rows.card(palette)
     }
 
-    fn gestures(&self, settings: &Settings, palette: &Palette) -> Div {
+    fn gestures(&self, settings: &SettingsFields, palette: &Palette) -> Div {
         let frontend = &settings.frontend;
         self.rows()
             .switch("swipe-navigation", settings, true, palette)
@@ -922,7 +922,7 @@ impl SettingsPage {
             .card(palette)
     }
 
-    fn online(&self, settings: &Settings, palette: &Palette) -> Div {
+    fn online(&self, settings: &SettingsFields, palette: &Palette) -> Div {
         self.rows()
             .switch("receive-challenges", settings, true, palette)
             .switch("online-chat", settings, true, palette)
@@ -943,13 +943,13 @@ impl SettingsPage {
             .card(palette)
     }
 
-    fn analysis(&self, settings: &Settings, palette: &Palette) -> Div {
+    fn analysis(&self, settings: &SettingsFields, palette: &Palette) -> Div {
         self.rows()
             .switch("cloud-eval", settings, true, palette)
             .card(palette)
     }
 
-    fn sound(&self, settings: &Settings, palette: &Palette) -> Div {
+    fn sound(&self, settings: &SettingsFields, palette: &Palette) -> Div {
         let frontend = &settings.frontend;
         self.rows()
             .switch("sound", settings, true, palette)
@@ -1019,7 +1019,7 @@ impl SettingsPage {
         .detach();
     }
 
-    fn background(&self, settings: &Settings, palette: &Palette, cx: &App) -> Div {
+    fn background(&self, settings: &SettingsFields, palette: &Palette, cx: &App) -> Div {
         let frontend = &settings.frontend;
         let shown = kchess_ui_app::background::chosen(frontend.close_action);
         let hint = (shown == CloseAction::Background
@@ -1072,7 +1072,12 @@ impl SettingsPage {
         rows.card(palette)
     }
 
-    fn notifications(&self, settings: &Settings, palette: &Palette, cx: &mut Context<Self>) -> Div {
+    fn notifications(
+        &self,
+        settings: &SettingsFields,
+        palette: &Palette,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let frontend = &settings.frontend;
         let enabled = frontend.notifications_enabled;
         let mut rows = self.rows().switch("notifications", settings, true, palette);

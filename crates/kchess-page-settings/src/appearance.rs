@@ -177,7 +177,7 @@ fn board_options(chosen: &str, item: Pixels, palette: &Palette) -> Vec<AnyElemen
 }
 
 /// The board's coordinates, the pieces' animation and the notation's pieces.
-fn look_rows(rows: Rows, settings: &Settings, palette: &Palette) -> Rows {
+fn look_rows(rows: Rows, settings: &SettingsFields, palette: &Palette) -> Rows {
     let frontend = &settings.frontend;
     rows.row(
         text::settings::BOARD_COORDINATES,
@@ -318,7 +318,7 @@ pub(super) fn own_themes(
 impl SettingsPage {
     pub(super) fn appearance(
         &self,
-        settings: &Settings,
+        settings: &SettingsFields,
         window: &Window,
         palette: &Palette,
         cx: &App,
@@ -405,7 +405,7 @@ impl SettingsPage {
 
     pub(super) fn themes(
         &self,
-        settings: &Settings,
+        settings: &SettingsFields,
         custom: &[AppTheme],
         own: Div,
         high_contrast: bool,

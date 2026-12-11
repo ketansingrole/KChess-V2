@@ -29,6 +29,7 @@ mod no_comments;
 mod pages;
 mod test_only;
 mod tests_last;
+mod tls_provider;
 mod typed_calls;
 
 use std::path::Path;

@@ -3,7 +3,7 @@
 
 use gpui_kit::component::v_flex;
 use gpui_kit::*;
-use kchess_contracts::types::Settings;
+use kchess_contracts::types::SettingsFields;
 use kchess_ui::direction::h_flex;
 use kchess_ui::space;
 use kchess_ui::text;
@@ -23,7 +23,7 @@ pub use kchess_delta::{SOURCE, WEBSITE};
 impl SettingsPage {
     pub(super) fn updates(
         &self,
-        settings: &Settings,
+        settings: &SettingsFields,
         cx: &mut Context<Self>,
         palette: &Palette,
     ) -> Div {

@@ -27,7 +27,7 @@ mod scripted {
 
     fn data(accounts: &[&str]) -> AppData {
         AppData {
-            settings: kchess_contracts::defaults::default_settings().core,
+            settings: kchess_contracts::defaults::default_settings().core(),
             accounts: accounts
                 .iter()
                 .map(|username| Account {

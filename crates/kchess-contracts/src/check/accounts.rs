@@ -8,9 +8,10 @@ use kchess_domain::variant::VARIANTS;
 
 use super::*;
 use crate::types::{
-    APPEARANCES, CLOSE_ACTIONS, COORDINATE_MODES, CoreSettings, ENGINE_LEVELS, FrontendPreferences,
-    GamePageQuery, GamePageQueryFields, InsightsFilters, InsightsFiltersFields, InsightsQuery,
-    PIECE_ANIMATIONS, PROMOTION_MODES, REVIEW_AUTO, SPEEDS, Settings,
+    APPEARANCES, CLOSE_ACTIONS, COORDINATE_MODES, CoreSettings, CoreSettingsFields, ENGINE_LEVELS,
+    FrontendPreferences, GamePageQuery, GamePageQueryFields, InsightsFilters,
+    InsightsFiltersFields, InsightsQuery, PIECE_ANIMATIONS, PROMOTION_MODES, REVIEW_AUTO, SPEEDS,
+    Settings, SettingsFields,
 };
 
 /* ── Names and ids ── */
@@ -246,7 +247,7 @@ struct SentCoreSettings {
 
 /// The core's settings after the engine path, checked in their order. The computer levels are
 /// kept in the ladder's order, without repeats; at least one must be chosen.
-fn core_settings(sent: SentCoreSettings) -> Result<CoreSettings, Refusal> {
+fn core_settings(sent: SentCoreSettings) -> Result<CoreSettingsFields, Refusal> {
     max_chars(
         &sent.engine_path,
         4096,
@@ -280,7 +281,7 @@ fn core_settings(sent: SentCoreSettings) -> Result<CoreSettings, Refusal> {
     )?;
     let poll = Some(crate::said::CHECK_INVALID_CORRESPONDENCE_CHECK_INTERVAL);
     within(sent.correspondence_poll, 0, 120, poll, "")?;
-    Ok(CoreSettings {
+    Ok(CoreSettingsFields {
         engine_path: sent.engine_path,
         voice_history: sent.voice_history,
         engine_levels,
@@ -297,7 +298,7 @@ impl TryFrom<Value> for CoreSettings {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        core_settings(decode(value, settings_messages)?)
+        core_settings(decode(value, settings_messages)?).map(CoreSettings)
     }
 }
 
@@ -454,7 +455,7 @@ impl TryFrom<Value> for Settings {
         one_of(&s.promotion, PROMOTION_MODES, promotion, "")?;
         let close = Some(crate::said::CHECK_INVALID_BACKGROUND_SETTING);
         one_of(&s.close_action, CLOSE_ACTIONS, close, "")?;
-        Ok(Settings {
+        Ok(Settings(SettingsFields {
             core: core_settings(core)?,
             frontend: FrontendPreferences {
                 appearance: chosen(s.appearance)?,
@@ -501,7 +502,7 @@ impl TryFrom<Value> for Settings {
                 confirm_every_move: s.confirm_every_move,
                 notify_following: s.notify_following,
             },
-        })
+        }))
     }
 }
 
@@ -673,6 +674,8 @@ list!(FriendList);
 number!(FideId: u64);
 
 value!(
+    CoreSettings: CoreSettingsFields,
+    Settings: SettingsFields,
     GamePageQuery: GamePageQueryFields,
     InsightsQuery: crate::types::InsightsQueryFields,
     InsightsFilters: InsightsFiltersFields

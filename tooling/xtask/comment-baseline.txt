@@ -156,7 +156,7 @@ crates/kchess-core-base/src/zst.rs 7
 crates/kchess-core-engine/build.rs 3
 crates/kchess-core-engine/src/engine/bridge.rs 40
 crates/kchess-core-engine/src/engine/job.rs 22
-crates/kchess-core-engine/src/engine/managed/tests.rs 18
+crates/kchess-core-engine/src/engine/managed/tests.rs 17
 crates/kchess-core-engine/src/engine/mod.rs 19
 crates/kchess-core-engine/src/engine/provider.rs 52
 crates/kchess-core-engine/src/engine/review/background.rs 13
@@ -292,7 +292,6 @@ crates/kchess-core-testkit/src/engines/reviews.rs 18
 crates/kchess-core-testkit/src/host.rs 2
 crates/kchess-core-testkit/src/lib.rs 15
 crates/kchess-core-testkit/src/lichess_http.rs 26
-crates/kchess-core-testkit/src/loopback_http.rs 34
 crates/kchess-core-testkit/src/store.rs 45
 crates/kchess-core-testkit/src/waits.rs 7
 crates/kchess-core-testkit/src/wire.rs 26
@@ -300,11 +299,11 @@ crates/kchess-core-voice/src/lib.rs 6
 crates/kchess-core-voice/src/voice/recognizer.rs 30
 crates/kchess-core-voice/tests/support/fake_voice.rs 17
 crates/kchess-core-voice/tests/voice/main.rs 4
-crates/kchess-core-voice/tests/voice/voice_model.rs 12
+crates/kchess-core-voice/tests/voice/voice_model.rs 7
 crates/kchess-core-voice/tests/voice/voice_recognizer.rs 6
 crates/kchess-core/examples/fetch_stockfish.rs 7
 crates/kchess-core/examples/http_compression.rs 28
-crates/kchess-core/src/ai.rs 60
+crates/kchess-core/src/ai.rs 59
 crates/kchess-core/src/downloads.rs 16
 crates/kchess-core/src/facade/accounts.rs 3
 crates/kchess-core/src/facade/ai.rs 23
@@ -327,7 +326,7 @@ crates/kchess-core/src/facade/voice.rs 13
 crates/kchess-core/src/leftovers.rs 13
 crates/kchess-core/src/lib.rs 6
 crates/kchess-core/src/puzzles/attempts.rs 25
-crates/kchess-core/src/puzzles/mod.rs 60
+crates/kchess-core/src/puzzles/mod.rs 59
 crates/kchess-core/src/puzzles/queries.rs 45
 crates/kchess-core/src/themes.rs 6
 crates/kchess-core/tests/core/ai_connection.rs 6
@@ -377,7 +376,7 @@ crates/kchess-core/tests/store_speed.rs 10
 crates/kchess-core/tests/support/lichess_sim_chat.rs 22
 crates/kchess-core/tests/support/lichess_sim_teams.rs 39
 crates/kchess-core/tests/support/lichess_sim_tv.rs 13
-crates/kchess-core/tests/support/mod.rs 8
+crates/kchess-core/tests/support/mod.rs 6
 crates/kchess-core/tests/support/signed_in.rs 10
 crates/kchess-delta/src/assets.rs 22
 crates/kchess-delta/src/installed.rs 15
