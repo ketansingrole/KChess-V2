@@ -1,7 +1,3 @@
-//! Puzzles → Storm · Streak · Rush (rules in `kchess_domain::training::rush`): timed and survival
-//! runs over a ladder of puzzles from the database on this computer,
-//! scored and kept here; Lichess's own Storm and Streak results beside the menu.
-
 use crate::loading::{Epoch, Turn};
 use kchess_contracts::calls;
 use kchess_ui::space;
@@ -34,14 +30,11 @@ use kchess_ui::icon;
 use kchess_ui::theme::font::TextRole as _;
 use kchess_ui_nav::play_layout::{PANEL_MAX, PANEL_MIN, PlayLayout, tab_bar_height};
 
-/// The opponent replies faster in a run.
-const REPLY: Duration = Duration::from_millis(250);
-/// The pause before the next puzzle: short after a solve, longer to see a miss.
-const AFTER_SOLVE: Duration = Duration::from_millis(250);
-const AFTER_MISS: Duration = Duration::from_millis(750);
+const OPPONENT_REPLY: Duration = Duration::from_millis(250);
+const PAUSE_AFTER_SOLVE: Duration = Duration::from_millis(250);
+const PAUSE_AFTER_MISS: Duration = Duration::from_millis(750);
 const BONUS_SHOWN: Duration = Duration::from_millis(1200);
 
-/// The kinds of run, and the order the menu offers them in.
 fn runs() -> (
     &'static BTreeMap<RushChoice, RushConfig>,
     &'static [RushChoice],
@@ -49,7 +42,6 @@ fn runs() -> (
     (&data().rush_configs, &data().rush_choices)
 }
 
-/// The state before any run: nothing scored, no clock.
 fn no_run() -> RushState {
     RushState {
         score: 0.,
@@ -65,7 +57,6 @@ fn no_run() -> RushState {
     }
 }
 
-/// What a run's buttons do, as Quick Pick offers them.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum RushAction {
     Start,
@@ -92,7 +83,6 @@ pub(crate) struct PuzzleRush {
     ladder: Vec<Puzzle>,
     index: usize,
     state: RushState,
-    /// `runSummary` by kind of run.
     summaries: BTreeMap<RunKind, Records>,
     saved: Option<RunSaved>,
     bonus: Option<f64>,
@@ -101,12 +91,10 @@ pub(crate) struct PuzzleRush {
     elapsed: Duration,
     locked: bool,
     warned: bool,
-    /// Bumped when a run starts or ends, so timers of the last one do nothing.
     generation: Epoch,
     board: Entity<PuzzleBoard>,
     layout: PlayLayout,
     timers: Vec<Task<()>>,
-    /// Lichess's Storm results, shown beside the menu.
     stats: Entity<PuzzleStats>,
     _subscriptions: Vec<Subscription>,
 }
@@ -120,7 +108,7 @@ impl PuzzleRush {
         let (configs, choices) = runs();
         let board = cx.new(|cx| {
             let mut board = PuzzleBoard::new(false, window, cx);
-            board.for_runs(REPLY);
+            board.for_runs(OPPONENT_REPLY);
             board
         });
         let subscriptions = vec![
@@ -188,12 +176,10 @@ impl PuzzleRush {
         }
     }
 
-    /// The saved runs of a kind.
     fn records(&mut self, kind: RunKind) -> &mut Records {
         self.summaries.entry(kind).or_default()
     }
 
-    /// The best score of a run on the menu, kept here.
     fn best_of(&self, key: RushChoice) -> Option<f64> {
         let config = self.configs.get(&key)?;
         self.summaries
@@ -208,7 +194,6 @@ impl PuzzleRush {
         self.bonus = None;
     }
 
-    /// `start`: a ladder from the database, then the clock.
     fn start(&mut self, cx: &mut Context<Self>) {
         let Some(config) = self.config() else {
             return;
@@ -299,10 +284,6 @@ impl PuzzleRush {
         cx.notify();
     }
 
-    /// Takes the time gone since it was last taken off the clock, ending the run when it ran
-    /// out; true once the run is over. A move or solve is charged first: it was scored against
-    /// the last tick's clock, so a move made after time ran out still counted, and its combo
-    /// bonus could put time back and keep the run going.
     fn charge(&mut self, cx: &mut Context<Self>) -> bool {
         let now = Instant::now();
         let elapsed = self
@@ -322,7 +303,6 @@ impl PuzzleRush {
         false
     }
 
-    /// A timed or survival run is going: a restart ends it.
     pub(crate) fn running(&self) -> bool {
         self.stage == Stage::Running
     }
@@ -367,7 +347,6 @@ impl PuzzleRush {
         cx.notify();
     }
 
-    /// Score a solve, then the next puzzle after a pause.
     fn on_done(&mut self, cx: &mut Context<Self>) {
         if self.stage != Stage::Running || self.over() {
             return;
@@ -384,7 +363,11 @@ impl PuzzleRush {
         self.board
             .update(cx, |board, cx| board.set_frozen(true, cx));
         let generation = self.generation.current();
-        let pause = if solved { AFTER_SOLVE } else { AFTER_MISS };
+        let pause = if solved {
+            PAUSE_AFTER_SOLVE
+        } else {
+            PAUSE_AFTER_MISS
+        };
         self.timers
             .push(kchess_ui_app::timer::after(pause, cx, move |this, cx| {
                 if !this.generation.is_current(generation) || this.stage != Stage::Running {
@@ -420,7 +403,6 @@ impl PuzzleRush {
         cx.notify();
     }
 
-    /// Stop, then save the score here.
     fn end_run(&mut self, cx: &mut Context<Self>) {
         if self.stage != Stage::Running {
             return;
@@ -465,9 +447,6 @@ impl PuzzleRush {
         cx.notify();
     }
 
-    /// The answer to saving the run of `generation` (its mode's records already keep its
-    /// summary): the result or failure shown only while that run is still the one on screen. A
-    /// late failure, logged by the records, showed in the next run.
     fn run_saved(
         &mut self,
         generation: Turn,
@@ -488,7 +467,6 @@ impl PuzzleRush {
         format_run_clock(ms)
     }
 
-    /// One of the runs to choose, with your best at it.
     fn render_choice(
         &self,
         key: RushChoice,
@@ -546,7 +524,6 @@ impl PuzzleRush {
             .children(best.map(|best| widgets::caption(format!("Best: {best}"), palette)))
     }
 
-    /// Your recent runs of this kind.
     fn render_recent(&self, kind: RunKind, title: &str, palette: &Palette) -> Option<Div> {
         let mode = kind.as_str();
         let recent: Vec<RunRecord> = self
@@ -580,7 +557,6 @@ impl PuzzleRush {
                         kchess_ui::locale::Form::DateTime,
                     );
                     let variant = run.variant.as_str();
-                    // Saved by KChess under its config's variant; any other word is shown as is.
                     let standard = RushVariant::from_key(variant) == Some(RushVariant::Standard);
                     h_flex()
                         .py(space::XS)
@@ -606,8 +582,6 @@ impl PuzzleRush {
         })
     }
 
-    /// The run under way: its clock and score, the combo and strikes, the puzzle, Skip and
-    /// End run.
     fn with_running<E: ParentElement>(
         &self,
         mut panel: E,
@@ -700,7 +674,6 @@ impl PuzzleRush {
         panel
     }
 
-    /// The run over: why, whether it is saved or your best, its figures, and Play again.
     fn with_result<E: ParentElement>(
         &self,
         mut panel: E,
@@ -923,7 +896,6 @@ impl PuzzleRush {
             .into_any_element()
     }
 
-    /// The menu (with Lichess's Storm results beside it), or the run.
     fn render_stage(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let palette = *cx.global::<Palette>();
         match self.stage {
@@ -935,7 +907,6 @@ impl PuzzleRush {
         }
     }
 
-    /// The buttons shown now that would do something.
     pub(crate) fn actions(&self, cx: &App) -> Vec<RushAction> {
         match self.stage {
             Stage::Menu => {
@@ -965,7 +936,6 @@ impl PuzzleRush {
         }
     }
 
-    /// Run an action as its button does, if it is still allowed.
     pub(crate) fn act(&mut self, action: RushAction, cx: &mut Context<Self>) {
         if !self.actions(cx).contains(&action) {
             return;
@@ -981,7 +951,6 @@ impl PuzzleRush {
         }
     }
 
-    /// Leaving the tab ends a run, as unmounting it does.
     pub(crate) fn leave(&mut self, cx: &mut Context<Self>) {
         if self.stage == Stage::Running {
             self.end_run(cx);
@@ -989,7 +958,6 @@ impl PuzzleRush {
     }
 }
 
-/// The strikes used and left.
 fn strikes_row(strikes: f64, mistakes: f64, palette: &Palette) -> Div {
     let (strikes, used) = (strikes as u64, mistakes as u64);
     h_flex()
@@ -1008,7 +976,6 @@ fn strikes_row(strikes: f64, mistakes: f64, palette: &Palette) -> Div {
         .child(widgets::caption("strikes", palette))
 }
 
-/// One of the finished run's figures, its label over its value.
 fn result_figure(label: &str, value: String, palette: &Palette) -> Div {
     v_flex()
         .min_w(px(100.))
@@ -1026,8 +993,6 @@ impl Render for PuzzleRush {
 mod tests {
     use kchess_domain::training::rush::{RushChoice, RushEnd, RushState};
 
-    /// A move made after the clock ran out, before the next tick took the time off, scores
-    /// nothing and ends the run: it once counted, and its combo bonus could keep the run going.
     #[gpui_kit::test]
     fn a_move_after_the_clock_ran_out_ends_the_run(cx: &mut gpui_kit::TestAppContext) {
         use gpui_kit::AppContext as _;

@@ -16,6 +16,17 @@ its piece can still move or premove, so a piece picked on the opponent's turn sh
 once the turn comes. On Lichess a new premove replaces the one waiting; holding Ctrl as a move
 is made makes the promotion picker ask whatever the settings say (lila's `ctrlKey`).
 
+A left press follows Chessground's `startDragOrDraw`: it ends a drag or drawing already under way
+and does nothing else, Shift starts a drawing, and otherwise it plays, premoves or picks up. A
+press with nothing selected clears the drawings (`eraseOnMovablePieceClick`). Selection follows
+`selectSquare`: the press picks up a piece of the side to move or to premove even when it has
+nowhere to go. A release follows Chessground's `end`: a waiting premove goes (unless Settings'
+premove queue is on, which keeps its line while a piece is picked up to add to it), and a drag
+that left its square moves, premoves or lets go there. A piece pressed again, or dragged away and
+back or off the board, is let go. Only a click-to-move slides its piece (`anim` wraps only
+`selectSquare`); a dragged move lands where it was let go. While premoving with the queue, pieces
+are picked where the queued premoves left them (`ChessBoard::planned`).
+
 ## Decision
 `ChessBoard` copies these rules: `DRAG_THRESHOLD` is 3 pixels and applies only after a
 click-to-move (`ChessBoard::dragged`); `Drag` carries `again` and `left`; `apply_move` castles
@@ -33,6 +44,9 @@ otherwise.
 its rook or two squares as it was made, and a Crazyhouse drop as `N@f3`; pages read castling in
 both forms.
 
+`ChessBoard::press`, `ChessBoard::decide` and `ChessBoard::release` copy these steps;
+`ChessBoard::cancel_gesture` ends a gesture under way.
+
 ## Consequences
 A change to pressing, dragging, selection, premoves or the own-move preview must be checked
 against Chessground's and lila's behaviour, not designed afresh. The board carries extra state
@@ -40,7 +54,9 @@ against Chessground's and lila's behaviour, not designed afresh. The board carri
 
 ## Where
 - `crates/kchess-ui-board/src/board/mod.rs`: `DRAG_THRESHOLD`, `Drag`, `apply_move`, `ChessBoard::set_state`, `ChessBoard::queue`, `ChessBoard::play_queued`
-- `crates/kchess-ui-board/src/board/input/pointer.rs`
+- `crates/kchess-ui-board/src/board/input/pointer.rs`: `ChessBoard::press`,
+  `ChessBoard::cancel_gesture`, `ChessBoard::decide`, `ChessBoard::release`,
+  `moved_far_enough_to_drag`, `pointer_tests`
 - `crates/kchess-ui-board/src/board/input/moves.rs`
 - `crates/kchess-ui-board/src/board/view.rs`: `ChessBoard::pointer_style`
 - `crates/kchess-ui-board/src/board/state.rs`: `BoardEvent::Move`
