@@ -1,15 +1,3 @@
-//! Engine games: the Top Chess Engine Championship's games (`github.com/TCEC-Chess/tcecgames`,
-//! CC BY-SA 3.0), one database (`tcec`) of every standard-chess competition game TCEC has played.
-//!
-//! TCEC publishes a release a season, each holding every game so far, and GitHub gives each
-//! release file its SHA-256. The latest release (`releases/latest` of GitHub's API) names its tag;
-//! the compact zip (`TCEC-everything-compact.zip`, some 27 MB) is fetched from that tag, never
-//! from a link the answer gives, checked against its digest, and only its standard competitions'
-//! file is read (47 MB of PGN in 2026): the zip also holds the Chess960 and Double Chess960
-//! competitions and the bonus and test games. A newer release replaces the database's games
-//! (`import::Target::Replace`); the release the database holds is the file its import recorded,
-//! so the same release is never downloaded twice.
-
 use std::time::Duration;
 use tokio::time::Instant;
 
@@ -24,29 +12,20 @@ use kchess_contracts::check::PgnPacking;
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{DatabaseSource, GameDbImported, GameDbPhase as Phase, UsageKind};
 
-/// The engine games database's id.
 pub(crate) const ID: &str = "tcec";
-/// Its name as first listed; the person may rename it.
 pub(crate) const NAME: &str = "TCEC engine games";
-/// Whose games they are and on what terms, as the licence asks to be shown.
 pub(crate) const ATTRIBUTION: &str = "TCEC games, tcec-chess.com, CC BY-SA 3.0";
-/// The release file KChess reads: every game, its comments replaced by book exits.
 pub(crate) const ASSET: &str = crate::sources::TCEC_ASSET;
-/// The file of it KChess keeps: the standard-chess competitions.
-const ENTRY: &str = "TCEC-everything-compet-traditional.pgn";
-/// The most the zip may bring: 27 MB in 2026, growing some 3 MB a season.
+const STANDARD_COMPETITIONS_ENTRY: &str = "TCEC-everything-compet-traditional.pgn";
 const MAX_ASSET: u64 = 512 * 1024 * 1024;
-/// The most GitHub's answer may bring, and how long it may take.
 const MAX_RELEASE: u64 = 1024 * 1024;
 const RELEASE_TIMEOUT: Duration = Duration::from_secs(60);
 
-/// How the engine games download words its failures.
 const WORDING: download::Wording = download::Wording {
     what: "the engine games",
     from: "GitHub",
 };
 
-/// The part of GitHub's answer about a release that KChess reads.
 #[derive(Deserialize)]
 struct Release {
     tag_name: String,
@@ -57,31 +36,21 @@ struct Release {
 #[derive(Deserialize)]
 struct Asset {
     name: String,
-    /// `sha256:` and the file's digest; absent from releases before GitHub kept them (2025).
     #[serde(default)]
     digest: Option<String>,
 }
 
-/// The release to download: its tag and the zip's digest.
 #[derive(Debug, PartialEq, Eq)]
 struct Latest {
     tag: String,
     sha256: String,
 }
 
-/// The release GitHub's answer `text` names, when it has the zip with a digest: its tag is a
-/// name only (a URL is built from it), and its digest 64 hex digits.
 fn latest(text: &str) -> Result<Latest> {
     let release: Release = serde_json::from_str(text)
         .map_err(|_| CoreError::new("GitHub's list of engine games could not be read."))?;
     let tag = release.tag_name;
-    let named = !tag.is_empty()
-        && tag.len() <= 64
-        && tag
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
-        && !tag.starts_with('.');
-    if !named {
+    if !is_plain_name(&tag) {
         return Err(CoreError::new(
             "GitHub's list of engine games could not be read.",
         ));
@@ -99,20 +68,24 @@ fn latest(text: &str) -> Result<Latest> {
     Ok(Latest { tag, sha256 })
 }
 
-/// What the import records of a release: its tag and file.
-fn label(tag: &str) -> String {
+fn is_plain_name(tag: &str) -> bool {
+    !tag.is_empty()
+        && tag.len() <= 64
+        && tag
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+        && !tag.starts_with('.')
+}
+
+fn recorded_file(tag: &str) -> String {
     format!("{tag}/{ASSET}")
 }
 
-/// Whether a file of the zip is the one KChess reads.
-fn entry(name: &str) -> bool {
-    name.rsplit(['/', '\\']).next() == Some(ENTRY)
+fn is_standard_competitions(name: &str) -> bool {
+    name.rsplit(['/', '\\']).next() == Some(STANDARD_COMPETITIONS_ENTRY)
 }
 
 impl GameDbService {
-    /// Brings TCEC's latest release (`latest`, GitHub's answer naming it, and its files
-    /// under `downloads` by tag, `{downloads}{tag}/{ASSET}`: `Downloads`) into the engine games database, unless it holds that release already. Progress
-    /// arrives as `gamedb:progress`; `cancel` stops it and keeps the database as it was.
     pub async fn tcec_install(
         &self,
         latest: &str,
@@ -125,8 +98,6 @@ impl GameDbService {
         .await
     }
 
-    /// Downloads and reads in the latest release, when the database does not hold it: what it
-    /// added (nothing when it does).
     async fn bring_release(
         &self,
         latest_url: &str,
@@ -146,7 +117,7 @@ impl GameDbService {
         let text = release_text(&client, latest_url, cancel, usage).await?;
         let release = latest(&text)?;
         let file = inner.file(ID);
-        let label = label(&release.tag);
+        let label = recorded_file(&release.tag);
         if file.is_file() && inner.reader(ID)?.run(installed).await?.contains(&label) {
             return Ok(import::Count::default());
         }
@@ -184,17 +155,15 @@ impl GameDbService {
         let path = partial.0.clone();
         let count = inner
             .run_import(target, PgnPacking::Zip, reporter, move || {
-                Ok(import::Source::downloaded(&path, &label)?.only(entry))
+                Ok(import::Source::downloaded(&path, &label)?.only(is_standard_competitions))
             })
             .await?;
         drop(partial);
-        // The last position search's games may be this database's old ones.
         inner.listed.forget();
         Ok(count)
     }
 }
 
-/// GitHub's answer about the latest release, as text.
 async fn release_text(
     client: &crate::net::Http,
     url: &str,
@@ -243,12 +212,10 @@ mod tests {
                 sha256: "ab".repeat(32),
             }
         );
-        // No digest for the zip: nothing to check it against.
         let error = latest(&answer("S29-final", None)).unwrap_err();
         assert!(error.message.contains("not ready"), "{}", error.message);
         let short = format!("sha256:{}", "a".repeat(10));
         assert!(latest(&answer("S29-final", Some(&short))).is_err());
-        // A tag is a name, never a path or a link.
         for tag in ["../x", "a/b", "", ".hidden", "https://example.com"] {
             assert!(latest(&answer(tag, Some(&digest))).is_err(), "{tag}");
         }
