@@ -199,6 +199,7 @@ mod win {
     use super::Access;
 
     const MICROPHONE: &str = r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone";
+    const VALUE: &str = "Value";
 
     /// A switch's `Value`; `None` where it was never set (its key or value missing). Any other
     /// failure to read it is `Err`, and the status is then unknown.
@@ -208,7 +209,7 @@ mod win {
             Err(error) if error.code().0 == NOT_FOUND => return Ok(None),
             Err(error) => return Err(error),
         };
-        match key.get_string(text::audio::VALUE) {
+        match key.get_string(VALUE) {
             Ok(value) => Ok(Some(value)),
             Err(error) if error.code().0 == NOT_FOUND => Ok(None),
             Err(error) => Err(error),

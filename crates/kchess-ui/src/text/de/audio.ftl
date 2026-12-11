@@ -2,7 +2,6 @@
 # German, machine-drafted: a draft awaiting native review.
 
 audio-deny = Ablehnen
-audio-value = Wert
 audio-windows-media-controls-refused-kchesss-playing = Die Mediensteuerung von Windows hat den Wiedergabestatus von KChess abgelehnt
 audio-kchess = KChess
 audio-windows-media-sessions-could-not-be = Die Mediensitzungen von Windows konnten nicht gelesen werden

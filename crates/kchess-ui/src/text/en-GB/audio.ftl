@@ -1,7 +1,6 @@
 ## Microphone
 
 audio-deny = Deny
-audio-value = Value
 
 ## Playing
 

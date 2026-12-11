@@ -2,7 +2,6 @@
 # Arabic, machine-drafted: a draft awaiting native review.
 
 audio-deny = رفض
-audio-value = القيمة
 audio-windows-media-controls-refused-kchesss-playing = رفضت عناصر التحكم بالوسائط في Windows حالة التشغيل في KChess
 audio-kchess = KChess
 audio-windows-media-sessions-could-not-be = تعذّرت قراءة جلسات الوسائط في Windows
