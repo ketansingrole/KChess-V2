@@ -1,14 +1,3 @@
-//! Insights over a game database's player (`gameDbInsights`): the player's games in one database
-//! made into the rows, replays, clocks and reviews `store::insights` makes an account's report
-//! from, so both reports mean the same.
-//!
-//! What a synced game has as columns, a game of a database has in its headers: its speed comes
-//! from `TimeControl`, when it was played from `UTCDate` and `UTCTime` (its date alone gives its
-//! day and no hour), whether it was rated from Lichess's event name ("Rated blitz game") or the
-//! download's request, and how it ended from its last position and `Termination`. The player's
-//! mistakes come from the `%eval`s of the games Lichess analysed (`review::pgn_review`), run
-//! through the same analysis as a synced game's review; nothing runs an engine.
-
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use rusqlite::{Connection, params_from_iter, types::Value as Sql};
@@ -32,24 +21,15 @@ use kchess_domain::time_use::time_use_of;
 use kchess_domain::variant::Variant;
 
 const DAY: i64 = DAY_MS as i64;
+const EPOCH_WEEKDAY_FROM_SUNDAY: i64 = 4;
 
-/// One of the player's games as the first read keeps it: for the report's order, and for the
-/// second read, which replays it and reads its notes.
 struct Kept {
     id: i64,
-    /// When it was played (UTC milliseconds), or its day's start when only its date is known.
-    at: Option<i64>,
+    played_ms: Option<i64>,
     you: Color,
-    /// Whether it has notes, where its clocks and evals are when it has any.
-    notes: bool,
+    has_notes: bool,
 }
 
-/// The report of the player `query.account` (in any case) in `db`, of the games `query`'s
-/// filters keep: a speed only of games whose time control is known, rated or casual only of
-/// games whose rating is known (every one is rated when the download asked for rated games
-/// alone, `rated_download`), a period only of dated games. A variant has no games: a database
-/// holds standard chess. The newest `ROW_LIMIT` games are counted, and of those the newest are
-/// replayed, and their clocks and evals read, within the limits an account's are.
 pub(crate) fn insights(
     host: &dyn Host,
     db: &Connection,
@@ -65,7 +45,7 @@ pub(crate) fn insights(
     {
         return results(&query.account, &[]);
     }
-    let games = read(db, query, rated_download, now, stop)?;
+    let games = newest_finished_games(db, query, rated_download, now, stop)?;
     let (kept, rows): (Vec<Kept>, Vec<Row>) = games.into_iter().unzip();
     let mut report = results(&query.account, &rows)?;
     let mut replays = Replays::default();
@@ -76,7 +56,7 @@ pub(crate) fn insights(
             return Err(CoreError::new("Insights stopped."));
         }
         let replay = !replays.full();
-        let notes = game.notes && !(clocks.full() && mistakes.full());
+        let notes = game.has_notes && !(clocks.full() && mistakes.full());
         if !replay && !notes {
             if clocks.full() && mistakes.full() {
                 break;
@@ -95,7 +75,6 @@ pub(crate) fn insights(
         let Some(pgn) = gamedb::game_of(&stored) else {
             continue;
         };
-        // A review that cannot be analysed leaves the game unreviewed.
         let analysis = pgn_review(&pgn).and_then(|review| match analyse_stored(&review) {
             Ok(analysis) => Some(analysis),
             Err(cause) => {
@@ -130,7 +109,6 @@ pub(crate) fn insights(
     Ok(with_replays(report, replays, tables))
 }
 
-/// `report` with the endgames and structures of `replays`.
 fn with_replays(
     mut report: InsightsReport,
     replays: Replays,
@@ -140,15 +118,14 @@ fn with_replays(
     report
 }
 
-/// The player's finished games that `query` keeps, the newest `ROW_LIMIT`, newest first.
-fn read(
+fn newest_finished_games(
     db: &Connection,
     query: &InsightsQueryFields,
     rated_download: bool,
     now: f64,
     stop: &AtomicBool,
 ) -> Result<Vec<(Kept, Row)>> {
-    let ids = player_ids(db, &query.account)?;
+    let ids = sorted_player_ids(db, &query.account)?;
     if ids.is_empty() {
         return Ok(Vec::new());
     }
@@ -165,8 +142,7 @@ fn read(
             search::JOINS
         ))
         .sql()?;
-    // The local day and hour as an account's report has them (`store::insights`).
-    let mut local = db
+    let mut local_weekday_hour = db
         .prepare("SELECT strftime('%w %H', ?1 / 1000, 'unixepoch', 'localtime')")
         .sql()?;
     let since = query
@@ -181,9 +157,8 @@ fn read(
             return Err(CoreError::new("Insights stopped."));
         }
         let date_key: i64 = row.get(18).sql()?;
-        // The games come by day, newest first: once enough are in, a game of an earlier day is
-        // older than every one kept.
-        if games.len() as i64 >= ROW_LIMIT && date_key < last_day {
+        let enough_kept = games.len() as i64 >= ROW_LIMIT;
+        if enough_kept && date_key < last_day {
             break;
         }
         let stored = search::stored_row(row).sql()?;
@@ -213,32 +188,28 @@ fn read(
         let timed = day
             .zip(header("UTCTime").as_deref().and_then(seconds_of))
             .map(|(day, seconds)| day * DAY + seconds * 1000);
-        let at = timed.or(day.map(|day| day * DAY));
+        let played_ms = timed.or(day.map(|day| day * DAY));
         if let Some(since) = since
-            && at.is_none_or(|at| (at as f64) < since)
+            && played_ms.is_none_or(|at| (at as f64) < since)
         {
             continue;
         }
-        let (weekday, hour) = weekday_and_hour(&mut local, timed, day)?;
+        let (weekday, hour) = weekday_and_hour(&mut local_weekday_hour, timed, day)?;
         let row = row_of(&stored, you, speed, result, (weekday, hour));
         let kept = Kept {
             id,
-            at,
+            played_ms,
             you,
-            notes: stored.extra.is_some(),
+            has_notes: stored.extra.is_some(),
         };
         games.push((kept, row));
         last_day = date_key;
     }
-    // The newest first, to the second where the games say when they were played; games of one
-    // moment in the order the database has them.
-    games.sort_by(|(a, _), (b, _)| b.at.cmp(&a.at).then(b.id.cmp(&a.id)));
+    games.sort_by(|(a, _), (b, _)| b.played_ms.cmp(&a.played_ms).then(b.id.cmp(&a.id)));
     games.truncate(ROW_LIMIT as usize);
     Ok(games)
 }
 
-/// The report's row of a game the player had `you` in, with its `speed`, its `result` for them
-/// and when in the week it was played.
 fn row_of(
     stored: &Stored,
     you: Color,
@@ -275,8 +246,7 @@ fn row_of(
     }
 }
 
-/// The ids of the players named `account`, in any case, in order.
-fn player_ids(db: &Connection, account: &str) -> Result<Vec<i64>> {
+fn sorted_player_ids(db: &Connection, account: &str) -> Result<Vec<i64>> {
     let mut ids: Vec<i64> = db
         .prepare("SELECT id FROM players WHERE lower(trim(name)) = ?1")
         .sql()?
@@ -288,8 +258,6 @@ fn player_ids(db: &Connection, account: &str) -> Result<Vec<i64>> {
     Ok(ids)
 }
 
-/// The local weekday (0 for Sunday) and hour of a game played at `timed` (ms), as `local`
-/// reads them, or of its `day` alone; -1 for what is not known.
 fn weekday_and_hour(
     local: &mut rusqlite::Statement<'_>,
     timed: Option<i64>,
@@ -307,13 +275,11 @@ fn weekday_and_hour(
                     )
                 })
         }
-        // 1 January 1970, day 0, was a Thursday.
-        (None, Some(day)) => ((day + 4).rem_euclid(7), -1),
+        (None, Some(day)) => ((day + EPOCH_WEEKDAY_FROM_SUNDAY).rem_euclid(7), -1),
         (None, None) => (-1, -1),
     })
 }
 
-/// `win`, `loss` or `draw` for the player with `you`; none for an unknown result.
 fn result_for(outcome: GameResult, you: Color) -> Option<&'static str> {
     Some(match (outcome, you) {
         (GameResult::Draw, _) => "draw",
@@ -323,8 +289,6 @@ fn result_for(outcome: GameResult, you: Color) -> Option<&'static str> {
     })
 }
 
-/// Whether a game was rated: Lichess names its events "Rated blitz game" or "Casual blitz game";
-/// any other is rated when the download asked for rated games only, and unknown otherwise.
 fn rated(event: Option<&str>, rated_download: bool) -> Option<bool> {
     let event = event.unwrap_or_default().to_lowercase();
     if event.starts_with("rated ") || rated_download {
@@ -336,7 +300,6 @@ fn rated(event: Option<&str>, rated_download: bool) -> Option<bool> {
     }
 }
 
-/// The days since 1970 of a PGN date, `YYYY.MM.DD`; none unless all three are known.
 fn day_of(date: &str) -> Option<i64> {
     let mut parts = date
         .trim()
@@ -349,7 +312,6 @@ fn day_of(date: &str) -> Option<i64> {
     days_from_civil(year, month, day)
 }
 
-/// The seconds into its day of a PGN time, `HH:MM:SS`.
 fn seconds_of(time: &str) -> Option<i64> {
     let mut parts = time.trim().split(':').map(|part| part.parse::<i64>().ok());
     let (hours, minutes, seconds) = (parts.next()??, parts.next()??, parts.next()??);
@@ -359,9 +321,6 @@ fn seconds_of(time: &str) -> Option<i64> {
     Some((hours * 60 + minutes) * 60 + seconds)
 }
 
-/// How a game ended, as Lichess's status names it: checkmate and stalemate from its last
-/// position, a game lost on time or left from its `Termination` (Lichess's "Time forfeit" and
-/// "Abandoned", Chess.com's "won on time" and "game abandoned"), else a draw or a resignation.
 fn ending(stored: &Stored, termination: Option<&str>) -> &'static str {
     let last = gamedb::start_of(stored.fen.as_deref()).and_then(|start| {
         let moves = gamedb::decode_line(&start, &stored.moves)?;
@@ -392,8 +351,6 @@ fn ending(stored: &Stored, termination: Option<&str>) -> &'static str {
     }
 }
 
-/// A stored game's start and moves, as the replay of an account's games takes them; none for a
-/// game that does not replay.
 fn replayed(stored: &Stored) -> Option<(Chess, Vec<Move>)> {
     let start = gamedb::start_of(stored.fen.as_deref())?;
     let moves = gamedb::decode_line(&start, &stored.moves)?;
@@ -417,11 +374,6 @@ mod tests {
         PlayerGamesFields,
     };
 
-    /// A player's games as Lichess and Chess.com export them: Scout loses a rated blitz game
-    /// Lichess analysed, letting a mate in one in short of time; wins a casual rapid game on
-    /// resignation; draws a Chess.com blitz game (named "scout" there, with Chess.com's
-    /// clocks); and wins one with only a date. A game of others and an unfinished one are no
-    /// results of Scout's.
     const SCOUT: &str = "[Event \"Rated blitz game\"]\n[Site \"https://lichess.org/aaaaaaaa\"]\n\
         [Date \"2026.11.01\"]\n[White \"Rival\"]\n[Black \"Scout\"]\n[Result \"1-0\"]\n\
         [UTCDate \"2026.11.01\"]\n[UTCTime \"10:00:00\"]\n[WhiteElo \"1900\"]\n\
@@ -449,8 +401,7 @@ mod tests {
         [White \"Other\"]\n[Black \"Rival\"]\n[Result \"1-0\"]\n\n1. e4 1-0\n\n\
         [White \"Scout\"]\n[Black \"Rival\"]\n[Result \"*\"]\n\n1. e4 *\n";
 
-    /// 2026-11-03T12:00:00Z.
-    const NOW: f64 = 1_793_707_200_000.0;
+    const NOW_2026_11_03_NOON_UTC: f64 = 1_793_707_200_000.0;
 
     fn games(win: i64, draw: i64, loss: i64) -> GameRecord {
         GameRecord {
@@ -469,23 +420,19 @@ mod tests {
             &db,
             &filters.of("Scout"),
             false,
-            NOW,
+            NOW_2026_11_03_NOON_UTC,
             None,
             &AtomicBool::new(false),
         )
         .unwrap()
     }
 
-    /// Scout's report of `SCOUT`, unfiltered.
     fn scout_report() -> InsightsReport {
         let profile = tempfile::tempdir().unwrap();
         let id = write_database(profile.path(), "Scout", SCOUT).unwrap();
         report_of(profile.path(), &id, InsightsFilters::default())
     }
 
-    /// The player's games give the results an account's games give: their record, by colour,
-    /// speed, opponent, length, opening and ending, the streaks oldest first and the day of a
-    /// game with only a date.
     #[test]
     fn a_players_games_are_their_insights() {
         let report = scout_report();
@@ -521,14 +468,13 @@ mod tests {
             .map(|entry| (entry.status.as_str(), entry.record.total))
             .collect();
         assert_eq!(endings, [("resign", 2), ("mate", 1), ("draw", 1)]);
-        // Oldest first: a win, a loss, a win and the draw last.
         assert_eq!(
             (report.streaks.longest_win, report.streaks.longest_loss),
             (1, 1)
         );
         assert_eq!(report.streaks.current, 0);
-        // 30 October 2026 was a Friday; its game has no hour.
-        assert_eq!(report.by_weekday[5].win, 1);
+        let friday_30_october_2026 = 5;
+        assert_eq!(report.by_weekday[friday_30_october_2026].win, 1);
         let hours: i64 = report.by_hour.iter().map(|hour| hour.total).sum();
         assert_eq!(hours, 3);
         assert_eq!(report.by_opening.len(), 1);
@@ -537,9 +483,6 @@ mod tests {
         assert!(report.variants.is_empty());
     }
 
-    /// Replaying the player's games adds what an account's do: their time use from either site's
-    /// clocks, their mistakes from the evals of the game Lichess analysed, and their endgames
-    /// and pawn structures.
     #[test]
     fn a_players_replayed_games_are_their_insights() {
         let report = scout_report();
@@ -564,8 +507,6 @@ mod tests {
         );
     }
 
-    /// A downloaded player's database answers their insights through the service, every game
-    /// rated when the download asked for rated games only; a database of no player is refused.
     #[tokio::test]
     async fn a_downloaded_players_insights_come_from_their_database() {
         let (profile, empty) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());

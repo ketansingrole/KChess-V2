@@ -1,5 +1,3 @@
-//! Starting online games and answering challenges.
-
 use kchess_contracts::CoreEvent;
 use std::sync::Arc;
 
@@ -21,7 +19,6 @@ use crate::lichess::online::state::{
 use kchess_domain::online_game::server::ServerEvent;
 use kchess_domain::records::time_control::{can_board_seek, can_direct_challenge, perf_for};
 
-/// What Lichess answers a challenge or a seek it created: the challenge's id and link.
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct NewChallenge {
@@ -29,7 +26,6 @@ struct NewChallenge {
     url: Loose<String>,
 }
 
-/// What `GET /api/challenge/{id}/show` says became of a challenge.
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct ShownStatus {
@@ -37,12 +33,9 @@ struct ShownStatus {
 }
 
 impl OnlineSession {
-    /// `start(options)`: a challenge to a player, a game against Lichess's computer, a public
-    /// seek, or a correspondence game.
     pub async fn start(&self, options: &OnlineOptions) -> CoreResult<StartResult> {
         {
             let st = self.st();
-            // A correspondence game on the board may be left for a real-time one.
             let correspondence = st.live.as_ref().is_some_and(|game| game.correspondence);
             if !correspondence && (st.live.is_some() || !st.protected_game.is_empty()) {
                 return Err(CoreError::new(
@@ -55,12 +48,8 @@ impl OnlineSession {
         let (minutes, increment) = (f64::from(options.minutes), f64::from(options.increment));
         let perf = perf_for(minutes, increment);
         let label = format!("{}+{}", js_number(minutes), js_number(increment));
-        // Validate before any stream opens, so a rejected request leaves nothing running.
         let has_fen = options.fen.as_deref().is_some_and(|fen| !fen.is_empty());
-        // Lichess's computer is played as a player is challenged: under the same clock rules.
         let direct = !target.is_empty() || options.ai_level.is_some();
-        // A game against the computer is never rated (`ai_body`), so being asked for one does not
-        // refuse its position.
         let rated = options.rated && options.ai_level.is_none();
         let rejection = if has_fen && (!direct || rated) {
             Some(
@@ -78,7 +67,6 @@ impl OnlineSession {
             None
         };
         if let Some(message) = rejection {
-            // A refused request leaves the seek or challenge already running alone.
             return Err(CoreError::new(message));
         }
         self.cancel_for_start();
@@ -88,9 +76,6 @@ impl OnlineSession {
             st.controller = Some(handle.clone());
             handle
         };
-        // A start whose caller goes away (a window that closed, a call cancelled through the
-        // service) is dropped at its await: it ends as a failed one does, and a challenge being
-        // created is withdrawn once Lichess names it (`start_inner`).
         let mut abandoned = Abandoned {
             session: self.clone(),
             handle: Some(handle.clone()),
@@ -119,8 +104,6 @@ impl OnlineSession {
         }
     }
 
-    /// A start that failed or was abandoned: its event stream stops, as the window never started
-    /// its game, and the lobby listens again.
     fn end_start(&self, handle: &Handle) {
         handle.token.cancel();
         let released = {
@@ -144,7 +127,6 @@ impl OnlineSession {
         correspondence: bool,
         perf: &str,
         label: &str,
-        // The start's handle, and where its challenge is named once created.
         (handle, created): (&Handle, &Created),
     ) -> CoreResult<StartResult> {
         let connected = self.inner.lichess.connected_accounts().await?;
@@ -157,7 +139,6 @@ impl OnlineSession {
             )
             .with_kind(ErrorKind::Login));
         }
-        // An explicit account must match exactly: never play as a different one.
         let account = match options.account.as_deref().filter(|name| !name.is_empty()) {
             Some(wanted) => connected
                 .iter()
@@ -185,10 +166,6 @@ impl OnlineSession {
                 .await;
         }
         self.start_event_stream(auth.clone(), handle.clone());
-        // Lichess's computer starts its game at once; a player is challenged. Either way the
-        // event stream just opened brings the game to the board, and the id that comes back is
-        // the game's: one created for a start cancelled meanwhile is withdrawn (for a game against
-        // the computer, `cancel` aborts it).
         let direct_request = if let Some(level) = options.ai_level {
             Some((
                 "/api/challenge/ai".to_string(),
@@ -212,8 +189,6 @@ impl OnlineSession {
         Ok(self.seek(options, auth))
     }
 
-    /// A correspondence game: created, then left to the idle stream, which reports when it is
-    /// accepted, since such games run for days.
     async fn start_correspondence(
         &self,
         options: &OnlineOptions,
@@ -221,7 +196,6 @@ impl OnlineSession {
         handle: &Handle,
         target: &str,
     ) -> CoreResult<StartResult> {
-        // Correspondence games run for days: nothing waits here; the idle stream reports acceptance.
         let created = self
             .create_correspondence(options, auth, &handle.token, target)
             .await?;
@@ -241,8 +215,6 @@ impl OnlineSession {
         })
     }
 
-    /// A challenge to a player or to Lichess's computer, posted to `path` with `form`, named in
-    /// `created` once Lichess names it. A refusal names the time control (`perf`, `label`).
     async fn challenge(
         &self,
         path: String,
@@ -251,9 +223,6 @@ impl OnlineSession {
         (handle, created): (&Handle, &Created),
         (perf, label): (&str, &str),
     ) -> CoreResult<StartResult> {
-        // Cancellation does not cut the creation short: Lichess may already have created the
-        // challenge, and its id is cancelled once the answer arrives. The creation runs on its
-        // own task, so a start dropped by its caller still withdraws it.
         let creation = {
             let this = self.clone();
             let auth = auth.clone();
@@ -265,8 +234,6 @@ impl OnlineSession {
                     .await;
                 if let Ok(challenge) = &reply {
                     let id = challenge.id.0.clone().unwrap_or_default();
-                    // Withdrawn here once cancelled, else left for the start to claim; one
-                    // abandoned before it claims it withdraws it (`Abandoned`).
                     let cancel = {
                         let mut unclaimed = crate::tasks::lock(&created);
                         if cancelled.is_cancelled() {
@@ -286,7 +253,6 @@ impl OnlineSession {
         let reply = creation
             .await
             .map_err(|_| CoreError::new("The challenge could not be sent."))?;
-        // Claimed: from here this start withdraws it, or the session keeps it pending.
         let unclaimed = crate::tasks::lock(created).take();
         let challenge = match reply {
             Ok(challenge) => challenge,
@@ -304,9 +270,6 @@ impl OnlineSession {
             }
         };
         let id = challenge.id.0.clone().unwrap_or_default();
-        // A server may finish creating the challenge just as cancellation arrives. Checked
-        // and kept under one lock: Cancel cancels the start's token under it and withdraws
-        // the pending challenge, so a challenge kept after a separate check was missed.
         let kept = {
             let mut st = self.st();
             let kept = !handle.token.is_cancelled();
@@ -330,7 +293,6 @@ impl OnlineSession {
         })
     }
 
-    /// A public seek: its stream is the game controller's, and it does not reconnect.
     fn seek(&self, options: &OnlineOptions, auth: Auth) -> StartResult {
         let seek = {
             let mut st = self.st();
@@ -407,8 +369,6 @@ impl OnlineSession {
         })
     }
 
-    /// A form POST as `auth`, under `cancel`, that creates a challenge or a seek. The answer is
-    /// JSON; what is not an object names nothing.
     async fn post_form(
         &self,
         path: &str,
@@ -427,12 +387,6 @@ impl OnlineSession {
             .map(|created| created.0.unwrap_or_default())
     }
 
-    /// Withdraw challenge `id`, which its opponent may have accepted meanwhile: until Lichess
-    /// says what became of it, it locks help as a game played elsewhere. Withdrawn, it never
-    /// becomes one: Lichess aborts the game of a challenge accepted meanwhile, before either side
-    /// moves. An answer lost on the way is asked again, as a withdrawal never sent leaves the
-    /// challenge open to be accepted; one Lichess says is no longer open is read (`/show`):
-    /// accepted, its game is on until it finishes.
     pub(super) async fn cancel_challenge(&self, id: &str, auth: &Auth) {
         self.started_elsewhere(id, false);
         let path = format!("/api/challenge/{}/cancel", path_segment(id));
@@ -466,12 +420,9 @@ impl OnlineSession {
                 return self.finished_elsewhere(id);
             }
         }
-        // Not known: the next check of the accounts settles it.
         self.ongoing_changed();
     }
 
-    /// The answer is read as JSON and dropped: `Value` checks it is JSON as every other answer
-    /// is (`IgnoredAny` would accept nesting deeper than serde_json's limit).
     async fn challenge_post(
         &self,
         auth: &Auth,
@@ -488,7 +439,6 @@ impl OnlineSession {
             .map(|_| ())
     }
 
-    /// Accept an incoming challenge as the account it was sent to; a real-time game opens at once.
     pub async fn accept_challenge(&self, challenge: &ChallengeInfo) -> CoreResult<()> {
         let live = matches!(challenge.time_control, TimeControl::Clock { .. });
         if live {
@@ -506,11 +456,8 @@ impl OnlineSession {
             .await?;
         let path = format!("/api/challenge/{}/accept", path_segment(&challenge.id));
         self.challenge_post(&auth, &path, &[]).await?;
-        // The game has the challenge's id. Open it now rather than wait for the event stream,
-        // which may belong to another connected account.
         if live {
             let attached = self.attach(&challenge.account, &challenge.id).await;
-            // Accepted, but another game held the board by then: this one is played elsewhere.
             if attached.is_err() && {
                 let st = self.st();
                 st.realtime_live() && !st.is_live(&challenge.id)
@@ -525,7 +472,6 @@ impl OnlineSession {
         }
     }
 
-    /// Decline an incoming challenge with a reason Lichess shows the challenger.
     pub async fn decline_challenge(
         &self,
         challenge: &ChallengeInfo,
@@ -541,7 +487,6 @@ impl OnlineSession {
             .await
     }
 
-    /// Withdraw an outgoing challenge.
     pub async fn withdraw_challenge(&self, challenge: &ChallengeInfo) -> CoreResult<()> {
         let auth = self
             .inner
@@ -559,8 +504,6 @@ impl OnlineSession {
     }
 }
 
-/// The form of a game against Lichess's computer (`POST /api/challenge/ai`): its level, the clock
-/// or `days` a move, and the colour, variant and position. Such a game is never rated.
 fn ai_body(options: &OnlineOptions, level: u8, days: Option<u32>) -> Vec<(&'static str, String)> {
     let mut form: Vec<(&'static str, String)> = vec![("level", level.to_string())];
     match days {
@@ -578,23 +521,17 @@ fn ai_body(options: &OnlineOptions, level: u8, days: Option<u32>) -> Vec<(&'stat
     form
 }
 
-/// Ends a start dropped before it answered (`OnlineSession::end_start`): the event stream it
-/// opened for a challenge once ran on with nobody to tell, and the challenge stayed open on Lichess.
 struct Abandoned {
     session: OnlineSession,
     handle: Option<Handle>,
-    /// A challenge Lichess created and the start has not claimed yet.
     created: Created,
 }
 
-/// A created challenge's id and its login, until the start claims it.
 type Created = Arc<std::sync::Mutex<Option<(String, Auth)>>>;
 
 impl Drop for Abandoned {
     fn drop(&mut self) {
         if let Some(handle) = self.handle.take() {
-            // Cancelled first: a creation that answers after this withdraws its challenge
-            // itself; one that answered before left it here.
             self.session.end_start(&handle);
             let unclaimed = crate::tasks::lock(&self.created).take();
             if let Some((id, auth)) = unclaimed {

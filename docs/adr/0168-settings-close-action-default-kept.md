@@ -18,3 +18,4 @@ explicit value instead would pin it and show a reset.
 ## Where
 - `crates/kchess-page-settings/src/lib.rs`: `SettingsPage::background`
 - `crates/kchess-ui-app/src/background.rs`: `chosen`
+- `crates/kchess-contracts/src/types/settings.rs`: `CloseAction`
