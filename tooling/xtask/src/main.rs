@@ -23,6 +23,7 @@ mod fairy;
 mod gpui_lints;
 mod hack;
 mod icons;
+mod keep_queued;
 mod licenses;
 #[cfg(test)]
 mod logs;
@@ -177,6 +178,17 @@ const COMMANDS: &[Command] = &[
              Runner retry workflow)",
         )],
         run: runner_retry::run,
+    },
+    Command {
+        name: "keep-queued",
+        forms: &[(
+            "",
+            "Keep the owner's pull requests in the merge queue: merge main into each that \
+             conflicts with it when only the comment baseline and the ADR index conflict (else \
+             ask for a person once, labelled `needs-merge`), and queue again once one dequeued \
+             for checks not shown to be its own while its CI is green (the Keep queued workflow)",
+        )],
+        run: keep_queued::run,
     },
     Command {
         name: "sweep",

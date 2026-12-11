@@ -1,0 +1,70 @@
+name: Keep queued
+# The owner's pull requests join the merge queue by themselves once CI is green (`.mergify.yml`),
+# but a pull request Mergify dequeued stayed out until a person put it back. Of 36 dequeues in
+# 2026-12, 29 were conflicts with main, nearly all in files written by a tool or only ever
+# appended to (the comment baseline, the ADR index), and 7 were failed checks, most of them jobs
+# that never found a runner. `cargo xtask keep-queued` (ADR 0258, which says what it does and why)
+# looks at each of the owner's open pull requests: it merges main into one that conflicts with it
+# when only those files conflict, or asks for a person once, and queues one again that Mergify
+# dequeued for a batch's failure while its own CI is green. It runs
+# - when main moves, which is when a pull request starts to conflict;
+# - when Mergify's merge queue check on a pull request ends `Dequeued`: Mergify is a GitHub App,
+#   so its check runs start workflows, unlike those made with a workflow's own token;
+# - when the Runner retry workflow ends, which may already have queued a pull request again;
+# - every two hours, for an event GitHub lost, and by hand.
+#
+# It runs main's copy of this workflow and of xtask, never a pull request's code: it reads the
+# branches as files (git's merge, and the comment counts), and touches only branches of this
+# repository opened by its owner, so a fork is never merged or run.
+on:
+  push:
+    branches: [main]
+  check_run:
+    types: [completed]
+  workflow_run:
+    workflows: [Runner retry]
+    types: [completed]
+  schedule:
+    - cron: '41 */2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sweep:
+    # Every check run of another app (Mergify's, CodeQL's) ends in a run of this workflow; only
+    # Mergify's dequeue sweeps. So does a Runner retry run that ran, not one it skipped.
+    if: >-
+      (github.event_name != 'check_run' || (github.event.check_run.app.slug == 'mergify'
+      && github.event.check_run.name == 'Mergify Merge Queue'
+      && startsWith(github.event.check_run.output.title, 'Dequeued')))
+      && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'skipped')
+    runs-on: ubuntu-latest
+    # It waits at most 15 minutes for Mergify to take a `queue` comment, and a minute after each
+    # push for a held CI run.
+    timeout-minutes: 30
+    # Each run looks at every pull request, so one at a time: two never push to one branch, and a
+    # run GitHub drops while another waits loses nothing, since the waiting one looks at all.
+    concurrency:
+      group: keep-queued
+      cancel-in-progress: false
+    permissions:
+      # Push the merge to the pull request's branch.
+      contents: write
+      # Start CI on the merge, or approve its held run.
+      actions: write
+      # Read Mergify's check and the pull request's own CI.
+      checks: read
+      # Comment and label; comment `@mergifyio queue`.
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/xtask
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: target/debug/xtask keep-queued
