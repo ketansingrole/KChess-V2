@@ -18,12 +18,16 @@ open in KChess, yet once left help lent all game long. A check of Lichess's game
 before a game started or finished and answer after; one from another window can answer after a
 newer one. A recovery can put a game on the board before every account was checked. An account
 in an arena that is not paused may be paired at any moment.
+A lookup is refused while help is held back. Just after an account is connected, the explorer's
+lookup can go before the check for a game in progress has answered, so it is refused although no
+game is running.
 
 ## Decision
 The online state keeps the help the core last reported (`OnlineState::assistance`), starting
 locked (`Assistance::Unverified`), and treats the core's lock as the one that counts, not its own
 phase. After a failed check it schedules its own retry, and the network's return or a page's
-Check again triggers one at once.
+Check again triggers one at once. The explorer remembers a refused lookup (`Refused`) and makes
+it again once help is lent (`PositionExplorer::look_again`).
 
 The core's reviews ask `Core::engines_blocked`, which is blocked when either that flag or the
 online session's own check (`assistance_blocked`) says help is withheld.
@@ -62,3 +66,4 @@ check must keep a failed check retried by the app, or help stays locked for good
 - `crates/kchess-core-lichess/src/lichess/online/state.rs`: `State::elsewhere`, `State::elsewhere_changes`, `State::finished`, `State::found_elsewhere`, `State::accounts_unchecked`, `State::watch_established`, `State::watch_refused`, `State::arenas`, `reports_live_game`, `StateHook`
 - `crates/kchess-core-lichess/src/lichess/online/session/watchers.rs`: `State::others_watched`
 - `crates/kchess-core-lichess/src/lichess/online/session/arenas.rs`: `OnlineSession::set_arenas`
+- `crates/kchess-ui-explorer/src/lib.rs`: `PositionExplorer::subscribe`, `PositionExplorer::look_again`
