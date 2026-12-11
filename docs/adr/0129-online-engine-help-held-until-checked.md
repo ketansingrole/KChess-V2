@@ -27,6 +27,11 @@ say so, so help stays locked from a join that succeeded until a pause that did, 
 pairing is known. Once the arena stops pairing, the lock lasts until it finishes (`finishesAt`),
 whether or not the finished event is looked up.
 
+A page opened as the app starts asks before Lichess has answered whether a game is in progress,
+so its request is refused (`ErrorKind::Withheld`). The Database page kept that refusal until a
+filter changed (2026-11-25). Seeing help switch off and on is not a reliable cue to ask again:
+both changes can land in one notification, or while the refused request is still on its way.
+
 ## Decision
 The online state keeps the help the core last reported (`OnlineState::assistance`), starting
 locked (`Assistance::Unverified`), and treats the core's lock as the one that counts, not its own
@@ -58,6 +63,14 @@ online session's own check (`assistance_blocked`) says help is withheld.
   whether a live game or the startup check is in progress (`reports_live_game`) and whether
   assistance is blocked: a live game stops the engines and the watch, and the engines' busy state
   is refreshed.
+- A page keeps `Refused` beside its request. The refusal itself marks the request (`withheld`),
+  and an observer of the live game (`Refused::watch`) makes it again once help is lent.
+- When the refusal arrives after help was already lent, no change of help is left to answer it,
+  so `Refused::answered` asks again at once, but only once (`made_again`): a request made again
+  that is refused too waits for help to change rather than looping.
+- That ask is deferred until after the current update (`cx.defer`), as `again` may replace the
+  task that delivered the answer; a view closed meanwhile asks nothing.
+- `asking` clears both marks: a newer request, or none, makes an earlier refusal irrelevant.
 
 ## Consequences
 The app must never unlock help on its own reading of the game's phase alone. A change to the
@@ -72,3 +85,4 @@ check must keep a failed check retried by the app, or help stays locked for good
 - `crates/kchess-core-lichess/src/lichess/online/session/watchers.rs`: `State::others_watched`
 - `crates/kchess-core-lichess/src/lichess/online/session/arenas.rs`: `OnlineSession::set_arenas`
 - `crates/kchess-ui-explorer/src/lib.rs`: `PositionExplorer::subscribe`, `PositionExplorer::look_again`
+- `crates/kchess-ui-board/src/live_game.rs`: `Refused`, `Refused::watch`, `Refused::answered`, `init`

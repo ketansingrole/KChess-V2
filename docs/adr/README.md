@@ -434,3 +434,11 @@ the old one's status `Superseded by NNNN`.
 | [0429](0429-updater-tools-stand-ins.md) | An update runs each platform's programs through `Tools`, which tests replace |
 | [0430](0430-earlier-release-files-become-view-preferences.md) | A setting an earlier release kept in its own profile file becomes its view preference, and the file goes only once the profile kept it |
 | [0431](0431-view-preferences-written-through-and-shared.md) | The app shows its own view preference changes at once, saves them through one writer, and takes another app's changes unless it changed them since |
+| [0461](0461-gamedb-player-games-download.md) | A player's games download into a database of their own, replaced whole, from a `.partial` file |
+| [0462](0462-bar-segments-round-at-the-bars-ends.md) | A share of a rounded bar rounds itself at the bar's ends |
+| [0463](0463-card-placeholders-a-step-up-in-dark.md) | Placeholders on a card take a step up in dark |
+| [0464](0464-corner-radii.md) | Every box takes one of Lichess's two corner radii, and nested corners stay concentric |
+| [0465](0465-gpui-kit-theme-config.md) | KChess's colours reach GPUI Kit as a JSON theme of a few keys, with a darker dialog overlay |
+| [0466](0466-session-saver-saves-only-after-the-read.md) | A page's unfinished session is saved only once it has been read, and never over one that could not be read |
+| [0467](0467-microphone-opened-off-the-main-thread.md) | The microphone opens on its own thread, waited for off the main thread, and closes if it answers after the wait |
+| [0468](0468-microphone-level-in-decibels.md) | The microphone level meter reads in decibels, and a microphone test names a silent or quiet input |

@@ -59,6 +59,9 @@ left out.
 - `icon_per_label` compares every labelled kit button whose label and icon are both written out
   across all files: one label, one icon.
 - A line that must stay says why on the line before: `// gpui-lints: allow(<lint>) <reason>`.
+- `trailing_icon` exists because a kit button's own icon goes before its label, and text drawn as
+  a child names nothing, so a button reading a label with a glyph after it (Next →, Show all →)
+  is named with `accessibility_label(label)`.
 
 ## Consequences
 The lints see names, not types: a rename of `render_…` helpers, `trailing_icon`, the guard types

@@ -1,7 +1,3 @@
-//! The app's colors: KChess's default look or the theme chosen in Settings, resolved by
-//! `kchess_domain::theme`, then given to GPUI Kit's
-//! theme so every component paints with them. Follows the system appearance when Settings says so.
-
 pub mod chess;
 pub mod elevation;
 
@@ -13,11 +9,8 @@ use kchess_contracts::types::{AppTheme, Appearance, ThemePalette};
 use kchess_domain::theme;
 use std::collections::BTreeMap;
 
-/// Every KChess color of a theme in one mode, by its CSS name (`--ui-bg`), as `#rrggbb`.
 pub(crate) type Colors = BTreeMap<String, String>;
 
-/// `kchess_domain::theme`'s answer as [`Colors`]: its rules, shared with the corpus they were
-/// recorded from, read and write a theme as JSON.
 #[expect(
     clippy::disallowed_types,
     reason = "the domain's theme rules give colors as JSON"
@@ -29,30 +22,20 @@ fn resolved(colors: serde_json::Map<String, serde_json::Value>) -> Colors {
         .collect()
 }
 
-/// The presets shipped with KChess.
 fn presets() -> Vec<AppTheme> {
     serde_json::from_value(theme::presets().clone()).unwrap_or_default()
 }
 
-/// A palette's colors, by the domain's theme rules; `None` for one they cannot use.
 fn palette_colors(palette: &ThemePalette, dark: bool) -> Option<Colors> {
     let palette = serde_json::to_value(palette).ok()?;
     theme::colors(&palette, dark).map(resolved)
 }
 
-/// Corner radii, Lichess's two (`$box-radius-size` at its default roundness, and half of it):
-/// every box, the board included, takes the same corner, so neighbouring surfaces agree. A box
-/// hugging another a few pixels out (a frame, a border's inner edge) adds or takes that gap, so
-/// their corners stay concentric.
 pub mod radii {
     use gpui_kit::{Pixels, px};
 
-    /// Small things: moves in the tree, badges, swatches, chips, bar ends.
     pub const SMALL: Pixels = px(4.);
-    /// Everything else: buttons, tabs, inputs, rows, menus, tooltips, dialogs, cards and panels
-    /// (GPUI Kit's `radius` and `radius.lg`).
     pub const BOX: Pixels = px(8.);
-    /// The board, rounded as every box is, which keeps the corner coordinates inside it.
     pub const BOARD: Pixels = BOX;
 }
 
@@ -114,11 +97,8 @@ pub mod icon_size {
     pub const GIANT: Pixels = px(48.);
 }
 
-/// The default theme's id: no palette, KChess's own colors.
 pub const DEFAULT_THEME: &str = "kchess";
 
-/// GPUI Kit's theme keys, and the KChess color each one takes (`--ui-*`, `theme::NAMES`).
-/// Keys left out are derived by GPUI Kit from these.
 const KEYS: &[(&str, &str)] = &[
     ("background", "--ui-bg"),
     ("foreground", "--ui-text"),
@@ -147,7 +127,6 @@ const KEYS: &[(&str, &str)] = &[
     ("popover.background", "--ui-bg"),
     ("popover.foreground", "--ui-text"),
     ("sidebar.background", "--ui-bg"),
-    // Navigation: muted items, the current one in the primary color.
     ("sidebar.foreground", "--ui-text-muted"),
     ("sidebar.border", "--ui-border"),
     ("sidebar.accent.background", "--ui-bg-elevated"),
@@ -171,15 +150,12 @@ const KEYS: &[(&str, &str)] = &[
     ("base.yellow", "--ui-warning"),
 ];
 
-/// `#rrggbb` as a color; transparent when it is not one.
 pub fn hex(text: &str) -> Hsla {
     u32::from_str_radix(text.trim_start_matches('#'), 16)
         .map(|value| rgb(value).into())
         .unwrap_or_else(|_| Rgba::default().into())
 }
 
-/// KChess's own colors, by name, for what GPUI Kit's theme has no slot for
-/// (accented backgrounds, toned and dimmed text, wins and losses): `cx.global::<Palette>()`.
 #[derive(Clone, Copy)]
 pub struct Palette {
     pub dark: bool,
@@ -234,9 +210,6 @@ impl Palette {
         }
     }
 
-    /// A hover `fill` a step stronger, for while it is pressed: a translucent tint half as
-    /// opaque again, a solid color with a little of the text color mixed in (darker on light
-    /// themes, lighter on dark ones).
     pub fn pressed(&self, fill: Hsla) -> Hsla {
         if fill.a < 1. {
             fill.alpha((fill.a * 1.5).min(1.))
@@ -246,7 +219,6 @@ impl Palette {
     }
 }
 
-/// A review judgment's colour, as Lichess draws it: inaccuracy, mistake or blunder.
 pub fn judgment_color(judgment: &str, dark: bool) -> Hsla {
     let hex = match (judgment, dark) {
         ("inaccuracy", false) => 0x3d9ad6,
@@ -259,8 +231,6 @@ pub fn judgment_color(judgment: &str, dark: bool) -> Hsla {
     gpui_kit::rgb(hex).into()
 }
 
-/// The validated categorical palette, light and dark: colours that stay apart from one another
-/// for the series of a chart or the parts of a whole, the same in every theme.
 const CATEGORICAL_LIGHT: [u32; 8] = [
     0x2a78d6, 0xeb6834, 0x1baf7a, 0xeda100, 0xe87ba4, 0x008300, 0x4a3aa7, 0xe34948,
 ];
@@ -268,7 +238,6 @@ const CATEGORICAL_DARK: [u32; 8] = [
     0x3987e5, 0xd95926, 0x199e70, 0xc98500, 0xd55181, 0x008300, 0x9085e9, 0xe66767,
 ];
 
-/// The categorical palette's colour in `slot`, from 1 to 8 (beyond 8, the eighth).
 pub fn categorical(slot: usize, dark: bool) -> Hsla {
     let colors = if dark {
         CATEGORICAL_DARK
@@ -278,7 +247,6 @@ pub fn categorical(slot: usize, dark: bool) -> Hsla {
     gpui_kit::rgb(colors[slot.clamp(1, 8) - 1]).into()
 }
 
-/// `color-mix(in srgb, color share%, transparent)`, at one of the tint steps.
 pub fn tint(color: Hsla, step: Tint) -> Hsla {
     color.opacity(step.share())
 }
@@ -330,7 +298,6 @@ pub fn medal(place: usize) -> Hsla {
     .into()
 }
 
-/// Whether the window should be dark: the setting, or the system's appearance.
 pub(crate) fn is_dark(appearance: Appearance, window: &Window) -> bool {
     match appearance {
         Appearance::Light => false,
@@ -342,7 +309,6 @@ pub(crate) fn is_dark(appearance: Appearance, window: &Window) -> bool {
     }
 }
 
-/// The palette a theme has for a mode; a theme with one variant serves both.
 fn palette(theme: &AppTheme, dark: bool) -> Option<&ThemePalette> {
     if dark {
         theme.dark.as_ref().or(theme.light.as_ref())
@@ -351,17 +317,22 @@ fn palette(theme: &AppTheme, dark: bool) -> Option<&ThemePalette> {
     }
 }
 
-/// Every KChess color for theme `id` in a mode; the default look when the theme is unknown.
+fn latest_custom_over_preset<'a>(
+    custom: &'a [AppTheme],
+    presets: &'a [AppTheme],
+    id: &str,
+) -> Option<&'a AppTheme> {
+    custom
+        .iter()
+        .rev()
+        .chain(presets.iter())
+        .find(|theme| theme.id == id)
+}
+
 pub fn colors(id: &str, custom: &[AppTheme], dark: bool) -> Colors {
     if id != DEFAULT_THEME {
         let presets = presets();
-        // A custom theme replaces a preset with the same id.
-        let chosen = custom
-            .iter()
-            .rev()
-            .chain(presets.iter())
-            .find(|theme| theme.id == id);
-        if let Some(resolved) = chosen
+        if let Some(resolved) = latest_custom_over_preset(custom, &presets, id)
             .and_then(|theme| palette(theme, dark))
             .and_then(|palette| palette_colors(palette, dark))
         {
@@ -371,7 +342,6 @@ pub fn colors(id: &str, custom: &[AppTheme], dark: bool) -> Colors {
     resolved(theme::default_colors(dark))
 }
 
-/// The themes Settings chose: the appearance, the theme for each mode, and the custom themes.
 pub struct ThemeChoice {
     pub appearance: Appearance,
     pub light: String,
@@ -379,7 +349,6 @@ pub struct ThemeChoice {
     pub custom: Vec<AppTheme>,
 }
 
-/// Paint the app with the chosen theme for the window's appearance.
 pub fn apply(window: &mut Window, cx: &mut App, choice: &ThemeChoice) {
     let dark = is_dark(choice.appearance, window);
     let chosen = if crate::contrast::high(cx) {
@@ -410,13 +379,8 @@ pub fn apply(window: &mut Window, cx: &mut App, choice: &ThemeChoice) {
     }
 }
 
-/// What a dialog lays over the page, light and dark: the kit's own (5% and 20% black) left a
-/// dialog hard to tell from a board or list under it.
 pub(crate) const OVERLAY: [&str; 2] = ["#00000059", "#00000099"];
 
-/// GPUI Kit's theme for KChess's `resolved` colors: the kit's keys, the dialog overlay, and every
-/// control and dialog rounded to `radii::BOX` (whole pixels, as the kit reads them). Built as
-/// JSON: GPUI Kit reads its theme (`ThemeConfig`) from JSON, its colors keyed by name.
 fn kit_config(resolved: &Colors, dark: bool) -> serde_json::Result<ThemeConfig> {
     use serde_json::json;
     let mut colors = serde_json::Map::new();
