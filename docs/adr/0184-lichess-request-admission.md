@@ -48,6 +48,17 @@ answer to show when it is refused. Lichess takes players' logins in the query of
   answer is shown instead.
 - The Lichess client and the external engine host each have their own `Policy`, so the engine's
   long-held requests never take Lichess's lanes.
+- Lichess HTTP clients have no total response deadline; `http_client_builder` sets only the
+  connect timeout. Ordinary answers read whole are bounded by the policy's timeout of silence and
+  `BODY_CEILING` (5 min) overall, and by `MAX_BODY` (64 MiB) unless the request sets
+  `Request::max_bytes` (`Request::body_text`); streamed lanes read through `read_body` without a
+  deadline. NDJSON readers end after the client's `stream_idle` of silence (`stream::IDLE`), and
+  chunk feeds only when they hold the export lane; otherwise a chunk feed waits until its body
+  ends or is cancelled.
+- Lichess's keep-alive blank lines are the only sign a quiet stream is alive; a request built
+  with `Request::heartbeats` passes them to its reader as empty lines.
+- The export lane is dropped once an NDJSON or chunk body is over, whatever its outcome
+  (`Request::follow`, `Request::chunks`).
 
 ## Consequences
 A new request names its `Lane`; a game action must use `Lane::Interactive` or a rate limit on
@@ -58,3 +69,4 @@ itself back on drop. Cooldown tests pause and advance the Tokio clock.
 ## Where
 - `crates/kchess-core-lichess/src/lichess/policy.rs`: `Policy`, `Lane`, `Policy::admit`, `Policy::answered`, `Policy::cooldown_left`, `Policy::for_lookups`, `cooldown_for`, `monotonic_clock`, `pump`, `Slot`, `BulkWait`, `BulkHold`
 - `crates/kchess-core-lichess/src/lichess/services.rs`
+- `crates/kchess-core-lichess/src/lichess/client.rs`: `http_client_builder`, `Request::body_text`, `Request::heartbeats`, `Request::follow`, `Request::chunks`, `BODY_CEILING`, `MAX_BODY`

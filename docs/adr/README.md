@@ -283,6 +283,19 @@ the old one's status `Superseded by NNNN`.
 | [0273](0273-spawned-panics-end-as-failures.md) | Spawned work that panics ends the way failed work does |
 | [0274](0274-started-keeps-call-order.md) | Work that must keep its caller's order starts before it is spawned |
 | [0275](0275-xtask-sweep-other-worktrees.md) | Every sweep also deletes the idle build folders of the repository's other worktrees |
+| [0276](0276-app-updates-checked-staged-and-installed-after-saving.md) | The app checks for updates itself, retries soon after a failed check, and installs a staged update only once every document is saved |
+| [0277](0277-update-release-page-own-repository.md) | An update's release page opens only on KChess's own repository |
+| [0278](0278-update-patches-rebuild-installed-files.md) | An update patch rebuilds the new release's files from the installed ones, each checked by its digest |
+| [0279](0279-lichess-failed-answers-worded.md) | A failed Lichess answer reaches people as a worded error of a kind, and its technical form only the log |
+| [0280](0280-lichess-web-page-answers.md) | Lichess requests name KChess and ask for JSON, and a redirect to a web page is a failure |
+| [0281](0281-database-room-three-times-download.md) | A download or import needs free disk space of three times its size |
+| [0282](0282-game-db-list-read-again-after-every-change.md) | The game database list is read again whenever an import, download or edit ends, and deletes and renames go through `Live::write` |
+| [0283](0283-game-list-reads-through-indexes.md) | The game list and its overview read through indexes, and keep their counts until the games change |
+| [0284](0284-store-keeps-logins-sealed.md) | kchess.db stores Lichess logins only sealed; the caller seals them with the system's credential store |
+| [0285](0285-account-removal-deletes-what-was-downloaded.md) | Removing or clearing an account deletes what was downloaded for it, and only a removed friend is remembered |
+| [0286](0286-kchess-updater-bridge-folder.md) | An installation left in the Electron bridge's folder moves to KChess.app |
+| [0287](0287-kchess-updater-install-lock.md) | One installer at a time holds an installation, until the install is done |
+| [0288](0288-kchess-updater-replacing-an-installation.md) | An update replaces only a packaged installation, never leaving no app to open |
 | [0289](0289-stored-game-encodings-outlive-shakmaty.md) | A database's move, line and position encodings depend on nothing a shakmaty upgrade could change |
 | [0290](0290-stored-game-columns-and-extra.md) | A stored game keeps its kept headers as columns and only what they cannot hold in `extra` |
 | [0291](0291-kchess-contracts-tournament-wire-meanings.md) | The tournament wire types carry fixed units, Lichess's keys and meanings of absence |
