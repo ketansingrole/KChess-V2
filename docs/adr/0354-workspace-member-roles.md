@@ -28,6 +28,9 @@ The roles differ in what checks them:
 - The workspace hack (`crates/kchess-hack`) is depended on by every member only so dependencies
   build with one feature set; nothing ships its own dependencies.
 
+The updater is its own crate, apart from the app, so it is held to the libraries' rules (no
+`unwrap` outside tests, the coverage floors) and its tests run without GPUI.
+
 ## Decision
 `tooling/xtask/src/members.rs` holds the one table (`ROLES`) of `Role`s. A member it does not name
 defaults to `Role::Library`. `shipped`, `uncovered`, `ui`, `test_support` and `headless` are read
@@ -46,3 +49,4 @@ member cannot silently fall back to a library, and each member's name is held to
 - `tooling/xtask/src/hack.rs`: `unreached`, `headless_packages_build_nothing_more`
 - `tooling/xtask/src/dependencies.rs`: test support only as a dev-dependency
 - `tooling/xtask/src/check.rs`: `unwrap_free_roots`
+- `crates/kchess-updater/src/lib.rs`: crate root
