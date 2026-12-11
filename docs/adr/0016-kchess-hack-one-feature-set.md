@@ -18,6 +18,11 @@ and 65 s. The unused-dependency warning that `use kchess_hack as _;` silences is
 `cargo xtask hack`'s check fails when a package depends on the hack but no library or program root
 (`src_path` in `cargo metadata --no-deps`) holds the line `use kchess_hack as _;`.
 
+`kchess-hack` names its dependencies only to fix their features, so the unused-dependency check
+skips the hack's own manifest and never counts a member's `kchess-hack` dependency as unused. A
+member names `kchess-hack` per package (by path), as `cargo hakari` writes it, rather than through
+`[workspace.dependencies]`, so the workspace-path check leaves it out.
+
 ## Consequences
 A new workspace package's root needs `use kchess_hack as _;`. The hack's `build.rs` must stay, even empty. After a dependency change the hack is regenerated.
 
@@ -55,3 +60,4 @@ A new workspace package's root needs `use kchess_hack as _;`. The hack's `build.
 - `tooling/xtask/src/hack.rs`: module, `NAMED`, `unnamed`
 - `crates/kchess-updater/src/lib.rs`: `use kchess_hack as _`
 - `crates/kchess-page-books/src/lib.rs`: `use kchess_hack as _`
+- `tooling/xtask/src/dependencies.rs`: `by_path`, `every_dependency_is_named_in_its_members_rust`
