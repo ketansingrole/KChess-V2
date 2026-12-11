@@ -36,3 +36,7 @@ treated as a login gone. The plaintext stays on disk until a start seals or give
 - `crates/kchess-core/src/facade.rs`: `Migration::run`, `Migration::retry_deferred`,
   `Migration::scrub`
 - `crates/kchess-core-store/src/store/migrations.rs`: `MIGRATIONS` (`legacy_logins`)
+- `crates/kchess-core/tests/core/store_import.rs`:
+  `a_waiting_login_gives_way_to_what_the_player_did_since`,
+  `the_json_backup_is_taken_with_its_tokens_and_both_files_are_archived`,
+  `an_earlier_database_leaves_its_tokens_out_when_os_encryption_is_unavailable`

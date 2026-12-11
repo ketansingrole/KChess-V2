@@ -29,3 +29,7 @@ data always wins over the earlier database's.
 ## Where
 - `crates/kchess-core-store/src/store/import.rs`: `migrate`, `Target`, `from_legacy`, `read_legacy_rows`, `deferred`, `set_deferred`, `legacy_import_pending`, `insert_legacy_accounts`, `stored_game`, `LogFailure`
 - `crates/kchess-core-store/src/store/migrations.rs`: `MIGRATIONS` (`legacy_import`)
+- `crates/kchess-core/tests/core/store_import.rs`:
+  `an_earlier_database_that_fails_to_read_is_not_half_imported`,
+  `an_earlier_database_unreadable_at_first_is_merged_once_it_reads`,
+  `an_earlier_main_database_is_imported_once_with_its_plaintext_tokens_encrypted`

@@ -36,3 +36,9 @@ database that could not be read (see the record on deferral).
 
 ## Where
 - `crates/kchess-core-store/src/store/import.rs`: `migrate`, `imported_json_backup`, `newest_games`, `insert_backup_accounts`, `insert_backup_tokens`, `importable`, `Importable`, `Whole`, `has_columns`, `legacy_settings`, `legacy_game`, `backup_settings`, `number_json`
+- `crates/kchess-core/tests/core/store_import.rs`:
+  `null_accounts_and_null_tokens_are_skipped_without_encryption`,
+  `a_backup_with_invalid_times_and_nameless_accounts_still_imports_and_loads`,
+  `an_older_schema_imports_what_it_has_once`,
+  `a_backup_whose_games_or_accounts_are_not_a_list_is_refused_in_plain_words`,
+  `a_backups_chess_com_preset_becomes_the_green_board_only_without_a_theme`
