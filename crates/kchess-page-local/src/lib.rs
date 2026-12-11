@@ -690,7 +690,7 @@ impl LocalPage {
         }
         let started = self.game.start(setup, clock, self.now());
         if let Err(cause) = started {
-            crate::log::write(Level::Warn, "local", &cause);
+            crate::log::write(Level::Warn, "local", cause.message());
         }
         self.shown = None;
         self.fixed_orientation = Color::White;

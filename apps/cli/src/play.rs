@@ -131,7 +131,7 @@ impl Session<'_> {
     }
 
     /// The game as PGN, with its result, as the app's Copy PGN writes it.
-    fn pgn(&self) -> Result<String, String> {
+    fn pgn(&self) -> Result<String, kchess_domain::refusal::Refusal> {
         let result = GameResult::from(self.outcome()).as_str();
         let (white, black, event) = match &self.game {
             Game::Local(_) => ("White", "Black", local::EVENT),

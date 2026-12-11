@@ -6,11 +6,11 @@ use kchess_contracts::types::{BestMoveOptions, LookupOptionsFields};
 
 impl ComputerPage {
     /// Carry out what a transition asks, in order.
-    pub(crate) fn perform(&mut self, effects: Result<Vec<Effect>, String>, cx: &mut Context<Self>) {
+    pub(crate) fn perform(&mut self, effects: Result<Vec<Effect>, kchess_domain::refusal::Refusal>, cx: &mut Context<Self>) {
         let effects = match effects {
             Ok(effects) => effects,
             Err(cause) => {
-                self.log_warn(&cause);
+                self.log_warn(cause.message());
                 return;
             }
         };

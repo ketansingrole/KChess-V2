@@ -96,7 +96,7 @@ impl AnalysisPage {
         let practice = match Practice::new(setup, moves, &host) {
             Ok(practice) => practice,
             Err(cause) => {
-                crate::log::write(Level::Warn, "practice", &cause);
+                crate::log::write(Level::Warn, "practice", cause.message());
                 return;
             }
         };
