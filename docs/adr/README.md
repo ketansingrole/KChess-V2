@@ -446,3 +446,9 @@ the old one's status `Superseded by NNNN`.
 | [0441](0441-looks-catalogue-compiled-in.md) | The board looks and piece sets are a catalogue compiled into the app |
 | [0442](0442-piece-images-rasterized-at-shown-size.md) | Pieces are rasterized at the size they are shown, off the main thread, and their textures released |
 | [0443](0443-lichess-plain-link-may-be-a-challenge.md) | A plain Lichess link with no game behind it opens as the challenge it may name |
+| [0469](0469-selects-refilled-as-their-sources-change.md) | A Select is refilled as its source changes, never while drawing |
+| [0470](0470-studies-lichess-downloads-keep-their-account.md) | A Lichess study download keeps the account it started with, and Download all stops at the first refused save |
+| [0471](0471-lichess-month-read-as-it-downloads.md) | A month of Lichess games is read as it downloads, filtered by its headers and checked as it arrives |
+| [0472](0472-your-endgame-drill-id-is-its-position.md) | A drill made from an endgame of your games is identified by its position, not its game |
+| [0473](0473-analysis-move-sounds.md) | On the analysis board, only a move played or a step one move forward sounds, as on Lichess |
+| [0474](0474-puzzle-outcomes-streak-and-review.md) | Puzzle attempts are scored per move locally, counted into a day streak, and missed puzzles return the next day |

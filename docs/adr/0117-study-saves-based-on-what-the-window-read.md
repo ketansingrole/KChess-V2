@@ -27,6 +27,10 @@ board reopens it only when it holds no unsaved edits to it. Edits made while the
 are not replaced by it: the board saves them (`flush_study`), and that save, based on the chapter
 the board read and refused against the new copy, keeps them as an unsaved copy.
 
+before a downloaded cloud copy is kept, the Studies page
+saves the board's own edits first (`kchess_ui_board::analysis::save_study`) and waits for that
+save, so they reach the library before the cloud copy is merged in.
+
 ## Consequences
 A save is not retried after the refusal; reopening the study adopts the newer moves. A new
 command that changes a chapter's moves must name its study and chapter so this check can find
@@ -39,3 +43,4 @@ them.
   `is_stale`, test `a_reopened_chapter_takes_its_base_after_the_saves_queued_before`
 - `docs/shared-core.md`
 - `crates/kchess-page-analysis/src/load.rs`: `study_changed`
+- `crates/kchess-page-studies/src/lichess.rs`: `StudiesPage::fetch`
