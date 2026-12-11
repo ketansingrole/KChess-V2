@@ -21,10 +21,20 @@ must stop in the core, not run to the end.
   handle: dropping the future before its answer aborts the task, which drops the core call and
   cancels it in the core.
 
+A page keeps the wait for its latest request's answer, and for the requests that follow from that
+answer, in its `Epoch` (`Epoch::hold`, `Loading::hold`) rather than detaching it: the next request
+(`Epoch::start`, `Epoch::invalidate`, `Loading::start`, `Loading::stop`) drops the held waits,
+which cancels them, so a superseded load stops instead of running on for an answer nobody reads; a
+read made with `AppCore::lookup` is then cancelled in the core too. `Loading::load` and
+`Loading::load_reply` hold their wait this way.
+
 ## Consequences
 A lookup's caller must drop the old future when it starts a new one, or the work goes on. Calls
 made with `request` still run to the end when dropped.
 
+Only reads are held. A write must finish, so its wait is detached, never held.
+
 ## Where
 - `crates/kchess-ui-app/src/core.rs`: `Reads`, `Read`, `Edits`, `Answer`, `CoreBridge::lookup`, `AppCore::lookup`, `run_on`, `AbortOnDrop`, `tests::a_dropped_lookup_stops_its_work`
 - `crates/kchess-ui-explorer/src/lib.rs`: `PositionExplorer::lookup` (`lookup_task`, dropped when a newer lookup starts)
+- `crates/kchess-ui-app/src/loading.rs`: `Epoch::hold`, `Epoch::start`, `Epoch::invalidate`, `Loading::hold`, `Loading::spawn_load`

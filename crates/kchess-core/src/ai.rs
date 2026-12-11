@@ -1,10 +1,3 @@
-//! ChatGPT plan usage (Sign in with ChatGPT's open-source flow): the HTTP side. A person's plan
-//! pays for the requests, so nothing here runs but at their asking, nothing retries a limit, and
-//! an answer counts only once the stream says it completed.
-//!
-//! The ID token comes straight from the token endpoint over TLS, so its claims are checked and
-//! its signature is not (OpenID Connect Core 3.1.3.7).
-
 use crate::net::NetError;
 use std::time::Duration;
 
@@ -24,26 +17,18 @@ const RESOURCE: &str = crate::sources::OPENAI_RESOURCE;
 const SCOPES: &str =
     "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct";
 const PLAN_SCOPE: &str = "chatgpt.tokens.use.direct";
-/// The name OpenAI registers on the first sign-in.
 const AGENT_NAME: &str = "KChess";
-/// The port of the first registration; later sign-ins may use any.
 pub(crate) const FIRST_PORT: u16 = 1455;
 pub(crate) const CALLBACK_PATH: &str = "/auth/callback";
-/// Refresh this long before a token runs out.
 const REFRESH_MARGIN_MS: f64 = 60_000.0;
-/// A whole answer's deadline.
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(90);
-/// More text than any explanation.
 const ANSWER_LIMIT: usize = 16 * 1024;
-/// More than any answer read whole: a token, an account, a refusal's reasons.
 const BODY_LIMIT: usize = 1024 * 1024;
 
-/// A new host id, kept for as long as this profile lives: a UUIDv4 URI, the form OpenAI accepts.
 pub(crate) fn new_host_id() -> Result<String> {
     Ok(format!("urn:uuid:{}", crate::ids::random_uuid()?))
 }
 
-/// Whether `id` has the form `new_host_id` gives.
 pub(crate) fn valid_host_id(id: &str) -> bool {
     let Some(uuid) = id.strip_prefix("urn:uuid:") else {
         return false;
@@ -52,17 +37,14 @@ pub(crate) fn valid_host_id(id: &str) -> bool {
     lengths == [8, 4, 4, 4, 12] && uuid.chars().all(|c| c == '-' || c.is_ascii_hexdigit())
 }
 
-/// What is kept of a sign-in, sealed by the credential store.
 #[derive(Serialize, Deserialize, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Tokens {
     pub access: String,
     pub refresh: String,
-    /// Milliseconds since the epoch.
     pub expires_at: f64,
 }
 
-/// Never the tokens themselves, so a stray `{:?}` cannot log them.
 impl std::fmt::Debug for Tokens {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Tokens")
@@ -88,7 +70,6 @@ struct TokenResponse {
     scope: Option<String>,
 }
 
-/// Who signed in, from a checked ID token.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Identity {
     pub sub: String,
@@ -97,7 +78,6 @@ pub(crate) struct Identity {
 
 pub(crate) use kchess_contracts::types::{AiModel as Model, AiProblem as Problem};
 
-/// A failed request: what kind, and the code that said so.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Refusal {
     pub problem: Problem,
@@ -113,7 +93,6 @@ impl Refusal {
     }
 }
 
-/// `error.code` of a Responses error, as the recovery guide sorts them.
 fn problem_of(code: &str) -> Problem {
     match code {
         "subscription_sharing_usage_limit_exceeded" => Problem::Limit,
@@ -128,7 +107,6 @@ fn problem_of(code: &str) -> Problem {
 
 fn refused(status: u16, body: &str) -> Refusal {
     let parsed: Value = serde_json::from_str(body).unwrap_or(Value::Null);
-    // Not every error is an `error` object: some are `{"detail": "…"}`. Only the log reads this.
     let said: String = parsed["error"]["message"]
         .as_str()
         .or(parsed["detail"].as_str())
@@ -148,7 +126,6 @@ fn refused(status: u16, body: &str) -> Refusal {
     Refusal::new(problem, format!("HTTP {status}: {said}"))
 }
 
-/// Whether a refresh failure means the sign-in is over, rather than a bad moment.
 fn refresh_is_final(code: &str) -> bool {
     matches!(
         code,
@@ -161,7 +138,6 @@ fn refresh_is_final(code: &str) -> bool {
     )
 }
 
-/// The claims of `id_token`, checked for this sign-in.
 pub(crate) fn check_id_token(
     id_token: &str,
     issuer: &str,
@@ -189,14 +165,12 @@ pub(crate) fn check_id_token(
     })
 }
 
-/// A finished sign-in.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct SignedIn {
     pub tokens: Tokens,
     pub identity: Identity,
 }
 
-/// One authorization attempt's secrets and addresses.
 pub(crate) struct Attempt<'a> {
     pub client_id: Option<&'a str>,
     pub host_id: &'a str,
@@ -206,7 +180,6 @@ pub(crate) struct Attempt<'a> {
     pub challenge: &'a str,
 }
 
-/// Reads one Responses stream to its end.
 #[derive(Default)]
 struct Stream {
     pending: String,
@@ -215,7 +188,6 @@ struct Stream {
 }
 
 impl Stream {
-    /// Takes the next bytes of text; events are single `data:` lines.
     fn feed(&mut self, chunk: &str) {
         self.pending.push_str(chunk);
         while let Some(end) = self.pending.find('\n') {
@@ -251,7 +223,13 @@ impl Stream {
     }
 }
 
-/// A request's status and whole body, within `ANSWER_TIMEOUT`.
+fn whole_characters_len(bytes: &[u8]) -> usize {
+    match std::str::from_utf8(bytes) {
+        Ok(text) => text.len(),
+        Err(cause) => cause.valid_up_to(),
+    }
+}
+
 async fn answered_in_time(
     sent: impl std::future::Future<Output = std::result::Result<reqwest::Response, NetError>>,
 ) -> std::result::Result<(u16, String), Refusal> {
@@ -269,33 +247,23 @@ async fn answered_in_time(
     Ok((status, String::from_utf8_lossy(&body).into_owned()))
 }
 
-/// The HTTP side of ChatGPT plan usage.
 pub(crate) struct Ai {
     client: crate::net::Http,
     auth: String,
     api: String,
     lifetime: CancellationToken,
-    /// Where the sign-in callback listens first: OpenAI's registered port, or any free one
-    /// under test, so test runs side by side do not fight over it.
     callback_port: u16,
-    /// Refresh tokens rotate: two refreshes at once would burn the sign-in. It counts the
-    /// disconnects, so a sign-in started before one does not connect again after it.
     pub refreshing: std::sync::Arc<AsyncMutex<u64>>,
-    /// The renewals in progress, each with its save: the core's close waits for them before it
-    /// closes the keychain and the database (`Core::shutdown`).
     pub renewals: tokio_util::task::TaskTracker,
-    /// Whether a renewal may still start (`renew`): false once the core closes.
     renewals_open: std::sync::Mutex<bool>,
 }
 
 impl Ai {
-    /// `origin` replaces OpenAI's addresses under test.
     #[cfg(test)]
     pub(crate) fn new(origin: Option<String>, lifetime: CancellationToken) -> Result<Ai> {
         Ai::with_route(origin, lifetime, crate::net::Route::default())
     }
 
-    /// `new`, sending through `route`: its transport when there is one (`crate::net`).
     pub(crate) fn with_route(
         origin: Option<String>,
         lifetime: CancellationToken,
@@ -315,9 +283,6 @@ impl Ai {
         })
     }
 
-    /// Runs `renewal` among the renewals the close waits for, or None once the core closes: a
-    /// renewal started after the close waited would send the token request, and lose its answer
-    /// with the keychain closed.
     pub(crate) fn renew<F>(&self, renewal: F) -> Option<tokio::task::JoinHandle<F::Output>>
     where
         F: std::future::Future + Send + 'static,
@@ -327,7 +292,6 @@ impl Ai {
         open.then(|| self.renewals.spawn(renewal))
     }
 
-    /// No renewal starts from now on; those started end before `renewals.wait()` does.
     pub(crate) fn close_renewals(&self) {
         *crate::tasks::lock(&self.renewals_open) = false;
         self.renewals.close();
@@ -341,7 +305,6 @@ impl Ai {
         &self.lifetime
     }
 
-    /// The address the browser opens.
     pub(crate) fn authorize_url(&self, attempt: &Attempt) -> Result<String> {
         let mut url = reqwest::Url::parse(&format!("{}/api/accounts/authorize", self.auth))
             .map_err(|cause| CoreError::caused_by("Invalid sign-in address.", cause))?;
@@ -368,9 +331,6 @@ impl Ai {
         Ok(url.into())
     }
 
-    /// A request's status and whole body, within `ANSWER_TIMEOUT` and the core's lifetime. The
-    /// deadline covered only the headers: a server that sent them and then stalled the body kept
-    /// the call, and the sign-in refresh lock it holds, forever, so every later AI call waited.
     async fn answered(
         &self,
         sent: impl std::future::Future<Output = std::result::Result<reqwest::Response, NetError>>,
@@ -381,9 +341,6 @@ impl Ai {
         }
     }
 
-    /// A token request. A renewal (`outlives_close`) reads its answer within `ANSWER_TIMEOUT`
-    /// even as the core closes: OpenAI rotates the refresh token as it answers, so an answer
-    /// left unread leaves the profile a refresh token that no longer works.
     async fn token(
         &self,
         form: &[(&str, &str)],
@@ -416,7 +373,6 @@ impl Ai {
             .map_err(|_| Refusal::new(Problem::Unavailable, "unreadable token response"))
     }
 
-    /// Exchanges the callback's code for tokens, and proves plan use was granted.
     pub(crate) async fn exchange(
         &self,
         code: &str,
@@ -463,7 +419,6 @@ impl Ai {
         })
     }
 
-    /// Renews `tokens`. The caller holds `refreshing` and saves the whole result together.
     pub(crate) async fn refresh(
         &self,
         tokens: &Tokens,
@@ -490,7 +445,6 @@ impl Ai {
         })
     }
 
-    /// The models this account may use.
     pub(crate) async fn models(&self, access: &str) -> std::result::Result<Vec<Model>, Refusal> {
         let sent = self
             .client
@@ -515,7 +469,6 @@ impl Ai {
             .collect())
     }
 
-    /// One answer. `effort` is left out on `None`.
     pub(crate) async fn respond(
         &self,
         access: &str,
@@ -551,8 +504,6 @@ impl Ai {
                 })?;
             let status = response.status().as_u16();
             if status != 200 {
-                // Only its reasons are read, and only the log reads them: past the limit, the
-                // status alone says what went wrong.
                 let text = crate::net::read_bounded(&mut response, BODY_LIMIT)
                     .await
                     .ok()
@@ -567,11 +518,7 @@ impl Ai {
                 Refusal::new(Problem::Unavailable, cause.without_url().to_string())
             })? {
                 pending.extend_from_slice(&chunk);
-                // A chunk may end inside a character: keep what is not whole yet.
-                let whole = match std::str::from_utf8(&pending) {
-                    Ok(text) => text.len(),
-                    Err(cause) => cause.valid_up_to(),
-                };
+                let whole = whole_characters_len(&pending);
                 stream.feed(&String::from_utf8_lossy(&pending[..whole]));
                 pending.drain(..whole);
                 if stream.text.len() > ANSWER_LIMIT {
@@ -612,7 +559,6 @@ mod tests {
         })
     }
 
-    /// OpenAI refused a bare random string (`invalid_authorize_request`, `ext_agent_host_id`).
     #[test]
     fn a_host_id_is_a_uuid_uri() {
         let id = new_host_id().unwrap();
@@ -663,7 +609,6 @@ mod tests {
         assert_eq!(refusal.problem, Problem::Limit);
     }
 
-    /// Serves `responses` in turn, one per connection, and hands back the requests.
     async fn serve(responses: Vec<String>) -> (String, tokio::task::JoinHandle<Vec<String>>) {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let origin = format!("http://{}", listener.local_addr().unwrap());
@@ -708,8 +653,6 @@ mod tests {
         )
     }
 
-    /// A renewal asked for once the core began closing never starts: it started after the close
-    /// had waited for the renewals, sent its token request and lost the answer.
     #[tokio::test]
     async fn no_renewal_starts_once_the_core_closes() {
         let ai = Ai::new(Some("http://127.0.0.1:9".into()), CancellationToken::new()).unwrap();
