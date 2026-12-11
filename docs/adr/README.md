@@ -434,6 +434,18 @@ the old one's status `Superseded by NNNN`.
 | [0429](0429-updater-tools-stand-ins.md) | An update runs each platform's programs through `Tools`, which tests replace |
 | [0430](0430-earlier-release-files-become-view-preferences.md) | A setting an earlier release kept in its own profile file becomes its view preference, and the file goes only once the profile kept it |
 | [0431](0431-view-preferences-written-through-and-shared.md) | The app shows its own view preference changes at once, saves them through one writer, and takes another app's changes unless it changed them since |
+| [0432](0432-accounts-reads-latest-answer-and-login-checks.md) | The accounts show only their latest reads, ask Lichess about logins at start and on connect, and count syncs apart from actions |
+| [0433](0433-coordinates-best-per-mode-length-and-voice.md) | A coordinates run keeps a best per mode, length and voice, and only when timed over the whole board |
+| [0434](0434-coordinates-prompt-over-the-board.md) | Coordinates shows the square to find over the board, its run first, and answers keys once |
+| [0435](0435-opening-drill-replies.md) | An opening drill expects the most played move and answers with the popular replies |
+| [0436](0436-opening-lookup-placement-filter.md) | An opening lookup writes a FEN only for a position placed as a named one |
+| [0437](0437-opening-names-follow-lichess.md) | Opening names, the openings tree, Wikibooks titles and puzzle keys follow Lichess |
+| [0438](0438-editor-position-follows-the-javascript-editor.md) | The board editor's position is edited as the JavaScript editor edited it and written with X-FEN castling |
+| [0439](0439-gamedb-file-schema.md) | A game database file names its players and events by id, indexes their words, and stores a game as one byte a move |
+| [0440](0440-board-surfaces-painted-on-device-pixels.md) | A flat board is painted in one pass on whole device pixels, a textured board is a stretched image |
+| [0441](0441-looks-catalogue-compiled-in.md) | The board looks and piece sets are a catalogue compiled into the app |
+| [0442](0442-piece-images-rasterized-at-shown-size.md) | Pieces are rasterized at the size they are shown, off the main thread, and their textures released |
+| [0443](0443-lichess-plain-link-may-be-a-challenge.md) | A plain Lichess link with no game behind it opens as the challenge it may name |
 | [0454](0454-lichess-tournament-answers-read-by-shape.md) | Tournament answers are read strictly per listing entry, loosely for an arena on its own, with texts cut and dates read as Lichess's site reads them |
 | [0455](0455-review-scheduling.md) | Game review runs in its own engine: requested reviews at once, quick then deep; automatic ones only while the computer is otherwise idle |
 | [0456](0456-isolated-profile-keeps-its-own-engine.md) | A profile other than the app's own keeps its own engine and imports no earlier database |

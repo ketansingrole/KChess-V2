@@ -20,6 +20,9 @@ The test `shipped_migrations_are_never_edited` holds each shipped migration's
 fingerprint in `SHIPPED`; a new migration appends its fingerprint there. The fingerprint is
 FNV-1a over the migration's text, stable across Rust releases (unlike `DefaultHasher`), with
 carriage returns left out because a Windows checkout may add them.
+A game database file's migrations are held the same way: a test checks them against the
+fingerprints of the ones shipped (`tests::SHIPPED`), in order, FNV-1a over the text with
+carriage returns left out.
 
 ## Consequences
 Migrations are only ever appended: their position is their version. Anything formatted into a
@@ -29,3 +32,4 @@ Migrations are only ever appended: their position is their version. Anything for
 - `crates/kchess-core-store/src/store/sql.rs`: `migrate`, `schema_version`
 - `crates/kchess-core-store/src/store/migrations.rs`
 - `crates/kchess-core-store/src/store/migrations.rs`: `migrate`, test `shipped_migrations_are_never_edited`, test `a_profile_migrated_by_a_newer_release_is_refused`
+- `crates/kchess-core-gamedb/src/gamedb/schema.rs`: `migrate`, `NEWER`, `tests::fingerprint`, `tests::SHIPPED`
