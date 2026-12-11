@@ -1,8 +1,3 @@
-//! The Tournaments page over a scripted core, in a shell holding only it: the arena schedule and
-//! the teams' Swiss events, an event opened with its standings, results and teams, joining and
-//! leaving, creating arenas and Swiss events, an organiser's tools, bulk pairings, the links it
-//! follows and sends, and what it shows when Lichess fails or asks to connect again.
-
 use kchess_contracts::calls;
 use kchess_contracts::types::{
     BulkPairing, Reply, TeamStanding, TournamentDetail, TournamentList, TournamentStanding,
@@ -16,22 +11,16 @@ use super::TournamentsPage;
 
 const ACCOUNT: &str = "alice";
 const SECOND: &str = "bob";
-/// A running arena anyone may join.
 const ARENA: &str = "arena001";
-/// An arena that starts later, which KChess cannot play.
 const LATER: &str = "arena002";
-/// A finished arena with 30 players.
 const DONE: &str = "done0001";
-/// A team battle the account made, between two of its teams.
 const BATTLE: &str = "battle01";
-/// The club's Swiss event, which the account made.
 const SWISS: &str = "swiss001";
 
 fn now() -> i64 {
     kchess_games::now_ms()
 }
 
-/// An event as a list names it.
 fn summary(id: &str, system: &str, name: &str, status: &str) -> Value {
     json!({
         "id": id, "system": system, "name": name, "status": status,
@@ -41,8 +30,6 @@ fn summary(id: &str, system: &str, name: &str, status: &str) -> Value {
     })
 }
 
-/// What `Tournaments` answers: two arenas, one running and one later that KChess cannot play,
-/// and the club's Swiss event; with `leader`, the account leads the club.
 fn list(leader: bool) -> TournamentList {
     let mut later = summary(LATER, "arena", "Hourly Bullet", "created");
     later["startsAt"] = json!(now() + 60 * 60_000);
@@ -61,7 +48,6 @@ fn list(leader: bool) -> TournamentList {
     serde_json::from_value(list).expect("a list")
 }
 
-/// One event's details, as `Tournament` answers for `id`.
 fn detail(id: &str) -> TournamentDetail {
     let mut detail = match id {
         DONE => {
@@ -96,7 +82,6 @@ fn detail(id: &str) -> TournamentDetail {
     serde_json::from_value(detail).expect("a tournament")
 }
 
-/// `detail(id)` with the account in it, playing `game`.
 fn joined(id: &str, game: Option<&str>) -> TournamentDetail {
     let mut joined = detail(id);
     joined.me = Some(kchess_contracts::types::TournamentMe {
@@ -107,7 +92,6 @@ fn joined(id: &str, game: Option<&str>) -> TournamentDetail {
     joined
 }
 
-/// A finished arena's first `nb` places.
 fn results(nb: u64) -> Vec<TournamentStanding> {
     (1..=nb.min(30))
         .map(|rank| {
@@ -131,7 +115,6 @@ fn created(id: &str, system: &str, name: &str) -> TournamentSummary {
     serde_json::from_value(summary(id, system, name, "created")).expect("an event")
 }
 
-/// A bulk pairing of one game between the two accounts, not yet paired.
 fn pending_pairing() -> BulkPairing {
     let later = now() + 3_600_000;
     serde_json::from_value(json!({
@@ -142,7 +125,6 @@ fn pending_pairing() -> BulkPairing {
     .expect("a pairing")
 }
 
-/// What the page reads and writes, answered as Lichess would.
 fn script_lichess(script: &Script, leader: bool) {
     script
         .answer::<calls::Tournaments>(list(leader))
@@ -169,7 +151,6 @@ fn script_lichess(script: &Script, leader: bool) {
         .answer::<calls::CancelBulkPairing>(Reply::Done(true));
 }
 
-/// The page as its tests drive it (`PageWindow`).
 struct Tournaments(PageWindow<TournamentsPage>);
 
 impl std::ops::Deref for Tournaments {
@@ -186,15 +167,10 @@ impl std::ops::DerefMut for Tournaments {
     }
 }
 
-/// `open_with`, Lichess answering as `script_lichess` does.
 fn open(cx: &mut gpui_kit::TestAppContext, accounts: &[&str], leader: bool) -> Tournaments {
     open_with(cx, accounts, leader, |_| {})
 }
 
-/// The page in a window of its own, tall enough to show an event whole, in a shell holding only
-/// it, over a scripted core whose Lichess answers as `script_lichess` does and then as `change`
-/// says; `accounts` are the connected accounts, the first the active one, and with `leader` it
-/// leads the club. The page is shown as the sidebar shows it, and drawn.
 fn open_with(
     cx: &mut gpui_kit::TestAppContext,
     accounts: &[&str],
@@ -232,14 +208,16 @@ fn open_with(
     let mut tournaments =
         Tournaments(PageWindow::open(app, script, size, TournamentsPage::new).with_next_frame());
     tournaments.on_page(|page, _, cx| page.shown(cx));
-    // Drawn, so the schedule knows its width, and again at it.
-    tournaments.drawn(|_, _| ());
-    tournaments.drawn(|_, _| ());
+    tournaments.draw_at_the_schedules_measured_width();
     tournaments
 }
 
 impl Tournaments {
-    /// Type `text` into the dialog's field labelled `label`, in place of what it holds.
+    fn draw_at_the_schedules_measured_width(&mut self) {
+        self.drawn(|_, _| ());
+        self.drawn(|_, _| ());
+    }
+
     fn fill_in(&mut self, label: &str, text: &str) {
         self.click_label(label);
         self.press("secondary-a");
@@ -251,8 +229,6 @@ impl Tournaments {
     }
 }
 
-/// Return in the entry code joins with that code, as the Join button does; Escape in the field
-/// leaves the event open. Joined, the arena offers Pause, which leaves it.
 #[gpui_kit::test]
 fn the_entry_code_joins_and_pause_leaves(cx: &mut gpui_kit::TestAppContext) {
     let mut page = open(cx, &[ACCOUNT], false);
@@ -261,7 +237,6 @@ fn the_entry_code_joins_and_pause_leaves(cx: &mut gpui_kit::TestAppContext) {
     page.type_text("open-sesame");
     page.press("escape");
     assert!(page.shows("tournament-join"));
-    // Lichess has the account in it once it joined.
     page.script
         .on::<calls::Tournament>(|call| Ok(joined(call.id.as_str(), None)));
     page.press("enter");
@@ -284,8 +259,6 @@ fn the_entry_code_joins_and_pause_leaves(cx: &mut gpui_kit::TestAppContext) {
     assert!(page.shows("tournament-join"));
 }
 
-/// The account's own arena offers Edit, which saves its settings, and Cancel event, which asks
-/// first and then ends it; someone else's offers neither.
 #[gpui_kit::test]
 fn an_organiser_edits_and_cancels_their_arena(cx: &mut gpui_kit::TestAppContext) {
     let mut page = open(cx, &[ACCOUNT], false);
@@ -312,8 +285,6 @@ fn an_organiser_edits_and_cancels_their_arena(cx: &mut gpui_kit::TestAppContext)
     assert_eq!(ends[0][1].as_str(), Some(BATTLE));
 }
 
-/// Bulk pairings between two connected accounts: a pairing not yet paired is cancelled once
-/// confirmed, and a new one schedules a game between them with the rules chosen.
 #[gpui_kit::test]
 fn bulk_pairings_cancel_and_schedule(cx: &mut gpui_kit::TestAppContext) {
     let mut page = open(cx, &[ACCOUNT, SECOND], false);

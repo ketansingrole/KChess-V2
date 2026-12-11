@@ -1,8 +1,3 @@
-//! The clients of one core (`docs/shared-core.md`). An app that embeds the core is connection
-//! `APP`; the shared core service adds one connection per socket. A call runs with its
-//! connection in `CURRENT`, so the services that hold one caller's activity (analysis, watching,
-//! voice) find whose it is without threading an id through every call.
-
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::sync::Mutex;
@@ -10,27 +5,20 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::tasks::lock;
 
-/// The connection of an app that embeds the core, and of calls made outside any connection.
 pub const APP: u64 = 0;
 
-/// The origin of the core's own writes (a background job's): no client made them, so every
-/// window reads them again.
 pub const NOBODY: u64 = u64::MAX;
 
 pub use kchess_contracts::Capability;
 
-/// Who a client is, as it says when it connects.
 #[derive(Clone, Debug)]
 pub struct ClientInfo {
-    /// `gpui`, `cli`, `mcp`...
     pub kind: String,
-    /// The KChess release it was built from.
     pub release: String,
     pub capabilities: Vec<Capability>,
 }
 
 impl ClientInfo {
-    /// An app that embeds the core: it can do everything a window can.
     pub fn app() -> ClientInfo {
         ClientInfo {
             kind: "app".into(),
@@ -42,17 +30,13 @@ impl ClientInfo {
 
 struct Client {
     info: ClientInfo,
-    /// When it last reported its window focused, in the order of `clock`; 0 never.
-    focused: u64,
-    /// When it connected, in the order of `clock`.
-    connected: u64,
+    focused_at: u64,
+    connected_at: u64,
 }
 
-/// The connected clients, and which one alerts the person.
 pub struct Connections {
     clients: Mutex<BTreeMap<u64, Client>>,
     next: AtomicU64,
-    /// Orders connections and focus reports.
     clock: AtomicU64,
 }
 
@@ -63,7 +47,6 @@ impl Default for Connections {
 }
 
 impl Connections {
-    /// The embedding app's connection (`APP`) is there from the start.
     pub fn new() -> Connections {
         let connections = Connections {
             clients: Mutex::new(BTreeMap::new()),
@@ -75,25 +58,23 @@ impl Connections {
     }
 
     fn insert(&self, id: u64, info: ClientInfo) {
-        let connected = self.clock.fetch_add(1, Ordering::SeqCst);
+        let connected_at = self.clock.fetch_add(1, Ordering::SeqCst);
         lock(&self.clients).insert(
             id,
             Client {
                 info,
-                focused: 0,
-                connected,
+                focused_at: 0,
+                connected_at,
             },
         );
     }
 
-    /// A new client; its connection id.
     pub fn connect(&self, info: ClientInfo) -> u64 {
         let id = self.next.fetch_add(1, Ordering::SeqCst);
         self.insert(id, info);
         id
     }
 
-    /// Forgets a client. `APP` stays for the embedding app's lifetime.
     pub fn disconnect(&self, id: u64) {
         if id == APP {
             return;
@@ -101,48 +82,39 @@ impl Connections {
         lock(&self.clients).remove(&id);
     }
 
-    /// The embedding frontend says who it is and what it can answer.
     pub fn set_app(&self, info: ClientInfo) {
         self.insert(APP, info);
     }
 
-    /// The service has its own clients: the embedding app's connection goes.
     pub fn without_app(&self) {
         lock(&self.clients).remove(&APP);
     }
 
-    /// A client reports its window gaining (or losing) focus.
     pub fn focus(&self, id: u64, focused: bool) {
         let at = self.clock.fetch_add(1, Ordering::SeqCst);
         if let Some(client) = lock(&self.clients).get_mut(&id) {
-            client.focused = if focused { at } else { 0 };
+            client.focused_at = if focused { at } else { 0 };
         }
     }
 
-    /// The connected ids, oldest first.
     pub fn ids(&self) -> Vec<u64> {
         lock(&self.clients).keys().copied().collect()
     }
 
-    /// What `id` said when it connected.
     pub fn info(&self, id: u64) -> Option<ClientInfo> {
         lock(&self.clients)
             .get(&id)
             .map(|client| client.info.clone())
     }
 
-    /// The client that alerts the person: the window focused last, else the window that
-    /// connected last. Clients without windows (a CLI, an MCP server) never alert.
     pub fn alert_owner(&self) -> Option<u64> {
         lock(&self.clients)
             .iter()
             .filter(|(_, client)| client.info.capabilities.contains(&Capability::Focus))
-            .max_by_key(|(_, client)| (client.focused, client.connected))
+            .max_by_key(|(_, client)| (client.focused_at, client.connected_at))
             .map(|(id, _)| *id)
     }
 
-    /// Where a host request for `capability` goes: the client that made the call when it can do
-    /// it, else the alert owner when it can, else any client that can.
     pub fn route(&self, capability: Capability, caller: Option<u64>) -> Option<u64> {
         let can = |id: u64| {
             self.info(id)
@@ -162,17 +134,14 @@ tokio::task_local! {
     static CURRENT: u64;
 }
 
-/// Runs `work` as a call of `connection`.
 pub async fn scope<F: Future>(connection: u64, work: F) -> F::Output {
     CURRENT.scope(connection, work).await
 }
 
-/// The connection of the call running on this task, when there is one.
 pub fn current() -> Option<u64> {
     CURRENT.try_with(|id| *id).ok()
 }
 
-/// The connection of the call running on this task, or `APP`.
 pub fn current_or_app() -> u64 {
     current().unwrap_or(APP)
 }
@@ -199,7 +168,6 @@ mod tests {
             release: String::new(),
             capabilities: Vec::new(),
         });
-        // The CLI asked, but it has no browser: the window opens it.
         assert_eq!(
             connections.route(Capability::Browser, Some(cli)),
             Some(gpui)
@@ -208,7 +176,6 @@ mod tests {
             connections.route(Capability::Browser, Some(gpui)),
             Some(gpui)
         );
-        // Only a client that seals logins itself is asked to open one.
         assert_eq!(connections.route(Capability::Secrets, Some(gpui)), None);
         let sealer = connections.connect(ClientInfo {
             capabilities: vec![Capability::Focus, Capability::Secrets],

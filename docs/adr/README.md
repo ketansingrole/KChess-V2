@@ -533,3 +533,9 @@ the old one's status `Superseded by NNNN`.
 | [0535](0535-lichess-game-status-meanings.md) | Lichess's game status is read by its own names and meanings, keeping one KChess does not know |
 | [0536](0536-setup-draw-counts-replayed-moves-as-given.md) | A setup's repetition and fifty-move count reads its replayed moves as given |
 | [0537](0537-validator-patterns-hand-written.md) | The validators' patterns are hand-written matchers, with generated Unicode tables |
+| [0538](0538-contracts-wire-conventions.md) | The contracts' types follow one set of wire conventions, and the domain owns the unions it reads |
+| [0539](0539-account-call-reply-or-needs-reconnect.md) | A call made as a Lichess account answers its result, or `{ needsReconnect: true }` |
+| [0540](0540-clock-speed-from-lichess-estimate.md) | Every clock's speed comes from Lichess's estimate and bounds in one domain module |
+| [0541](0541-core-connections-current-alert-owner-and-routing.md) | A call carries its connection in a task-local; one window owns alerts and host requests go to a client that declared the capability |
+| [0542](0542-windows-installer-upgrades-in-place.md) | The Windows installer upgrades any earlier KChess installation in place, under the Electron app's names |
+| [0543](0543-recognise-picture-decoding.md) | A board picture is decoded by each named format's own decoder, within limits, and scaled to 1,600 pixels |

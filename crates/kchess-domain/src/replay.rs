@@ -1,5 +1,3 @@
-//! Replaying games.
-
 use serde::Serialize;
 use shakmaty::variant::VariantPosition;
 use shakmaty::{CastlingMode, Position};
@@ -17,17 +15,13 @@ pub struct ReplayedMove {
 #[derive(Debug, Serialize, schemars::JsonSchema)]
 pub struct Replay {
     pub played: Vec<ReplayedMove>,
-    /// The position after the last legal move.
     pub fen: String,
 }
 
-/// Replay UCI moves under a setup's rules, stopping at the first illegal move; `None` when the
-/// setup is not a legal position. Castling may be king-to-rook or king-two-squares.
 pub fn replay_setup<S: AsRef<str>>(variant: Variant, fen: &str, moves: &[S]) -> Option<Replay> {
     Some(replay_from(rules::setup_start(variant, fen)?, moves))
 }
 
-/// `replay_setup` from a position.
 pub(crate) fn replay_from<S: AsRef<str>>(mut pos: VariantPosition, moves: &[S]) -> Replay {
     let played = play_line(&mut pos, moves, true);
     Replay {
@@ -36,7 +30,6 @@ pub(crate) fn replay_from<S: AsRef<str>>(mut pos: VariantPosition, moves: &[S]) 
     }
 }
 
-/// How many moves `replay_setup` accepts, without building SAN (the validation decoders need).
 pub fn replay_setup_count<S: AsRef<str>>(
     variant: Variant,
     fen: &str,
@@ -46,8 +39,6 @@ pub fn replay_setup_count<S: AsRef<str>>(
     Some(count_line(&mut pos, moves))
 }
 
-/// The side to move once `replay_setup` has played what it accepts, and how many moves that is,
-/// without building SAN or a FEN.
 pub(crate) fn replay_setup_turn<S: AsRef<str>>(
     variant: Variant,
     fen: &str,
@@ -99,9 +90,6 @@ pub struct ReplayedPosition {
     pub end: Option<&'static str>,
 }
 
-/// `review.replay`'s `end`: checkmate, or a draw by stalemate or insufficient material. A
-/// variant's own ending is `checkmate` when the side to move has lost (its king exploded, the
-/// other king reached the hill…), `won` when it has won (Antichess), or a `draw`.
 fn end_of(pos: &VariantPosition) -> Option<&'static str> {
     if let Some(end) = variant_end_of(pos) {
         return Some(end);
@@ -126,6 +114,10 @@ fn describe(pos: &VariantPosition) -> ReplayedPosition {
     }
 }
 
+fn antichess_side_to_move_has_won(pos: &VariantPosition) -> bool {
+    pos.us().is_empty() || pos.legal_moves().is_empty()
+}
+
 fn variant_end_of(pos: &VariantPosition) -> Option<&'static str> {
     if matches!(
         pos,
@@ -134,8 +126,7 @@ fn variant_end_of(pos: &VariantPosition) -> Option<&'static str> {
         return None;
     }
     let ended = match pos {
-        // Antichess ends when the side to move has no pieces or no moves: it has won.
-        VariantPosition::Antichess(_) => pos.us().is_empty() || pos.legal_moves().is_empty(),
+        VariantPosition::Antichess(_) => antichess_side_to_move_has_won(pos),
         _ => pos.is_variant_end(),
     };
     if !ended {
@@ -155,12 +146,10 @@ fn variant_end_of(pos: &VariantPosition) -> Option<&'static str> {
     })
 }
 
-/// Standard rules from `fen`, the start first, as far as the moves are legal.
 pub fn replay_positions<S: AsRef<str>>(fen: &str, moves: &[S]) -> Vec<ReplayedPosition> {
     replay_positions_in(Variant::Standard, fen, moves)
 }
 
-/// `replay_positions` by a variant's rules.
 pub fn replay_positions_in<S: AsRef<str>>(
     variant: Variant,
     fen: &str,
@@ -182,10 +171,6 @@ pub fn replay_positions_in<S: AsRef<str>>(
     positions
 }
 
-/// Side to move and game end of each position `review.replay` returns, by a variant's rules,
-/// without their FENs. The end-of-game check is skipped (`with_end` false) when the caller has
-/// scores for every position and only needs whose turn it is: it generates every legal move at
-/// every ply.
 pub(crate) fn replay_turns_in<S: AsRef<str>>(
     variant: Variant,
     fen: &str,
@@ -212,7 +197,6 @@ pub(crate) fn replay_turns_in<S: AsRef<str>>(
     turns
 }
 
-/// The FEN after `count` legal moves from `fen` (standard rules), or None when one is illegal.
 pub fn fen_after<S: AsRef<str>>(fen: &str, moves: &[S], count: usize) -> Option<String> {
     let mut pos = rules::standard_from_fen(fen)?;
     for uci in moves.iter().take(count) {
@@ -222,7 +206,6 @@ pub fn fen_after<S: AsRef<str>>(fen: &str, moves: &[S], count: usize) -> Option<
     Some(rules::make_fen(&pos))
 }
 
-/// How many positions `review.replay` returns.
 pub fn replay_positions_count<S: AsRef<str>>(fen: &str, moves: &[S]) -> usize {
     let Some(mut pos) = rules::standard_from_fen(fen) else {
         return 0;
@@ -237,9 +220,6 @@ pub fn replay_positions_count<S: AsRef<str>>(fen: &str, moves: &[S]) -> usize {
     moves.len() + 1
 }
 
-/// The moves from `fen` (standard rules) spelled as a UCI engine reads them: castling is
-/// king-takes-rook with `UCI_Chess960` on and king-two-squares with it off. `None` when a move
-/// is not legal.
 pub fn engine_line<S: AsRef<str>>(fen: &str, moves: &[S], chess960: bool) -> Option<Vec<String>> {
     let mut pos = rules::standard_from_fen(fen)?;
     let mode = if chess960 {
@@ -297,9 +277,8 @@ mod tests {
         assert_eq!(engine_line(START, &line, false), None);
     }
 
-    /// Stalemate and bare kings are draws; a position with play left has no end.
     #[test]
-    fn positions_mark_draws() {
+    fn stalemate_and_bare_kings_are_draws() {
         let stalemate = replay_positions("k7/8/1Q6/8/8/8/8/K7 w - - 0 1", &["b6c7"]);
         assert_eq!(stalemate[0].end, None);
         assert_eq!(stalemate[1].end, Some("draw"));
@@ -316,7 +295,6 @@ mod tests {
             replay_positions_count(START, &["f2f3", "e7e5", "g2g4", "d8h4"]),
             5
         );
-        // The start and each move played before the first illegal one.
         assert_eq!(replay_positions_count(START, &["e2e4", "e7e5", "e1e3"]), 3);
         assert_eq!(replay_positions_count("not a fen", &["e2e4"]), 0);
     }
@@ -326,43 +304,58 @@ mod tests {
 mod variant_tests {
     use super::*;
 
+    const NO_MOVES: &[&str] = &[];
+
     #[test]
-    fn a_variant_replay_ends_where_its_rules_do() {
-        // Atomic: Qxf7 explodes Black's king, so Black, to move, has lost.
+    fn an_exploded_king_is_checkmate_for_the_side_to_move_in_atomic() {
         let fen = "rnbqkbnr/pppp1ppp/8/4p2Q/8/4P3/PPPP1PPP/RNB1KBNR w KQkq - 0 3";
         let atomic = replay_positions_in(Variant::Atomic, fen, &["h5f7"]);
         assert_eq!(atomic.len(), 2);
         assert_eq!(atomic[1].end, Some("checkmate"));
-        // Standard rules see an ordinary capture.
         assert_eq!(replay_positions(fen, &["h5f7"])[1].end, None);
-        // Antichess: White must take Black's last piece, and Black, left with none, has won.
+    }
+
+    #[test]
+    fn an_antichess_side_left_without_pieces_to_move_has_won() {
         let last = "8/8/8/8/8/1p6/P7/8 w - - 0 1";
         let antichess = replay_positions_in(Variant::Antichess, last, &["a2b3"]);
         assert_eq!(antichess[1].end, Some("won"));
         assert_eq!(antichess[1].turn, "black");
-        // Left with pieces but no moves, the side to move has won too; the other side having
-        // no pieces does not end it.
+    }
+
+    #[test]
+    fn an_antichess_side_left_without_moves_has_won() {
         let blocked = "8/p7/P7/8/8/8/8/8 b - - 0 1";
         assert_eq!(
-            replay_positions_in(Variant::Antichess, blocked, &[] as &[&str])[0].end,
+            replay_positions_in(Variant::Antichess, blocked, NO_MOVES)[0].end,
             Some("won")
         );
+    }
+
+    #[test]
+    fn antichess_goes_on_while_only_the_side_not_to_move_has_no_pieces() {
         let bare = "8/8/8/8/8/8/8/k7 b - - 0 1";
         assert_eq!(
-            replay_positions_in(Variant::Antichess, bare, &[] as &[&str])[0].end,
+            replay_positions_in(Variant::Antichess, bare, NO_MOVES)[0].end,
             None
         );
-        // King of the Hill: a king already on the hill has won for the side to move.
+    }
+
+    #[test]
+    fn a_king_already_on_the_hill_has_won_for_the_side_to_move() {
         let hill = "8/8/8/8/4K3/8/8/k7 w - - 0 1";
         assert_eq!(
-            replay_positions_in(Variant::KingOfTheHill, hill, &[] as &[&str])[0].end,
+            replay_positions_in(Variant::KingOfTheHill, hill, NO_MOVES)[0].end,
             Some("won")
         );
         assert_eq!(
             crate::records::review::end_eval("won", "black"),
             crate::records::review::Score::Mate(-1.0)
         );
-        // A drop replays in Crazyhouse and not in standard chess.
+    }
+
+    #[test]
+    fn a_drop_replays_in_crazyhouse_and_not_in_standard_chess() {
         let start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR[P] w KQkq - 0 1";
         assert_eq!(
             replay_positions_in(Variant::Crazyhouse, start, &["P@e4"]).len(),

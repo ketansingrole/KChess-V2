@@ -36,6 +36,10 @@ Their field names cannot change, and several carry a convention that name and ty
   games Lichess files under a variant are not reviewed that way.
 - `end_eval` scores a finished game's last position: checkmate is lost for the side to move, a
   variant won by the side to move (`won`, as in Antichess) is mate for it, everything else drawn.
+- `ReplayedPosition.end`, which `end_eval` reads, is named from the side to move: `checkmate`
+  when it has lost (mated, its king exploded in Atomic, the other king reached the hill), `won`
+  when it has won (Antichess, its own king on the hill), `draw` for stalemate, insufficient
+  material or a variant's draw, and absent while play goes on.
 
 ## Consequences
 Changing the hash, its UTF-16 input or the variant prefix moves every stored review to a new key,
@@ -49,3 +53,4 @@ written back unchanged so a later release's fields survive this one.
   `end_eval`
 - `crates/kchess-core-engine/src/engine/review/background.rs`
 - `crates/kchess-domain/src/records.rs`: `a_review_key_names_a_variant_only_when_its_rules_differ`
+- `crates/kchess-domain/src/replay.rs`: `ReplayedPosition`, `end_of`, `variant_end_of`
