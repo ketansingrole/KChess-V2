@@ -1,7 +1,7 @@
 apps/cli/build.rs 2
 apps/cli/src/core.rs 18
 apps/cli/src/db.rs 22
-apps/cli/src/play.rs 46
+apps/cli/src/play.rs 44
 apps/cli/src/puzzle.rs 21
 apps/cli/src/review.rs 29
 apps/cli/src/wait.rs 11
@@ -537,7 +537,7 @@ crates/kchess-page-computer/src/draw.rs 21
 crates/kchess-page-computer/src/lib.rs 34
 crates/kchess-page-computer/src/options.rs 40
 crates/kchess-page-computer/src/page.rs 14
-crates/kchess-page-computer/src/record.rs 13
+crates/kchess-page-computer/src/record.rs 12
 crates/kchess-page-computer/src/search.rs 19
 crates/kchess-page-computer/src/state.rs 18
 crates/kchess-page-computer/src/tests.rs 31
@@ -780,7 +780,7 @@ crates/kchess-ui-board/src/game/played.rs 26
 crates/kchess-ui-board/src/game/puzzle.rs 4
 crates/kchess-ui-board/src/game/session.rs 42
 crates/kchess-ui-board/src/game/surface.rs 36
-crates/kchess-ui-board/src/game/tree.rs 20
+crates/kchess-ui-board/src/game/tree.rs 18
 crates/kchess-ui-board/src/game/view.rs 22
 crates/kchess-ui-board/src/game_image.rs 36
 crates/kchess-ui-board/src/game_rows.rs 23

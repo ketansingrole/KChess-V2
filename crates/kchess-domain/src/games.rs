@@ -23,7 +23,7 @@ use crate::rules;
 pub use crate::records::games::Outcome;
 pub use crate::variant::Setup;
 
-pub const ILLEGAL_SETUP: &str = "the setup is not a legal position";
+use crate::refusal::Refusal;
 
 /// What the frontend knows when it calls a game.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -53,11 +53,11 @@ impl Clock {
     /// A clock a game may start with: what a saved session keeps. `1e306` minutes made the times
     /// infinite, which are stored as `null` and failed every later move, so the game could only
     /// be reset.
-    pub fn checked(self) -> Result<Clock, String> {
+    pub fn checked(self) -> Result<Clock, Refusal> {
         if self.fits() {
             Ok(self)
         } else {
-            Err("A clock is 0 to 180 minutes with an increment of 0 to 180 seconds.".into())
+            Err(Refusal::ClockOutOfRange)
         }
     }
 }
@@ -102,10 +102,11 @@ pub struct Board {
 impl Board {
     /// The board of a setup and its moves; moves past the first illegal one are kept but not
     /// played. An illegal setup is refused.
-    pub fn new(setup: Setup, moves: Vec<String>) -> Result<Board, String> {
+    pub fn new(setup: Setup, moves: Vec<String>) -> Result<Board, Refusal> {
         let replayed =
-            replay::replay_setup(setup.variant, &setup.fen, &moves).ok_or(ILLEGAL_SETUP)?;
-        let position = rules::setup_start(setup.variant, &replayed.fen).ok_or(ILLEGAL_SETUP)?;
+            replay::replay_setup(setup.variant, &setup.fen, &moves).ok_or(Refusal::IllegalSetup)?;
+        let position =
+            rules::setup_start(setup.variant, &replayed.fen).ok_or(Refusal::IllegalSetup)?;
         let texts: Vec<&str> = moves.iter().map(String::as_str).collect();
         let draw =
             results::setup_draw_reason(setup.variant, &setup.fen, &texts).map(str::to_string);
@@ -129,7 +130,7 @@ impl Board {
     /// after it are dropped, so a game read back from a save goes on from its last legal move.
     /// `new` keeps them, and a game holding them refused every later move. An illegal setup is
     /// refused.
-    pub fn playable(setup: Setup, moves: Vec<String>) -> Result<Board, String> {
+    pub fn playable(setup: Setup, moves: Vec<String>) -> Result<Board, Refusal> {
         let board = Board::new(setup, moves)?;
         let played = board.sans.len();
         if played == board.moves.len() {

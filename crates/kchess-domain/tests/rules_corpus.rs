@@ -94,7 +94,7 @@ fn check_the_corpus() {
             continue;
         }
         let actual = rules_corpus::digest(&corpus::call(method, case.args()));
-        if actual == format!("e:{}", kchess_domain::games::ILLEGAL_SETUP)
+        if actual == format!("e:{}", kchess_domain::refusal::Refusal::IllegalSetup)
             && actual != case.recorded()
         {
             superseded += 1;

@@ -32,7 +32,6 @@ use kchess_contracts::check::{Bounded, Fen, Moves};
 use kchess_contracts::types::{
     EngineLevel, LookupOptions, PositionLookup, PositionLookupKind, Speed,
 };
-use kchess_domain::games::archive::Snapshot;
 use kchess_domain::training::clock::format_clock;
 use kchess_domain::variant::{Setup, Variant};
 use kchess_ui_app::log::ResultExt as _;
