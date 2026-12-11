@@ -446,6 +446,16 @@ the old one's status `Superseded by NNNN`.
 | [0441](0441-looks-catalogue-compiled-in.md) | The board looks and piece sets are a catalogue compiled into the app |
 | [0442](0442-piece-images-rasterized-at-shown-size.md) | Pieces are rasterized at the size they are shown, off the main thread, and their textures released |
 | [0443](0443-lichess-plain-link-may-be-a-challenge.md) | A plain Lichess link with no game behind it opens as the challenge it may name |
+| [0444](0444-gamedb-pattern-counts-once-it-lasts.md) | A game database pattern counts once it lasts four plies, or when the game ends with it |
+| [0445](0445-tournament-memberships-newest-change-wins.md) | The core keeps an account's tournament membership only when no newer change to it came meanwhile |
+| [0446](0446-app-icon-drawn-from-shapes.md) | The app icon is drawn in code from a few shapes, and xtask writes every size the platforms show |
+| [0447](0447-progress-bar-glides.md) | A progress bar's fill glides to each new share at an even pace |
+| [0448](0448-status-banner-holds-still.md) | The status banner keeps its height, and the turn line is a plain line that holds still |
+| [0449](0449-low-time-shown-by-tenths.md) | A clock is low exactly when its text shows tenths |
+| [0450](0450-javascript-value-semantics.md) | JavaScript's value semantics are kept, in one module, where stored data and Lichess depend on them |
+| [0451](0451-puzzle-queries-random-over-rating-index.md) | Offline puzzles are picked at random in Rust over seeks of the rating index, never by SQL `RANDOM()`, `COUNT`, `OFFSET` or a sort |
+| [0452](0452-puzzle-database-columns-added-at-open.md) | A column added to `puzzles.db` is added at open when missing, and stays empty until the next download |
+| [0453](0453-store-fixture-profile.md) | Store tests drive a temporary profile through the store's typed calls, with a fake keychain and a second connection to seed and inspect the file |
 | [0500](0500-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0501](0501-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0502](0502-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

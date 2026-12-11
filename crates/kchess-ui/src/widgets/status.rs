@@ -1,12 +1,9 @@
-//! What a page says about its state: the status banner, spinners and retry lines.
-
 use super::*;
 use crate::space;
 use crate::theme::font;
 use crate::theme::icon_size;
 use gpui_kit::component::animation::EffectTransition;
 
-/// Something under way: the loader turning, at `size`, in the text's color unless given one.
 pub fn spinner(size: SpinnerSize) -> Busy {
     Busy {
         size: size.pixels(),
@@ -82,10 +79,6 @@ impl RenderOnce for Busy {
     }
 }
 
-/// How far a download, an import or a streak has come: an 8px track filled to `share` (0 to 1).
-/// With no share known yet, a sliver shows the work has started. It draws only; the text beside it
-/// says the progress to a screen reader. A new share glides the fill there over `FILL_GLIDE`
-/// rather than jumping (`id` keeps where it was, so each bar on a page needs its own).
 pub fn progress_bar(id: impl Into<ElementId>, share: Option<f32>, palette: &Palette) -> Div {
     let filled = share.map_or(0.1, |share| share.clamp(0., 1.));
     let fill = palette.primary;
@@ -110,21 +103,14 @@ pub fn progress_bar(id: impl Into<ElementId>, share: Option<f32>, palette: &Pale
         })
 }
 
-/// How long a progress bar's fill takes to reach a new share: the core reports a download's
-/// progress at most four times a second, so at an even pace the fill moves without stopping.
 pub(crate) const FILL_GLIDE: std::time::Duration = crate::motion::MEDIUM;
 
-/// A value drawn by `draw` that moves to a new `target` at an even pace over `FILL_GLIDE`, from
-/// wherever it is when the target changes. It starts at its first target, and with motion reduced
-/// it is always there. Unlike `with_animation`, a new target mid-way carries on from where the
-/// value is instead of starting again.
 struct Glide {
     id: ElementId,
     target: f32,
     draw: Box<dyn Fn(f32) -> AnyElement>,
 }
 
-/// Where a `Glide` is going and from where, kept between frames.
 struct GlideState {
     from: f32,
     to: f32,
@@ -132,7 +118,6 @@ struct GlideState {
 }
 
 impl GlideState {
-    /// The value at `now`, and whether it has arrived.
     fn at(&self, now: std::time::Instant) -> (f32, bool) {
         let elapsed = now.saturating_duration_since(self.start).as_secs_f32();
         let t = (elapsed / FILL_GLIDE.as_secs_f32()).min(1.);
@@ -162,7 +147,6 @@ impl Element for Glide {
         let now: std::time::Instant = cx.background_executor().now();
         let target = self.target;
         let reduce = cx.reduce_motion();
-        // GPUI gives an element whose `id` is `Some` its global id; without one, no glide.
         let value = id.map_or(target, |id| {
             window.with_element_state(id, |state: Option<GlideState>, window| {
                 let mut state = state.unwrap_or(GlideState {
@@ -219,12 +203,10 @@ impl Element for Glide {
     }
 }
 
-/// Escape with no modifier, which takes a detail view (a game, an event, a line) back to its list.
 pub fn is_escape(event: &KeyDownEvent) -> bool {
     event.keystroke.key == "escape" && !event.keystroke.modifiers.modified()
 }
 
-/// A clock's last ten seconds, which alone show tenths ("0:09.4").
 pub fn low_time(text: &str) -> bool {
     text.starts_with("0:0") && text.contains('.')
 }
@@ -253,10 +235,9 @@ pub fn spoken_time(text: &str) -> String {
     }
     said.join(" ")
 }
-/// How long a result banner takes to ease in (`StatusBanner::enter`).
+
 pub(crate) const BANNER_ENTER: std::time::Duration = crate::motion::SHORT;
 
-/// The kind of a status banner.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Tone {
     Plain,
@@ -265,19 +246,15 @@ pub enum Tone {
     Alert,
 }
 
-/// The game's state, its icon, and optionally a detail line, with
-/// controls at the end of the row. Whose turn it is goes on a plain line of its own instead (`turn`).
 #[derive(IntoElement)]
 pub struct StatusBanner {
     tone: Tone,
     glyph: Option<Icon>,
-    /// Something is under way: the spinner in place of the glyph.
     busy: bool,
     title: SharedString,
     detail: Option<SharedString>,
     extra: Option<AnyElement>,
     announce: bool,
-    /// Ease in when it first appears (`enter`).
     enter: bool,
 }
 
@@ -295,13 +272,11 @@ impl StatusBanner {
         }
     }
 
-    /// Show the spinner in place of the glyph while `busy`.
     pub fn busy(mut self, busy: bool) -> StatusBanner {
         self.busy = busy;
         self
     }
 
-    /// The game going on as usual: its title and detail on one plain line, no surface or icon.
     pub fn turn(title: SharedString) -> StatusBanner {
         StatusBanner {
             tone: Tone::Plain,
@@ -315,23 +290,15 @@ impl StatusBanner {
         }
     }
 
-    /// An earlier position looked at, on the turn line's own plain line with Back to game at
-    /// its end: stepping back through the moves leaves the move list under the pointer where it
-    /// was, where a banner's taller surface pushed it down and the next click hit another move.
     pub fn reviewing(back: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> StatusBanner {
         StatusBanner::turn(text::EARLIER_POSITION.text()).extra(back_to_game(back))
     }
 
-    /// Say the title when it appears or changes (a live status): results and
-    /// feedback, not a turn line the board already says.
     pub fn announce(mut self) -> StatusBanner {
         self.announce = true;
         self
     }
 
-    /// Fade in from just above when it appears, once per title: a game's result, which takes the
-    /// turn line's place once a game. Not for a banner that comes back every few seconds (a
-    /// puzzle's), where the motion would slow the next one down. At rest with motion reduced.
     pub fn enter(mut self) -> StatusBanner {
         self.enter = true;
         self
@@ -364,7 +331,6 @@ impl RenderOnce for StatusBanner {
         let enter = self
             .enter
             .then(|| SharedString::from(format!("status-enter-{}", self.title)));
-        // Read as a status: its title names it, its detail describes it.
         let banner = h_flex()
             .id("status-banner")
             .test_support()
@@ -375,15 +341,10 @@ impl RenderOnce for StatusBanner {
             })
             .items_center()
             .gap(space::S)
-            // Its own height in a full panel too: squeezed there, a plain line lost 4 px to a
-            // turn's text that a Back to game button kept, and the moves under it jumped.
             .flex_none()
             .when(plain, |banner| banner.h(px(24.)).text_size(font::LARGE))
             .when(!plain, |banner| {
                 banner
-                    // Its actions go under the text where the two do not fit side by side:
-                    // squeezed beside them, a connection's detail stood one word a line, 439 px
-                    // high, and pushed its own buttons out of the panel.
                     .flex_wrap()
                     .min_h(px(56.))
                     .px(space::M)
@@ -420,8 +381,6 @@ impl RenderOnce for StatusBanner {
                             .line_height(px(20.))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(palette.highlighted)
-                            // A plain line is one line high whatever it says: cut short, never
-                            // wrapped onto what is under it.
                             .when(plain, |title| title.min_w_0().truncate())
                             .child(self.title),
                     )
@@ -433,11 +392,8 @@ impl RenderOnce for StatusBanner {
                             .child(detail)
                     })),
             )
-            // Its action sits at the end of the row, centred against the text, not under it.
             .children(self.extra.map(|extra| div().flex_none().child(extra)));
         match enter {
-            // Its height is there from the first frame, so what is under it moves once, as
-            // without the entrance; only the banner's own surface eases in.
             Some(id) => EffectTransition::new(BANNER_ENTER)
                 .ease(crate::motion::decelerate)
                 .fade(0., 1.)
@@ -449,7 +405,6 @@ impl RenderOnce for StatusBanner {
     }
 }
 
-/// The action that leaves an earlier position for the game's last move.
 pub(crate) fn back_to_game(
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> AnyElement {

@@ -1,10 +1,3 @@
-//! Queries over the offline puzzle database: and its schema. Only the puzzle database's single owner
-//! calls these; they take the connection, never open one.
-//!
-//! Randomness: the caller supplies the generator as
-//! `random`, a function returning values in `[0, 1)` (the worker supplies a real one, tests a
-//! seeded one). No SQL `RANDOM()` is used, so the indexed plans stay the same.
-
 use crate::time::now_ms;
 use std::collections::HashSet;
 
@@ -19,7 +12,6 @@ use kchess_contracts::error::{CoreError, ErrorKind, Result};
 use kchess_domain::variant::Variant;
 use kchess_domain::{position, rules};
 
-/// A row of the puzzle table as the importer hands it over.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DbPuzzle {
@@ -30,20 +22,16 @@ pub struct DbPuzzle {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plays: Option<f64>,
     pub themes: String,
-    /// Lichess's `OpeningTags` (opening keys); empty for puzzles imported before they were kept.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub openings: String,
-    /// The Lichess game the puzzle comes from; empty for puzzles imported before it was kept.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub game_id: String,
 }
 
 const COLUMNS: &str =
     "SELECT id, fen, moves, rating, plays, themes, openings, game_id FROM puzzles";
-/// A row's angles, padded for whole-token `LIKE` matching: its themes and its opening keys.
 const ANGLES: &str = "(' ' || themes || ' ' || openings || ' ')";
 
-/// The `CREATE` statements and PRAGMAs, run in this order.
 pub(crate) fn create_schema(db: &Connection) -> Result<()> {
     db.execute_batch(
         "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;
@@ -53,7 +41,6 @@ CREATE TABLE IF NOT EXISTS puzzle_meta (id INTEGER PRIMARY KEY CHECK(id = 1), im
 CREATE TABLE IF NOT EXISTS worker_meta (id INTEGER PRIMARY KEY CHECK(id = 1));",
     )
     .sql()?;
-    // Appended migration: the opening keys of each puzzle, filled by the next download.
     let has_openings = db
         .prepare("SELECT 1 FROM pragma_table_info('puzzles') WHERE name = 'openings'")
         .and_then(|mut statement| statement.exists([]))
@@ -62,7 +49,6 @@ CREATE TABLE IF NOT EXISTS worker_meta (id INTEGER PRIMARY KEY CHECK(id = 1));",
         db.execute_batch("ALTER TABLE puzzles ADD COLUMN openings TEXT NOT NULL DEFAULT ''")
             .sql()?;
     }
-    // Appended migration: each puzzle's source game, filled by the next download.
     let has_game = db
         .prepare("SELECT 1 FROM pragma_table_info('puzzles') WHERE name = 'game_id'")
         .and_then(|mut statement| statement.exists([]))
@@ -102,7 +88,6 @@ pub(crate) fn read_status(db: &Connection, busy: bool) -> Result<PuzzleDbStatus>
     })
 }
 
-/// Replace the stored puzzles with `rows` in one transaction; a failure keeps the old ones.
 pub(crate) fn store_sample(
     db: &Connection,
     rows: &[DbPuzzle],
@@ -126,7 +111,6 @@ fn write_sample(
     let mut count: usize = 0;
     let mut bytes: i64 = 0;
     for row in rows {
-        // Skip anything the app could not play (a malformed line).
         if puzzle_from_db(row).is_none() {
             continue;
         }
@@ -149,14 +133,7 @@ fn write_sample(
             .sql()?;
         count += changes;
         if changes > 0 {
-            // The UTF-8 bytes of the stored text.
-            let length = row.id.len()
-                + row.fen.len()
-                + row.moves.len()
-                + row.themes.len()
-                + row.openings.len()
-                + 24;
-            bytes += i64::try_from(length).unwrap_or(i64::MAX);
+            bytes += i64::try_from(stored_text_bytes(row)).unwrap_or(i64::MAX);
         }
     }
     if count == 0 {
@@ -177,17 +154,17 @@ fn write_sample(
     Ok(count)
 }
 
+fn stored_text_bytes(row: &DbPuzzle) -> usize {
+    row.id.len() + row.fen.len() + row.moves.len() + row.themes.len() + row.openings.len() + 24
+}
+
 pub(crate) fn clear_stored(db: &Connection) -> Result<()> {
-    // One transaction: puzzles gone with their metadata left would still count as installed.
     transaction(db, || {
         db.execute_batch("DELETE FROM puzzles; DELETE FROM puzzle_meta;")
             .sql()
     })
 }
 
-/// Give the space the puzzles held back to the file rather than leave it for reuse. Apart from
-/// `clear_stored`: a compaction that failed (no room for its copy) once failed the deletion it
-/// followed, though the puzzles were gone, and the windows went on offering them.
 pub(crate) fn compact(db: &Connection) -> Result<()> {
     db.execute_batch("VACUUM").sql()
 }
@@ -203,13 +180,10 @@ fn require_installed(db: &Connection) -> Result<()> {
     })
 }
 
-/// The first move of `moves` is the opponent's, played from `fen`; the rest is
-/// the solution. Rows the rules cannot play are dropped.
 fn puzzle_from_db(row: &DbPuzzle) -> Option<Puzzle> {
     let mut tokens = row.moves.split(' ').filter(|token| !token.is_empty());
     let first = tokens.next()?;
     let solution: Vec<String> = tokens.map(str::to_string).collect();
-    // The position is read again from its normalized FEN before playing.
     let start = rules::standard_from_fen(&row.fen)?;
     let normalized = rules::make_fen(&start);
     let position = rules::standard_from_fen(&normalized)?;
@@ -258,11 +232,8 @@ fn fetch(db: &Connection, sql: &str, params: &[&dyn ToSql]) -> Result<Vec<DbPuzz
     rows.collect::<rusqlite::Result<Vec<_>>>().sql()
 }
 
-/// Indexed candidate pool (no sort): the rating index answers the range, randomness happens here.
 const CANDIDATE_CAP: i64 = 5_000;
 
-/// Partial Fisher-Yates over `items` (reordered in place), keeping `count` (clamped to the length,
-/// fractions dropped).
 fn take_random<T: Clone>(items: &mut [T], count: f64, random: &mut dyn FnMut() -> f64) -> Vec<T> {
     let length = items.len();
     let keep = count.min(length as f64).max(0.0);
@@ -276,13 +247,10 @@ fn take_random<T: Clone>(items: &mut [T], count: f64, random: &mut dyn FnMut() -
     items.iter().take(keep.trunc() as usize).cloned().collect()
 }
 
-/// Whole-token angle match: `theme` is one of the row's themes or opening keys.
 fn has_theme(row: &DbPuzzle, theme: &str) -> bool {
     format!(" {} {} ", row.themes, row.openings).contains(&format!(" {theme} "))
 }
 
-/// Random unused rows from one rating window with indexed seeks (no COUNT, no OFFSET walk, no
-/// sort). A random pivot splits the window into two index-range scans.
 fn pick_window(
     db: &Connection,
     min: f64,
@@ -320,7 +288,6 @@ fn pick_window(
         .collect())
 }
 
-/// Random puzzles, optionally of one theme and rating range.
 pub(crate) fn query_puzzles(
     db: &Connection,
     query: &LocalPuzzleQueryFields,
@@ -337,8 +304,6 @@ pub(crate) fn query_puzzles(
         .theme
         .as_deref()
         .filter(|theme| !theme.is_empty() && *theme != "mix");
-    // The theme prefilter runs in SQLite so a rare theme no longer transfers 5000 non-matching
-    // rows; `has_theme` stays authoritative for exact tokens (`_` is a LIKE wildcard).
     let rows = match theme {
         Some(theme) => fetch(
             db,
@@ -361,8 +326,6 @@ pub(crate) fn query_puzzles(
         None => rows,
     };
     let mut picked = take_random(&mut pool, count, random);
-    // A rare theme in a wide range can truncate below `count`: top up with indexed pivot seeks
-    // (up to 8 candidates per seek, no OFFSET walk).
     if let Some(theme) = theme
         && (picked.len() as f64) < count
     {
@@ -413,12 +376,10 @@ pub(crate) fn query_puzzles(
     Ok(to_puzzles(&picked))
 }
 
-/// Halves round up, also for negative numbers.
 fn js_round(value: f64) -> f64 {
     (value + 0.5).floor()
 }
 
-/// One random puzzle near each step from `from` up to `to`: an easy-to-hard run.
 pub(crate) fn query_ladder(
     db: &Connection,
     query: &LocalLadderQueryFields,
@@ -435,7 +396,6 @@ pub(crate) fn query_ladder(
     let mut step = 0.0_f64;
     while step < count {
         let target = js_round(from + ((to - from) * step) / (count - 1.0).max(1.0));
-        // Widen the window until something unused turns up (the sample is thin at the extremes).
         for reach in [30.0, 80.0, 200.0, 500.0] {
             let pick = pick_window(db, target - reach, target + reach, &used, random)?
                 .into_iter()
@@ -457,7 +417,6 @@ mod tests {
 
     const FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
-    /// A seeded generator of [0, 1) (a 64-bit LCG, top 53 bits).
     fn seeded(seed: u64) -> impl FnMut() -> f64 {
         let mut state = seed;
         move || {
@@ -527,7 +486,6 @@ mod tests {
         )
         .expect("earlier schema");
         create_schema(&db).expect("migrated");
-        // A second open finds the column and leaves it alone.
         create_schema(&db).expect("migrated again");
         let openings: String = db
             .query_row("SELECT openings FROM puzzles WHERE id = 'old'", [], |row| {
@@ -547,7 +505,6 @@ mod tests {
         for row in rows.iter_mut().take(5) {
             row.openings = "Kings_Gambit_Accepted Kings_Gambit_Accepted_Abbazia_Defense".into();
         }
-        // A longer key that merely starts with the family's must not match it.
         rows[5].openings = "Kings_Gambit_Accepted_Other".into();
         store_sample(&db, &rows, &|| false).expect("store sample");
         let mut random = seeded(4);
@@ -565,7 +522,6 @@ mod tests {
         let mut ids: Vec<&str> = puzzles.iter().map(|p| p.id.as_str()).collect();
         ids.sort_unstable();
         assert_eq!(ids, ["q000", "q001", "q002", "q003", "q004"]);
-        // Opening keys are not themes.
         assert_eq!(puzzles[0].themes, ["fork"]);
     }
 
@@ -612,7 +568,6 @@ mod tests {
         for puzzle in &puzzles {
             assert!(puzzle.themes.iter().any(|theme| theme == "mate"));
         }
-        // 'mateIn2' must not match a query for 'mateIn' (substring guard).
         let none = query_puzzles(
             &db,
             &LocalPuzzleQueryFields {
@@ -628,7 +583,7 @@ mod tests {
     }
 
     #[test]
-    fn query_before_install_is_refused_with_the_app_message() {
+    fn query_before_install_is_refused_with_the_app_message_and_its_kind() {
         let db = Connection::open_in_memory().expect("in-memory database");
         create_schema(&db).expect("schema");
         let mut random = seeded(4);
@@ -647,7 +602,6 @@ mod tests {
             error.message,
             "The puzzle database isn't downloaded yet. Download it to train offline."
         );
-        // A frontend tells it by its kind, not its words.
         assert_eq!(error.kind, Some(ErrorKind::NoPuzzleDatabase));
     }
 
@@ -672,8 +626,6 @@ mod tests {
         );
     }
 
-    /// Each step's puzzle is the one at that step's rating, among puzzles every 50 points from the
-    /// first step to the last and many easier ones.
     #[test]
     fn a_ladder_steps_evenly_from_its_first_rating_to_its_last() {
         let db = Connection::open_in_memory().expect("in-memory database");

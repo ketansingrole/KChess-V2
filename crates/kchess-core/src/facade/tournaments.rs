@@ -1,5 +1,3 @@
-//! Lichess tournaments.
-
 use kchess_contracts::check::{
     DatabaseName, GameId, LeaderCount, LichessId, OptionalAccount, ResultCount, RoundDate,
     StandingPage, TeamId, TeamIds, TournamentId, TournamentPassword, Username,
@@ -25,11 +23,6 @@ use kchess_contracts::error::{CoreError, Result};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-/// How many times each tournament's memberships changed in this core, for the whole event and
-/// for each account. A lookup or a join reads its account's count as it begins, and its write
-/// applies only when the count is the same: an answer from before a join, a leave or both
-/// meanwhile is older than what is kept. Another account's join is not: it once made the
-/// second of two accounts joining one event remember nothing.
 #[derive(Default)]
 pub(crate) struct MembershipChanges(Mutex<HashMap<String, u64>>);
 
@@ -41,8 +34,6 @@ impl MembershipChanges {
         }
     }
 
-    /// The count now of the account's membership: the event's changes and its own. Both only
-    /// grow, so their sum is the same only while neither changed.
     fn seen(&self, system: TournamentSystem, id: &str, account: &str) -> u64 {
         let counts = crate::tasks::lock(&self.0);
         let count = |account| {
@@ -54,12 +45,10 @@ impl MembershipChanges {
         count(None) + count(Some(account))
     }
 
-    /// Whether the account's count is still `seen`.
     fn unchanged(&self, system: TournamentSystem, id: &str, account: &str, seen: u64) -> bool {
         self.seen(system, id, account) == seen
     }
 
-    /// One account's membership changed, or every account's without one.
     fn changed(&self, system: TournamentSystem, id: &str, account: Option<&str>) {
         *crate::tasks::lock(&self.0)
             .entry(Self::key(system, id, account))
@@ -68,14 +57,10 @@ impl MembershipChanges {
 }
 
 impl Core {
-    /// Hands the arenas the accounts are in now to the online session, which locks help while
-    /// there is one (`lichess/online/session/arenas.rs`). Called after every change to the
-    /// memberships, and as the core starts.
     pub(crate) async fn sync_arenas(&self) -> Result<()> {
         arenas_now(&self.database, self.services.online()).await
     }
 
-    /// `sync_arenas` in the background, for what cannot wait for it: its failure is logged.
     pub(crate) fn sync_arenas_later(&self) {
         let Ok(runtime) = tokio::runtime::Handle::try_current() else {
             return;
@@ -93,9 +78,6 @@ impl Core {
         });
     }
 
-    /// The joined event's details could not be read: they are asked again while the failure is
-    /// one for now (`RETRY`), and its end, once known, replaces the day it was kept for. Kept a
-    /// day, an arena that ended unseen locked help that long (2026-12-03, `simulation::tournaments`).
     fn learn_end_later(&self, entry: JoinedTournament) {
         let (system, id, account) = (entry.system, entry.id.clone(), entry.account.clone());
         let seen = self.memberships.seen(system, &id, &account);
@@ -121,7 +103,6 @@ impl Core {
             };
             let written = database
                 .write_async(move |ctx| {
-                    // A leave, a join again or a sign-out meanwhile is newer: it stays as it is.
                     if !memberships.unchanged(system, &entry.id, &entry.account, seen) {
                         return Ok(());
                     }
@@ -157,11 +138,6 @@ impl Core {
         });
     }
 
-    /// Forgets one account's membership of a tournament, or every account's without one; with
-    /// `unchanged_since`, only when its memberships did not change after that count was read.
-    /// A `Change` counts as one (a leave, the event finished): a join under way then keeps
-    /// nothing. A lookup's forget does not: its answer is never newer than a join's success,
-    /// and counted, it made a join under way keep nothing although Lichess had it entered.
     async fn forget_tournament(
         &self,
         system: TournamentSystem,
@@ -176,7 +152,6 @@ impl Core {
         self.database
             .write_async(move |ctx| {
                 let unchanged = |seen| {
-                    // Only an account's own lookup or leave asks: its count is that account's.
                     let account = account.as_deref().unwrap_or_default();
                     memberships.unchanged(system, &id, account, seen)
                 };
@@ -194,7 +169,6 @@ impl Core {
     }
 }
 
-/// The arenas the accounts are in now, handed to `online` (`Core::sync_arenas`).
 async fn arenas_now(database: &Arc<Database>, online: &OnlineSession) -> Result<()> {
     let read = online.arenas_reading();
     let now = now_ms() as f64;
@@ -210,14 +184,12 @@ async fn arenas_now(database: &Arc<Database>, online: &OnlineSession) -> Result<
     Ok(())
 }
 
-/// Whether a forget is a change a join under way must yield to (`forget_tournament`).
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Forget {
     Change,
     Lookup,
 }
 
-/// A call's `Reply<()>` as the facade answers it: `true` once done.
 fn done<E: Into<kchess_contracts::error::CoreError>>(
     reply: std::result::Result<Reply<()>, E>,
 ) -> Result<Reply<bool>> {
@@ -238,10 +210,6 @@ impl TournamentsApi for Core {
     ) -> Result<TournamentDetail> {
         let page = page.map_or(1, |page| page.get() as u32);
         let lichess = self.services.lichess();
-        // Whether the account's membership was kept as the lookup began, and the count of changes
-        // then: one a join kept meanwhile (another window), or a leave and a join again, is newer
-        // than this answer, which an answer from before them erased, and pairings stopped keeping
-        // the account's stream open.
         let changes = self.memberships.seen(system, id.as_str(), account.as_str());
         let was_kept = if system == TournamentSystem::Arena && !account.is_empty() {
             let (tournament, name) = (id.as_str().to_owned(), account.as_str().to_owned());
@@ -259,19 +227,14 @@ impl TournamentsApi for Core {
         let (detail, signed) =
             tournaments::tournament_signed(lichess, system, id.as_str(), account.as_str(), page)
                 .await?;
-        // An event that is over is over for every account. A finished Swiss event's was kept
-        // for good (2026-12-03, `simulation::tournaments`), its account's stream open for it.
         if detail.summary.status == TournamentStatus::Finished {
             self.forget_tournament(system, id.as_str(), None, None, Forget::Change)
                 .await?;
         } else if system == TournamentSystem::Arena
             && was_kept
-            // An anonymous answer (the login unreadable) has no place for anyone.
             && signed
             && detail.me.as_ref().is_none_or(|me| me.withdraw)
         {
-            // `me` is the looked-up account's place only: another account's stays. A Swiss
-            // event's detail says nothing of the account's place.
             self.forget_tournament(
                 system,
                 id.as_str(),
@@ -296,23 +259,16 @@ impl TournamentsApi for Core {
         let password = password.as_ref().map(|password| password.as_str());
         let team = team.as_ref().map(|team| team.as_str());
         let lichess = self.services.lichess();
-        // A logout or removal meanwhile ends the join's work: it keeps no stream open and
-        // remembers no tournament for an account that is gone.
         let epoch = lichess.account_epoch(&name);
         let current = || lichess.account_epoch(&name) == epoch;
-        // A leave (another window) while this join waits for the details is newer: the join
-        // remembers nothing then. It once wrote the membership back after the leave forgot it,
-        // and the account's stream stayed open for a tournament it had left.
         let changes = self.memberships.seen(system, &id, &name);
         let result =
             done(tournaments::join_tournament(lichess, system, &id, &name, password, team).await)?;
         if result != Reply::Done(true) || !current() {
             return Ok(result);
         }
-        // Pairings arrive on the event stream: keep it open while in the tournament.
         self.services.online().stay_connected(&name);
         let now = now_ms();
-        // Arenas end at `finishesAt`; Swiss events have no fixed end, so allow a day.
         let mut entry = JoinedTournament {
             system,
             id: id.clone(),
@@ -369,8 +325,6 @@ impl TournamentsApi for Core {
         account: Username,
     ) -> Result<Reply<bool>> {
         let lichess = self.services.lichess();
-        // A join (another window) kept while this leave waited for Lichess may be the newer:
-        // its place stays. Forgotten, the account's stream closed while Lichess had it entered.
         let changes = self.memberships.seen(system, id.as_str(), account.as_str());
         let left =
             tournaments::leave_tournament(lichess, system, id.as_str(), account.as_str()).await;
@@ -418,7 +372,6 @@ impl TournamentsApi for Core {
             tournaments::terminate_tournament(lichess, system, id.as_str(), account.as_str()).await,
         )?;
         if result == Reply::Done(true) {
-            // An event that is over is over for every account that joined it.
             self.forget_tournament(system, id.as_str(), None, None, Forget::Change)
                 .await?;
         }
