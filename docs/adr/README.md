@@ -1,4 +1,5 @@
 # Architecture decision records
+
 Why the code is the way it is, where the code alone cannot say. Rust code carries no comments
 ([0001](0001-code-carries-no-comments.md)): a decision a reader could not recover from the code is
 recorded here, naming the files it governs. The documents test checks that every path an ADR
