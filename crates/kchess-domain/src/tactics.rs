@@ -1,11 +1,3 @@
-//! What a move did, in facts a person can check: the material an engine line wins and the tactics
-//! that win it. The line is the proof and this only names it, so a pattern is reported only when
-//! the line goes on to collect from it. A pin the line ignores is not a fact.
-//!
-//! Standard chess only: the facts feed explanations of reviewed games and puzzles, and the
-//! kinds of tactic (`MissedTactic`) behind a player's mistakes that Insights counts and Practice
-//! drills.
-
 use serde::Serialize;
 use shakmaty::attacks;
 use shakmaty::variant::VariantPosition;
@@ -16,22 +8,18 @@ use crate::records::review::{Judgment, ReviewEval, ReviewSource, StoredReview};
 use crate::review::MoveVerdict;
 use crate::rules;
 
-/// The plies of a line read: long enough for a combination, short of the engine's far horizon,
-/// where its moves stop being what the position is about.
 const LINE_PLIES: usize = 10;
+const DRILLABLE_DEPTH: f64 = 10.0;
 
-/// The tactics a line can be credited with.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Tactic {
-    /// `square`'s piece was taken for nothing.
     #[serde(rename_all = "camelCase")]
     Hanging {
         role: &'static str,
         square: String,
         san: String,
     },
-    /// `san` attacked `targets` at once, and the line took `won`.
     #[serde(rename_all = "camelCase")]
     Fork {
         role: &'static str,
@@ -40,7 +28,6 @@ pub enum Tactic {
         targets: Vec<String>,
         won: String,
     },
-    /// The piece on `pinned` could not leave the line to `behind`, and was taken.
     #[serde(rename_all = "camelCase")]
     Pin {
         role: &'static str,
@@ -50,13 +37,10 @@ pub enum Tactic {
     },
 }
 
-/// What a line achieves for the side it favours.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LineFacts {
-    /// The line in SAN, from its first move.
     pub san: Vec<String>,
-    /// Material won, in pawns, by the line's end (never counted mid-exchange).
     pub material: i32,
     pub tactics: Vec<Tactic>,
 }
@@ -67,34 +51,26 @@ impl LineFacts {
     }
 }
 
-/// What a played move did, and what the best move would have done.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct MoveFacts {
     pub san: String,
-    /// The opponent's punishment of the played move.
     pub refutation: Option<LineFacts>,
-    /// The best move's line, unless the best move was the one played.
     pub better: Option<LineFacts>,
-    /// Forced mate for the opponent after the move, in moves.
     pub mated_in: Option<u32>,
-    /// The forced mate the mover had before it, in moves, when the move lost it.
     pub missed_mate: Option<u32>,
 }
 
-/// The scores a move is judged on, from White's side, as a review stores them.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Mates {
     pub before: Option<i32>,
     pub after: Option<i32>,
 }
 
-/// `color`'s lead in material.
 fn lead(pos: &VariantPosition, color: Color) -> i32 {
     material::of(pos.board(), color) - material::of(pos.board(), color.other())
 }
 
-/// A piece of `color` on `square`, as `Qe4`.
 fn named(pos: &VariantPosition, square: Square) -> Option<(Role, String)> {
     let piece = pos.board().piece_at(square)?;
     let letter = match piece.role {
@@ -115,7 +91,6 @@ fn role_letter(role: Role) -> &'static str {
     }
 }
 
-/// One move of a line, with the position it left.
 struct Step {
     mover: Color,
     played: Move,
@@ -123,7 +98,6 @@ struct Step {
     after: VariantPosition,
 }
 
-/// `line` from `start` while it stays legal, up to `LINE_PLIES`.
 fn walk<S: AsRef<str>>(start: &VariantPosition, line: &[S]) -> Vec<Step> {
     let mut pos = start.clone();
     let mut steps = Vec::new();
@@ -145,8 +119,6 @@ fn walk<S: AsRef<str>>(start: &VariantPosition, line: &[S]) -> Vec<Step> {
     steps
 }
 
-/// `side`'s gain over `steps`. A line ending on `side`'s capture has not shown the recapture, so
-/// a capture the other side could still answer is not counted.
 fn settled_gain(start: &VariantPosition, steps: &[Step], side: Color) -> i32 {
     let open = steps.last().is_some_and(|last| {
         let board = last.after.board();
@@ -163,7 +135,6 @@ fn settled_gain(start: &VariantPosition, steps: &[Step], side: Color) -> i32 {
     lead(end, side) - lead(start, side)
 }
 
-/// Whether `steps` from `from` on take a piece of the other side on `square` for `side`.
 fn taken_on(steps: &[Step], from: usize, square: Square, side: Color) -> bool {
     steps
         .iter()
@@ -171,12 +142,10 @@ fn taken_on(steps: &[Step], from: usize, square: Square, side: Color) -> bool {
         .any(|step| step.mover == side && step.played.is_capture() && step.played.to() == square)
 }
 
-/// A capture of `victim` by `side` that the line leaves standing: not answered on that square.
 fn hanging(start: &VariantPosition, steps: &[Step], side: Color, gain: i32) -> Option<Tactic> {
     let index = steps
         .iter()
         .position(|step| step.mover == side && step.played.is_capture())?;
-    // Only the line's first blow: later ones are the combination's, not a loose piece's.
     if index > 1 {
         return None;
     }
@@ -198,8 +167,6 @@ fn hanging(start: &VariantPosition, steps: &[Step], side: Color, gain: i32) -> O
     })
 }
 
-/// The pieces of `victim` that `square`'s piece attacks and could profitably take: the king, a
-/// bigger piece, or one left undefended.
 fn real_targets(pos: &VariantPosition, square: Square, victim: Color) -> Vec<Square> {
     let board = pos.board();
     let Some(attacker) = board.piece_at(square) else {
@@ -221,7 +188,6 @@ fn real_targets(pos: &VariantPosition, square: Square, victim: Color) -> Vec<Squ
         .collect()
 }
 
-/// A move of `side` attacking two targets at once, one of which the line then takes.
 fn fork(steps: &[Step], side: Color, gain: i32) -> Option<Tactic> {
     if gain <= 0 {
         return None;
@@ -253,7 +219,6 @@ fn fork(steps: &[Step], side: Color, gain: i32) -> Option<Tactic> {
     })
 }
 
-/// In `pos`, a slider of `side` looking through one enemy piece at the enemy's king or queen.
 fn pins(pos: &VariantPosition, side: Color) -> Vec<(Square, Square, Square)> {
     let board = pos.board();
     let occupied = board.occupied();
@@ -289,7 +254,6 @@ fn pins(pos: &VariantPosition, side: Color) -> Vec<(Square, Square, Square)> {
     found
 }
 
-/// A pin of `side`'s, standing in the line, whose pinned piece the line then takes.
 fn pin(start: &VariantPosition, steps: &[Step], side: Color, gain: i32) -> Option<Tactic> {
     if gain <= 0 {
         return None;
@@ -318,7 +282,6 @@ fn pin(start: &VariantPosition, steps: &[Step], side: Color, gain: i32) -> Optio
     None
 }
 
-/// What `line`, played from `start`, wins for `side`.
 pub(crate) fn line_facts<S: AsRef<str>>(
     start: &VariantPosition,
     line: &[S],
@@ -328,7 +291,6 @@ pub(crate) fn line_facts<S: AsRef<str>>(
     if steps.is_empty() {
         return None;
     }
-    // Checkmate is the whole story: what fell on the way there is not what the line is about.
     if steps.last().is_some_and(|step| step.san.ends_with('#')) {
         return Some(LineFacts {
             san: steps.into_iter().map(|step| step.san).collect(),
@@ -337,7 +299,6 @@ pub(crate) fn line_facts<S: AsRef<str>>(
         });
     }
     let gain = settled_gain(start, &steps, side);
-    // A fork or pin says more than the piece it won, so it goes first and speaks for that piece.
     let mut tactics: Vec<Tactic> = [fork(&steps, side, gain), pin(start, &steps, side, gain)]
         .into_iter()
         .flatten()
@@ -352,15 +313,12 @@ pub(crate) fn line_facts<S: AsRef<str>>(
     })
 }
 
-/// The moves until mate `score` (positive: White mates) means for `side`, when `side` mates.
 fn mate_for(score: Option<i32>, side: Color) -> Option<u32> {
     let score = score.filter(|&score| score != 0)?;
     let white_mates = score > 0;
     (white_mates == (side == Color::White)).then(|| score.unsigned_abs())
 }
 
-/// What `played` (UCI) did in `fen`. `best` starts with the engine's move there, `refutation` is
-/// the engine's line after `played`; either may be empty, as when Lichess did the analysis.
 pub(crate) fn move_facts<S: AsRef<str>, T: AsRef<str>>(
     fen: &str,
     played: &str,
@@ -389,15 +347,12 @@ pub(crate) fn move_facts<S: AsRef<str>, T: AsRef<str>>(
     })
 }
 
-/// What a puzzle's solution wins: `solution` from the solver's position `fen`.
 pub(crate) fn puzzle_facts<S: AsRef<str>>(fen: &str, solution: &[S]) -> Option<LineFacts> {
     let start = rules::standard_from_fen(fen)?;
     let side = start.turn();
     line_facts(&start, solution, side)
 }
 
-/// One move of a stored review, as its facts are read: the position before it, the move, the
-/// engine's line there and its line after the move, and the mates the scores held.
 pub(crate) struct Moment<'a> {
     pub fen: String,
     pub played: &'a str,
@@ -406,7 +361,6 @@ pub(crate) struct Moment<'a> {
     pub mates: Mates,
 }
 
-/// Move `index` of `review`, played from `fen`.
 pub(crate) fn moment(review: &StoredReview, index: usize, fen: String) -> Option<Moment<'_>> {
     let played = review.moves.get(index)?;
     let eval = |i: usize| review.evals.get(i).and_then(Option::as_ref);
@@ -436,12 +390,10 @@ pub(crate) fn moment(review: &StoredReview, index: usize, fen: String) -> Option
 crate::wire_enum!(
     #[doc = "The tactic behind a mistake: one the move let the opponent play, or one it missed."]
     MissedTactic, MISSED_TACTICS refused {
-        /// The opponent took a piece left undefended.
         Hanging = "hanging",
         AllowedFork = "allowedFork",
         AllowedPin = "allowedPin",
         AllowedMate = "allowedMate",
-        /// A piece the opponent left undefended was there to take.
         MissedCapture = "missedCapture",
         MissedFork = "missedFork",
         MissedPin = "missedPin",
@@ -450,7 +402,6 @@ crate::wire_enum!(
 );
 
 impl MissedTactic {
-    /// What a list of them calls this kind.
     pub const fn label(self) -> &'static str {
         match self {
             MissedTactic::Hanging => "Pieces left hanging",
@@ -464,8 +415,6 @@ impl MissedTactic {
         }
     }
 
-    /// The tactic behind a move, read as `coach::reason` words it: a mate before anything,
-    /// then what the opponent's reply wins, then what the better move would have.
     pub(crate) fn of(facts: &MoveFacts) -> Option<MissedTactic> {
         let refutation = facts.refutation.as_ref();
         let better = facts.better.as_ref();
@@ -483,7 +432,6 @@ impl MissedTactic {
                     Tactic::Pin { .. } => MissedTactic::AllowedPin,
                 });
             }
-            // Material lost to no named tactic is no tactic missed, and no better line explains it.
             if line.material > 0 {
                 return None;
             }
@@ -500,7 +448,6 @@ impl MissedTactic {
     }
 }
 
-/// The tactic behind move `index` of `review`, played from `fen`. None in a variant's review.
 pub fn missed_at(review: &StoredReview, index: usize, fen: String) -> Option<MissedTactic> {
     if review.variant.is_some() {
         return None;
@@ -516,10 +463,6 @@ pub fn missed_at(review: &StoredReview, index: usize, fen: String) -> Option<Mis
     MissedTactic::of(&facts)
 }
 
-/// Whether move `index` of `review` has an answer to practise: the engine's move there, other
-/// than the one played, from a deep enough search (any for Lichess's analysis), or the endgame
-/// tablebases'. A mistake drill is made only from such a move, and the tactics counted are
-/// those of such moves, so every kind counted can be practised.
 pub fn has_answer(review: &StoredReview, index: usize) -> bool {
     let Some(eval) = review.evals.get(index).and_then(Option::as_ref) else {
         return false;
@@ -527,16 +470,12 @@ pub fn has_answer(review: &StoredReview, index: usize) -> bool {
     let Some(best) = eval.best.as_deref().filter(|best| !best.is_empty()) else {
         return false;
     };
-    // A shallow engine score is no answer to drill; the tablebases' always is.
     let deep = review.source == ReviewSource::Lichess
         || eval.tablebase
-        || eval.depth.unwrap_or(0.0) >= 10.0;
+        || eval.depth.unwrap_or(0.0) >= DRILLABLE_DEPTH;
     deep && review.moves.get(index).map(String::as_str) != Some(best)
 }
 
-/// The tactics behind `side`'s mistakes and blunders in `review` that have an answer to
-/// practise (`has_answer`), by move index, as `verdicts` (the review's analysis) judge them.
-/// None in a variant's review.
 pub fn missed_in(
     review: &StoredReview,
     verdicts: &[MoveVerdict],
@@ -596,7 +535,6 @@ mod tests {
 
     #[test]
     fn a_knight_fork_is_credited_when_the_line_collects() {
-        // Nc7+ forks the king on e8 and the rook on a8.
         let line = facts(
             "r3k3/pp3ppp/8/1N6/8/8/PPP2PPP/4K3 w - - 0 1",
             &["b5c7", "e8d7", "c7a8"],
@@ -629,7 +567,6 @@ mod tests {
 
     #[test]
     fn a_pin_is_credited_when_the_pinned_piece_falls() {
-        // The bishop pins the knight to the king; the pawn takes it.
         let line = facts(
             "4k3/8/2n5/1B1P4/8/8/8/4K3 w - - 0 1",
             &["d5c6", "e8e7", "e1d2"],
@@ -640,7 +577,6 @@ mod tests {
 
     #[test]
     fn moves_are_judged_from_both_sides_of_the_board() {
-        // White walks the queen next to a pawn.
         let facts = move_facts(
             "4k3/8/8/4p3/8/8/8/3QK3 w - - 0 1",
             "d1d4",
@@ -667,11 +603,9 @@ mod tests {
     fn a_square_is_taken_only_by_a_capture_of_the_side_on_it() {
         let (_, steps) = steps_of("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1", &["e4d5", "e8e7"]);
         assert!(taken_on(&steps, 0, Square::D5, Color::White));
-        // Not by the other side, not from a later step, not on another square.
         assert!(!taken_on(&steps, 0, Square::D5, Color::Black));
         assert!(!taken_on(&steps, 1, Square::D5, Color::White));
         assert!(!taken_on(&steps, 0, Square::E7, Color::Black));
-        // A quiet move to the square is not a capture, and neither side's capture elsewhere counts.
         let (_, quiet) = steps_of("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1", &["e1d1", "d5e4"]);
         assert!(!taken_on(&quiet, 0, Square::D1, Color::White));
         assert!(taken_on(&quiet, 0, Square::E4, Color::Black));
@@ -685,7 +619,6 @@ mod tests {
             hanging(&start, &steps, side, gain)
         };
         let white = Color::White;
-        // The pawn on d5 is taken and the reply is elsewhere.
         let loose = hung(
             "4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1",
             &["e4d5", "e8e7"],
@@ -700,7 +633,6 @@ mod tests {
                 san: "exd5".into()
             })
         );
-        // Winning less than the piece is worth makes it no loose piece.
         assert_eq!(
             hung(
                 "4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1",
@@ -710,7 +642,6 @@ mod tests {
             ),
             None
         );
-        // A recapture on the square answers it; a capture elsewhere does not.
         assert_eq!(
             hung(
                 "4k3/8/3r4/3p4/4P3/8/8/4K3 w - - 0 1",
@@ -729,7 +660,6 @@ mod tests {
             )
             .is_some()
         );
-        // The line's own side may take second: its first blow can follow the other side's capture.
         let second = hung(
             "4k3/8/8/3p4/2P5/8/8/2R1K3 b - - 0 1",
             &["d5c4", "c1c4"],
@@ -744,7 +674,6 @@ mod tests {
                 san: "Rxc4".into()
             })
         );
-        // But not a third move: later blows are the combination's.
         assert_eq!(
             hung(
                 "4k3/8/8/3p4/2P5/8/8/2R1K3 b - - 0 1",
@@ -758,10 +687,8 @@ mod tests {
 
     #[test]
     fn a_bigger_or_loose_piece_is_a_target_and_a_defended_smaller_one_is_not() {
-        // The knight attacks a rook that a pawn defends: still worth forking.
         let rook = rules::standard_from_fen("4k3/8/4p3/3r4/8/2N5/8/4K3 w - - 0 1").unwrap();
         assert_eq!(real_targets(&rook, Square::C3, Color::Black), [Square::D5]);
-        // The rook attacks a knight that a pawn defends: not.
         let knight = rules::standard_from_fen("4k3/8/4p3/3n4/8/8/8/3RK3 w - - 0 1").unwrap();
         assert!(real_targets(&knight, Square::D1, Color::Black).is_empty());
     }
@@ -772,7 +699,6 @@ mod tests {
             let pos = rules::standard_from_fen(fen).unwrap();
             pins(&pos, Color::White)
         };
-        // A knight pinned to the king, and to the queen.
         assert_eq!(
             found("k7/8/8/8/n7/8/8/R6K w - - 0 1"),
             [(Square::A1, Square::A4, Square::A8)]
@@ -781,17 +707,14 @@ mod tests {
             found("q6k/8/8/8/n7/8/8/R6K w - - 0 1"),
             [(Square::A1, Square::A4, Square::A8)]
         );
-        // Our own piece in between is no pin, nor is a queen in front of a queen.
         assert!(found("k7/8/8/8/N7/8/8/R6K w - - 0 1").is_empty());
         assert!(found("q6k/8/8/8/q7/8/8/R6K w - - 0 1").is_empty());
-        // A queen in front of the king is pinned.
         assert_eq!(
             found("k7/8/8/8/q7/8/8/R6K w - - 0 1"),
             [(Square::A1, Square::A4, Square::A8)]
         );
     }
 
-    /// The kind behind `played` in `fen`, given the engine's best line there and its reply.
     fn kind_of(
         fen: &str,
         played: &str,
@@ -855,7 +778,6 @@ mod tests {
             after,
         );
         assert_eq!(kind, Some(MissedTactic::AllowedMate));
-        // A reply line that ends in mate says the same without a score.
         let kind = kind_of(
             "6k1/5ppp/8/8/8/8/5PPP/R5K1 b - - 0 1",
             "g8h8",
@@ -916,7 +838,6 @@ mod tests {
             lost,
         );
         assert_eq!(kind, Some(MissedTactic::MissedMate));
-        // A better line that mates says the same without a score.
         let kind = kind_of(
             "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1",
             "h2h3",
@@ -929,8 +850,6 @@ mod tests {
 
     #[test]
     fn what_the_reply_does_comes_before_what_was_missed() {
-        // The rook walks into the knight while exd5 was there: the rook left hanging is the
-        // tactic, not the free knight.
         let kind = kind_of(
             "4k3/8/8/3n4/4P3/8/8/2R1K3 w - - 0 1",
             "c1c3",
@@ -939,8 +858,6 @@ mod tests {
             Mates::default(),
         );
         assert_eq!(kind, Some(MissedTactic::Hanging));
-        // Material lost to no named tactic (a pawn queening) is no tactic, whatever the better
-        // move did.
         let kind = kind_of(
             "4k3/8/8/3n4/4P3/8/p7/4K3 w - - 0 1",
             "e1f2",
@@ -949,7 +866,6 @@ mod tests {
             Mates::default(),
         );
         assert_eq!(kind, None);
-        // A quiet mistake has nothing to name.
         let kind = kind_of(
             "4k3/8/8/8/8/8/8/4K3 w - - 0 1",
             "e1d1",
@@ -984,8 +900,6 @@ mod tests {
 
     #[test]
     fn a_review_names_the_tactics_behind_one_sides_mistakes_and_blunders() {
-        // White misses Nc7 twice: once a blunder, once an inaccuracy. Black's own mistake is
-        // Black's.
         let fen = format!("{FORK_START} w - - 0 1");
         let fork = serde_json::json!({ "cp": 600, "best": "b5c7", "depth": 20, "pv": ["b5c7", "e8d7", "c7a8"] });
         let evals = serde_json::json!([fork, { "cp": 0 }, fork, { "cp": 0 }, fork]);
@@ -1001,7 +915,6 @@ mod tests {
             missed_in(&review, &verdicts, Color::White),
             [(0, MissedTactic::MissedFork)]
         );
-        // The same index read on its own, from the position before it.
         assert_eq!(
             missed_at(
                 &review,
@@ -1010,7 +923,6 @@ mod tests {
             ),
             Some(MissedTactic::MissedFork)
         );
-        // A shallow local search, or one that picked the move played, is no answer to practise.
         let mut shallow = review.clone();
         if let Some(Some(eval)) = shallow.evals.get_mut(0) {
             eval.depth = Some(8.0);
@@ -1023,7 +935,6 @@ mod tests {
         let mut same = review.clone();
         same.moves[0] = "b5c7".into();
         assert!(!has_answer(&same, 0));
-        // A variant's review names none.
         let crazy = self::review(&fen, &moves, evals, Some("crazyhouse"));
         assert!(missed_in(&crazy, &verdicts, Color::White).is_empty());
         assert_eq!(missed_at(&crazy, 0, fen), None);
