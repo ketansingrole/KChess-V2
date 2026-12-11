@@ -32,13 +32,33 @@ moves, which mean nothing under other variants' rules.
 - A takeback goes back to the player's last turn. The game cancels its reply, and practice bumps
   its own epoch so that a look's answer from before is not wanted; ratings and looks past the new
   position are dropped.
+- On the analysis board, the analysis engine rests while practice runs (`AnalysisPage::analyse`
+  stops when `computer` is set): its lines would tell the player the moves.
+- The page sends the search practice asks for next after every change, and sends a stop only
+  when no search follows: a new search supersedes the one before it in the core, and a stop the
+  core ran after the new search would end that one instead.
+- The running search is held as a task; a takeback drops it, so the answer of the search taken
+  back never reaches practice.
+- The engine's move is added to the tree after the practice line, and the board is brought back
+  to it even when the player was looking elsewhere in the tree.
+- A move made on the board when it is not the player's turn in practice is undone at once: the
+  board has already played it.
 
 ## Consequences
 Changing `guess::flaw`'s thresholds changes practice ratings along with reviews and Guess the
 Move. A look must not be cancelled by the player's move, or that move is never rated. Opening
 practice to another variant needs ratings for that variant first.
 
+Sending a stop after a new search ends that search, and practice waits for an answer that never
+comes. Keeping the search task across a takeback lets an answer for a position no longer on the
+board rate or play a move.
+
 ## Where
 - `crates/kchess-domain/src/games/practice.rs`: `Practice`, `rate`, `Kind`, `Request`, `MOVETIME`, `BEST_LOSS`
 - `crates/kchess-domain/src/games/computer.rs`: `ComputerGame`
 - `crates/kchess-domain/src/training/guess.rs`: `flaw`
+- `crates/kchess-page-analysis/src/computer_practice.rs`: `ComputerPractice`,
+  `AnalysisPage::start_computer_practice`, `AnalysisPage::computer_effects`,
+  `AnalysisPage::computer_moved`, `AnalysisPage::computer_takeback`,
+  `AnalysisPage::computer_attempt`
+- `crates/kchess-page-analysis/src/engine.rs`: `AnalysisPage::analyse`

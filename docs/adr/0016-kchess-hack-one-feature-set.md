@@ -55,3 +55,4 @@ A new workspace package's root needs `use kchess_hack as _;`. The hack's `build.
 - `tooling/xtask/src/hack.rs`: module, `NAMED`, `unnamed`
 - `crates/kchess-updater/src/lib.rs`: `use kchess_hack as _`
 - `crates/kchess-page-books/src/lib.rs`: `use kchess_hack as _`
+- `crates/kchess-page-practice/src/lib.rs`: crate root, `use kchess_hack as _`

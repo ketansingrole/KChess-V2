@@ -1,7 +1,3 @@
-//! The one-time import into an empty profile (`store/import.rs`): the JSON backup with its token
-//! file, and an earlier release's main database, whose plaintext tokens are encrypted with the
-//! fake secret store.
-
 use crate::support;
 
 use std::fs;
@@ -12,9 +8,6 @@ use rusqlite::Connection;
 use serde_json::{Value, json};
 use support::store::{Secrets, Store, encrypt, game_page};
 
-/// An earlier release's database: the current schema, with the legacy tables and rows written
-/// on top. Returns the store that owns the file and
-/// the file's path.
 fn earlier_database(sql: &str) -> (Store, PathBuf) {
     let earlier = Store::new(None, Secrets::OFF);
     earlier.read(|_| Ok(())).expect("the database opens");
@@ -95,7 +88,6 @@ fn the_json_backup_is_taken_with_its_tokens_and_both_files_are_archived() {
     .expect("backup written");
     fs::write(
         dir.join("lichess-tokens.json"),
-        // The backup keeps ciphertext, as the earlier release wrote it.
         json!({ "Alice": encrypt("lip_alice") }).to_string(),
     )
     .expect("tokens written");
@@ -147,7 +139,6 @@ fn an_earlier_main_database_is_imported_once_with_its_plaintext_tokens_encrypted
         .read(|c| games::get_settings(c.db))
         .expect("getSettings");
     assert_eq!(settings["appearance"], json!("light"));
-    // The earlier database keeps its games but no longer holds a live login in plain text.
     let earlier = Connection::open(&legacy).expect("the earlier database");
     let count = |sql: &str| -> i64 { earlier.query_row(sql, [], |row| row.get(0)).expect(sql) };
     assert_eq!(count("SELECT COUNT(*) FROM lichess_tokens"), 0);
@@ -168,8 +159,6 @@ fn an_earlier_main_database_is_imported_once_with_its_plaintext_tokens_encrypted
     assert_eq!(page["games"][0]["opponentRating"], json!(1500));
     assert_eq!(store.token("Carol").as_deref(), Some("lip_carol"));
 
-    // Once imported, the profile is never imported again: a later change to the earlier database
-    // does not reach it.
     assert_eq!(
         store
             .read(import::legacy_import_pending)
@@ -225,10 +214,6 @@ fn an_earlier_database_leaves_its_tokens_out_when_os_encryption_is_unavailable()
     assert_eq!(store.token("Erin"), None);
 }
 
-/// The import records every login of the earlier database as waiting to be sealed
-/// (`legacy_logins`), its account disconnected until it is. One whose player signed in again or
-/// removed the account is given up on: it never comes back over what they chose, and it stays
-/// recorded until its plaintext is removed. One still waiting is due, and counted.
 #[test]
 fn a_waiting_login_gives_way_to_what_the_player_did_since() {
     let (_earlier, legacy) = earlier_database(
@@ -274,13 +259,11 @@ fn a_waiting_login_gives_way_to_what_the_player_did_since() {
             .expect("due")
     };
     assert_eq!(due(&store), json!([["Erin"], ["Carol", "Dave"]]));
-    // Carol and Dave are no longer waited for; their plaintext is still to remove.
     assert_eq!(due(&store), json!([["Erin"], ["Carol", "Dave"]]));
     let gone = vec![Some("Carol".to_string()), Some("Dave".to_string())];
     store
         .write_direct(|c| import::forget_legacy_logins(c.db, &gone))
         .expect("removed");
-    // Tried at each of these starts, Erin's login is given up on and its plaintext goes too.
     assert_eq!(due(&store), json!([[], ["Erin"]]));
     assert_eq!(
         store
@@ -310,8 +293,6 @@ fn damaged_backups_are_read_as_no_backup_and_nothing_is_imported_from_them() {
     );
 }
 
-/// A NULL token is no login: the rest of the earlier database is imported. It rolled the whole
-/// import back when the import sealed the logins itself, and that profile was never imported.
 #[test]
 fn a_null_token_is_skipped_and_the_rest_imported() {
     let (_earlier, legacy) = earlier_database(
@@ -356,8 +337,6 @@ fn null_accounts_and_null_tokens_are_skipped_without_encryption() {
             .expect("getSettings")["appearance"],
         json!("dark")
     );
-    // A NULL account name is skipped: `accounts.username` is nullable, and a NULL row made
-    // every later `loadData` fail.
     assert_eq!(
         store.rows("SELECT username FROM accounts"),
         Vec::<Value>::new()
@@ -378,8 +357,6 @@ fn null_accounts_and_null_tokens_are_skipped_without_encryption() {
 
 #[test]
 fn a_backup_with_invalid_times_and_nameless_accounts_still_imports_and_loads() {
-    // NaN creation times once fed a non-total comparator to Rust's sort, which may panic and
-    // poison the database lock; a nameless account became a NULL primary key.
     let store = Store::new(None, Secrets::OFF);
     let dir = store.path().to_path_buf();
     let game = |id: &str, created: Value| {
@@ -407,7 +384,6 @@ fn a_backup_with_invalid_times_and_nameless_accounts_still_imports_and_loads() {
         .read(|c| games::load_app_data(c.db))
         .expect("loadData");
     assert_eq!(usernames(&data), ["Alice"]);
-    // Games without a readable time are left out rather than breaking every page.
     assert_eq!(data["gameCount"], json!(26));
     let page = store
         .read(|c| game_page(c, &json!({ "offset": 0, "limit": 1 })))
@@ -417,8 +393,6 @@ fn a_backup_with_invalid_times_and_nameless_accounts_still_imports_and_loads() {
 
 #[test]
 fn an_earlier_database_that_fails_to_read_is_not_half_imported() {
-    // A read failure counted as an empty table: settings and accounts were committed without the
-    // rest, and the filled profile was never imported again.
     let (_earlier, legacy) = earlier_database(
         "CREATE TABLE app_settings (key TEXT, value TEXT);
          INSERT INTO app_settings VALUES ('app.appearance_mode', 'dark');
@@ -446,8 +420,6 @@ fn an_earlier_database_that_fails_to_read_is_not_half_imported() {
     );
 }
 
-/// An earlier release's schema without a table or a column has nothing there to import, and the
-/// rest is imported once: the schema says so, where the text of a failed read once did.
 #[test]
 fn an_older_schema_imports_what_it_has_once() {
     let (_earlier, legacy) = earlier_database(
@@ -469,9 +441,6 @@ fn an_older_schema_imports_what_it_has_once() {
     );
 }
 
-/// 2026-11-24: an earlier database that could not be read on the first start was imported only
-/// while the profile stayed empty, so one setting changed meanwhile left its games out for good.
-/// A later start that reads it adds what the profile lacks and keeps what was done in it.
 #[test]
 fn an_earlier_database_unreadable_at_first_is_merged_once_it_reads() {
     let (_earlier, legacy) = earlier_database(
@@ -494,7 +463,6 @@ fn an_earlier_database_unreadable_at_first_is_merged_once_it_reads() {
         store.rows("SELECT username FROM accounts"),
         Vec::<Value>::new()
     );
-    // Used meanwhile: a setting chosen and an account of its own signed in.
     store
         .write(|c| {
             let mut settings = games::get_settings(c.db)?.into_inner();
@@ -556,9 +524,6 @@ fn an_earlier_database_unreadable_at_first_is_merged_once_it_reads() {
     assert_eq!(plaintext, 0, "both plaintext logins are removed");
 }
 
-/// 2026-11-11: each method that read the store migrated an earlier release's profile first, by
-/// hand, and `insights` did not, so opened first it found no games. Every call now runs after the
-/// import.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_first_call_finds_an_earlier_releases_games_whatever_it_is() {
     let (_earlier, legacy) = earlier_database(
@@ -586,8 +551,6 @@ async fn the_first_call_finds_an_earlier_releases_games_whatever_it_is() {
     core.close().await;
 }
 
-/// The JSON backup's games or accounts that are not a list are refused in plain words, not the
-/// TypeScript TypeError the first port copied, and the backup is kept.
 #[test]
 fn a_backup_whose_games_or_accounts_are_not_a_list_is_refused_in_plain_words() {
     let store = Store::new(None, Secrets::OFF);
@@ -619,8 +582,6 @@ fn a_backup_whose_games_or_accounts_are_not_a_list_is_refused_in_plain_words() {
     assert!(backup.exists());
 }
 
-/// A backup from a build that stored a board preset: Chess.com's preset becomes the green board
-/// only when the backup names no board theme of its own.
 #[test]
 fn a_backups_chess_com_preset_becomes_the_green_board_only_without_a_theme() {
     let cases = [

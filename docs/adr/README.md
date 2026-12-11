@@ -483,3 +483,7 @@ the old one's status `Superseded by NNNN`.
 | [0478](0478-xtask-bench-alternates-builds-and-gates-on-medians.md) | The frame benchmark alternates builds run by run, reports medians, and gates on a least rise |
 | [0479](0479-live-call-keeps-a-profile-read-current.md) | A live call keeps one profile read current, and a change made here wins over reads started before it |
 | [0480](0480-settings-storage-one-bar-of-what-kchess-takes.md) | Settings → Storage shows one bar of what KChess takes, never the disk |
+| [0499](0499-visualise-best-per-level-and-length-timed-only.md) | A Visualise run keeps a best per level and length, and only when timed |
+| [0500](0500-visualise-board-names-squares.md) | The Visualise board always names its squares |
+| [0501](0501-practice-tab-trainers-made-when-chosen.md) | Practice makes a tab's trainer when the tab is chosen, and the page holds the keys |
+| [0502](0502-opening-description-and-popularity.md) | An opening's Wikibooks description and popularity are fetched when asked, read loosely and saved for a week |
