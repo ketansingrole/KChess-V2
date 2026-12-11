@@ -1,0 +1,48 @@
+# 0461. A player's games download into a database of their own, replaced whole, from a `.partial` file
+
+Status: Accepted. Recorded from code comments, 2026-12-11.
+
+## Context
+To prepare against a player, KChess downloads their games from Lichess or Chess.com: every game
+or those of the newest months, of some speeds, rated only when asked. Downloading the same player
+again must not leave a search seeing a mix of old and new games, and a failure or a Cancel must
+leave the database as it was. Lichess and Chess.com compare usernames without case, and names
+may hold underscores. Lichess's export (`/api/games/user/{name}`) sends variants' games unless
+told which speeds to send. Insights reads a player's time use and mistakes from each move's clock
+and, where Lichess analysed a game, its eval (`gamedb::insights`, ADR 0348). Games arrive in
+pieces as a network read gives them, so a game's first tag can be split across two pieces. Once
+Cancel comes, the site's request may end in an error, a partial answer or success.
+
+## Decision
+- **Id from site and name.** A player's database id is the site, then 12 hex digits of a SHA-256
+  of the site and the lowercased name (`id`), so every name makes an id of the same form and a
+  second download of the same player replaces their games in place (`import::Target::Replace`).
+- **What is asked.** With no speeds named, Lichess is asked for its standard speeds
+  (`LICHESS_SPEEDS`) so variants' games are not downloaded only to be skipped; the export asks for
+  tags, opening names, clocks and evals (`lichess_query`). Chess.com's archives are read from the
+  first month asked (`chesscom_from`), keeping standard chess of the speeds asked, Chess.com's
+  rapid standing for rapid and classical and daily for correspondence (`chesscom_keeps`).
+- **Downloaded to a `.partial` file.** The games are written as they arrive to
+  `<id>.pgn.partial` in the databases folder (`Sink`) and read in once all have arrived.
+  `Sink::pgn` counts games by `\n[Event ` across pieces: it keeps the end of the last piece
+  (`last_piece_end`), starting as a newline so a game at the very start of the text counts too.
+  `Partial` removes the file however the download ends; a file already gone is not an error,
+  and what a crash leaves behind `Inner::sweep` removes (ADR 0371).
+- **Cancel wins.** Once Cancel has come, the download is cancelled however the site's request
+  ended (`bring_player`).
+- **Request kept.** The request is stored with the database (`schema::set_player`), so an update
+  asks for the same games again.
+- **Search cache forgotten.** After the import, the last position search's results are forgotten
+  (`inner.listed.forget()`), since they may be this database's old games.
+
+## Consequences
+Changing `id` orphans every downloaded player's database. Dropping clocks or evals from the
+Lichess query empties Insights' time use and mistakes for downloaded players. A new way to end a
+download must still drop its `Partial`. Any write that replaces a database's games must forget
+the listed search results.
+
+## Where
+- `crates/kchess-core-gamedb/src/gamedb/player.rs`: `id`, `LICHESS_SPEEDS`, `lichess_query`,
+  `chesscom_from`, `chesscom_keeps`, `Sink`, `Partial`, `GameDbService::player_install`,
+  `bring_player`
+- `crates/kchess-core-gamedb/src/gamedb/schema.rs`: `set_player`
