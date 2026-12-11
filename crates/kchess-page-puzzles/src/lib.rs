@@ -1,8 +1,3 @@
-//! The Puzzles page: the Train tab with its three modes: Lichess practice, the downloaded database, and
-//! rated puzzles. The session's transitions are Rust (`game/puzzle.rs`); this page fetches what
-//! they ask for, plays the puzzle on the board and keeps the attempt log up to date.
-
-// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![warn(unreachable_pub)]
@@ -14,14 +9,11 @@
     )
 )]
 
-// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui_app::log::ResultExt as _;
 
-use kchess_ui_nav::page::PageView;
-// The app's services, the design system and the board, under the names this page's modules use.
 use kchess_contracts::calls;
 use kchess_contracts::types::{AiKind, AiRequestFields, PuzzleOpening};
 use kchess_ui::{chart, dates, theme};
@@ -29,6 +21,7 @@ use kchess_ui_app::prefs::{ViewPreference, ViewPreferences};
 use kchess_ui_app::{accounts, core, loading, log, network, prefs, quit, settings, timer};
 use kchess_ui_board::{ai, board, game, puzzle_board, sound, widgets};
 use kchess_ui_data::{puzzle_db, rating_history};
+use kchess_ui_nav::page::PageView;
 use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
@@ -120,7 +113,6 @@ impl PageTab<PuzzlesPage> for Tab {
     }
 }
 
-/// A pause on the final position before the next puzzle replaces it.
 const AUTO_NEXT_DELAY: Duration = Duration::from_millis(800);
 
 const MODES: [(PuzzleTrainMode, &str); 3] = [
@@ -141,7 +133,6 @@ const COLORS: [(PuzzleColor, &str); 3] = [
     (PuzzleColor::Black, "Black"),
 ];
 
-/// What each mode means for the result, where the choice is made.
 fn mode_hint(mode: PuzzleTrainMode) -> &'static str {
     match mode {
         PuzzleTrainMode::Offline => "Puzzles downloaded to this computer",
@@ -150,31 +141,26 @@ fn mode_hint(mode: PuzzleTrainMode) -> &'static str {
     }
 }
 
-/// The difficulty chosen; Normal until one is.
 fn difficulty(cx: &App) -> PuzzleDifficulty {
     crate::prefs::get(cx)
         .puzzle_difficulty
         .unwrap_or(PuzzleDifficulty::Normal)
 }
 
-/// The side chosen; either until one is.
 fn color(cx: &App) -> PuzzleColor {
     crate::prefs::get(cx)
         .puzzle_color
         .unwrap_or(PuzzleColor::Random)
 }
 
-/// What the puzzle panel's buttons do, for Quick Pick to offer the same.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Action {
     Hint,
     Solution,
     Flip,
     CopyFen,
-    /// A finished puzzle on the analysis board.
     Analyse,
     Next,
-    /// A Storm, Streak or Rush run's own buttons.
     Rush(RushAction),
 }
 
@@ -201,30 +187,22 @@ pub const KEYS: &[kchess_ui_nav::page::PageKey<Action>] = &[
 
 pub struct PuzzlesPage {
     session: PuzzleSession,
-    /// The puzzle key the board shows (`:key="puzzleKey"`): a new key starts the board afresh.
     shown_key: u64,
     puzzle: Entity<PuzzleBoard>,
     layout: PlayLayout,
     theme_list: Vec<Theme>,
     theme_select: Entity<SelectState<ThemeChoices>>,
     difficulty_select: Entity<SelectState<Vec<SharedString>>>,
-    /// The account rated puzzles go to, while more than one is connected.
     account_select: Entity<SelectState<Vec<Choice>>>,
     color_select: Entity<SelectState<Vec<SharedString>>>,
     timers: Vec<Task<()>>,
-    /// The Daily and History tabs, made when first shown, and the tab shown last.
     daily: Option<Entity<daily::DailyPuzzle>>,
     history: Option<Entity<history::PuzzleHistory>>,
     stats: Option<Entity<stats::PuzzleStats>>,
     rush: Option<Entity<rush::PuzzleRush>>,
     shown_tab: Option<Tab>,
     progress: PuzzleProgress,
-    /// The latest read of `progress` or attempt recorded, each answered with it whole, in any
-    /// order: a read from before a solve, arriving after it, took the solve out of the latest
-    /// attempts.
     progress_reads: crate::loading::Epoch,
-    /// The missed puzzles due that Home's Today's practice opened, still to come after the one
-    /// shown, and whether the one shown is one of them.
     reviews: std::collections::VecDeque<Puzzle>,
     reviewing: bool,
     started: bool,
@@ -247,10 +225,8 @@ fn select_of(
     cx.new(|cx| SelectState::new(items, chosen.map(IndexPath::new), window, cx))
 }
 
-/// A choice among fixed labels.
 type LabelSelect = Entity<SelectState<Vec<SharedString>>>;
 
-/// The difficulty and side to play, as last chosen.
 fn level_selects(window: &mut Window, cx: &mut Context<PuzzlesPage>) -> (LabelSelect, LabelSelect) {
     let difficulty = difficulty(cx);
     let color = color(cx);
@@ -276,8 +252,6 @@ fn level_selects(window: &mut Window, cx: &mut Context<PuzzlesPage>) -> (LabelSe
 }
 
 impl PuzzlesPage {
-    /// A puzzle left unfinished at quit (after a wrong move, say) is logged as another puzzle
-    /// replacing it would log it.
     fn log_on_quit(cx: &mut Context<Self>) {
         let weak = cx.entity().downgrade();
         crate::quit::on_quit(cx, move |cx| {
@@ -295,7 +269,6 @@ impl PuzzlesPage {
         });
     }
 
-    /// The theme, difficulty and side chosen: kept, and the next puzzle follows them.
     fn subscribe_choices(
         theme_select: &Entity<SelectState<ThemeChoices>>,
         difficulty_select: &Entity<SelectState<Vec<SharedString>>>,
@@ -340,15 +313,12 @@ impl PuzzlesPage {
         ]
     }
 
-    /// The accounts and the puzzle database: a session waiting on either goes on.
     fn follow_accounts(
         puzzle_db: &Entity<crate::puzzle_db::PuzzleDb>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<Subscription> {
         vec![
-            // Another account (or none): the tabs show it afresh.
-            // A reconnected login may now have the puzzle permission (`reconnect`).
             cx.observe_in(
                 &crate::accounts::handle(cx),
                 window,
@@ -364,7 +334,6 @@ impl PuzzlesPage {
                     cx.notify();
                 },
             ),
-            // A database just downloaded has puzzles for a session waiting on it.
             cx.observe(puzzle_db, |this, db, cx| {
                 if db.read(cx).installed(cx) && this.session.phase() == Phase::NoDatabase {
                     this.load_next(cx);
@@ -407,7 +376,6 @@ impl PuzzlesPage {
         let puzzle_db = cx.global::<PuzzleDbHandle>().0.clone();
         let account_select = cx.new(|cx| SelectState::new(Vec::<Choice>::new(), None, window, cx));
         let mut subscriptions = vec![
-            // The tab is a view preference: chosen here, from Quick Pick or from another page.
             cx.observe_global_in::<kchess_ui_app::prefs::Preferences>(
                 window,
                 |this, window, cx| this.show_tab(window, cx),
@@ -477,12 +445,9 @@ impl PuzzlesPage {
         page
     }
 
-    /// The page was shown: read the accounts, the database and the log, and find a
-    /// puzzle if there is none.
     pub(crate) fn shown(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.sync_accounts(window, cx);
         self.show_tab(window, cx);
-        // The puzzle of the day may be yesterday's, if the computer slept through midnight.
         if let Some(daily) = &self.daily {
             daily.update(cx, |daily, cx| daily.load(false, cx));
         }
@@ -508,9 +473,8 @@ impl PuzzlesPage {
                 {
                     this.progress = progress;
                 }
-                // A missed puzzle opened from Home is already on the board.
-                if (first && !this.session.state().is_retry) || this.session.phase() == Phase::Idle
-                {
+                let retry_on_board = this.session.state().is_retry;
+                if (first && !retry_on_board) || this.session.phase() == Phase::Idle {
                     this.load_next(cx);
                 }
                 cx.notify();
@@ -522,7 +486,6 @@ impl PuzzlesPage {
 }
 
 impl PuzzlesPage {
-    /// The History tab's view, made the first time it is wanted.
     fn history_view(
         &mut self,
         window: &mut Window,
@@ -560,7 +523,6 @@ impl PuzzlesPage {
         history
     }
 
-    /// Puzzle Rush's view, made the first time it is wanted, over the Stats tab's.
     fn rush_view(
         &mut self,
         window: &mut Window,
@@ -575,10 +537,6 @@ impl PuzzlesPage {
         rush
     }
 
-    /// What a tab does as it comes into view: History and Stats (and Puzzle Rush, which shows
-    /// the stats' runs) read the account shown, and a run of Puzzle Rush ends when another tab
-    /// replaces it. Run where the tab or the accounts change and as the page is shown, never
-    /// while drawing (`cargo xtask lints`, `notify_in_render`).
     fn show_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.make_tab_view(window, cx);
         let tab = Tab::stored(cx);
@@ -607,8 +565,6 @@ impl PuzzlesPage {
         cx.notify();
     }
 
-    /// The view of the tab chosen, made the first time the tab is: as the page is made and the
-    /// tab chosen, so drawing finds it made.
     fn make_tab_view(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match Tab::stored(cx) {
             Tab::Daily => {
@@ -627,7 +583,6 @@ impl PuzzlesPage {
         }
     }
 
-    /// The Daily tab's view, made when first shown.
     fn daily_view(
         &mut self,
         window: &mut Window,
@@ -649,31 +604,26 @@ impl PuzzlesPage {
         daily
     }
 
-    /// The Train tab's board.
     #[cfg(any(test, feature = "test-support"))]
     pub fn board(&self) -> Entity<PuzzleBoard> {
         self.puzzle.clone()
     }
 
-    /// The id of the Train tab's puzzle, for tests.
     #[cfg(any(test, feature = "test-support"))]
     pub fn current_puzzle(&self) -> Option<String> {
         self.session.current().map(|puzzle| puzzle.id.clone())
     }
 
-    /// The puzzle on the Train tab, told apart from the one before it.
     #[cfg(any(test, feature = "test-support"))]
     pub fn puzzle_key(&self) -> u64 {
         self.session.puzzle_key()
     }
 
-    /// The Train tab's board, while a finished puzzle is stepped back through: the position shown.
     #[cfg(any(test, feature = "test-support"))]
     pub fn viewing(&self, cx: &App) -> Option<usize> {
         self.puzzle.read(cx).viewing()
     }
 
-    /// The puzzle board of the tab shown, while it shows a puzzle, and whether it is Train's.
     fn shown_board(&self, cx: &App) -> Option<(Entity<PuzzleBoard>, bool)> {
         match Tab::stored(cx) {
             Tab::Train => (self.puzzle.read(cx).puzzle().is_some()
@@ -688,21 +638,18 @@ impl PuzzlesPage {
         }
     }
 
-    /// A Storm, Streak or Rush run is going.
     pub fn run_going(&self, cx: &App) -> bool {
         self.rush
             .as_ref()
             .is_some_and(|rush| rush.read(cx).running())
     }
 
-    /// The Storm · Streak · Rush view, while its tab is shown.
     fn shown_rush(&self, cx: &App) -> Option<Entity<rush::PuzzleRush>> {
         (Tab::stored(cx) == Tab::Rush)
             .then(|| self.rush.clone())
             .flatten()
     }
 
-    /// Run an action as its button does, if it is still allowed.
     pub(crate) fn act(&mut self, action: Action, cx: &mut Context<Self>) {
         if !self.actions(cx).contains(&action) {
             return;
@@ -725,8 +672,6 @@ impl PuzzlesPage {
         }
     }
 
-    /// The finished puzzle on the analysis board, as its button opens it; after this update,
-    /// since opening another page leaves this one.
     fn copy_fen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(fen) = self
             .shown_board(cx)
@@ -762,9 +707,6 @@ impl PuzzlesPage {
         });
     }
 
-    /// F turns the board, as its button does, while no text field has the keys; Return or Space
-    /// goes on to the next puzzle once this one is over (its move field is shut by then), and
-    /// plays a Storm, Streak or Rush run again once one is over.
     fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         if event.keystroke.modifiers.modified() {
             return;
@@ -804,7 +746,6 @@ impl PuzzlesPage {
             cx.stop_propagation();
             return;
         }
-        // A finished puzzle's moves step back and forth, as a game's do.
         if let Some((board, _)) = self.shown_board(cx)
             && board.update(cx, |board, cx| board.step(&event.keystroke.key, cx))
         {
@@ -812,8 +753,6 @@ impl PuzzlesPage {
         }
     }
 
-    /// Show a linked puzzle on the Daily tab's board.
-    /// Train on puzzles from one opening, by the key Lichess names its puzzles by.
     fn train_opening(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
         let key = kchess_domain::training::openings::opening_key(name);
         Self::choose_opening(&key, name, cx);
@@ -833,7 +772,6 @@ impl Render for PuzzlesPage {
         let palette = *cx.global::<Palette>();
         let tab = Tab::stored(cx);
         let tab_row = tab_bar::<Tab, _>("puzzle-tabs", window, cx);
-        // Each tab's view is made as the tab is chosen (`make_tab_view`).
         let made = match tab {
             Tab::Daily => Some(self.daily.clone().map(AnyView::from)),
             Tab::History => Some(self.history.clone().map(AnyView::from)),
@@ -962,8 +900,6 @@ impl PageView for PuzzlesPage {
     }
 }
 
-/// A Lichess account was signed out: forget the account puzzles were trained on and, with no
-/// account left, the Lichess mode and tab too.
 pub fn signed_out(accounts_left: bool, cx: &mut App) {
     crate::prefs::set(cx, ViewPreference::PuzzleAccount(None));
     if !accounts_left {
@@ -972,14 +908,12 @@ pub fn signed_out(accounts_left: bool, cx: &mut App) {
     }
 }
 
-/// Open a Lichess puzzle by its id on Puzzles → Daily.
 pub fn open_puzzle(id: String, window: &mut Window, cx: &mut App) {
     kchess_ui_nav::shell::show::<PuzzlesPage>(window, cx, move |puzzles, window, cx| {
         puzzles.open_puzzle(id, window, cx)
     });
 }
 
-/// A Lichess puzzle race's results, over the Puzzles page.
 pub fn open_race(id: String, window: &mut Window, cx: &mut App) {
     kchess_ui_nav::shell::show::<PuzzlesPage>(window, cx, move |_, window, cx| {
         let results = cx.new(|cx| race::RaceResults::new(id, cx));

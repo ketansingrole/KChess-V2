@@ -23,4 +23,5 @@ A change must keep `listing_started` before every request, and `listing_ended` o
 
 ## Where
 - `crates/kchess-core-lichess/src/lichess/online/session/sessions.rs`: `OnlineSession::list_challenges_later`, `OnlineSession::sync_challenges`, `OnlineSession::has_event_stream`
-- `crates/kchess-core-lichess/src/lichess/challenges.rs`
+- `crates/kchess-core-lichess/src/lichess/challenges.rs`: `ChallengeInbox::listing_started`,
+  `ChallengeInbox::listing_ended`, `ChallengeInbox::sync`
