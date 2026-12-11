@@ -112,7 +112,6 @@ crates/kchess-contracts/src/types/games.rs 17
 crates/kchess-contracts/src/types/insights.rs 56
 crates/kchess-contracts/src/types/library.rs 12
 crates/kchess-contracts/src/types/lookups.rs 42
-crates/kchess-contracts/src/types/mod.rs 33
 crates/kchess-contracts/src/types/notifications.rs 19
 crates/kchess-contracts/src/types/online.rs 13
 crates/kchess-contracts/src/types/puzzles.rs 50
@@ -130,7 +129,6 @@ crates/kchess-contracts/tests/core_api.rs 19
 crates/kchess-contracts/tests/wire_schema.rs 11
 crates/kchess-core-base/src/archive.rs 24
 crates/kchess-core-base/src/capabilities.rs 37
-crates/kchess-core-base/src/connection.rs 32
 crates/kchess-core-base/src/decode.rs 3
 crates/kchess-core-base/src/disk.rs 7
 crates/kchess-core-base/src/external_engine.rs 21
@@ -381,11 +379,9 @@ crates/kchess-domain/src/records/games.rs 33
 crates/kchess-domain/src/records/ratings.rs 22
 crates/kchess-domain/src/records/studies.rs 14
 crates/kchess-domain/src/records/time_control.rs 9
-crates/kchess-domain/src/replay.rs 32
 crates/kchess-domain/src/result.rs 18
 crates/kchess-domain/src/squares.rs 5
 crates/kchess-domain/src/theme.rs 31
-crates/kchess-domain/src/time_control.rs 32
 crates/kchess-domain/src/time_use.rs 27
 crates/kchess-domain/src/trainer.rs 3
 crates/kchess-domain/src/training.rs 6
@@ -570,7 +566,6 @@ crates/kchess-page-tournaments/src/form.rs 12
 crates/kchess-page-tournaments/src/organise.rs 21
 crates/kchess-page-tournaments/src/pairings.rs 25
 crates/kchess-page-tournaments/src/swiss.rs 13
-crates/kchess-page-tournaments/src/tests.rs 32
 crates/kchess-page-tournaments/src/timeline.rs 28
 crates/kchess-page-watch/src/broadcast_engine.rs 34
 crates/kchess-page-watch/src/broadcasts/alerts.rs 16
@@ -590,7 +585,6 @@ crates/kchess-page-watch/src/page_tests/tv.rs 1
 crates/kchess-page-watch/src/players.rs 5
 crates/kchess-page-watch/src/tests.rs 2
 crates/kchess-recognise/src/page.rs 22
-crates/kchess-recognise/src/picture.rs 31
 crates/kchess-recognise/src/tests.rs 13
 crates/kchess-recognise/src/texture.rs 18
 crates/kchess-service/src/bin/kchess-service.rs 9
@@ -746,7 +740,6 @@ tooling/xtask/src/main.rs 15
 tooling/xtask/src/package/binaries.rs 4
 tooling/xtask/src/package/linux.rs 20
 tooling/xtask/src/package/mas.rs 29
-tooling/xtask/src/package/windows.rs 31
 tooling/xtask/src/pinned.rs 27
 tooling/xtask/src/pins.rs 18
 tooling/xtask/src/review_guard.rs 19
