@@ -18,6 +18,10 @@ have joined the store's queue, a stop must have stopped. Several things break th
 - The method table (`core_api::dispatch`) is one future too large to lay out on a tokio worker's
   stack.
 
+The profile's import runs on its own task because a caller cancelled during a keychain prompt
+(its window closed) once stopped it after the accounts were committed and before their logins
+were, and the import, no longer pending, never ran again.
+
 ## Decision
 `Core::in_turn` registers the call on `tracker` before it checks `closed`, then takes `turns`, a
 first-come, first-served lock, runs `ensure_migrated` (which holds `migrating` while the import runs
@@ -40,5 +44,5 @@ Removing the box in `runs`, or moving the argument writing inside the typed call
 
 ## Where
 - `crates/kchess-core/src/core.rs`: `Core::call_as`, `Core::call_unscoped`, `Core::in_turn`, `Core::host_reply`, `Core::start`, `caught_as`, `Core::turns`, `Core::tracker`, `Core::scope`, `Core::migrating`
-- `crates/kchess-core/src/facade.rs`: `Core::close`
+- `crates/kchess-core/src/facade.rs`: `Core::close`, `Core::ensure_migrated`, `Migration::run`
 - `crates/kchess-contracts/src/api.rs`: `core_api`
