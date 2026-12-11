@@ -246,3 +246,4 @@ the old one's status `Superseded by NNNN`.
 | [0305](0305-voice-board-tests-use-a-scripted-core.md) | The voice board's tests run against a scripted core |
 | [0306](0306-one-scripted-loopback-server.md) | Tests serve HTTP through one scripted loopback server, faults included |
 | [0307](0307-owner-pull-requests-kept-in-the-merge-queue.md) | The owner's pull requests are kept in the merge queue: main merged into them where only generated or append-only files conflict, and queued again once after a batch's failure |
+| [0308](0308-a-reqwest-client-is-never-made-by-default.md) | A reqwest client is never made by `Default`, which takes no TLS provider; a source check refuses it |

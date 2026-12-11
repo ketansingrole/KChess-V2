@@ -888,7 +888,7 @@ crates/kchess-updater/src/tests.rs 27
 crates/kchess-updater/src/tests/tools.rs 24
 crates/kchess-upstream/src/sources.rs 40
 crates/kchess-upstream/src/stockfish.rs 8
-tooling/xtask/src/app.rs 59
+tooling/xtask/src/app.rs 58
 tooling/xtask/src/app_icon.rs 45
 tooling/xtask/src/bench.rs 40
 tooling/xtask/src/boundaries.rs 39

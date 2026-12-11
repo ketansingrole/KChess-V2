@@ -11387,6 +11387,7 @@ dependencies = [
  "image",
  "kchess-delta",
  "kchess-hack",
+ "kchess-host",
  "kchess-standin",
  "kchess-testkit",
  "kchess-upstream",
