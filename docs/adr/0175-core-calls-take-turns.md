@@ -46,3 +46,6 @@ Removing the box in `runs`, or moving the argument writing inside the typed call
 - `crates/kchess-core/src/core.rs`: `Core::call_as`, `Core::call_unscoped`, `Core::in_turn`, `Core::host_reply`, `Core::start`, `caught_as`, `Core::turns`, `Core::tracker`, `Core::scope`, `Core::migrating`
 - `crates/kchess-core/src/facade.rs`: `Core::close`, `Core::ensure_migrated`, `Migration::run`
 - `crates/kchess-contracts/src/api.rs`: `core_api`
+- `crates/kchess-core/tests/core/store_import.rs`:
+  `the_first_call_finds_an_earlier_releases_games_whatever_it_is` (2026-11-11: `insights`, opened
+  first, ran before the import and found no games)
