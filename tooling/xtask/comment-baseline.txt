@@ -186,7 +186,6 @@ crates/kchess-core-gamedb/src/gamedb/lichess.rs 42
 crates/kchess-core-gamedb/src/gamedb/names.rs 8
 crates/kchess-core-gamedb/src/gamedb/novelty.rs 20
 crates/kchess-core-gamedb/src/gamedb/opening.rs 19
-crates/kchess-core-gamedb/src/gamedb/player.rs 43
 crates/kchess-core-gamedb/src/gamedb/reading.rs 15
 crates/kchess-core-gamedb/src/gamedb/references.rs 32
 crates/kchess-core-gamedb/src/gamedb/report.rs 12
@@ -680,7 +679,6 @@ crates/kchess-ui-audio/src/lib.rs 13
 crates/kchess-ui-audio/src/sound.rs 37
 crates/kchess-ui-audio/src/sound/synth.rs 16
 crates/kchess-ui-audio/src/voice/bar.rs 24
-crates/kchess-ui-audio/src/voice/capture.rs 42
 crates/kchess-ui-audio/src/voice/control.rs 25
 crates/kchess-ui-board/src/ai.rs 29
 crates/kchess-ui-board/src/assets.rs 6
@@ -705,16 +703,13 @@ crates/kchess-ui-board/src/game/mod.rs 30
 crates/kchess-ui-board/src/game/new_game.rs 16
 crates/kchess-ui-board/src/game/played.rs 26
 crates/kchess-ui-board/src/game/puzzle.rs 4
-crates/kchess-ui-board/src/game/session.rs 42
 crates/kchess-ui-board/src/game/surface.rs 36
 crates/kchess-ui-board/src/game/tree.rs 18
 crates/kchess-ui-board/src/game/view.rs 22
 crates/kchess-ui-board/src/game_image.rs 36
 crates/kchess-ui-board/src/game_rows.rs 23
 crates/kchess-ui-board/src/lib.rs 16
-crates/kchess-ui-board/src/live_game.rs 42
 crates/kchess-ui-board/src/notation.rs 12
-crates/kchess-ui-board/src/position_engine.rs 43
 crates/kchess-ui-board/src/testing/analysis_board.rs 19
 crates/kchess-ui-board/src/widgets/mod.rs 6
 crates/kchess-ui-board/src/widgets/players.rs 13
@@ -749,7 +744,6 @@ crates/kchess-ui/src/lib.rs 23
 crates/kchess-ui/src/motion.rs 14
 crates/kchess-ui/src/name_dialog.rs 7
 crates/kchess-ui/src/quick_pick.rs 20
-crates/kchess-ui/src/theme.rs 42
 crates/kchess-ui/src/widgets/badges.rs 17
 crates/kchess-ui/src/widgets/cards.rs 21
 crates/kchess-ui/src/widgets/dialogs.rs 17
@@ -758,7 +752,6 @@ crates/kchess-ui/src/widgets/highlight.rs 5
 crates/kchess-ui/src/widgets/inputs.rs 6
 crates/kchess-ui/src/widgets/mod.rs 34
 crates/kchess-ui/src/widgets/pager.rs 16
-crates/kchess-ui/src/widgets/panel.rs 42
 crates/kchess-ui/src/widgets/pills.rs 39
 crates/kchess-ui/src/widgets/scroll.rs 30
 crates/kchess-ui/src/widgets/tests.rs 1

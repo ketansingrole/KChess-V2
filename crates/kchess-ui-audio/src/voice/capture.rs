@@ -1,8 +1,3 @@
-//! Audio for voice input: the default
-//! microphone, mono, in chunks of about 100 ms. Under the test switches a WAV file named by
-//! `KCHESS_TEST_VOICE_AUDIO` is played in its place, in real time, so the app can be driven
-//! without opening a microphone.
-
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::Duration;
@@ -10,24 +5,19 @@ use std::time::Duration;
 use cpal::traits::{DeviceTrait as _, HostTrait as _, StreamTrait as _};
 use futures::channel::mpsc;
 
-/// One chunk of samples, -1 to 1.
 pub(crate) type Chunk = Vec<f32>;
 
-/// Where an open microphone's chunks arrive.
 pub type ChunkReceiver = mpsc::UnboundedReceiver<Chunk>;
 
-/// What the capture thread answers once the microphone opened: its rate and device name.
 type Opened = Result<(f64, String), CaptureError>;
 
 type Running = Sender<()>;
 
 type Stopped = Receiver<()>;
 
-/// A capture running on its own thread; dropping it stops it.
 pub struct Capture {
     _running: Running,
     pub sample_rate: f64,
-    /// The microphone's name, as the system gives it.
     pub device: String,
 }
 
@@ -43,7 +33,6 @@ impl Capture {
     }
 }
 
-/// Why the microphone did not open, in words the player can act on.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CaptureError {
     Missing,
@@ -63,8 +52,6 @@ impl CaptureError {
     }
 }
 
-/// A recording to play instead of the microphone, when the app was started with one (the core's
-/// `TestSwitches::voice_audio`, which the app sets here).
 pub struct TestAudio(pub PathBuf);
 
 impl gpui_kit::Global for TestAudio {}
@@ -74,9 +61,6 @@ fn test_audio(cx: &gpui_kit::App) -> Option<PathBuf> {
         .map(|TestAudio(path)| path.clone())
 }
 
-/// A microphone being opened. `wait` blocks until it answers, for up to `OPEN_TIMEOUT`, so it
-/// runs off the main thread: opening it there once froze every window while a slow headset or
-/// a permission prompt answered. Dropped unopened, the microphone closes as it answers.
 pub struct Opening {
     capture: Capture,
     chunks: mpsc::UnboundedReceiver<Chunk>,
@@ -84,7 +68,6 @@ pub struct Opening {
 }
 
 impl Opening {
-    /// The capture once the microphone answers; chunks arrive on the receiver until it drops.
     pub fn wait(self) -> Result<(Capture, mpsc::UnboundedReceiver<Chunk>), CaptureError> {
         let Opening {
             mut capture,
@@ -97,7 +80,6 @@ impl Opening {
         Ok((capture, chunks))
     }
 
-    /// An opening that answers when the test sends on the returned sender.
     #[cfg(any(test, feature = "test-support"))]
     pub fn pending() -> (Self, std::sync::mpsc::Sender<Opened>) {
         let (ready, opened) = std::sync::mpsc::channel();
@@ -114,7 +96,6 @@ impl Opening {
     }
 }
 
-/// Start opening the microphone, without waiting for it: see `Opening::wait`.
 pub fn start(cx: &gpui_kit::App) -> Opening {
     let (sender, receiver) = mpsc::unbounded();
     let (capture, stopped) = Capture::running();
@@ -136,13 +117,10 @@ pub fn start(cx: &gpui_kit::App) -> Opening {
         }
         return opening;
     }
-    // The stream lives on its own thread: some platforms' streams cannot move between threads.
     std::thread::spawn(move || listen(&ready, sender, &stopped));
     opening
 }
 
-/// Opens the default microphone on this thread and sends its mono chunks until the capture is
-/// dropped (`stopped`), answering `ready` once it is open or has failed.
 fn listen(ready: &Sender<Opened>, sender: mpsc::UnboundedSender<Chunk>, stopped: &Stopped) {
     let host = cpal::default_host();
     let Some(device) = host.default_input_device() else {
@@ -158,7 +136,7 @@ fn listen(ready: &Sender<Opened>, sender: mpsc::UnboundedSender<Chunk>, stopped:
     };
     let rate = config.sample_rate();
     let channels = usize::from(config.channels()).max(1);
-    let chunk_len = (rate / 10).max(1) as usize;
+    let chunk_len = chunk_len(rate);
     let mut buffer: Chunk = Vec::with_capacity(chunk_len);
     let mut push = move |mono: f32| {
         buffer.push(mono);
@@ -220,7 +198,6 @@ fn listen(ready: &Sender<Opened>, sender: mpsc::UnboundedSender<Chunk>, stopped:
         .description()
         .map(|description| description.name().to_string())
         .unwrap_or_default();
-    // The caller gave up waiting (`await_open`) or the opening was dropped: nobody owns this stream, so it closes.
     if ready.send(Ok((f64::from(rate), name))).is_err() {
         return;
     }
@@ -228,12 +205,8 @@ fn listen(ready: &Sender<Opened>, sender: mpsc::UnboundedSender<Chunk>, stopped:
     drop(stream);
 }
 
-/// How long a microphone may take to open.
 const OPEN_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// The opened stream's rate and device name. On a timeout the dropped capture stops its thread,
-/// whose late answer goes nowhere, so a microphone that opens afterwards (a slow headset, a
-/// permission prompt answered late) closes at once instead of staying on for the session.
 fn await_open(opened: &Receiver<Opened>, timeout: Duration) -> Opened {
     opened
         .recv_timeout(timeout)
@@ -252,15 +225,17 @@ fn classify(cause: &cpal::Error) -> CaptureError {
 
 const CHUNK_TIME: Duration = Duration::from_millis(100);
 
-/// The test file's samples, chunk by chunk in real time, then silence (so the recognizer hears
-/// the utterance end), until the capture is dropped (`stopped`).
+fn chunk_len(rate: u32) -> usize {
+    (rate / 10).max(1) as usize
+}
+
 fn play_file(
     samples: Vec<f32>,
     rate: u32,
     sender: mpsc::UnboundedSender<Chunk>,
     stopped: &Stopped,
 ) {
-    let chunk_len = (rate / 10).max(1) as usize;
+    let chunk_len = chunk_len(rate);
     let silence = std::iter::repeat_n(0., chunk_len * 20);
     let all: Vec<f32> = samples.into_iter().chain(silence).collect();
     let chunks = all
@@ -277,7 +252,6 @@ fn play_file(
     }
 }
 
-/// A 16-bit PCM WAV file's samples (mono, or its channels averaged) and rate.
 pub(crate) fn read_wav(path: &std::path::Path) -> Result<(Vec<f32>, u32), String> {
     let bytes = std::fs::read(path).map_err(|cause| cause.to_string())?;
     parse_wav(&bytes)
@@ -328,7 +302,6 @@ fn parse_wav(bytes: &[u8]) -> Result<(Vec<f32>, u32), String> {
     Err(invalid())
 }
 
-/// Samples as base64 16-bit little-endian PCM, as the core's recognizer takes them.
 pub(crate) fn pcm_base64(audio: &[f32]) -> String {
     use base64::Engine as _;
     let bytes: Vec<u8> = audio
@@ -338,13 +311,9 @@ pub(crate) fn pcm_base64(audio: &[f32]) -> String {
     base64::engine::general_purpose::STANDARD.encode(bytes)
 }
 
-/// The quietest level the meter shows (a quiet room), and the loudness that fills it, in dBFS.
 const METER_FLOOR_DB: f32 = -60.;
 const METER_FULL_DB: f32 = -20.;
 
-/// How loud a chunk is, 0 to 1, for the level meter: in decibels, as the ear hears it. Speech
-/// into a laptop's microphone is about -35 to -25 dBFS RMS (0.02 to 0.06), which a linear scale
-/// showed as a sliver; here it fills most of the meter, and a quiet room barely moves it.
 pub fn level(audio: &[f32]) -> f32 {
     if audio.is_empty() {
         return 0.;
@@ -357,21 +326,13 @@ pub fn level(audio: &[f32]) -> f32 {
     ((db - METER_FLOOR_DB) / (METER_FULL_DB - METER_FLOOR_DB)).clamp(0., 1.)
 }
 
-/// What a microphone test has heard that the player should act on (`heard`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Heard {
-    /// Nothing above a quiet room: unplugged, muted or the wrong input.
     Nothing,
-    /// Never as loud as speech into a laptop's microphone: the input level is low.
     Quiet,
 }
 
-/// After `chunks` of about 100 ms whose loudest `level` was `loudest`, what the player should
-/// hear about it. A headset whose input was at its lowest showed a still bar and no word why;
-/// one that sent only -40 dBFS when shouted into filled half the bar, and the recognizer hears it
-/// as quietly.
 pub fn heard(loudest: f32, chunks: usize) -> Option<Heard> {
-    /// The loudest level speech reaches into a working microphone: -36 dBFS.
     const SPEECH: f32 = 0.6;
     if chunks >= 30 && loudest <= 0. {
         Some(Heard::Nothing)
