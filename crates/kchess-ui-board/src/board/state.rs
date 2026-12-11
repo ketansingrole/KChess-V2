@@ -1,11 +1,7 @@
-//! What a page shows on the board and hears from it: the position and its marks, arrows,
-//! circles and badges, the editor's tools, and the board's events.
-
 use super::*;
 use kchess_ui::space;
 use kchess_ui::theme::chess;
 
-/// A move's label as a badge over its square's top-right corner.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Badge {
     pub square: Square,
@@ -13,8 +9,6 @@ pub struct Badge {
     pub color: Hsla,
 }
 
-/// The board editor's tools: move pieces (dragged off the board, they are gone),
-/// put one piece down (or take it off again where it already stands), or take pieces off.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EditTool {
     Pointer,
@@ -22,10 +16,8 @@ pub enum EditTool {
     Trash,
 }
 
-/// A spare piece dragged onto the editor's board.
 pub struct SparePiece(pub Piece);
 
-/// A ring over a square in a Chessground brush color (`yellow`, `green`, `red`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Circle {
     pub square: Square,
@@ -33,7 +25,6 @@ pub struct Circle {
 }
 
 impl Circle {
-    /// A circle in one of Chessground's brushes.
     pub fn brush(brush: &str, square: Square) -> Circle {
         Circle {
             square,
@@ -54,8 +45,6 @@ impl Circle {
     }
 }
 
-/// An arrow from one square to another: Chessground's brush color and opacity, and its line
-/// width in 64ths of a square.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Arrow {
     pub from: Square,
@@ -63,13 +52,10 @@ pub struct Arrow {
     pub color: Hsla,
     pub opacity: f32,
     pub width: f32,
-    /// What a screen reader hears it as, for an arrow that tells the player a move (a hint, a
-    /// solution); drawings and the engine's lines are seen, not said.
     pub spoken: Option<&'static str>,
 }
 
 impl Arrow {
-    /// An arrow in one of Chessground's brushes (a lesson's drawings).
     pub fn brush(brush: &str, from: Square, to: Square) -> Arrow {
         Arrow {
             from,
@@ -81,7 +67,6 @@ impl Arrow {
         }
     }
 
-    /// The solution's next move, shown (the `green` brush).
     pub fn solution(from: Square, to: Square) -> Arrow {
         Arrow {
             spoken: Some("Solution"),
@@ -89,7 +74,6 @@ impl Arrow {
         }
     }
 
-    /// A move shown on request (the `blue` brush).
     pub fn hint(from: Square, to: Square) -> Arrow {
         Arrow {
             spoken: Some("Hint"),
@@ -97,8 +81,6 @@ impl Arrow {
         }
     }
 
-    /// The analysis board's arrows: the best line pale blue and bold, the others pale grey and
-    /// thinner.
     pub fn engine(from: Square, to: Square, rank: usize) -> Arrow {
         let (color, opacity) = if rank == 0 {
             (chess::engine_arrow(true), 0.4)
@@ -120,54 +102,32 @@ impl Arrow {
     }
 }
 
-/// What the page shows on the board.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BoardState {
     pub fen: String,
     pub orientation: Color,
-    /// The side whose pieces may move now; `None` while nothing moves.
     pub movable: Option<Color>,
-    /// Each piece's destinations, as `position::dests` lists them for a board.
     pub dests: HashMap<Square, Vec<Square>>,
     pub last_move: Option<(Square, Square)>,
     pub check: Option<Square>,
-    /// Hide the pieces (blindfold play), the one dragged too, and the dots where they may go;
-    /// highlights stay.
     pub blindfold: bool,
-    /// A small picture of a position: no coordinates, nothing to touch.
     pub preview: bool,
-    /// Arrows over the pieces (the engine's choices), drawn as Chessground draws them.
     pub arrows: Vec<Arrow>,
-    /// A puzzle hint: the piece to move, ringed under it.
     pub hint: Option<Square>,
-    /// Rings over squares (a drill's target, a right or wrong answer).
     pub circles: Vec<Circle>,
-    /// Coordinates other than Settings' (the coordinate drills hide or show them themselves).
     pub coordinates: Option<CoordinateMode>,
-    /// Every square's name on it.
     pub square_names: bool,
-    /// The board editor's tool: pieces move anywhere, are put down or taken off.
     pub edit: Option<EditTool>,
-    /// A review's label on the move just played.
     pub badge: Option<Badge>,
-    /// The side that may queue a move for its next turn while the other side is to move, set on
-    /// both turns where premoves are on: the board passes the turn as soon as the player moves.
     pub premove: Option<Color>,
-    /// The variant's rules for where a piece may be premoved.
     pub premove_rules: super::premove::PremoveRules,
-    /// Crazyhouse: the pieces each side holds in hand.
     pub pockets: Option<ByColor<ByRole<u8>>>,
-    /// Crazyhouse: where each piece in the mover's pocket may be dropped.
     pub drops: HashMap<Role, Vec<Square>>,
-    /// The board's corners, which its corner squares take too: `radii::BOARD`, or those of the
-    /// box it sits flush in (a card's picture, `widgets::card_picture_corners`).
     pub corners: Corners<Pixels>,
     pub drawn: Option<Vec<super::Drawn>>,
 }
 
 impl BoardState {
-    /// The standard starting position, White at the bottom and nothing to move: a board before
-    /// its page shows anything.
     pub fn start() -> BoardState {
         BoardState::of(
             &VariantPosition::Chess(shakmaty::Chess::default()),
@@ -177,7 +137,6 @@ impl BoardState {
         )
     }
 
-    /// A position as the board shows it; `movable` is the side the player may move.
     pub fn of(
         position: &VariantPosition,
         orientation: Color,
@@ -196,7 +155,6 @@ impl BoardState {
             .is_check()
             .then(|| position.board().king_of(position.turn()))
             .flatten();
-        // Checkmate marks the king as Lichess does: a red "#" over its square's corner.
         let badge = check
             .filter(|_| position.is_checkmate())
             .map(|square| Badge {
@@ -238,8 +196,6 @@ impl BoardState {
 }
 
 impl BoardState {
-    /// A position only looked at (a live game, a broadcast board): its FEN, which may be just the
-    /// placement and the side to move, and the last move in UCI.
     pub fn shown(
         fen: &str,
         variant: kchess_domain::variant::Variant,
@@ -276,7 +232,6 @@ impl BoardState {
 }
 
 impl BoardState {
-    /// A small board of a position that is only looked at: no keys or coordinates of its own.
     pub fn preview(
         fen: &str,
         variant: kchess_domain::variant::Variant,
@@ -289,7 +244,6 @@ impl BoardState {
     }
 }
 
-/// The squares a UCI move marks as the last move; a drop (`N@f3`) marks the one it landed on.
 pub fn last_squares(uci: &str) -> Option<(Square, Square)> {
     if uci.get(1..2) == Some("@") {
         let to = uci.get(2..4)?.parse().ok()?;
@@ -300,11 +254,8 @@ pub fn last_squares(uci: &str) -> Option<(Square, Square)> {
     Some((from, to))
 }
 
-/// A position's preview board's width, in the tooltip a move shows on hover.
 pub(crate) const PREVIEW_TIP: Pixels = px(200.);
 
-/// The tooltip of a move in a line: a small board of `fen`, reached by `uci` (marked as the last
-/// move), seen from `orientation`. The board is made when the tooltip opens and let go with it.
 pub fn preview_tip(
     fen: String,
     uci: String,
@@ -321,14 +272,9 @@ pub fn preview_tip(
     }
 }
 
-/// What the board tells its page.
 pub enum BoardEvent {
-    /// A move the player made, in UCI (`e2e4`, `e7e8q`, castling as king to rook or two squares,
-    /// a Crazyhouse drop as `N@f3`).
     Move(String),
-    /// A square was clicked: the coordinate drills' answers.
     Select(Square),
-    /// The editor's pieces changed: their placement (a FEN's first field).
     Edited(String),
     Drew(Vec<super::Drawn>),
 }

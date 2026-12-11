@@ -14,3 +14,4 @@ Every new override or test switch is read through `dev_override` or `Config::tes
 ## Where
 - `crates/kchess-host/src/lib.rs`: `dev_overrides`
 - `crates/kchess-host/src/config.rs`: `Config::test_switches`
+- `tooling/xtask/src/package/mod.rs`: `compile`
