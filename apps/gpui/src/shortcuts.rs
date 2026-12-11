@@ -50,11 +50,15 @@ pub(crate) fn groups(cx: &App) -> Vec<(&'static str, Vec<(&'static str, String)>
                     format!("{} {}", keys(&ZoomIn), keys(&ZoomOut)),
                 ),
                 ("Actual size", keys(&ActualSize)),
+                ("KChess Help", keys(&crate::help::ShowHelp)),
                 (
                     "Keyboard shortcuts",
                     menu::all_keys(&ShowShortcuts, cx).join(" "),
                 ),
-            ],
+            ]
+            .into_iter()
+            .chain(crate::primary_menu::SHOWN.then(|| menus_row(&keys)))
+            .collect(),
         ),
         (
             "Boards",
@@ -175,4 +179,22 @@ fn list(palette: &Palette, height: Pixels, cx: &App) -> impl IntoElement {
                         .child(crate::palette::kbd(&keys, palette))
                 }))
         }))
+}
+
+fn menus_row(key_of: &dyn Fn(&dyn Action) -> String) -> (&'static str, String) {
+    use crate::menu::{
+        OpenEditMenu, OpenFileMenu, OpenGoMenu, OpenHelpMenu, OpenViewMenu, OpenWindowMenu,
+        ShowMenu,
+    };
+    let menus: [&dyn Action; 7] = [
+        &ShowMenu,
+        &OpenFileMenu,
+        &OpenEditMenu,
+        &OpenViewMenu,
+        &OpenGoMenu,
+        &OpenWindowMenu,
+        &OpenHelpMenu,
+    ];
+    let all: Vec<String> = menus.into_iter().map(key_of).collect();
+    ("The menus, or one by its letter", all.join(" "))
 }

@@ -222,12 +222,16 @@ impl SettingsPage {
             .as_ref()
             .is_some_and(|status| status.managed.installed);
         self.engine_busy = true;
+        self.downloads
+            .update(cx, |downloads, cx| downloads.stockfish_started(cx));
         cx.notify();
         let install = cx.global::<AppCore>().request(calls::InstallEngine {});
         cx.spawn_in(window, async move |this, cx| {
             let result = install.await;
             this.update_in(cx, |this, window, cx| {
                 this.engine_busy = false;
+                this.downloads
+                    .update(cx, |downloads, cx| downloads.stockfish_ended(cx));
                 let result = match result {
                     Ok(result) => result,
                     Err(cause) => {
