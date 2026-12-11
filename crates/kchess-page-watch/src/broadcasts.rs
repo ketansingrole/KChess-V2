@@ -1,7 +1,3 @@
-//! Watch → Broadcasts: the tournaments Lichess
-//! relays, searchable; a tournament's rounds and boards with their clocks; one board followed
-//! move by move, and Analyse.
-
 use crate::loading::Loading;
 use futures::FutureExt as _;
 use kchess_contracts::calls;
@@ -44,20 +40,15 @@ mod tour;
 use organise::Directory;
 use tour::TourTabs;
 
-/// A broadcast card's narrowest: the cards of a row share the page's width.
 const CARD_MIN: Pixels = px(240.);
 const GRID_GAP: Pixels = kchess_ui::space::CARD_GAP;
-/// A finished broadcast's row's narrowest, and the width of its cover.
 const ROW_MIN: Pixels = px(320.);
 const ROW_GAP: Pixels = px(8.);
 const THUMB_WIDTH: Pixels = px(64.);
-/// A round's board's narrowest, its names and result included.
 const CELL_MIN: Pixels = px(190.);
 
-/// Typing pauses this long before a search is sent.
 const SEARCH_DELAY: Duration = Duration::from_millis(350);
 
-/// A board's clocks as the last update left them; the side to move's runs.
 #[derive(Clone, Copy)]
 struct Clocks {
     white: Option<f64>,
@@ -67,7 +58,6 @@ struct Clocks {
 }
 
 impl Clocks {
-    /// Milliseconds left for `color`.
     fn remaining(&self, color: Color) -> Option<f64> {
         let base = if color == Color::White {
             self.white
@@ -96,8 +86,6 @@ impl Clocks {
     }
 }
 
-/// "Live", "Finished", "in 20 min", or the day it starts.
-/// Start reading the covers of `items` as they are listed, so the cards find them when drawn.
 fn want_covers(items: &[BroadcastSummary], cx: &mut App) {
     let covers = crate::remote_image::handle(cx);
     covers.update(cx, |covers, cx| {
@@ -129,8 +117,6 @@ fn timing(item: &BroadcastSummary, now: f64) -> String {
     }
 }
 
-/// The line under the search box and whether it is a wait: searching, loading the list, or no
-/// result for a search that did not fail (a failure shows its own message).
 fn status_line(
     searching: bool,
     search_busy: bool,
@@ -150,14 +136,12 @@ fn status_line(
     }
 }
 
-/// A directory section: its kind, title and broadcasts.
 type Section = (
     Option<BroadcastSection>,
     &'static str,
     Vec<BroadcastSummary>,
 );
 
-/// The tour's grid shows evaluation bars: turned on, and engine help allowed.
 pub(super) fn grid_evaluations(cx: &App) -> bool {
     crate::prefs::get(cx)
         .broadcast_grid_evaluations
@@ -165,7 +149,6 @@ pub(super) fn grid_evaluations(cx: &App) -> bool {
         && super::broadcast_engine::assistance(cx)
 }
 
-/// The list's load failure shows (with its retry) on the directory, not over a search's results.
 fn shows_load_error(searching: bool, load_failed: bool) -> bool {
     !searching && load_failed
 }
@@ -188,40 +171,27 @@ pub(super) fn setup_of(game: &BroadcastGame) -> Setup {
 
 pub(crate) struct Broadcasts {
     list: Option<Vec<BroadcastSummary>>,
-    /// `list`'s load.
     pub(super) loading: Loading,
     pub(super) query: Entity<InputState>,
     pub(super) results: Vec<BroadcastSummary>,
-    /// The search for `query`: a later one replaces it.
     searching: Loading,
     pub(super) tour: Option<BroadcastTourDetail>,
-    /// The broadcasts the player is alerted to when a round starts (the core's), read again
-    /// whenever this window, another one or the core's watch changes them. Only the latest read
-    /// counts, and an alert set here makes the reads before it out of date: a read asked before
-    /// the bell was pressed, answered after it, once turned the alert back off.
     pub(super) alerts: Entity<Live<calls::BroadcastAlerts>>,
-    /// Why the last change of an alert failed.
     alert_error: Option<String>,
     _alerts_seen: Subscription,
     round: String,
     round_select: Entity<SelectState<Vec<Choice>>>,
-    /// The round's boards in the order they first came, by id.
     pub(super) games: Vec<BroadcastGame>,
     clocks: HashMap<String, Clocks>,
     pub selected: String,
-    /// The tournament and board the last swipe back left (no board: the tournament itself), to
-    /// return to going forward while nothing else changed since.
     redo: Option<(String, String)>,
     ended: bool,
     ply: Option<usize>,
     pub(super) orientation: Color,
     board: Entity<ChessBoard>,
-    /// Stockfish on the board followed and the grid's estimates.
     pub(super) engine: BroadcastEngine,
     previews: crate::board::Previews,
-    /// The open tournament's Players and Standings tabs.
     tabs: TourTabs,
-    /// The lists beyond the featured one, and what the account runs.
     directory: Directory,
     _search: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
@@ -288,7 +258,6 @@ impl Broadcasts {
         }
     }
 
-    /// Some clock is running.
     pub(crate) fn ticking(&self) -> bool {
         self.clocks.values().any(|clock| clock.ticking.is_some())
     }
@@ -299,7 +268,6 @@ impl Broadcasts {
         }
     }
 
-    /// The open tournament's round, to stream again after a tab switch or a return to the page.
     pub(crate) fn resumable(&self) -> Option<String> {
         (self.tour.is_some() && !self.round.is_empty()).then(|| self.round.clone())
     }
@@ -308,21 +276,19 @@ impl Broadcasts {
         self.games.iter().find(|game| game.id == self.selected)
     }
 
-    /// A round's update: new boards and moves; an error once it ends badly.
     pub(crate) fn update(&mut self, update: &BroadcastUpdate) -> Option<String> {
         let ended = update.ended == Some(true);
         for game in &update.games {
             let id = game.id.clone();
             let previous = self.games.iter().position(|g| g.id == game.id);
-            let changed = previous.is_none_or(|index| {
+            let restarts_clock = previous.is_none_or(|index| {
                 let old = &self.games[index];
                 old.fen != game.fen
                     || old.white_clock != game.white_clock
                     || old.black_clock != game.black_clock
                     || old.ongoing != game.ongoing
             });
-            // Repeated PGNs must not reset a clock that is already counting down.
-            if changed {
+            if restarts_clock {
                 let moving = game.ongoing && !game.moves.is_empty() && !ended;
                 self.clocks.insert(
                     id.clone(),
@@ -383,13 +349,11 @@ impl Broadcasts {
             .update(cx, |board, cx| board.set_state(state, cx));
     }
 
-    /// The open board's move shown and how many there are.
     pub(crate) fn steps(&self) -> Option<(usize, usize)> {
         let game = self.current()?;
         Some((self.shown_ply(), game.moves.len()))
     }
 
-    /// Show the open board's position after `ply` moves: the last follows the game.
     pub(crate) fn go_to(&mut self, ply: usize, cx: &mut App) {
         let Some((_, count)) = self.steps() else {
             return;

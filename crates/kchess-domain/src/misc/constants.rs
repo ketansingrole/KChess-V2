@@ -1,8 +1,4 @@
-//! The string unions domain rules read, and the tables the validators check against: the
-//! contract types, settings, variants and library documents. The contracts re-export the unions.
-
 crate::wire_enum!(
-    /// Which color scheme the app uses.
     Appearance, APPEARANCES {
         System = "system",
         Light = "light",
@@ -10,7 +6,6 @@ crate::wire_enum!(
     }
 );
 crate::wire_enum!(
-    /// Built-in engine strength, from beginner to max.
     EngineLevel, ENGINE_LEVELS refused "Invalid engine level." {
         Beginner = "beginner",
         Novice = "novice",
@@ -27,7 +22,6 @@ crate::wire_enum!(
     }
 );
 crate::wire_enum!(
-    /// The unfinished game or analysis a page keeps to resume, and the played game a board shows.
     SessionKind, SESSION_KINDS refused {
         Analysis = "analysis",
         Local = "local",
@@ -38,8 +32,6 @@ crate::wire_enum!(
     }
 );
 crate::union!(
-    /// Where Game history keeps a game played in KChess: against the computer, two people at one
-    /// board, or the chess clock.
     HistoryKind {
         Computer = "computer",
         Board = "board",
@@ -48,7 +40,6 @@ crate::union!(
 );
 
 impl HistoryKind {
-    /// The session a place of this kind keeps its game's identity as.
     pub const fn session(self) -> SessionKind {
         match self {
             HistoryKind::Computer => SessionKind::ArchiveComputer,
@@ -59,64 +50,41 @@ impl HistoryKind {
 }
 
 crate::union!(
-    /// What a desktop notification is about; each kind (except `test`) has its own switch in
-    /// Settings.
     NotificationKind {
         OpponentMove = "opponentMove",
         LowTime = "lowTime",
         GameEvents = "gameEvents",
         ComputerMove = "computerMove",
         Challenge = "challenge",
-        /// A broadcast round the player asked to be alerted to started.
         Broadcast = "broadcast",
-        /// A player on the Following list started a game.
         Following = "following",
         Test = "test",
     }
 );
 crate::union!(
-    /// What kind of failure an error is, so a frontend offers the action that can help (a retry,
-    /// a reconnect, a copy, nothing) without reading its message.
     ErrorKind {
-        /// Lichess could not be reached.
         Offline = "offline",
-        /// Lichess did not answer in time.
         TimedOut = "timedOut",
-        /// Lichess asked for fewer requests for a while.
         RateLimited = "rateLimited",
-        /// The account's login no longer works or lacks a permission: reconnect it.
         Login = "login",
-        /// Lichess refused the request for a reason it gave; trying again changes nothing.
         Refused = "refused",
-        /// What was asked for does not exist (any more).
         NotFound = "notFound",
-        /// Lichess failed or answered something unexpected.
         Unavailable = "unavailable",
-        /// No engine can run here: choose or install one.
         NoEngine = "noEngine",
-        /// Another window changed what this write was based on; reload before writing again.
         Conflict = "conflict",
-        /// The game is being played from another device, which Lichess gave its one stream to.
         Elsewhere = "elsewhere",
-        /// The puzzle database is not downloaded: download it to train on its puzzles.
         NoPuzzleDatabase = "noPuzzleDatabase",
-        /// Engine help is held back: a live game, or Lichess not yet asked for one. Lent again
-        /// once the game ends or the check answers, when the call can be made again.
         Withheld = "withheld",
-        /// What KChess saved can no longer be read; it is kept as it was, for a backup to
-        /// replace.
         Damaged = "damaged",
     }
 );
 crate::union!(
-    /// Tournament pairing system.
     TournamentSystem refused "Invalid tournament." {
         Arena = "arena",
         Swiss = "swiss",
     }
 );
 
-/// The days per move a correspondence game may give.
 pub const CORRESPONDENCE_DAYS: [f64; 7] = [1.0, 2.0, 3.0, 5.0, 7.0, 10.0, 14.0];
 pub const ARENA_CLOCK_MINUTES: &[f64] = &[
     0.0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 10.0, 15.0, 20.0, 25.0,
@@ -131,12 +99,9 @@ pub const ARENA_DURATIONS: &[f64] = &[
 ];
 pub const ARENA_WAIT_MINUTES: &[f64] = &[1.0, 2.0, 3.0, 5.0, 10.0, 15.0, 20.0, 30.0, 45.0, 60.0];
 pub const PERF_TYPES: &[&str] = &crate::perf::PERF_KEYS;
-/// The rating groups of the Lichess opening explorer, in order.
 pub const EXPLORER_RATINGS: [f64; 9] = [
     400.0, 1000.0, 1200.0, 1400.0, 1600.0, 1800.0, 2000.0, 2200.0, 2500.0,
 ];
-/// The Lichess TV channels: key (as their links and the API name them) and label, in display
-/// order.
 pub const TV_CHANNELS: [(&str, &str); 16] = [
     ("best", "Top rated"),
     ("bullet", "Bullet"),
@@ -156,6 +121,5 @@ pub const TV_CHANNELS: [(&str, &str); 16] = [
     ("computer", "Computer"),
 ];
 
-/// Largest serialized document the core stores.
 pub const MAX_DOCUMENT: usize = 2_000_000;
 pub const MAX_MOVES: usize = 1024;

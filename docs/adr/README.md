@@ -497,3 +497,11 @@ the old one's status `Superseded by NNNN`.
 | [0500](0500-visualise-board-names-squares.md) | The Visualise board always names its squares |
 | [0501](0501-practice-tab-trainers-made-when-chosen.md) | Practice makes a tab's trainer when the tab is chosen, and the page holds the keys |
 | [0502](0502-opening-description-and-popularity.md) | An opening's Wikibooks description and popularity are fetched when asked, read loosely and saved for a week |
+| [0516](0516-puzzle-auto-next-keeps-one-countdown.md) | Train's automatic next puzzle keeps one countdown and moves on only from its own puzzle |
+| [0517](0517-domain-wire-unions-and-lichess-tables.md) | The domain's wire unions carry fixed meanings, and its Lichess tables are Lichess's own |
+| [0518](0518-stored-review-wire-meanings.md) | A stored review's fields and key carry meanings their names do not show |
+| [0519](0519-tcec-latest-release-download.md) | TCEC's engine games come as its latest GitHub release, fetched by tag, checked by GitHub's digest and replaced whole |
+| [0520](0520-clickables-press-and-focus-as-kit-buttons.md) | A clickable element that is not a kit button presses and takes the keyboard as a kit button does |
+| [0521](0521-broadcast-board-clocks-restart-only-on-change.md) | A broadcast board's clock restarts only when its position, clocks or state change |
+| [0522](0522-mac-app-signed-from-the-inside-out.md) | The Mac app is signed from the inside out, with only the microphone excepted from the hardened runtime |
+| [0523](0523-mac-zip-and-disk-image.md) | The Mac zip is made with ditto and checked, and the disk image is retried and staged in a temporary folder |
