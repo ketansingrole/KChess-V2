@@ -526,6 +526,13 @@ the old one's status `Superseded by NNNN`.
 | [0521](0521-broadcast-board-clocks-restart-only-on-change.md) | A broadcast board's clock restarts only when its position, clocks or state change |
 | [0522](0522-mac-app-signed-from-the-inside-out.md) | The Mac app is signed from the inside out, with only the microphone excepted from the hardened runtime |
 | [0523](0523-mac-zip-and-disk-image.md) | The Mac zip is made with ditto and checked, and the disk image is retried and staged in a temporary folder |
+| [0531](0531-practice-record-names-keep-the-original-length.md) | A practice run at its drill's original length keeps the drill's original record name |
+| [0532](0532-engine-slot-open-checks-cancel-under-lock.md) | An engine slot asks whether its work is cancelled under its lock, and closes when dropped |
+| [0533](0533-puzzle-stats-dashboard-first-and-holds-still.md) | Puzzle stats answer with the dashboard, fill in the rest beside it, and hold still while they load |
+| [0534](0534-local-mode-tabs-above-both-modes.md) | The Over the board page's mode tabs sit above the page in both modes |
+| [0535](0535-lichess-game-status-meanings.md) | Lichess's game status is read by its own names and meanings, keeping one KChess does not know |
+| [0536](0536-setup-draw-counts-replayed-moves-as-given.md) | A setup's repetition and fifty-move count reads its replayed moves as given |
+| [0537](0537-validator-patterns-hand-written.md) | The validators' patterns are hand-written matchers, with generated Unicode tables |
 | [0538](0538-contracts-wire-conventions.md) | The contracts' types follow one set of wire conventions, and the domain owns the unions it reads |
 | [0539](0539-account-call-reply-or-needs-reconnect.md) | A call made as a Lichess account answers its result, or `{ needsReconnect: true }` |
 | [0540](0540-clock-speed-from-lichess-estimate.md) | Every clock's speed comes from Lichess's estimate and bounds in one domain module |
