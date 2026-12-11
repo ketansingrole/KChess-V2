@@ -406,7 +406,7 @@ mod tests {
         let pgn = [elsewhere.to_string(), game("A", "B", "1-0", "1. e4")].concat();
         let merged = merged(&pgn);
         assert_eq!((merged.merged, merged.elsewhere), (1, 1));
-        assert!(merged.tree.to_pgn().unwrap().contains("[FEN \"4k3/"));
+        assert!(merged.tree.to_pgn().contains("[FEN \"4k3/"));
     }
 
     #[test]
@@ -426,10 +426,10 @@ mod tests {
         let tree = merged(&pgn).tree;
         assert_eq!(moves_at(&tree, "e2e4"), ["c5", "e5"]);
         assert_eq!(moves_at(&tree, "e2e4 c7c5"), ["Nf3", "Nc3"]);
-        let written = tree.to_pgn().unwrap();
+        let written = tree.to_pgn();
         let mut read = tree_from_pgn(&written).expect("reads back");
         read.headers = tree.headers.clone();
         assert_eq!(read, tree, "{written}");
-        assert_eq!(read.to_pgn().unwrap(), written);
+        assert_eq!(read.to_pgn(), written);
     }
 }

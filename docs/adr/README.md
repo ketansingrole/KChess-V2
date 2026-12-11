@@ -312,6 +312,18 @@ the old one's status `Superseded by NNNN`.
 | [0315](0315-watch-wire-meanings.md) | Watching's wire types carry fixed units, sessions and meanings of absence |
 | [0316](0316-watch-live-board-ahead-of-moves.md) | The watched game's board follows the feed, and its move list never names a move Lichess has not |
 | [0317](0317-watch-past-boards-let-go.md) | A TV channel's earlier-game boards live only while the channel lists the game |
+| [0318](0318-core-handle-connection.md) | A frontend's core handle queues calls at once, reconnects with a growing wait and reports focus again |
+| [0319](0319-core-runtime-stack.md) | Every thread a core runs on has an 8 MiB stack |
+| [0320](0320-client-connection-order-cancel-close.md) | A client sends each call as it is made, cancels one dropped unanswered, and fails every waiting call when its connection closes |
+| [0321](0321-client-starts-core.md) | A client starts the core detached, from this release's runtime copy except in the App Sandbox, within 30 seconds |
+| [0322](0322-kchess-ui-board-drag-followed-across-window.md) | A drag is followed across the whole window, and a release that slips past ends it |
+| [0323](0323-kchess-ui-board-drawn-as-lichess-draws.md) | The board is drawn as Chessground draws it on Lichess |
+| [0324](0324-kchess-ui-board-keys-and-screen-reader.md) | The board takes the keys only by Tab, and a screen reader hears what it shows |
+| [0325](0325-puzzles-daily-checked-when-shown.md) | The puzzle of the day is checked again whenever Puzzles is shown |
+| [0326](0326-puzzles-latest-progress-read.md) | Puzzles keeps only the latest progress read or recorded attempt |
+| [0327](0327-history-list-reads-played-games-by-reference.md) | The History list borrows the played games and caches each game's outcome by revision |
+| [0328](0328-challenge-inbox-first-sighting-and-newer-word.md) | The challenge inbox keeps a challenge's first sighting, and the newest word on it wins over a listing |
+| [0329](0329-core-downloads-retried-resumed-and-counted.md) | Core downloads retry a brief server failure, resume only what is provably the same file, and count all their traffic |
 | [0330](0330-tournament-simulation-finds-arena-fixes.md) | The tournament simulation finds each arena help-lock fix within its first hundred seeds |
 | [0331](0331-analysis-engine-and-cloud-follow-the-board.md) | The analysis board asks Lichess's cloud only once the board rests, and offers Stockfish only after the core says it is missing |
 | [0332](0332-analysis-study-link-by-navigation-turn.md) | The analysis board stays linked to a study only while no other document took it, and counts its last written moves as saved |
@@ -321,6 +333,7 @@ the old one's status `Superseded by NNNN`.
 | [0336](0336-engine-path-only-when-trusted.md) | A saved engine path must have been picked by the person, downloaded by KChess or already saved |
 | [0337](0337-puzzle-board-reports-and-its-page-decides.md) | The puzzle board plays one puzzle and reports it; its page keeps score |
 | [0338](0338-watch-feeds-decoded-strictly-without-panics.md) | Lichess's watch feeds are decoded without panicking, keeping only the shapes Lichess sends |
+| [0339](0339-domain-failures-are-a-refusal.md) | A rule of the domain that refuses answers a `Refusal`, and what cannot fail returns no `Result` |
 | [0363](0363-xtask-app-scratch-profile-stopped-by-pid.md) | `cargo xtask app` runs the app only on a checked scratch profile, and stops it by its process ID |
 | [0364](0364-xtask-app-watch-keeps-the-running-app.md) | `cargo xtask app --watch` restarts the app after a settled save, and a failed build leaves it running |
 | [0365](0365-practice-rates-moves-beside-the-computer-game.md) | Practice is the computer game at full strength, with a look at each of the player's positions rating their moves |
