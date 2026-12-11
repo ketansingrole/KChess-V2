@@ -1,8 +1,3 @@
-//! Players beyond one profile: following and blocking, many profiles at once, leaderboards, name
-//! search, a player's activity, the Following list's timeline, private notes, uploading a game,
-//! the games an account imported, and bookmarked games.
-//! Activity and timeline lines are written here, so every frontend shows the same text.
-
 use std::collections::HashMap;
 
 use serde::Deserialize;
@@ -23,35 +18,22 @@ use kchess_contracts::types::{
 use kchess_domain::records::RATING_DISPLAY_NAMES;
 use kchess_domain::result::GameResult;
 
-/// `/api/users` takes at most this many names a request.
 const USERS_PER_REQUEST: usize = 300;
-/// How many players a leaderboard shows (Lichess's most).
 const LEADERBOARD_SIZE: usize = 100;
-/// Lichess searches names from this many characters.
 const SEARCH_MIN: usize = 3;
 const TIMELINE_SIZE: usize = 30;
-/// How many players of the Following list the timeline reads, at most.
 const TIMELINE_PLAYERS: usize = 15;
 const BOOKMARKS_MAX: usize = 100;
-/// The most imported games read; Lichess sends them newest first.
 const IMPORTS_MAX: usize = 100;
 
-/* ── What Lichess sends ──
- *
- * Every field is `Loose`: one of another shape reads as absent rather than failing the whole
- * answer, and an entry of a list that does not read is left out. */
-
-/// A count, 0 when absent.
 fn count(value: &Loose<u64>) -> u64 {
     value.0.unwrap_or(0)
 }
 
-/// A string, unless absent or empty.
 fn text(value: &Loose<String>) -> Option<String> {
     value.0.clone().filter(|text| !text.is_empty())
 }
 
-/// A profile as the account reading it sees it.
 #[derive(Default, Deserialize)]
 struct RelationRaw {
     #[serde(default)]
@@ -92,7 +74,6 @@ struct PerfRaw {
     progress: Loose<f64>,
 }
 
-/// A private note as Lichess sends it; who wrote it and whom it is about are known already.
 #[derive(Deserialize)]
 struct NoteRaw {
     #[serde(default)]
@@ -119,13 +100,11 @@ struct SuggestionRaw {
     online: Loose<bool>,
 }
 
-/// One day of `/api/user/{u}/activity`.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct DayRaw {
     #[serde(default)]
     interval: Loose<IntervalRaw>,
-    /// Games played, by speed.
     #[serde(default)]
     games: Loose<Entries<Loose<ScoreRaw>>>,
     #[serde(default)]
@@ -166,7 +145,6 @@ struct IntervalRaw {
     start: Loose<f64>,
 }
 
-/// `{ win, loss, draw, rp: { before, after } }`.
 #[derive(Deserialize)]
 struct ScoreRaw {
     #[serde(default)]
@@ -191,7 +169,6 @@ struct PuzzlesRaw {
     score: Loose<ScoreRaw>,
 }
 
-/// Puzzle Storm, Racer or Streak.
 #[derive(Deserialize)]
 struct RunsRaw {
     #[serde(default)]
@@ -268,11 +245,7 @@ struct PatronRaw {
     months: Loose<u64>,
 }
 
-/* ── Requests ── */
-
 impl Lichess {
-    /// Whether `account` follows or blocks `username` (the profile as `account` sees
-    /// it carries both).
     pub async fn relation(
         &self,
         account: &str,
@@ -294,8 +267,6 @@ impl Lichess {
         .await
     }
 
-    /// Follow, unfollow, block or unblock `username` as `account`. Needs
-    /// `follow:write`; a login made before it was requested answers "reconnect".
     pub async fn set_relation(
         &self,
         account: &str,
@@ -317,8 +288,6 @@ impl Lichess {
         .await
     }
 
-    /// Many players at once (`POST /api/users`), in requests of 300; Lichess leaves
-    /// out names it does not know.
     pub async fn profiles(&self, usernames: &[String]) -> CoreResult<Vec<LichessUser>> {
         let mut users = Vec::new();
         for chunk in usernames.chunks(USERS_PER_REQUEST) {
@@ -333,7 +302,6 @@ impl Lichess {
         Ok(users)
     }
 
-    /// The top players of `perf`.
     pub async fn leaderboard(&self, perf: PerfType) -> CoreResult<Vec<LeaderboardEntry>> {
         let perf = perf.as_str();
         if perf == "correspondence" {
@@ -353,8 +321,6 @@ impl Lichess {
         Ok(read_leaderboard(&body.0.unwrap_or_default(), perf))
     }
 
-    /// Every rating category's top ten (`GET /api/player`), in Lichess's order; a category
-    /// Lichess leaves out, or whose list does not read, is left out.
     pub async fn top_players(&self) -> CoreResult<Vec<TopList>> {
         let body: Loose<Entries<List<LeaderRaw>>> = self
             .client()
@@ -381,7 +347,6 @@ impl Lichess {
             .collect())
     }
 
-    /// Players whose names start with `term`.
     pub async fn search_players(&self, term: &str) -> CoreResult<Vec<PlayerSuggestion>> {
         if term.chars().count() < SEARCH_MIN {
             return Ok(Vec::new());
@@ -398,8 +363,6 @@ impl Lichess {
         Ok(read_suggestions(&body.0.unwrap_or_default()))
     }
 
-    /// What `username` did lately, by day. Cached for a few minutes like a profile,
-    /// so the timeline and the player's page share one read.
     pub async fn activity(&self, username: &str) -> CoreResult<Vec<ActivityDay>> {
         let body = self
             .cached_fetch(&profile_key(username, "activity"), username, || async {
@@ -416,10 +379,6 @@ impl Lichess {
         Ok(read_activity(&body))
     }
 
-    /// What the players on the Following list did lately, newest first. Lichess's
-    /// own timeline answers only its mobile app's login, so this reads each player's public
-    /// activity. A player whose activity cannot be read is left out; when none can be, the first
-    /// failure is the answer.
     pub async fn timeline(&self) -> CoreResult<Vec<TimelineEntry>> {
         let players: Vec<String> = self
             .store()
@@ -433,7 +392,6 @@ impl Lichess {
         let mut entries = Vec::new();
         let mut failure = None;
         let mut answered = players.is_empty();
-        // One at a time: Lichess asks for that, and answers a burst with a minute's lockout.
         for name in &players {
             match self.activity(name).await {
                 Ok(days) => {
@@ -453,14 +411,11 @@ impl Lichess {
         if !answered && let Some(cause) = failure {
             return Err(cause);
         }
-        // Newest day first; a day keeps each player's lines together, in the list's order.
         entries.sort_by(|a, b| b.date.total_cmp(&a.date));
         entries.truncate(TIMELINE_SIZE);
         Ok(entries)
     }
 
-    /// Upload `pgn` to Lichess as `account`, or anonymously when it is empty or its
-    /// login is unavailable.
     pub async fn import_game(&self, account: &str, pgn: &str) -> CoreResult<ImportedGame> {
         let auth = self.optional_login(account, UsageKind::Profile).await;
         let answer: Loose<ImportRaw> = self
@@ -483,7 +438,6 @@ impl Lichess {
         }
     }
 
-    /// The private notes `account` wrote about `username`, newest first.
     pub async fn player_notes(
         &self,
         account: &str,
@@ -510,8 +464,6 @@ impl Lichess {
         .await
     }
 
-    /// Adds a private note about `username` as `account`. Sent once: a note sent twice would be
-    /// kept twice.
     pub async fn add_player_note(
         &self,
         account: &str,
@@ -530,9 +482,6 @@ impl Lichess {
         .await
     }
 
-    /// Bookmarks game `id` as `account` (`on`), or removes the bookmark. Lichess toggles unless
-    /// told which (`v`), so the state is always sent: the request means the same however often
-    /// it arrives.
     pub async fn set_bookmark(&self, account: &str, id: &str, on: bool) -> CoreResult<Reply<()>> {
         self.as_account(account, UsageKind::Games, |auth| async move {
             self.client()
@@ -544,8 +493,6 @@ impl Lichess {
         .await
     }
 
-    /// The games `account` imported to Lichess, newest first, at most `IMPORTS_MAX`. Lichess
-    /// sends each as it was imported, so a game whose PGN does not read is left out.
     pub async fn imported_games(&self, account: &str) -> CoreResult<Reply<Vec<UploadedGame>>> {
         self.as_account(account, UsageKind::Games, |auth| async move {
             let mut text = String::new();
@@ -557,8 +504,6 @@ impl Lichess {
                 .lane(Lane::Export)
                 .chunks(|chunk| {
                     text.push_str(chunk);
-                    // Enough games: the rest of the download is not needed. A game's tags start
-                    // with its event, so one more than the most kept means the last kept is whole.
                     full = text.matches("[Event ").count() > IMPORTS_MAX;
                     if full {
                         return Err(CoreError::new("enough imported games"));
@@ -574,7 +519,6 @@ impl Lichess {
         .await
     }
 
-    /// The games `account` bookmarked, newest first, from its side.
     pub async fn bookmarked_games(&self, account: &str) -> CoreResult<Reply<Vec<LichessGame>>> {
         let reply = self
             .as_account(account, UsageKind::Profile, |auth| async move {
@@ -595,8 +539,6 @@ impl Lichess {
         Ok(reply)
     }
 }
-
-/* ── Lines ── */
 
 fn label(perf: &str) -> String {
     RATING_DISPLAY_NAMES
@@ -619,7 +561,6 @@ fn item(kind: ActivityKind, text: String) -> ActivityItem {
     }
 }
 
-/// A score as "7 wins, 3 losses, 2 draws", leaving out the noughts.
 fn score_text(score: &ScoreRaw) -> String {
     let parts: Vec<String> = [
         (&score.win, "win", "wins"),
@@ -635,7 +576,6 @@ fn score_text(score: &ScoreRaw) -> String {
     parts.join(", ")
 }
 
-/// `rp: { before, after }`, rounded.
 fn rating_change(rp: &Loose<RatingRaw>) -> Option<RatingChange> {
     rp.0.as_ref().map(|rp| RatingChange {
         before: rp.before.round(),
@@ -658,8 +598,6 @@ fn read_leaderboard(body: &LeaderboardRaw, perf: &str) -> Vec<LeaderboardEntry> 
         .collect()
 }
 
-/// The imported games in a PGN download, at most `IMPORTS_MAX`: each with moves or a position
-/// set up (an empty FEN tag sets none up).
 fn read_imports(text: &str) -> Vec<UploadedGame> {
     kchess_domain::pgn::parse_pgn(text)
         .iter()
@@ -700,7 +638,6 @@ fn read_suggestions(body: &SuggestionsRaw) -> Vec<PlayerSuggestion> {
         .collect()
 }
 
-/// One day of activity as lines.
 fn activity_items(day: &DayRaw) -> Vec<ActivityItem> {
     let mut items = Vec::new();
     game_items(day, &mut items);
@@ -711,7 +648,6 @@ fn activity_items(day: &DayRaw) -> Vec<ActivityItem> {
     items
 }
 
-/// Games played, by speed.
 fn game_items(day: &DayRaw, items: &mut Vec<ActivityItem>) {
     let games = day.games.0.iter().flat_map(|games| &games.0);
     for (perf, score) in games {
@@ -735,7 +671,6 @@ fn game_items(day: &DayRaw, items: &mut Vec<ActivityItem>) {
     }
 }
 
-/// Puzzles solved and puzzle runs.
 fn puzzle_items(day: &DayRaw, items: &mut Vec<ActivityItem>) {
     if let Some(puzzles) = day
         .puzzles
@@ -780,7 +715,6 @@ fn puzzle_items(day: &DayRaw, items: &mut Vec<ActivityItem>) {
     }
 }
 
-/// Tournament results and correspondence play.
 fn event_items(day: &DayRaw, items: &mut Vec<ActivityItem>) {
     let best = day
         .tournaments
@@ -831,7 +765,6 @@ fn event_items(day: &DayRaw, items: &mut Vec<ActivityItem>) {
     }
 }
 
-/// Followers gained and players followed.
 fn follow_items(day: &DayRaw, items: &mut Vec<ActivityItem>) {
     let Some(follows) = &day.follows.0 else {
         return;
@@ -859,7 +792,6 @@ fn follow_items(day: &DayRaw, items: &mut Vec<ActivityItem>) {
     }
 }
 
-/// Studies, teams, forum posts, simuls, practice, patronage and streams.
 fn community_items(day: &DayRaw, items: &mut Vec<ActivityItem>) {
     let named = |list: &List<NamedRaw>| -> Vec<String> {
         each(list).filter_map(|entry| text(&entry.name)).collect()
@@ -902,8 +834,6 @@ fn community_items(day: &DayRaw, items: &mut Vec<ActivityItem>) {
     }
 }
 
-/// `/api/user/{u}/activity` (kept in the cache as Lichess sent it) as days of lines; a day with
-/// nothing to show, or without its start, is left out.
 pub(crate) fn read_activity(body: &Value) -> Vec<ActivityDay> {
     let days: Vec<Loose<DayRaw>> = read(body).unwrap_or_default();
     days.iter()
@@ -916,7 +846,6 @@ pub(crate) fn read_activity(body: &Value) -> Vec<ActivityDay> {
         .collect()
 }
 
-/// `name`'s activity as timeline entries.
 fn player_timeline(name: &str, days: Vec<ActivityDay>) -> Vec<TimelineEntry> {
     days.into_iter()
         .flat_map(|day| {

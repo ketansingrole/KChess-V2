@@ -1,6 +1,3 @@
-//! The state of one online game, what a transition reads from its host, and what it returns to
-//! the driver: the effects the host must see in order, and any network call the driver must make.
-
 use serde::{Deserialize, Serialize};
 
 use crate::named::Named;
@@ -17,19 +14,16 @@ use crate::rules::INITIAL_FEN;
 pub(crate) use crate::variant::Setup;
 
 crate::union!(
-    /// Where the board's online game stands.
     GamePhase {
         Idle = "idle",
         Seeking = "seeking",
         Playing = "playing",
         Finished = "finished",
-        /// A game the board cannot reach right now, or Lichess being asked for one.
         Disconnected = "disconnected",
     }
 );
 
 crate::union!(
-    /// A draw or takeback offer on the board: none, ours, or the opponent's.
     Offer {
         None = "none",
         Mine = "mine",
@@ -38,21 +32,18 @@ crate::union!(
 );
 
 crate::wire_enum!(
-    /// Which chat room a message belongs to.
     ChatRoom, CHAT_ROOMS refused "Invalid chat room." {
         Player = "player",
         Spectator = "spectator",
     }
 );
 
-/// `{ initial, increment }` in seconds.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ClockConfig {
     pub initial: f64,
     pub increment: f64,
 }
 
-/// The last game, kept for a rematch.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct FinishedGame {
@@ -72,8 +63,6 @@ pub struct FinishedGame {
     pub days: Option<f64>,
 }
 
-/// The game's state, with the connection epoch and the request generation (a newer request
-/// supersedes every earlier one). Absent options are `null` on the wire.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Model {
@@ -87,11 +76,9 @@ pub struct Model {
     pub online_color: Color,
     pub online_opponent: String,
     pub online_opponent_rating: Option<f64>,
-    /// Our own rating in this game, as Lichess sent it with the players.
     #[serde(default)]
     pub online_rating: Option<f64>,
     pub online_status: String,
-    /// The finished game's result; none (the empty string) while none is known.
     #[serde(default, with = "crate::result::empty_as_none")]
     #[schemars(with = "String")]
     pub online_result: Option<GameResult>,
@@ -99,7 +86,6 @@ pub struct Model {
     pub online_game_rated: bool,
     pub online_setup: Setup,
     pub online_unsupported: String,
-    /// The speed Lichess names the game's; absent (`""` on the wire) until it says.
     #[serde(with = "crate::named::empty_as_none")]
     #[schemars(with = "String")]
     pub online_speed: Option<Named<Speed>>,
@@ -114,27 +100,20 @@ pub struct Model {
     pub first_move_by: Option<f64>,
     pub berserked: bool,
     pub chat: Vec<ChatEntry>,
-    /// How many lines the stream has brought to each room, ever: a chat load keeps those heard
-    /// after it was asked for, which Lichess's answer may lack.
     #[serde(skip)]
     pub chat_heard: ChatHeard,
-    /// The lines a chat load's answer held that the stream had yet to bring, in order: the stream
-    /// brings each later, which is then not shown again.
     #[serde(skip)]
     pub chat_ahead: Vec<ChatEntry>,
     pub last_game: Option<FinishedGame>,
     pub state_epoch: f64,
     pub shown_game: String,
     pub generation: f64,
-    /// The app's own check for a game in progress is out: from `checking` to `checked`.
     #[serde(skip)]
     pub checking: bool,
-    /// The game asked for while that check was out, opened once it answers (`checked`).
     #[serde(skip)]
     pub opening: Option<Left>,
 }
 
-/// A line of a game's chat: who said it, what, and in which room.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ChatEntry {
     pub user: Option<String>,
@@ -143,13 +122,11 @@ pub struct ChatEntry {
 }
 
 impl ChatEntry {
-    /// Said by the players, not the spectators.
     pub fn players(&self) -> bool {
         self.room == ChatRoom::Player
     }
 }
 
-/// How many lines the stream has added to each chat room, and the last line it brought there.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ChatHeard {
     pub players: u64,
@@ -158,7 +135,6 @@ pub struct ChatHeard {
 }
 
 impl ChatHeard {
-    /// The count of `room`.
     pub(crate) fn of(&self, room: ChatRoom) -> u64 {
         match room {
             ChatRoom::Player => self.players,
@@ -166,12 +142,10 @@ impl ChatHeard {
         }
     }
 
-    /// The last line the stream brought to `room`.
     pub(crate) fn last(&self, room: ChatRoom) -> Option<&ChatEntry> {
         self.last[usize::from(room == ChatRoom::Spectator)].as_ref()
     }
 
-    /// The stream brought `line`, added to the chat shown when `added`.
     pub(crate) fn heard(&mut self, line: &ChatEntry, added: bool) {
         if added {
             match line.room {
@@ -183,7 +157,6 @@ impl ChatHeard {
     }
 }
 
-/// What the host read at the moment of a transition.
 #[derive(Debug, Clone, Default, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Ctx {
@@ -192,7 +165,6 @@ pub struct Ctx {
     pub chat_enabled: bool,
 }
 
-/// One effect for the driver, in order; `warn` and `failed` take the cause the driver caught.
 #[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 #[serde(tag = "effect", rename_all = "camelCase")]
 pub enum Effect {
@@ -227,39 +199,23 @@ pub enum Effect {
     },
 }
 
-/// A network call the driver makes with the core, then reports back with `settle`.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Call {
-    /// A seek or challenge with these options.
     StartOnline(OnlineOptions),
     CancelOnline,
     ResumeOnline,
-    OpenGame {
-        account: String,
-        id: String,
-    },
-    PlayOnline {
-        id: String,
-        uci: String,
-    },
-    OnlineAction {
-        id: String,
-        action: OnlineAction,
-    },
-    OnlineChat {
-        id: String,
-    },
+    OpenGame { account: String, id: String },
+    PlayOnline { id: String, uci: String },
+    OnlineAction { id: String, action: OnlineAction },
+    OnlineChat { id: String },
 }
 
-/// The game a real-time seek left: a correspondence game being played, to go back to.
 #[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct Left {
     pub id: String,
     pub account: String,
 }
 
-/// What a call `begin` made needs to settle its reply. `generation` is the request's: a newer
-/// request supersedes it.
 #[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 #[serde(tag = "op", rename_all = "camelCase")]
 pub enum Pending {
@@ -293,23 +249,17 @@ pub enum Pending {
     },
     Chat {
         id: String,
-        /// The lines heard when it was asked for (`Model::chat_heard`).
         #[serde(skip)]
         heard: ChatHeard,
     },
 }
 
-/// A network-backed operation the host asks for.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Op {
-    /// A seek or challenge with these options.
     Start(OnlineOptions),
     Stop,
     Reconnect,
-    Open {
-        account: String,
-        id: String,
-    },
+    Open { account: String, id: String },
     Move(String),
     Action(OnlineAction),
     Chat(String),
@@ -329,30 +279,21 @@ crate::wire_enum!(#[doc = "An action the player can take in an online game, such
     AddTime = "addTime",
 });
 
-/// The core's reply to a call: what the rules read of its answer, or a failure whose cause the
-/// driver keeps.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Reply {
     Failed,
-    /// A call whose answer the rules do not read.
     Done,
-    /// A seek or challenge began; a challenge has an address to wait at.
-    Started {
-        challenge: bool,
-    },
-    /// Lichess's game in progress, if it has one.
+    Started { challenge: bool },
     Resumed(Option<Resumed>),
     Chat(Vec<ChatEntry>),
 }
 
-/// The game in progress `resumeOnline` put back on the board, and its account.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 pub struct Resumed {
     pub id: String,
     pub account: String,
 }
 
-/// What a transition returns to its driver; the state changed in place.
 #[derive(Debug, Default, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Outcome {
@@ -363,27 +304,19 @@ pub struct Outcome {
     pub call: Option<Call>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pending: Option<Pending>,
-    /// The call's failure is the operation's: the host reports its cause.
     pub rethrow: bool,
 }
 
-/// The board's view of the state.
 #[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct View {
-    /// The live position.
     pub position: Setup,
-    /// The SAN of each move played.
     pub history: Vec<String>,
-    /// Moves this side has made.
     pub own_moves: usize,
     pub correspondence: bool,
-    /// The challenge that starts a rematch of the last game.
     pub rematch: Option<Rematch>,
 }
 
-/// The challenge that starts a rematch of a finished game: its opponent and clock, colours
-/// swapped. A set-up position is sent only for standard rules.
 #[derive(Debug, Clone, PartialEq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Rematch {
@@ -405,13 +338,11 @@ pub struct Rematch {
     pub fen: Option<String>,
 }
 
-/// A replay of the moves: the position they reach and the SAN of each move played.
 pub(crate) struct Replayed {
     pub setup: Setup,
     pub played: Vec<String>,
 }
 
-/// One transition: the state it changes, its effects so far, and what the host read.
 pub struct Run<'a> {
     pub m: &'a mut Model,
     pub fx: Vec<Effect>,
@@ -447,13 +378,11 @@ impl<'a> Run<'a> {
         self.fx.push(Effect::ClockPause);
     }
 
-    /// A new request supersedes every earlier one.
     pub(crate) fn next_generation(&mut self) -> f64 {
         self.m.generation += 1.0;
         self.m.generation
     }
 
-    /// The effects so far, and nothing more.
     pub fn done(self) -> Outcome {
         Outcome {
             effects: self.fx,
@@ -461,7 +390,6 @@ impl<'a> Run<'a> {
         }
     }
 
-    /// The operation's answer.
     pub(crate) fn answer(self, ret: bool) -> Outcome {
         Outcome {
             ret: Some(ret),
@@ -469,7 +397,6 @@ impl<'a> Run<'a> {
         }
     }
 
-    /// The call to make, and what settles its reply.
     pub(crate) fn call(self, call: Call, pending: Pending) -> Outcome {
         Outcome {
             call: Some(call),
@@ -478,7 +405,6 @@ impl<'a> Run<'a> {
         }
     }
 
-    /// The call failed, and the host reports why.
     pub(crate) fn rethrow(self) -> Outcome {
         Outcome {
             rethrow: true,
@@ -488,8 +414,6 @@ impl<'a> Run<'a> {
 }
 
 impl Model {
-    /// The position the moves reach and the SAN of each move played. An illegal setup falls back
-    /// to the standard start with no history.
     pub(crate) fn replayed(&self) -> Replayed {
         let setup = &self.online_setup;
         match replay_setup(setup.variant, &setup.fen, &self.online_moves) {
@@ -498,7 +422,6 @@ impl Model {
                 played: Vec::new(),
             },
             Some(replay) => {
-                // Without a move the position is the setup as given, not its normalized FEN.
                 let fen = if replay.played.is_empty() {
                     setup.fen.clone()
                 } else {
@@ -515,19 +438,15 @@ impl Model {
         }
     }
 
-    /// Whose turn the position reached by the moves is.
     pub(crate) fn turn(&self) -> Color {
-        // `replayed()` without its SAN and FEN: only the side to move is wanted.
         let setup = &self.online_setup;
         match crate::replay::replay_setup_turn(setup.variant, &setup.fen, &self.online_moves) {
             None => crate::rules::fen_turn(&Setup::standard().fen),
-            // Without a move the position is the setup as given.
             Some((0, _)) => crate::rules::fen_turn(&setup.fen),
             Some((_, turn)) => turn,
         }
     }
 
-    /// Moves this side has made so far.
     pub fn own_moves(&self) -> usize {
         let white_first = crate::rules::fen_turn(&self.online_setup.fen).is_white();
         let mine = usize::from(self.online_color == Color::Black);
@@ -538,7 +457,6 @@ impl Model {
             .count()
     }
 
-    /// A correspondence game: days per move, or a speed Lichess names so.
     pub fn correspondence(&self) -> bool {
         self.online_speed
             .as_ref()
@@ -546,7 +464,6 @@ impl Model {
             || self.online_days_per_turn.is_some()
     }
 
-    /// The challenge that starts a rematch of the last game, colours swapped.
     pub(crate) fn rematch(&self) -> Option<Rematch> {
         let game = self.last_game.as_ref()?;
         let variant = (!game.setup.variant.is_standard()).then_some(game.setup.variant);
@@ -564,7 +481,6 @@ impl Model {
         })
     }
 
-    /// A board with no game.
     pub fn idle() -> Model {
         Model {
             online_phase: GamePhase::Idle,

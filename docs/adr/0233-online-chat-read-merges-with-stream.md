@@ -29,3 +29,5 @@ step with it. A line is matched by its user, text and room (`ChatEntry` equality
 
 ## Where
 - `crates/kchess-domain/src/online_game.rs`: `chat`, `settle_chat`, `every_full_game_reads_the_chat_again`, `a_chat_reply_keeps_the_lines_heard_after_it_was_asked_for`, `a_chat_reply_brings_the_spectators_lines_the_stream_missed`, `a_chat_reply_ahead_of_the_stream_shows_each_line_once`, `a_first_chat_reply_shows_each_line_the_stream_brings_once`, `a_busy_spectators_room_keeps_the_players_lines`
+- `crates/kchess-domain/src/online_game/model.rs`: `Model::chat_heard`, `Model::chat_ahead`,
+  `ChatHeard`, `Pending::Chat`

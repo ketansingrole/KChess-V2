@@ -15,6 +15,13 @@ conflict. It answers the study's stored name, which a content save keeps, since 
 have renamed it. A restored study is never stale, and a restored chapter is checked against the
 study's first chapter: what they bring back names their own ids.
 
+In the app, each window's bases (`Bases`) are the moves each chapter held when the window last
+opened or saved it, keyed by study and chapter. Only the writer keeps them, in its queue's order:
+the board taking a chapter (`StudyLibrary::track`, sent as `Write::Track`) is queued like the
+saves, so a save queued before it keeps the base it was made on and is refused as stale rather than
+overwriting another window's moves. A library refresh leaves the bases alone; a successful save
+makes its written moves the new base, and a removal forgets them.
+
 ## Consequences
 A save is not retried after the refusal; reopening the study adopts the newer moves. A new
 command that changes a chapter's moves must name its study and chapter so this check can find
@@ -23,5 +30,6 @@ them.
 ## Where
 - `crates/kchess-core-store/src/store/studies.rs`: `check_based_on`, `STALE_STUDY`
 - `crates/kchess-core-store/src/store/library.rs`: test `a_restore_is_checked_against_what_the_window_showed`
-- `crates/kchess-ui-app/src/studies.rs`
+- `crates/kchess-ui-app/src/studies.rs`: `Bases`, `Write::Track`, `StudyLibrary::track`,
+  `is_stale`, test `a_reopened_chapter_takes_its_base_after_the_saves_queued_before`
 - `docs/shared-core.md`
