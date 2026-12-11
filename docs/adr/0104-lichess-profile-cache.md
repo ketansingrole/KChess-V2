@@ -28,3 +28,5 @@ visit reaches Lichess.
 
 ## Where
 - `crates/kchess-core-lichess/src/lichess/accounts/mod.rs`: `Lichess::cached_fetch`, `Lichess::fetch_and_cache`, `Lichess::remember`, `Lichess::cached_profile`, `PROFILE_TTL`, `PROFILE_CACHE_MAX`
+- `crates/kchess-core-lichess/src/lichess/social.rs`: `Lichess::activity`, so the Following
+  timeline and a player's page share one read
