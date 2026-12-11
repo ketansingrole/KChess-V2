@@ -1,11 +1,3 @@
-//! `app-icon`: draws the KChess app icon and writes every size and format the app needs.
-//!
-//! The icon is original artwork made of a few geometric shapes (a rook on a rounded tile), so it
-//! ships under the project's licence. Outputs: `apps/gpui/build/icon.{svg,png,ico,icns}`,
-//! `icon-{light,dark}.png` (the macOS-style inset tiles the Dock shows), `apps/gpui/assets/icon.png`
-//! and `icon-splash.png`, and the inline SVG of the sign-in page
-//! (`crates/kchess-core-lichess/src/lichess/oauth/page.rs`). The `.icns` needs macOS' `iconutil`.
-
 use std::path::Path;
 
 use image::{ImageBuffer, Rgba, RgbaImage, imageops};
@@ -13,28 +5,24 @@ use tiny_skia::{FillRule, Mask, PathBuilder, Transform};
 
 use crate::util::{Result, root, run, say};
 
-/// The coordinate space the shapes are drawn in.
 const DESIGN: f64 = 1024.0;
-/// Draw large, then shrink, for smooth edges.
 const SUPERSAMPLE: u32 = 3;
 
 enum Shape {
-    /// A rounded rectangle `(x0, y0, x1, y1)` with its corner radius.
     Rect([f64; 4], f64),
     Poly(&'static [f64]),
 }
 
 const ROOK: [Shape; 8] = [
-    Shape::Rect([282.0, 745.0, 742.0, 800.0], 18.0), // base plate
-    Shape::Rect([312.0, 690.0, 712.0, 752.0], 16.0), // foot
-    Shape::Poly(&[382.0, 395.0, 642.0, 395.0, 682.0, 700.0, 342.0, 700.0]), // body, wider at the bottom
-    Shape::Rect([322.0, 350.0, 702.0, 402.0], 12.0),                        // collar
-    Shape::Rect([332.0, 300.0, 692.0, 352.0], 0.0), // band joining the battlements
-    Shape::Rect([332.0, 250.0, 422.0, 352.0], 7.0), // left merlon
-    Shape::Rect([467.0, 250.0, 557.0, 352.0], 7.0), // middle merlon
-    Shape::Rect([602.0, 250.0, 692.0, 352.0], 7.0), // right merlon
+    Shape::Rect([282.0, 745.0, 742.0, 800.0], 18.0),
+    Shape::Rect([312.0, 690.0, 712.0, 752.0], 16.0),
+    Shape::Poly(&[382.0, 395.0, 642.0, 395.0, 682.0, 700.0, 342.0, 700.0]),
+    Shape::Rect([322.0, 350.0, 702.0, 402.0], 12.0),
+    Shape::Rect([332.0, 300.0, 692.0, 352.0], 0.0),
+    Shape::Rect([332.0, 250.0, 422.0, 352.0], 7.0),
+    Shape::Rect([467.0, 250.0, 557.0, 352.0], 7.0),
+    Shape::Rect([602.0, 250.0, 692.0, 352.0], 7.0),
 ];
-/// How much of the tile the rook fills, and the rook's centre in DESIGN space.
 const ROOK_SCALE: f64 = 1.12;
 const ROOK_CENTER: (f64, f64) = (512.0, 525.0);
 
@@ -44,7 +32,6 @@ struct Theme {
     edge: [u8; 3],
 }
 
-/// A light tile with a dark rook, and the reverse for dark mode.
 const LIGHT: Theme = Theme {
     tile: ([0xF7, 0xDC, 0x90], [0xD8, 0xA2, 0x3F]),
     rook: ([0x3B, 0x2D, 0x20], [0x1E, 0x16, 0x10]),
@@ -56,18 +43,15 @@ const DARK: Theme = Theme {
     edge: [0x1E, 0x14, 0x08],
 };
 
-/// Continuous corners extend farther along each tile edge; a superellipse makes the transition
-/// into straight edges smooth.
 const CORNER: f64 = 0.30;
 const CORNER_POWER: f64 = 2.6;
-/// The reference macOS icon's 824px tile on a 1024px canvas.
 const MACOS_INSET: f64 = 100.0 / 1024.0;
+const QUARTER_CIRCLE_BEZIER_HANDLE: f32 = 0.552_284_8;
 
 fn hex(color: [u8; 3]) -> String {
     format!("#{:02X}{:02X}{:02X}", color[0], color[1], color[2])
 }
 
-/// The continuous-corner outline shared by the raster and SVG icons.
 fn tile_outline(size: f64) -> Vec<(f64, f64)> {
     let end = size - 1.0;
     let radius = end * CORNER;
@@ -90,7 +74,6 @@ fn tile_outline(size: f64) -> Vec<(f64, f64)> {
     points
 }
 
-/// A DESIGN-space point moved so the rook is centred and scaled within the tile.
 fn place(x: f64, y: f64) -> (f64, f64) {
     (
         DESIGN / 2.0 + (x - ROOK_CENTER.0) * ROOK_SCALE,
@@ -114,8 +97,7 @@ fn rounded_rect(x0: f64, y0: f64, x1: f64, y1: f64, r: f64) -> Option<tiny_skia:
     if r <= 0.0 {
         return tiny_skia::Rect::from_ltrb(x0, y0, x1, y1).map(PathBuilder::from_rect);
     }
-    // Quarter circles as cubic Béziers.
-    let k = 0.552_284_8 * r;
+    let k = QUARTER_CIRCLE_BEZIER_HANDLE * r;
     let mut path = PathBuilder::new();
     path.move_to(x0 + r, y0);
     path.line_to(x1 - r, y0);
@@ -130,7 +112,6 @@ fn rounded_rect(x0: f64, y0: f64, x1: f64, y1: f64, r: f64) -> Option<tiny_skia:
     path.finish()
 }
 
-/// Coverage (0–255) of `paths` on a `size` square.
 fn coverage(size: u32, paths: &[tiny_skia::Path]) -> Result<Vec<u8>> {
     let mut mask = Mask::new(size, size).ok_or("Cannot draw the icon.")?;
     for path in paths {
@@ -161,8 +142,7 @@ fn rook_paths(size: u32) -> Vec<tiny_skia::Path> {
         .collect()
 }
 
-/// A separable Gaussian blur of a coverage mask.
-fn blur(mask: &[u8], size: usize, sigma: f32) -> Vec<u8> {
+fn gaussian_blur(mask: &[u8], size: usize, sigma: f32) -> Vec<u8> {
     let radius = (sigma * 3.0).ceil() as isize;
     let weights: Vec<f32> = (-radius..=radius)
         .map(|i| (-(i * i) as f32 / (2.0 * sigma * sigma)).exp())
@@ -196,7 +176,6 @@ fn blur(mask: &[u8], size: usize, sigma: f32) -> Vec<u8> {
         .collect()
 }
 
-/// A mask eroded by `width` pixels (PIL's `MinFilter`), as a square neighbourhood minimum.
 fn erode(mask: &[u8], size: usize, width: usize) -> Vec<u8> {
     let pass = |source: &[u8], horizontal: bool| -> Vec<u8> {
         let mut out = vec![0; size * size];
@@ -230,7 +209,6 @@ fn lerp(a: [u8; 3], b: [u8; 3], t: f32) -> [f32; 3] {
     [0, 1, 2].map(|i| f32::from(a[i]) + (f32::from(b[i]) - f32::from(a[i])) * t)
 }
 
-/// Straight-alpha "over" of a colour with coverage `alpha` (0–1) onto `pixel`.
 fn over(pixel: &mut [f32; 4], color: [f32; 3], alpha: f32) {
     let out_alpha = alpha + pixel[3] * (1.0 - alpha);
     if out_alpha <= 0.0 {
@@ -242,14 +220,13 @@ fn over(pixel: &mut [f32; 4], color: [f32; 3], alpha: f32) {
     pixel[3] = out_alpha;
 }
 
-/// The icon tile (rounded square, gradient, rook with a soft shadow) at `size` pixels.
 fn render_tile(theme: &Theme, size: u32) -> Result<RgbaImage> {
     let big = size * SUPERSAMPLE;
     let n = big as usize;
     let outline = tile_outline(f64::from(big));
     let tile_mask = coverage(big, &polygon(&outline).into_iter().collect::<Vec<_>>())?;
     let rook = coverage(big, &rook_paths(big))?;
-    let shadow = blur(&rook, n, big as f32 * 0.012);
+    let shadow = gaussian_blur(&rook, n, big as f32 * 0.012);
     let shift = (big as f32 * 0.014) as usize;
     let width = (big / 256).max(2) as usize;
     let inner = erode(&tile_mask, n, width);
@@ -262,13 +239,11 @@ fn render_tile(theme: &Theme, size: u32) -> Result<RgbaImage> {
             let at = y * n + x;
             let tile_alpha = f32::from(tile_mask[at]) / 255.0;
             let mut pixel = [tile_color[0], tile_color[1], tile_color[2], tile_alpha];
-            // The shadow sits below the rook, inside the tile.
             if y >= shift {
                 let cast = f32::from(shadow[(y - shift) * n + x]) / 255.0 * 0.38 * tile_alpha;
                 over(&mut pixel, [20.0, 10.0, 0.0], cast);
             }
             over(&mut pixel, rook_color, f32::from(rook[at]) / 255.0);
-            // A thin darker edge keeps the tile readable on light backgrounds.
             let edge = f32::from(tile_mask[at].saturating_sub(inner[at])) / 255.0 * 0.55;
             over(&mut pixel, theme.edge.map(f32::from), edge);
             pixels[at] = pixel;
@@ -291,7 +266,6 @@ fn render_tile(theme: &Theme, size: u32) -> Result<RgbaImage> {
     ))
 }
 
-/// The tile on a transparent square; `inset` leaves the margin macOS icons have.
 fn framed(theme: &Theme, size: u32, inset: f64) -> Result<RgbaImage> {
     let inner = (f64::from(size) * (1.0 - 2.0 * inset)).round() as u32;
     let tile = render_tile(theme, inner)?;
@@ -301,10 +275,7 @@ fn framed(theme: &Theme, size: u32, inset: f64) -> Result<RgbaImage> {
     Ok(canvas)
 }
 
-/// The rook alone as a macOS template image at `size` pixels: black, its opacity the shape,
-/// filling the square but for a thin margin, which the menu bar tints for light, dark and
-/// highlighted. The same shapes as the tile, so the menu bar shows the app's own rook.
-fn template(size: u32) -> Result<RgbaImage> {
+fn menu_bar_template(size: u32) -> Result<RgbaImage> {
     let big = 1024 * SUPERSAMPLE;
     let rook = coverage(big, &rook_paths(big))?;
     let n = big as usize;
@@ -319,7 +290,6 @@ fn template(size: u32) -> Result<RgbaImage> {
     if left > right {
         return Err("The rook has no shape.".into());
     }
-    // A square around the rook, 4% larger than its taller side.
     let side = ((right - left).max(bottom - top) as f64 * 1.04).ceil() as i64;
     let (cx, cy) = ((left + right) as i64 / 2, (top + bottom) as i64 / 2);
     let (x0, y0) = (cx - side / 2, cy - side / 2);
@@ -340,7 +310,6 @@ fn template(size: u32) -> Result<RgbaImage> {
     ))
 }
 
-/// The light icon as an SVG, from the same shapes.
 pub fn svg() -> String {
     let mut shapes = Vec::new();
     for shape in &ROOK {
@@ -405,7 +374,6 @@ pub fn svg() -> String {
     )
 }
 
-/// The SVG as the sign-in page inlines it: no namespace, title, size or line breaks.
 pub fn inline_svg() -> String {
     let text = svg()
         .replace(" xmlns=\"http://www.w3.org/2000/svg\"", "")
@@ -465,7 +433,6 @@ fn write_icns(master: &RgbaImage, path: &Path) -> Result {
     run("iconutil", &["-c", "icns", &from, "-o", &to])
 }
 
-/// Replace the sign-in page's inline icon with `icon`.
 fn write_page_icon(icon: &str) -> Result {
     let path = root().join("crates/kchess-core-lichess/src/lichess/oauth/page.rs");
     let text = std::fs::read_to_string(&path).map_err(|cause| cause.to_string())?;
@@ -486,7 +453,6 @@ pub fn write() -> Result {
     let assets = root().join("apps/gpui/assets");
     std::fs::write(build.join("icon.svg"), svg()).map_err(|cause| cause.to_string())?;
     write_page_icon(&inline_svg())?;
-    // Edge to edge: the window icon, the startup screen, Linux.
     let full = framed(&LIGHT, 512, 0.0)?;
     save(&full, &build.join("icon.png"))?;
     save(&full, &assets.join("icon.png"))?;
@@ -498,11 +464,8 @@ pub fn write() -> Result {
         &framed(&DARK, 512, MACOS_INSET)?,
         &build.join("icon-dark.png"),
     )?;
-    // The menu bar's icon (macOS), at 18 points' 2x raster, and the system tray's (Linux, whose
-    // trays scale it to their own size).
-    save(&template(36)?, &build.join("tray-template.png"))?;
+    save(&menu_bar_template(36)?, &build.join("tray-template.png"))?;
     save(&framed(&LIGHT, 64, 0.0)?, &build.join("tray.png"))?;
-    // The startup screen shows it at 72 points; this is its 2x raster.
     save(&framed(&LIGHT, 144, 0.0)?, &assets.join("icon-splash.png"))?;
     write_ico(&framed(&LIGHT, 256, 0.0)?, &build.join("icon.ico"))?;
     write_icns(

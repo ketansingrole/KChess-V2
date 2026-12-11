@@ -13,6 +13,9 @@ Practice drills reuse the same shape for mistakes from variant games (Crazyhouse
 `P@d4`), while every Lichess puzzle is standard chess, and states stored before drills existed
 have no variant field. UCI may write castling as the king taking its own rook (`e1h1`).
 
+In Lichess's puzzle file, a row's `Moves` starts with the opponent's move, played from the row's
+`FEN`; the rest is the solution.
+
 ## Decision
 - `from_api` takes `fen` and `lastMove` when both are present and non-empty; otherwise it replays
   the game's SAN moves up to `initialPly + 1` (by `js::to_number` and `js_slice_end`) and refuses
@@ -28,6 +31,9 @@ have no variant field. UCI may write castling as the king taking its own rook (`
 - `squares_for` highlights castling as the king's two-square step (`e1g1`), even when the UCI
   writes the king taking its rook; only that detection needs the position, so an unreadable FEN
   still highlights the move's own squares (`move_squares`).
+- `puzzle_from_db` plays a stored row's first move from its FEN to give `Puzzle::fen` and
+  `Puzzle::last_move`, keeps the rest as the solution, and drops a row the rules cannot play or
+  whose solution is empty; `write_sample` does not store such rows.
 
 ## Consequences
 A change to the solution's parity, or to accepting alternative mates, changes which answers count
@@ -37,3 +43,4 @@ wire states. Dropping the PGN fallback refuses older answers.
 ## Where
 - `crates/kchess-domain/src/training/puzzle.rs`: `Puzzle`, `PuzzleState`, `from_api`,
   `player_move`, `opponent_reply`, `squares_for`, `castling_side`, `drill_squares`, `move_squares`
+- `crates/kchess-core/src/puzzles/queries.rs`: `puzzle_from_db`, `write_sample`

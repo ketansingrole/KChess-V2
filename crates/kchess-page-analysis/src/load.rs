@@ -1,5 +1,3 @@
-//! How other pages put something on the analysis board and show it.
-
 use crate::log::ResultExt as _;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::WindowExt as _;
@@ -22,15 +20,10 @@ use kchess_ui_nav::link::Link;
 use kchess_ui_nav::page::Page;
 use kchess_ui_nav::sections::Section;
 
-/// The analysis board, made now if it has not been shown (so analysis kept from an earlier run
-/// counts).
 pub(crate) fn board(window: &mut Window, cx: &mut App) -> Option<Entity<AnalysisPage>> {
     kchess_ui_nav::shell::made::<AnalysisPage>(window, cx)
 }
 
-/// Run `then` with the analysis board once it has read the session it opens with (made now if
-/// it has not been shown), so what it shows is what the profile kept. Keys the person has given
-/// elsewhere meanwhile stay there (`keeping_keys_since`).
 pub(crate) fn when_read(
     window: &mut Window,
     cx: &mut App,
@@ -59,8 +52,6 @@ pub(crate) fn when_read(
 
 use kchess_ui_board::analysis::{hold_open, is_latest_open, start_open};
 
-/// Put something else on the analysis board and show it, asking first while the board holds
-/// moves no study keeps. `load` says whether the board took it.
 pub fn replace(
     window: &mut Window,
     cx: &mut App,
@@ -188,7 +179,6 @@ fn save_then(
         .detach();
 }
 
-/// An empty analysis board.
 pub fn new_board(window: &mut Window, cx: &mut App) {
     replace(window, cx, |analysis, _, cx| {
         analysis.load(None, cx);
@@ -196,8 +186,6 @@ pub fn new_board(window: &mut Window, cx: &mut App) {
     });
 }
 
-/// Practise a reviewed game's positions on the analysis board; another game replaces the
-/// board's only after asking, when that would lose unsaved analysis.
 pub(crate) fn practise_game(
     game: kchess_contracts::types::MistakeGame,
     items: Vec<kchess_contracts::types::Drill>,
@@ -216,7 +204,6 @@ pub(crate) fn practise_game(
     });
 }
 
-/// Analyse a line from the starting position.
 pub(crate) fn open_line(moves: Vec<String>, window: &mut Window, cx: &mut App) {
     replace(window, cx, move |analysis, _, cx| {
         analysis.load_line(&moves, cx);
@@ -224,8 +211,6 @@ pub(crate) fn open_line(moves: Vec<String>, window: &mut Window, cx: &mut App) {
     });
 }
 
-/// Study an earlier puzzle on the analysis board, asking first when that would replace unsaved
-/// analysis.
 pub(crate) fn analyse_puzzle(
     puzzle: kchess_contracts::types::Puzzle,
     wrong_moves: Vec<kchess_contracts::types::PuzzleWrongMove>,
@@ -237,8 +222,6 @@ pub(crate) fn analyse_puzzle(
     });
 }
 
-/// A finished Lichess game, fetched as PGN (`exportGame`), on the analysis board facing
-/// `orientation`; asks first when that replaces unsaved analysis.
 pub(crate) fn open_exported(
     id: &str,
     white: String,
@@ -255,9 +238,6 @@ pub(crate) fn open_exported(
     open_exported_at(id, origin, orientation, 0, None, window, cx);
 }
 
-/// A Lichess game by its link (`crate::game::game_link`), from the side and at the move it names.
-/// A plain link names a challenge as it does a game: one Lichess has no game for is shown as the
-/// challenge it may be, to answer, once an account is connected.
 pub fn open_linked(link: &crate::game::GameLink, window: &mut Window, cx: &mut App) {
     let connected = crate::accounts::handle(cx)
         .read(cx)
@@ -276,8 +256,6 @@ pub fn open_linked(link: &crate::game::GameLink, window: &mut Window, cx: &mut A
     );
 }
 
-/// A Lichess game by its id, from `orientation` at `ply`; a `challenge` id is shown as a challenge
-/// when Lichess has no game for it.
 fn open_exported_at(
     id: &str,
     origin: GameOrigin,
@@ -314,8 +292,6 @@ fn open_exported_at(
     open_fetched(turn, pgn, opening, window, cx);
 }
 
-/// A public Lichess study's chapter (its first when `chapter` is empty), from the side the study
-/// shows it.
 pub fn open_study(study: &str, chapter: &str, window: &mut Window, cx: &mut App) {
     let turn = start_open(cx);
     let fetch = cx.global::<AppCore>().lookup(calls::build(|| {
@@ -353,16 +329,11 @@ pub fn open_study(study: &str, chapter: &str, window: &mut Window, cx: &mut App)
     hold_open(task, cx);
 }
 
-/// Why a game fetched for the analysis board did not come.
 enum Unfetched {
-    /// Said in a notification.
     Message(String),
-    /// Lichess has no game by this id: it is shown as the challenge it names.
     Challenge(String),
 }
 
-/// Open a game fetched from Lichess on the analysis board (asking first when the board holds
-/// unsaved work), or say why it cannot be opened.
 fn open_fetched(
     turn: crate::loading::Turn,
     pgn: impl std::future::Future<Output = Result<String, Unfetched>> + 'static,
@@ -385,8 +356,6 @@ fn open_fetched(
     hold_open(task, cx);
 }
 
-/// A fetched game on the analysis board. A variant the board cannot play (Crazyhouse,
-/// Atomic…) is said so before asking to replace anything.
 fn show_fetched(pgn: String, opening: Opening, window: &mut Window, cx: &mut App) {
     if !crate::game::pgn_analysable(&pgn) || crate::game::tree::TreeNode::from_pgn(&pgn).is_none() {
         window.push_notice("The analysis board cannot open this game", cx);
@@ -397,9 +366,6 @@ fn show_fetched(pgn: String, opening: Opening, window: &mut Window, cx: &mut App
     });
 }
 
-/// A synced game a pasted Chess.com link names (`kchess_domain::chesscom::pasted_game_link`),
-/// from the side its player played. One not synced here is said so, with Sync (or, with no
-/// Chess.com player yet, a way to add one).
 pub fn open_synced(id: &str, window: &mut Window, cx: &mut App) {
     let turn = start_open(cx);
     let read = cx.global::<AppCore>().lookup(calls::build(|| {
@@ -434,8 +400,6 @@ pub fn open_synced(id: &str, window: &mut Window, cx: &mut App) {
     hold_open(task, cx);
 }
 
-/// A Chess.com game that is not among the synced ones: Sync fetches the players' new games;
-/// with no player to sync, Add player opens where one is added.
 fn not_synced(window: &mut Window, cx: &mut App) {
     let note = Notice::new().message("That game isn't in your synced Chess.com games");
     let note = if crate::accounts::handle(cx).read(cx).chesscom().is_empty() {
@@ -454,7 +418,6 @@ fn not_synced(window: &mut Window, cx: &mut App) {
     window.push_notice(note, cx);
 }
 
-/// Show a library study; never silently throw away an unsaved board.
 fn open_library_study(id: String, window: &mut Window, cx: &mut App) {
     when_read(window, cx, move |analysis, window, cx| {
         if analysis.read(cx).study_id() == id {
@@ -476,8 +439,6 @@ fn open_library_study(id: String, window: &mut Window, cx: &mut App) {
     });
 }
 
-/// Chapter `chapter` of library study `id` at the end of `moves`, those it lacks added to it. A
-/// board showing that chapter goes there; another board is replaced, asking first if unsaved.
 fn open_study_line(
     id: String,
     chapter: String,
@@ -513,7 +474,6 @@ fn open_study_line(
     });
 }
 
-/// A new study named `name`: an empty board, kept as a study at once.
 fn new_study(name: String, window: &mut Window, cx: &mut App) {
     replace(window, cx, move |analysis, window, cx| {
         analysis.load(None, cx);
@@ -537,16 +497,12 @@ fn new_study(name: String, window: &mut Window, cx: &mut App) {
     });
 }
 
-/// A library study was replaced: shown again if the board shows it, unless the board has unsaved
-/// edits to it, which are saved over it instead.
 fn study_changed(saved: String, window: &mut Window, cx: &mut App) {
     if let Some(analysis) = board(window, cx)
         && analysis.read(cx).study_id() == saved
     {
         let chapter = analysis.read(cx).chapter_id().to_string();
         analysis.update(cx, |analysis, cx| {
-            // Edits made while the cloud copy downloaded are not replaced by it: their
-            // save, refused against the new copy, keeps them as an unsaved copy.
             if analysis.unsaved_study_edits() {
                 drop(analysis.flush_study(cx));
             } else {
@@ -556,8 +512,6 @@ fn study_changed(saved: String, window: &mut Window, cx: &mut App) {
     }
 }
 
-/// The analysis board as other pages reach it (`kchess_ui_board::analysis`): each request opens as
-/// this page's own entry points open it, asking first when it would replace unsaved analysis.
 struct Board;
 
 impl AnalysisBoard for Board {
@@ -635,7 +589,6 @@ impl AnalysisBoard for Board {
     }
 }
 
-/// Let other pages reach the analysis board.
 pub fn init(cx: &mut App) {
     cx.set_global(Analysis(std::rc::Rc::new(Board)));
 }

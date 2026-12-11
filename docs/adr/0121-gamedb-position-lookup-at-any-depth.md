@@ -14,6 +14,11 @@ When the tree holds no move from the position, no game of the file reached it on
 
 Counts are summed alike in any order, and of games rated alike the first is the best (`Stats::add`); the parts gathered by many threads are joined in the order their games were read. Either way, the answer is the one replaying every game in turn would give. A game listed for a position that reached it both before and past the tree's plies is listed once.
 
+The `deep` table holds, by bucket, the structures each finished game passes through past the
+opening tree. A file's games from before that migration are indexed by `deep::ensure` once the
+file opens to write, which sets `meta.deep_built`; until then a lookup past the tree replays every
+game.
+
 ## Consequences
 The filtered first part, and every lookup on a file without a position index, cost a replay proportional to the games kept; the next record says how that replay is read. A change to which games the tree counts must make the same change to `Filters::of`, or the two parts disagree. The early stops must stay sound: any test added to `Reachable` must be one no later position of a game can undo.
 
@@ -21,3 +26,5 @@ The filtered first part, and every lookup on a file without a position index, co
 - `crates/kchess-core-gamedb/src/gamedb/explore.rs`: `found`, `reached_at`, `passed`, `Reachable`, `Target`, `follow`, `replay`, `Filters::of`
 - `crates/kchess-core-gamedb/src/gamedb/tree.rs`: `Stats::add`
 - `crates/kchess-core-gamedb/src/gamedb/deep.rs`: `games`, `built`
+- `crates/kchess-core-gamedb/src/gamedb/deep.rs`: `ensure`
+- `crates/kchess-core-gamedb/src/gamedb/schema.rs`: `MIGRATIONS`, `create`
