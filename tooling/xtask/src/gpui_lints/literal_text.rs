@@ -87,7 +87,7 @@ const QUIET_MACROS: [&str; 26] = [
 
 const DATA_FIELDS: [&str; 7] = ["keywords", "pgn", "fen", "players", "san", "uci", "url"];
 
-const QUIET_METHODS: [&str; 14] = [
+const QUIET_METHODS: [&str; 15] = [
     "expect",
     "context",
     "with_context",
@@ -102,6 +102,7 @@ const QUIET_METHODS: [&str; 14] = [
     "starts_with",
     "ends_with",
     "keywords",
+    "get_string",
 ];
 
 pub(crate) fn migrated(path: &str) -> bool {
@@ -446,6 +447,7 @@ fn act() {
     ActionInfo::new("home:review", text::REVIEW_LAST_GAME, "microscope", "analyse recent");
     let (id, label, icon, words) = ("copy", text::COPY, "copy", "Duplicate study");
     game.header("Event");
+    key.get_string("Value");
     full.strip_suffix(" Arena");
     let real = name != "Anonymous";
     quick("showLegalMoves", "locate", "legal dots hints");
