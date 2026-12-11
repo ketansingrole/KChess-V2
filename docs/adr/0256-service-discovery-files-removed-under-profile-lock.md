@@ -21,3 +21,5 @@ it is held.
 
 ## Where
 - `crates/kchess-service/src/server.rs`: `start`
+- `crates/kchess-core/src/facade.rs`: `Core::before_release`, `Core::shutdown`, whose hooks run
+  after the database closes and before the profile's lock is released

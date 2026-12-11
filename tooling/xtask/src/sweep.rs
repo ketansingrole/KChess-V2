@@ -1,22 +1,3 @@
-//! Deletes the object files in the build folder that no program needs any more: in each unit's
-//! own `out` folder since Cargo 1.100 (`build/<package>/<hash>/out`), in `deps` before.
-//!
-//! On macOS a debug build keeps each program's compiled objects (`*.rcgu.o`) beside it: its debug
-//! info stays in them, and the program's debug map names them (`split-debuginfo = "unpacked"`,
-//! Cargo's default there). An incremental build names them afresh every time and leaves the old
-//! ones behind, so `target/debug/deps` only grows: 588,561 files (47 GB) by 2026-11-10, and
-//! every build step slowed down with it. `check-fast` after a one-line `kchess-core` edit took
-//! 213–246 s; with the 503,000 objects no program named deleted, 89–92 s. A library's objects
-//! are never needed loose: programs name them inside the library's `.rlib`.
-//!
-//! It runs after the sweep of builds no current build uses (`superseded.rs`), which goes on every
-//! platform.
-//!
-//! So `check-fast`, `check` and `app` first delete every loose object that is neither named by
-//! the debug map of the program or library it was compiled for, nor that program's own when it
-//! cannot be read. They skip a folder while a build holds Cargo's lock on it, whose objects may
-//! be about to be linked.
-
 use std::collections::HashSet;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
@@ -24,24 +5,13 @@ use std::path::{Path, PathBuf};
 
 use crate::util::say;
 
-/// A 64-bit Mach-O file's magic number, as its first four bytes read little-endian.
 const MH_MAGIC_64: u32 = 0xfeed_facf;
-/// The load command that locates the symbol and string tables.
 const LC_SYMTAB: u32 = 0x2;
-/// A debug-map entry naming an object file.
 const N_OSO: u8 = 0x66;
-/// The bytes of a 64-bit symbol table entry (`nlist_64`).
 const NLIST_64: usize = 16;
-/// The file in a profile folder whose time is the last sweep's.
-const SWEPT: &str = ".kchess-swept";
-/// The longest object path read from the string table.
-const LONGEST_PATH: usize = 4096;
+const LAST_SWEEP_MARKER: &str = ".kchess-swept";
+const LONGEST_OBJECT_PATH: usize = 4096;
 
-/// Sweeps the build folder: the units no current build uses (`superseded.rs`) on every platform,
-/// then on macOS the objects no program uses, saying what went; then the build folders of the
-/// other worktrees nobody is building in (`worktrees.rs`). With `dry_run`, deletes nothing and says
-/// what would go, and whether a build would be refused. Refuses a build afterwards when the disk
-/// is still too full for one.
 pub fn build_folder(dry_run: bool) -> crate::util::Result {
     let target = target_folder(std::env::var_os("CARGO_TARGET_DIR"));
     let root = crate::util::root();
@@ -61,8 +31,6 @@ pub fn build_folder(dry_run: bool) -> crate::util::Result {
     }
 }
 
-/// Sweeps every profile folder in `target`, the build folder of the workspace at `workspace`, and
-/// its objects when `objects`: what to say about it.
 fn sweep_all(target: &Path, workspace: &Path, dry_run: bool, objects: bool) -> Vec<String> {
     let folders = profile_folders(target);
     let targets = crate::superseded::workspace_targets(workspace);
@@ -91,7 +59,6 @@ fn sweep_all(target: &Path, workspace: &Path, dry_run: bool, objects: bool) -> V
     .collect()
 }
 
-/// What a sweep of objects says: nothing when it found none.
 fn summary(files: usize, bytes: u64, dry_run: bool) -> Option<String> {
     let plural = if files == 1 { "" } else { "s" };
     let verb = if dry_run { "Would delete" } else { "Deleted" };
@@ -103,7 +70,6 @@ fn summary(files: usize, bytes: u64, dry_run: bool) -> Option<String> {
     })
 }
 
-/// What a sweep of units no current build uses says: nothing when it found none.
 fn units_summary(units: usize, bytes: u64, dry_run: bool) -> Option<String> {
     let plural = if units == 1 { "" } else { "s" };
     let verb = if dry_run { "Would delete" } else { "Deleted" };
@@ -115,8 +81,6 @@ fn units_summary(units: usize, bytes: u64, dry_run: bool) -> Option<String> {
     })
 }
 
-/// Deletes, under Cargo's build lock, the units of one profile folder that no current build of
-/// the workspace's `targets` uses: how many, and their size.
 fn superseded(
     profile: &Path,
     targets: Option<&crate::superseded::Targets>,
@@ -133,16 +97,12 @@ fn superseded(
     }
 }
 
-/// The build folder: `CARGO_TARGET_DIR` (given), else the repository's `target`.
 fn target_folder(cargo_target_dir: Option<std::ffi::OsString>) -> PathBuf {
     cargo_target_dir
         .map(PathBuf::from)
         .unwrap_or_else(|| crate::util::root().join("target"))
 }
 
-/// The profile folders of the build folder `target`: `target/<profile>` and
-/// `target/<triple or tool>/<profile>`, each a folder Cargo keeps its locks in (`LOCKS`), which
-/// every build since Cargo 1.100 takes, or a `deps` folder, which every build before it wrote.
 pub(crate) fn profile_folders(target: &Path) -> Vec<PathBuf> {
     let is_profile = |folder: &Path| {
         folder.join("deps").is_dir() || LOCKS.iter().any(|name| folder.join(name).is_file())
@@ -162,8 +122,6 @@ pub(crate) fn profile_folders(target: &Path) -> Vec<PathBuf> {
     folders
 }
 
-/// The folders of `profile` that hold programs and their loose objects: each unit's `out` (but a
-/// build script run's, which is the script's own) and, from before Cargo 1.100, `deps`.
 fn object_folders(profile: &Path) -> Vec<PathBuf> {
     let mut folders: Vec<PathBuf> = crate::util::subfolders(&profile.join("build"))
         .iter()
@@ -179,17 +137,13 @@ fn object_folders(profile: &Path) -> Vec<PathBuf> {
     folders
 }
 
-/// Deletes one profile folder's stale objects under Cargo's build lock: how many, and their size.
-/// With `dry_run`, only counts them.
 fn sweep(profile: &Path, dry_run: bool) -> (usize, u64) {
     let Some(_lock) = build_lock(profile) else {
         return (0, 0);
     };
-    // A program's objects change only when it is built again, so one not built since the last
-    // sweep keeps them unread: a sweep after a rebuild reads a few programs, not hundreds.
-    let marker = profile.join(SWEPT);
+    let marker = profile.join(LAST_SWEEP_MARKER);
     let since = crate::util::modified(&marker);
-    let unchanged = |path: &Path| {
+    let built_before_last_sweep = |path: &Path| {
         since.is_some_and(|since| crate::util::modified(path).is_some_and(|built| built <= since))
     };
     let mut deleted = (0, 0);
@@ -204,7 +158,7 @@ fn sweep(profile: &Path, dry_run: bool) -> (usize, u64) {
             .unwrap_or_default();
         let stale = stale(&names, |image| {
             let path = folder.join(image);
-            if unchanged(&path) {
+            if built_before_last_sweep(&path) {
                 Image::Kept
             } else {
                 debug_map_of(&path)
@@ -224,11 +178,8 @@ fn sweep(profile: &Path, dry_run: bool) -> (usize, u64) {
     deleted
 }
 
-/// The lock files Cargo keeps in a profile folder.
 pub(crate) use kchess_testkit::build::LOCKS;
 
-/// Cargo's locks on a profile folder, held while no build is running there; `None` while one is
-/// (or when they cannot be opened), so its objects are left alone.
 pub(crate) fn build_lock(profile: &Path) -> Option<Vec<File>> {
     let mut held = Vec::new();
     for name in LOCKS {
@@ -243,23 +194,13 @@ pub(crate) fn build_lock(profile: &Path) -> Option<Vec<File>> {
     Some(held)
 }
 
-/// What a program's or library's file tells about the objects compiled for it.
 #[derive(Debug, PartialEq)]
 enum Image {
-    /// Not there: its objects are left from a build no longer kept, or are a library's.
     Missing,
-    /// There, and not a Mach-O file this reads or not built since the last sweep: its objects
-    /// are kept.
     Kept,
-    /// The objects its debug map names, by file name.
     Names(HashSet<String>),
 }
 
-/// The loose objects among a folder's file `names` that no program needs, given what each
-/// program's or library's file (by name) holds. An object `<unit>.<…>.rcgu.o` belongs to the
-/// program `<unit>` or the library `lib<unit>.dylib` beside it: `<crate>-<hash>` in `deps`, and
-/// in a unit's own `out` since Cargo 1.100 the same, or a program's bare name (`kchess-cli`'s
-/// `kchess_cli`).
 fn stale(names: &[String], image: impl Fn(&str) -> Image) -> Vec<String> {
     let present: HashSet<&str> = names.iter().map(String::as_str).collect();
     let mut images: std::collections::HashMap<&str, Image> = std::collections::HashMap::new();
@@ -303,9 +244,6 @@ fn debug_map_of(path: &Path) -> Image {
     }
 }
 
-/// The file names of the loose objects a 64-bit Mach-O file's debug map names (its `N_OSO`
-/// symbols); objects inside a library (`….rlib(….o)`) are not loose and left out. `None` when
-/// the file is not one.
 fn debug_map(file: &mut (impl Read + Seek)) -> Option<HashSet<String>> {
     let header = read_at(file, 0, 32)?;
     if u32_at(&header, 0) != MH_MAGIC_64 {
@@ -327,8 +265,7 @@ fn debug_map(file: &mut (impl Read + Seek)) -> Option<HashSet<String>> {
             ));
             break;
         }
-        // Every command is a whole number of 8-byte words: anything else is not a Mach-O file.
-        if size < 8 || !size.is_multiple_of(8) {
+        if !is_mach_o_command_size(size) {
             return None;
         }
         at += size;
@@ -344,7 +281,11 @@ fn debug_map(file: &mut (impl Read + Seek)) -> Option<HashSet<String>> {
         if entry[4] != N_OSO {
             continue;
         }
-        let text = read_at_most(file, strings + u64::from(u32_at(entry, 0)), LONGEST_PATH)?;
+        let text = read_at_most(
+            file,
+            strings + u64::from(u32_at(entry, 0)),
+            LONGEST_OBJECT_PATH,
+        )?;
         let path = &text[..text.iter().position(|&byte| byte == 0)?];
         let path = String::from_utf8_lossy(path);
         let name = path.rsplit('/').next().unwrap_or(&path);
@@ -355,11 +296,14 @@ fn debug_map(file: &mut (impl Read + Seek)) -> Option<HashSet<String>> {
     Some(names)
 }
 
+fn is_mach_o_command_size(size: usize) -> bool {
+    size >= 8 && size.is_multiple_of(8)
+}
+
 fn u32_at(bytes: &[u8], at: usize) -> u32 {
     u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
 }
 
-/// Exactly `len` bytes from `at`, if the file has them: a damaged table's size is never allocated.
 fn read_at(file: &mut (impl Read + Seek), at: u64, len: usize) -> Option<Vec<u8>> {
     let end = file.seek(SeekFrom::End(0)).ok()?;
     if at.checked_add(len as u64)? > end {
@@ -371,7 +315,6 @@ fn read_at(file: &mut (impl Read + Seek), at: u64, len: usize) -> Option<Vec<u8>
     Some(bytes)
 }
 
-/// Up to `len` bytes from `at`: fewer at the end of the file.
 fn read_at_most(file: &mut (impl Read + Seek), at: u64, len: usize) -> Option<Vec<u8>> {
     file.seek(SeekFrom::Start(at)).ok()?;
     let mut bytes = Vec::with_capacity(len);
