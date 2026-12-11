@@ -107,7 +107,6 @@ crates/kchess-contracts/src/events.rs 28
 crates/kchess-contracts/src/host.rs 22
 crates/kchess-contracts/src/lib.rs 9
 crates/kchess-contracts/src/setting_key.rs 16
-crates/kchess-contracts/src/types/accounts.rs 53
 crates/kchess-contracts/src/types/ai.rs 13
 crates/kchess-contracts/src/types/broadcasts.rs 30
 crates/kchess-contracts/src/types/engine.rs 38
@@ -195,7 +194,6 @@ crates/kchess-core-gamedb/src/gamedb/opening.rs 19
 crates/kchess-core-gamedb/src/gamedb/player.rs 43
 crates/kchess-core-gamedb/src/gamedb/reading.rs 15
 crates/kchess-core-gamedb/src/gamedb/references.rs 32
-crates/kchess-core-gamedb/src/gamedb/repertoire.rs 54
 crates/kchess-core-gamedb/src/gamedb/report.rs 12
 crates/kchess-core-gamedb/src/gamedb/runs.rs 8
 crates/kchess-core-gamedb/src/gamedb/scan.rs 14
@@ -438,7 +436,6 @@ crates/kchess-domain/src/training/data.rs 2
 crates/kchess-domain/src/training/endgames.rs 12
 crates/kchess-domain/src/training/engine_levels.rs 9
 crates/kchess-domain/src/training/openings.rs 47
-crates/kchess-domain/src/training/puzzle.rs 53
 crates/kchess-domain/src/training/repertoire_check.rs 17
 crates/kchess-domain/src/training/repertoire_lines.rs 10
 crates/kchess-domain/src/training/repetition.rs 48
@@ -578,7 +575,6 @@ crates/kchess-page-practice/src/knight.rs 29
 crates/kchess-page-practice/src/lesson.rs 38
 crates/kchess-page-practice/src/lessons.rs 10
 crates/kchess-page-practice/src/lib.rs 38
-crates/kchess-page-practice/src/mistakes.rs 54
 crates/kchess-page-practice/src/repertoire/check.rs 39
 crates/kchess-page-practice/src/repertoire/choices.rs 19
 crates/kchess-page-practice/src/repertoire/draw.rs 19
@@ -726,7 +722,6 @@ crates/kchess-ui-audio/src/voice/bar.rs 24
 crates/kchess-ui-audio/src/voice/capture.rs 42
 crates/kchess-ui-audio/src/voice/control.rs 25
 crates/kchess-ui-board/src/ai.rs 29
-crates/kchess-ui-board/src/analysis.rs 52
 crates/kchess-ui-board/src/assets.rs 6
 crates/kchess-ui-board/src/board/input/drawing.rs 18
 crates/kchess-ui-board/src/board/input/drops.rs 6
@@ -742,7 +737,6 @@ crates/kchess-ui-board/src/board/pocket.rs 7
 crates/kchess-ui-board/src/board/premove.rs 21
 crates/kchess-ui-board/src/board/previews.rs 8
 crates/kchess-ui-board/src/board/size.rs 15
-crates/kchess-ui-board/src/board/state.rs 53
 crates/kchess-ui-board/src/broadcast_push.rs 10
 crates/kchess-ui-board/src/engine_view.rs 49
 crates/kchess-ui-board/src/export.rs 39
@@ -855,7 +849,6 @@ tooling/xtask/src/package/binaries.rs 4
 tooling/xtask/src/package/linux.rs 20
 tooling/xtask/src/package/mac.rs 34
 tooling/xtask/src/package/mas.rs 29
-tooling/xtask/src/package/mod.rs 55
 tooling/xtask/src/package/windows.rs 31
 tooling/xtask/src/pinned.rs 27
 tooling/xtask/src/pins.rs 18

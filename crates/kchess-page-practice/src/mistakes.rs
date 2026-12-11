@@ -1,7 +1,3 @@
-//! Your mistakes: positions from your reviewed games where you went wrong,
-//! solved again on a schedule the core keeps (a right answer doubles the wait, a wrong one brings
-//! it back in ten minutes), and the games they come from.
-
 use kchess_contracts::calls;
 use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
@@ -32,14 +28,10 @@ use kchess_ui::icon;
 use kchess_ui_nav::page::Page;
 use kchess_ui_nav::play_layout::{PANEL_MAX, PANEL_MIN, PlayLayout, side_padding, tab_bar_height};
 
-/// Answered right this many times in a row, a position is next due in four days or more: learned
-/// rather than still learning.
 const LEARNED_STREAK: f64 = 3.;
 const GAMES_SHOWN: usize = 8;
-/// What counts as due is looked at again every minute.
-const CLOCK: Duration = Duration::from_secs(60);
+const DUE_RECHECK: Duration = Duration::from_secs(60);
 
-/// A drill as a puzzle for the board.
 fn puzzle(item: &Drill) -> Puzzle {
     Puzzle {
         id: item.id.clone(),
@@ -54,7 +46,6 @@ fn puzzle(item: &Drill) -> Puzzle {
     }
 }
 
-/// A game's title: your opponent when your side is known, else the players.
 fn title(game: &MistakeGame) -> String {
     let (white, black) = (
         game.white.as_deref().unwrap_or_default(),
@@ -81,7 +72,6 @@ fn title(game: &MistakeGame) -> String {
     }
 }
 
-/// How many of a game's drills have each judgment.
 fn judgment_counts(items: &[&Drill]) -> Vec<(&'static str, String)> {
     let count = |judgment: Judgment| {
         items
@@ -97,35 +87,25 @@ fn judgment_counts(items: &[&Drill]) -> Vec<(&'static str, String)> {
     })
 }
 
-/// The mistakes trainer's actions, as its buttons offer them.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum MistakeAction {
     Flip,
     Hint,
     Solution,
-    /// The next due position, from a drill.
     Next,
-    /// The due positions, from the overview.
     Due,
     Early,
 }
 
 pub struct Mistakes {
     items: Vec<Drill>,
-    /// The overview's load: until the saved drills arrive, "no mistakes yet" would not be true.
     loading: crate::loading::Loading,
-    /// The latest read or answer of the drills, each with them all: the core answers them in any
-    /// order. A read from before a drill was answered, arriving after, made it due again.
     items_reads: crate::loading::Epoch,
     games: Vec<MistakeGame>,
     has_accounts: bool,
-    /// The drill on the board, or none on the home view.
     current: Option<String>,
-    /// The kind of tactic practised, from Insights: the drills of that kind alone.
     tactic: Option<MissedTactic>,
-    /// The first drill of `tactic` goes on the board once the drills with it have arrived.
     start_tactic: bool,
-    /// The drills of `tactic` are being added: until they are, a read without them still waits.
     tactic_asked: bool,
     done: bool,
     show_all: bool,
@@ -161,12 +141,11 @@ impl Mistakes {
                     PuzzleBoardEvent::Move { .. } => {}
                 },
             ),
-            // Another window added or answered drills: the overview lists the profile's.
             crate::core::profile_changes(cx, &[ProfileArea::Drills], move |cx| {
                 trainer.update(cx, |trainer, cx| trainer.reload(cx)).ok();
             }),
         ];
-        let clock = crate::timer::every(CLOCK, cx, |this, cx| {
+        let clock = crate::timer::every(DUE_RECHECK, cx, |this, cx| {
             this.now = kchess_games::now_ms() as f64;
             cx.notify();
             true
@@ -193,7 +172,6 @@ impl Mistakes {
         trainer
     }
 
-    /// The tab was opened: the overview, with the drills and games as they are now.
     pub(crate) fn shown(&mut self, cx: &mut Context<Self>) {
         self.current = None;
         self.tactic = None;
@@ -203,12 +181,10 @@ impl Mistakes {
         self.reload(cx);
     }
 
-    /// Nothing is saved and nothing is on its way: "No mistakes yet" is true.
     fn nothing_saved(&self) -> bool {
         self.items.is_empty() && !self.loading.busy()
     }
 
-    /// The drills and games as they are now; a drill on the board stays.
     fn reload(&mut self, cx: &mut Context<Self>) {
         self.now = kchess_games::now_ms() as f64;
         let turn = self.loading.start();
@@ -222,7 +198,6 @@ impl Mistakes {
         let task = cx.spawn(async move |this, cx| {
             let (library, games, data) = (library.await, games.await, data.await);
             this.update(cx, |this, cx| {
-                // A failure to load is the last load's: one that worked clears it.
                 if !this.loading.settle(turn, "mistake-trainer", &library) {
                     return;
                 }
@@ -231,7 +206,6 @@ impl Mistakes {
                 {
                     this.items = mistakes;
                     this.start_pending(cx);
-                    // Read after the tactic's drills were added: none of the kind can be practised.
                     if !this.tactic_asked {
                         this.start_tactic = false;
                     }
@@ -255,8 +229,6 @@ impl Mistakes {
         cx.notify();
     }
 
-    /// Practise the drills of `tactic` alone: those of `query`'s reviewed games are added first,
-    /// then the first goes on the board.
     pub(crate) fn practise_tactic(
         &mut self,
         query: InsightsQueryFields,
@@ -285,12 +257,9 @@ impl Mistakes {
                     Ok(added) if this.items_reads.is_current(read) => {
                         this.items = added.items;
                         this.start_pending(cx);
-                        // None of the kind can be practised: the overview says so.
                         this.start_tactic = false;
                         this.loading.clear_error();
                     }
-                    // A read started since may have read before these drills were added: read
-                    // again, after them.
                     Ok(_) => this.reload(cx),
                     Err(cause) => {
                         this.start_tactic = false;
@@ -305,7 +274,6 @@ impl Mistakes {
         cx.notify();
     }
 
-    /// The first drill of the tactic practised, once its drills are in.
     fn start_pending(&mut self, cx: &mut Context<Self>) {
         if self.start_tactic && self.pool().next().is_some() {
             self.start_tactic = false;
@@ -313,27 +281,23 @@ impl Mistakes {
         }
     }
 
-    /// Every drill, back from practising one kind of tactic.
     fn practise_all(&mut self, cx: &mut Context<Self>) {
         self.tactic = None;
         self.start_tactic = false;
         cx.notify();
     }
 
-    /// The drills practised: those of the tactic chosen, or all.
     fn pool(&self) -> impl Iterator<Item = &Drill> {
         self.items
             .iter()
             .filter(|item| self.tactic.is_none() || item.tactic == self.tactic)
     }
 
-    /// The kind of tactic practised alone, if one is.
     #[cfg(any(test, feature = "test-support"))]
     pub fn tactic(&self) -> Option<MissedTactic> {
         self.tactic
     }
 
-    /// The drill on the board.
     #[cfg(any(test, feature = "test-support"))]
     pub fn current(&self) -> Option<&Drill> {
         let current = self.current.as_deref()?;
@@ -346,8 +310,6 @@ impl Mistakes {
             .collect()
     }
 
-    /// Whether Next due position has somewhere to go: a due position other than the one on the
-    /// board, or any due once that one is done.
     fn has_next(&self) -> bool {
         let current = self.current.as_deref();
         self.due()
@@ -355,23 +317,19 @@ impl Mistakes {
             .any(|item| self.done || Some(item.id.as_str()) != current)
     }
 
-    /// How many drills are due, as the overview counts them.
     #[cfg(any(test, feature = "test-support"))]
     pub fn due_count(&self) -> usize {
         self.due().len()
     }
 
-    /// The board the drills are played on.
     #[cfg(any(test, feature = "test-support"))]
     pub fn board(&self) -> &Entity<PuzzleBoard> {
         &self.puzzle
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    // Test code, which other crates' tests build too: drills written as the core lists them.
     #[allow(clippy::expect_used, clippy::disallowed_types)]
     pub fn seed(&mut self, items: Vec<serde_json::Value>, cx: &mut Context<Self>) {
-        // A drill as the core lists it, with what a test leaves out filled in.
         self.items = items
             .into_iter()
             .map(|item| {
@@ -386,7 +344,6 @@ impl Mistakes {
         cx.notify();
     }
 
-    /// What the trainer's buttons can do now: the drill's, or the overview's.
     #[doc(hidden)]
     pub fn actions(&self) -> Vec<MistakeAction> {
         let due = !self.due().is_empty();
@@ -408,7 +365,6 @@ impl Mistakes {
         actions
     }
 
-    /// Run an action as its button does, if it is still allowed.
     pub(crate) fn act(&mut self, action: MistakeAction, cx: &mut Context<Self>) {
         if !self.actions().contains(&action) {
             return;
@@ -422,9 +378,8 @@ impl Mistakes {
         }
     }
 
-    /// The next position: the one due longest, or with `all` the next one at all (Review early).
-    fn next(&mut self, all: bool, cx: &mut Context<Self>) {
-        let mut candidates: Vec<&Drill> = if all {
+    fn next(&mut self, early: bool, cx: &mut Context<Self>) {
+        let mut candidates: Vec<&Drill> = if early {
             self.pool().collect()
         } else {
             self.due()
@@ -435,7 +390,6 @@ impl Mistakes {
             .iter()
             .find(|item| self.done || Some(item.id.as_str()) != current)
             .map(|item| (*item).clone());
-        // The position on the board is the only one left: keep it rather than blank the board.
         if item.is_none()
             && candidates
                 .iter()
@@ -452,7 +406,6 @@ impl Mistakes {
         cx.notify();
     }
 
-    /// Schedule the drill again: sooner when it went wrong.
     fn answered(&mut self, id: &str, clean: bool, cx: &mut Context<Self>) {
         let answer = cx.global::<AppCore>().request(calls::build(|| {
             Ok(calls::AnswerMistake {
@@ -480,9 +433,6 @@ impl Mistakes {
         .detach();
     }
 
-    /// A key for the drill on the board: once it is over Return or Space goes on to the next due
-    /// position (as on Puzzles), and the arrows, Home and End step through its moves.
-    /// Whether the key was taken.
     pub(crate) fn key(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
         if self.current.is_none() {
             return false;
@@ -588,7 +538,6 @@ impl Mistakes {
             .into_any_element()
     }
 
-    /// The trainer's heading: the tactic practised, or all your mistakes.
     fn heading(&self) -> String {
         self.tactic.map_or_else(
             || text::practice::PRACTICE_YOUR_MISTAKES.to_string(),
@@ -649,7 +598,6 @@ impl Mistakes {
         )
     }
 
-    /// One reviewed game: your side, its title and date, its mistakes, and Practice.
     fn game_row(&self, index: usize, game: &MistakeGame, palette: &Palette) -> Div {
         let key = game.key.as_str();
         let items: Vec<&Drill> = self
@@ -679,7 +627,6 @@ impl Mistakes {
             .when(index > 0, |row| {
                 row.border_t_1().border_color(palette.border)
             })
-            // Your side; the slot stays when it is not known, so the titles line up.
             .child(match side {
                 Some(side) => widgets::side_dot(side),
                 None => div().size(px(9.)).flex_none(),
@@ -728,7 +675,6 @@ impl Mistakes {
             })
     }
 
-    /// The counts of what is due, learning and learned, and the ways to practise them.
     fn with_practice<E: ParentElement + gpui_kit::prelude::FluentBuilder>(
         &self,
         card: E,
@@ -853,7 +799,6 @@ impl Mistakes {
     }
 }
 
-/// One of the trainer's counts, its label over its number.
 fn stat(label: &'static str, value: usize, palette: &Palette) -> Div {
     widgets::stat_tile(
         label,

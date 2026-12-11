@@ -393,6 +393,15 @@ the old one's status `Superseded by NNNN`.
 | [0383](0383-analysis-engine-lines-played-from-panel.md) | An engine line played from the panel sounds once, a threat is never played, and the cloud's play is its best move alone |
 | [0384](0384-guess-scored-against-the-engine.md) | Guess the move scores a guess against the engine, not only against the move played |
 | [0385](0385-release-notes-items-one-file-each.md) | The next release's notes are one file per item, in three groups, each item a short line |
+| [0386](0386-package-identity-never-changes.md) | Every package installs as the identity every KChess installation updates through |
+| [0387](0387-package-linux-strips-debug-info-only.md) | Linux packages drop only the debug info and keep the symbol table |
+| [0388](0388-package-one-build-checked-before-release.md) | `cargo xtask package` builds once, adds the Snap and the App Store's package beside, and refuses a development build or a missing package |
+| [0389](0389-mistakes-learned-streak-follows-schedule.md) | A mistake drill counts as learned after three right answers in a row, when its next wait reaches four days |
+| [0390](0390-mistakes-newest-drill-read-wins.md) | The mistakes trainer shows only its newest read or answer of the drills, and a tactic's first drill waits for the read that holds it |
+| [0391](0391-gamedb-repertoire-check-and-build.md) | A repertoire is checked by position lookups across databases, and against Your games by replaying each game once |
+| [0392](0392-puzzle-shape-and-solving.md) | A puzzle starts on the player's move, its solution alternates from there, and any mate solves it |
+| [0393](0393-accounts-wire-meanings.md) | The accounts' wire types carry meanings, units and Lichess's numbering their names do not show |
+| [0394](0394-analysis-board-opens-latest-game-asked.md) | A game fetched to open on the analysis board opens only while it is the latest asked for |
 | [0400](0400-one-scripted-loopback-server.md) | Tests serve HTTP through one scripted loopback server, faults included |
 | [0401](0401-owner-pull-requests-kept-in-the-merge-queue.md) | The owner's pull requests are kept in the merge queue: main merged into them where only generated or append-only files conflict, and queued again once after a batch's failure |
 | [0402](0402-a-reqwest-client-is-never-made-by-default.md) | A reqwest client is never made by `Default`, which takes no TLS provider; a source check refuses it |

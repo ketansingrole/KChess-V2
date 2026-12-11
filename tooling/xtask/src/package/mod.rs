@@ -1,22 +1,3 @@
-//! `cargo xtask package [--skip-build|--build-only] [--snap|--mas]`: the app for this machine, with its
-//! own native Stockfish, the core service, the command line and the voice runtime beside it, in the
-//! formats KChess has always shipped: macOS a .dmg and a .zip (Apple Silicon); Windows the per-user
-//! NSIS installer (.exe); Linux an .AppImage and a .deb. The updater installs each kind
-//! (`crates/kchess-updater`). Every file gets a line in SHA256SUMS.txt. Output:
-//! `apps/gpui/dist/`, where `--snap` (and the App Store's `--mas`) adds its package beside the
-//! others: CI packs the Snap from the build that made the AppImage and .deb (`--skip-build`).
-//! `--build-only` compiles what packaging ships and packages nothing: CI keeps that build's
-//! dependencies between runs (ci.yml `package-cache`).
-//!
-//! Every package carries the identity every KChess installation runs (`com.kchess.app`, "KChess",
-//! the Electron app's NSIS GUID and .deb name). Electron installations update to the frozen
-//! stepping-stone release instead (`electron_step`, whose manifests the release adds).
-//!
-//! macOS signing: without `KCHESS_SIGN_IDENTITY` the bundle is signed ad hoc. With a Developer ID
-//! identity it is signed with the hardened runtime, then notarized and stapled (`APPLE_ID`,
-//! `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`).
-
-// The scripts and archives are written the same everywhere; only the platform tools differ.
 pub mod binaries;
 #[cfg(unix)]
 pub(crate) mod linux;
@@ -33,8 +14,6 @@ use kchess_delta::{Asset, installed};
 
 use crate::util::{RELEASE_BUILD_QUIET, Result, root, run_quiet_for, say};
 
-/// The oldest macOS KChess runs on: the bundle's `LSMinimumSystemVersion`, and the target the
-/// programs built beside it (Fairy-Stockfish) are compiled for.
 pub const MACOS_MINIMUM: &str = "12.0";
 pub const AUTHOR: &str = "Ketan Singrole";
 pub const COPYRIGHT: &str = "Copyright © 2026 Ketan Singrole. Licensed under the GPL-3.0-or-later.";
@@ -44,27 +23,18 @@ pub const SYNOPSIS: &str = "Desktop chess: Stockfish, Lichess, puzzles and train
 pub const DESCRIPTION: &str =
     "A desktop chess app: play Stockfish, play on Lichess, follow friends, review games.";
 
-/// The Mac app (`KChess.app`), the Windows product and its install folder, and the Linux app's
-/// folder (`/opt/KChess`).
 pub const NAME: &str = "KChess";
-/// The NSIS installation's GUID: the Electron app's, so its installers upgrade it in place.
 pub const GUID: &str = "6bb66f38-a1a5-5ec8-b24f-c899466885ca";
 
-/// Who the package installs as: every KChess installation updates through these, so they never
-/// change. Each platform has only the fields it reads.
 pub struct Identity {
     pub name: &'static str,
     #[cfg(any(target_os = "macos", all(test, unix)))]
     pub app_id: &'static str,
-    /// The program inside the Mac bundle (`Contents/MacOS`).
     #[cfg(any(target_os = "macos", all(test, unix)))]
     pub mac_exe: &'static str,
-    /// The Windows executable, without `.exe`.
     pub windows_exe: &'static str,
-    /// The Linux launcher, and its desktop entry's and icon's names.
     #[cfg(unix)]
     pub linux_exe: &'static str,
-    /// The .deb package.
     #[cfg(unix)]
     pub package: &'static str,
     pub guid: &'static str,
@@ -89,31 +59,24 @@ impl Identity {
         }
     }
 
-    /// This version's package of kind `asset`, as the release names it.
     pub fn asset(&self, asset: Asset) -> String {
         asset.released(&self.version)
     }
 }
 
-/// The license texts of everything a package ships, beside its programs.
 const LICENSES: &str = "THIRD_PARTY_LICENSES.txt";
 
-/// What is built and staged before the platform's packages are made.
 pub struct Built {
     pub app: PathBuf,
     pub service: PathBuf,
     pub cli: PathBuf,
     pub stockfish: PathBuf,
-    /// Fairy-Stockfish, the variant engine (`crate::fairy`).
     pub fairy: PathBuf,
     pub voice: PathBuf,
     pub licenses: PathBuf,
 }
 
 impl Built {
-    /// The programs a package installs side by side, each with the name it is installed as: the
-    /// app as `app`, the engines, the core service and, with `cli`, the command line. The app
-    /// finds them by these names beside itself (`crates/kchess-client/src/layout.rs`).
     pub fn programs(&self, app: &str, cli: bool) -> Vec<(&Path, String)> {
         let mut programs = vec![
             (self.app.as_path(), installed::program(app)),
@@ -137,8 +100,6 @@ impl Built {
     }
 }
 
-/// The installation's folder as Windows and Linux lay it out: the programs (the app as `app`),
-/// the voice runtime in `voice/` and the license texts.
 pub fn stage_folder(built: &Built, folder: &Path, app: &str) -> Result {
     for (from, name) in built.programs(app, true) {
         copy_program(from, &folder.join(name))?;
@@ -172,7 +133,6 @@ pub fn executable(path: &Path) -> Result {
     Ok(())
 }
 
-/// Copy the voice runtime into `dir/voice`; the paths of its programs and libraries.
 pub fn copy_voice(built: &Built, dir: &Path) -> Result<Vec<PathBuf>> {
     let target = dir.join(installed::VOICE);
     std::fs::create_dir_all(&target).map_err(|cause| cause.to_string())?;
@@ -191,7 +151,6 @@ pub fn copy_voice(built: &Built, dir: &Path) -> Result<Vec<PathBuf>> {
     Ok(code)
 }
 
-/// The element id only the development builds' sidebar badge carries (`apps/gpui/src/shell/sidebar.rs`).
 const DEV_BUILD_MARKER: &str = "kchess-dev-build-badge";
 
 fn verify_no_dev_build(path: &Path) -> Result {
@@ -208,25 +167,19 @@ fn verify_no_dev_build(path: &Path) -> Result {
     Ok(())
 }
 
-/// The release build of everything packaging ships, on `os` (`std::env::consts::OS`).
 fn compile(os: &str) -> Command {
     let mut cargo = Command::new("cargo");
     cargo.args(["build", "--release", "--locked"]);
     for package in crate::members::shipped() {
         cargo.args(["-p", package]);
     }
-    // A shipped build ignores the development overrides (`kchess_host::dev_overrides`).
     cargo.args(["--features", "kchess-core/packaged"]);
-    // Linux: the linker drops the debug info the standard library brings (4 of the command
-    // line's 27 MB) and keeps the symbol table, so a panic's backtrace names its functions.
-    // macOS drops local symbols at link instead (.cargo/config.toml).
     if os == "linux" {
         cargo.args(["--config", LINUX_STRIP]);
     }
     cargo
 }
 
-/// Linux packages' strip setting (`compile`): the debug info, not the symbols.
 const LINUX_STRIP: &str = "profile.release.strip=\"debuginfo\"";
 
 const STOCKFISH_DIR: &str = "package/stockfish";
@@ -252,12 +205,10 @@ fn build(skip: bool) -> Result<Built> {
         voice,
         licenses,
     };
-    // Debug builds draw a development badge in the sidebar; a release binary must not contain it.
     verify_no_dev_build(&built.app)?;
     Ok(built)
 }
 
-/// The packages this machine releases: the Snap alone with `--snap`.
 fn released(snap: bool) -> &'static [Asset] {
     if snap {
         &[Asset::Snap]
@@ -270,7 +221,6 @@ fn released(snap: bool) -> &'static [Asset] {
     }
 }
 
-/// Every package of `kinds` is in `out` and holds something: a release never goes out without one.
 fn check_released(out: &Path, identity: &Identity, kinds: &[Asset]) -> Result {
     for kind in kinds {
         let path = out.join(identity.asset(*kind));
@@ -281,15 +231,12 @@ fn check_released(out: &Path, identity: &Identity, kinds: &[Asset]) -> Result {
     Ok(())
 }
 
-/// Empties `out` for this run's packages, unless the run adds one beside them: the Snap beside the
-/// AppImage and .deb that the same build made, the App Store's package beside the downloads.
 fn clear_out(out: &Path, snap: bool, store: bool) {
     if !snap && !store {
         let _ = std::fs::remove_dir_all(out);
     }
 }
 
-/// What `cargo xtask package` was asked for.
 #[derive(Debug, Default, PartialEq)]
 struct Options {
     build_only: bool,
@@ -319,8 +266,6 @@ pub fn run(args: &[String]) -> Result {
         say("Building the app, core service, command line and voice helper (release)…");
         return run_quiet_for(&mut compile(std::env::consts::OS), RELEASE_BUILD_QUIET);
     }
-    // KCHESS_PACKAGE_VERSION builds a test installer above every release (windows-upgrade.yml);
-    // the app reads the same variable (apps/gpui/build.rs).
     let version = std::env::var("KCHESS_PACKAGE_VERSION")
         .ok()
         .filter(|version| !version.is_empty())
@@ -335,7 +280,6 @@ pub fn run(args: &[String]) -> Result {
     std::fs::create_dir_all(&stage).map_err(|cause| cause.to_string())?;
     #[cfg(target_os = "macos")]
     if store {
-        // The App Store's package goes to the store alone: no manifest, checksums or release asset.
         let _ = std::fs::remove_dir_all(out.join("mas"));
         for pkg in mas::package(&identity, &built, &stage, &out)? {
             say(&format!("Done: {}", pkg.display()));
