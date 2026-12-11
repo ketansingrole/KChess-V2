@@ -1176,4 +1176,4 @@ core-your-games-names-the-players-as-their = Your games names the players as the
 core-your-games-stopped-it-is-written-again = Your games stopped. It is written again next time.
 core-your-move-notice = Your move.
 core-your-studies-are-too-large-to-download = Your studies are too large to download at once.
-core-youre-offline-choose-downloaded = You're offline. Choose Downloaded to use puzzles on this device, or reconnect for online puzzles.
+core-you-are-offline-choose-downloaded = You're offline. Choose Downloaded to use puzzles on this device, or reconnect for online puzzles.

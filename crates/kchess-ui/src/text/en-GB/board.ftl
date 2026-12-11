@@ -169,7 +169,7 @@ board-flip-board = Flip board ({ $key })
 board-checking-lichess-for-a-game-in = Checking Lichess for a game in progress…
 board-could-not-check-lichess-for-a = Could not check Lichess for a game in progress
 board-paused-during-your-lichess-game = Paused during your Lichess game
-board-paused-while-youre-in-a-lichess = Paused while you're in a Lichess arena
+board-paused-while-you-are-in-a-lichess = Paused while you're in a Lichess arena
 board-check-again = Check again
 
 ## Puzzle board

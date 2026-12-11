@@ -30,7 +30,7 @@ impl Pause {
             Pause::Checking => text::board::CHECKING_LICHESS_FOR_A_GAME_IN.as_str(),
             Pause::Unverified => text::board::COULD_NOT_CHECK_LICHESS_FOR_A.as_str(),
             Pause::LiveGame => text::board::PAUSED_DURING_YOUR_LICHESS_GAME.as_str(),
-            Pause::Arena => text::board::PAUSED_WHILE_YOURE_IN_A_LICHESS.as_str(),
+            Pause::Arena => text::board::PAUSED_WHILE_YOU_ARE_IN_A_LICHESS.as_str(),
         }
     }
 }

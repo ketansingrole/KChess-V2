@@ -163,7 +163,7 @@ labels! {
     LEARNING = "practice-learning";
     LEARNED = "practice-learned";
     NO_POSITIONS_OF_THIS_KIND_TO = "practice-no-positions-of-this-kind-to";
-    YOURE_CAUGHT_UP = "practice-youre-caught-up";
+    YOU_ARE_CAUGHT_UP = "practice-you-are-caught-up";
     ALL_MISTAKES = "practice-all-mistakes";
     NO_MISTAKES_YET = "practice-no-mistakes-yet";
     WHEN_YOU_REVIEW_ONE_OF_YOUR = "practice-when-you-review-one-of-your";

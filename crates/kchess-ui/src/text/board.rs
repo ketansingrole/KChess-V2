@@ -95,7 +95,7 @@ labels! {
     CHECKING_LICHESS_FOR_A_GAME_IN = "board-checking-lichess-for-a-game-in";
     COULD_NOT_CHECK_LICHESS_FOR_A = "board-could-not-check-lichess-for-a";
     PAUSED_DURING_YOUR_LICHESS_GAME = "board-paused-during-your-lichess-game";
-    PAUSED_WHILE_YOURE_IN_A_LICHESS = "board-paused-while-youre-in-a-lichess";
+    PAUSED_WHILE_YOU_ARE_IN_A_LICHESS = "board-paused-while-you-are-in-a-lichess";
     CHECK_AGAIN = "board-check-again";
     NEXT_PUZZLE = "board-next-puzzle";
     FINISH_THIS_PUZZLE_FIRST = "board-finish-this-puzzle-first";

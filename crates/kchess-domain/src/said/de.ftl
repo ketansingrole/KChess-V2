@@ -1178,4 +1178,4 @@ core-your-games-names-the-players-as-their = „Deine Partien“ benennt die Spi
 core-your-games-stopped-it-is-written-again = „Deine Partien“ wurde angehalten. Es wird beim nächsten Mal erneut geschrieben.
 core-your-move-notice = Du bist am Zug.
 core-your-studies-are-too-large-to-download = Deine Studien sind zu groß, um sie auf einmal herunterzuladen.
-core-youre-offline-choose-downloaded = Du bist offline. Wähle „Heruntergeladen“, um Aufgaben auf diesem Gerät zu nutzen, oder verbinde dich für Online-Aufgaben neu.
+core-you-are-offline-choose-downloaded = Du bist offline. Wähle „Heruntergeladen“, um Aufgaben auf diesem Gerät zu nutzen, oder verbinde dich für Online-Aufgaben neu.

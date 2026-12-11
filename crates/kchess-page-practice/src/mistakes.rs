@@ -754,7 +754,7 @@ impl Mistakes {
                 if pool == 0 && !self.loading.busy() {
                     text::practice::NO_POSITIONS_OF_THIS_KIND_TO
                 } else {
-                    text::practice::YOURE_CAUGHT_UP
+                    text::practice::YOU_ARE_CAUGHT_UP
                 },
                 palette,
             )))

@@ -440,7 +440,7 @@ impl Session<'_> {
             if !online {
                 self.fail(
                     selection,
-                    crate::said::YOURE_OFFLINE_CHOOSE_DOWNLOADED,
+                    crate::said::YOU_ARE_OFFLINE_CHOOSE_DOWNLOADED,
                     Some(ErrorKind::Offline),
                 );
                 return;
@@ -487,7 +487,7 @@ impl Session<'_> {
         if !online {
             self.fail(
                 selection,
-                crate::said::YOURE_OFFLINE_CHOOSE_DOWNLOADED,
+                crate::said::YOU_ARE_OFFLINE_CHOOSE_DOWNLOADED,
                 Some(ErrorKind::Offline),
             );
             return;

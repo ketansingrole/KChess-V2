@@ -329,7 +329,7 @@ impl TeamsPage {
                     .test_support()
                     .role(Role::Status),
             ),
-            (text::teams::YOURE_NOT_IN_A_TEAM_YET.as_str(), |teams| {
+            (text::teams::YOU_ARE_NOT_IN_A_TEAM_YET.as_str(), |teams| {
                 teams.is_empty()
             }),
             |card, teams| {

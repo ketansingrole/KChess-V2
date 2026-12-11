@@ -1190,4 +1190,4 @@ core-your-games-names-the-players-as-their = تسمّي «مبارياتك» ا�
 core-your-games-stopped-it-is-written-again = توقفت «مبارياتك». ستُكتب مرة أخرى في المرة القادمة.
 core-your-move-notice = دورك.
 core-your-studies-are-too-large-to-download = دراساتك أكبر من أن تُنزّل دفعة واحدة.
-core-youre-offline-choose-downloaded = أنت غير متصل. اختر «المُنزَّلة» لاستخدام الألغاز على هذا الجهاز، أو أعد الاتصال للألغاز عبر الإنترنت.
+core-you-are-offline-choose-downloaded = أنت غير متصل. اختر «المُنزَّلة» لاستخدام الألغاز على هذا الجهاز، أو أعد الاتصال للألغاز عبر الإنترنت.

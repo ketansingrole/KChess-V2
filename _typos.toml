@@ -9,6 +9,13 @@ extend-exclude = [
     "Cargo.lock",
     "*.svg",
     "*.pgn",
+    # Translations: German and Arabic catalogs are not English.
+    "crates/kchess-domain/src/said/de.ftl",
+    "crates/kchess-domain/src/said/ar.ftl",
+    "crates/kchess-ui/src/text/de.ftl",
+    "crates/kchess-ui/src/text/ar.ftl",
+    "crates/kchess-ui/src/text/de/",
+    "crates/kchess-ui/src/text/ar/",
 ]
 
 [default.extend-words]

@@ -14,7 +14,7 @@ labels! {
     SEARCH_TEAMS = "teams-search-teams";
     YOUR_TEAMS = "teams-your-teams";
     LOADING = "teams-loading";
-    YOURE_NOT_IN_A_TEAM_YET = "teams-youre-not-in-a-team-yet";
+    YOU_ARE_NOT_IN_A_TEAM_YET = "teams-you-are-not-in-a-team-yet";
     MESSAGES_HEADING = "teams-messages";
     POPULAR_TEAMS = "teams-popular-teams";
     TEAMS_FOUND = "teams-teams-found";
