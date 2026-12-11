@@ -699,7 +699,6 @@ mod tests {
         write_game(&db, &game(0)).expect("replacing a kept game needs no room");
     }
 
-
     fn json_of<T: serde::Serialize>(value: T) -> Value {
         serde_json::to_value(value).expect("json")
     }
