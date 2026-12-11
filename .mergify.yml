@@ -25,7 +25,9 @@ queue_rules:
 merge_queue:
   status_comments: outcomes
 
-# Your own pull requests join the queue once CI is green, as auto-merge did. Others join with a
+# Your own pull requests join the queue once CI is green, as auto-merge did, and again after a
+# dequeue once CI on a new commit is green: the Keep queued workflow merges main into one that
+# conflicts with it, or labels it `needs-merge` for a person (ADR 0307). Others join with a
 # `@mergifyio queue` comment. The `hold` label keeps one out.
 merge_protections_settings:
   post_comment: false
@@ -35,7 +37,8 @@ merge_protections_settings:
 
 # `@mergifyio queue` from anyone who can write here, as by default, and from the Runner retry
 # workflow (`.github/workflows/runner-retry.yml`), which queues a batch's pull requests again when
-# its run failed only because GitHub found no runner for a job. A pull request from a fork gets a
+# its run failed only because GitHub found no runner for a job, and the Keep queued workflow, which
+# queues one again once when a batch failed and its own CI is green. A pull request from a fork gets a
 # read-only token, so only this repository's own workflows comment as this bot.
 commands_restrictions:
   queue:

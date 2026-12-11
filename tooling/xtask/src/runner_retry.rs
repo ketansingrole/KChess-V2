@@ -37,16 +37,16 @@ use std::time::{Duration, Instant};
 use crate::util::{Result, output, repository, say, unix_now, unix_seconds};
 
 /// Asks GitHub through `gh` with these arguments; the tests answer it themselves.
-type Gh<'a> = &'a dyn Fn(&[&str]) -> Result<String>;
+pub(crate) type Gh<'a> = &'a dyn Fn(&[&str]) -> Result<String>;
 
-struct Clock<'a> {
-    unix_now: &'a dyn Fn() -> i64,
-    wait_unless_past_deadline: &'a dyn Fn(Duration) -> bool,
+pub(crate) struct Clock<'a> {
+    pub(crate) unix_now: &'a dyn Fn() -> i64,
+    pub(crate) wait_unless_past_deadline: &'a dyn Fn(Duration) -> bool,
 }
 
 /// How long the batch's pull requests wait together for Mergify to dequeue them and take them
 /// back. Mergify dequeued #603 20 seconds after its run ended; the workflow's job stops at 25 minutes.
-const PATIENCE: Duration = Duration::from_secs(15 * 60);
+pub(crate) const PATIENCE: Duration = Duration::from_secs(15 * 60);
 
 const SETTLE: Duration = Duration::from_secs(90);
 
@@ -61,16 +61,16 @@ const LOOK_AGAIN: Duration = Duration::from_secs(15);
 const NOT_ACQUIRED: &str = "was not acquired by Runner";
 
 /// The job that sums up the run (`ci.yml`): it fails whenever another job did not pass.
-const SUMMARY_JOB: &str = "ci-passed";
+pub(crate) const SUMMARY_JOB: &str = "ci-passed";
 
 /// The branches Mergify tests its merge queue's batches on.
 const QUEUE_BRANCH: &str = "mergify/merge-queue/";
 
 /// Who opens the merge queue's drafts.
-const MERGIFY: &str = "mergify[bot]";
+pub(crate) const MERGIFY: &str = "mergify[bot]";
 
 /// Mergify's check on a pull request it dequeued because the queue's checks failed.
-const DEQUEUED_FOR_CHECKS: &str = "Dequeued — checks failed";
+pub(crate) const DEQUEUED_FOR_CHECKS: &str = "Dequeued — checks failed";
 
 /// How long after a run began it is still tried again for runners: an outage longer than this
 /// needs a person (2026-12-01's lasted eight and a half hours).
@@ -81,10 +81,10 @@ const RUNNERS_FOR: i64 = 6 * 60 * 60;
 const REQUEUES: usize = 24;
 
 /// The comment that queues a pull request again (`.mergify.yml` lets this workflow's bot send it).
-const QUEUE_COMMAND: &str = "@mergifyio queue";
+pub(crate) const QUEUE_COMMAND: &str = "@mergifyio queue";
 
 /// The bot a workflow's `GITHUB_TOKEN` comments as.
-const WORKFLOW_BOT: &str = "github-actions[bot]";
+pub(crate) const WORKFLOW_BOT: &str = "github-actions[bot]";
 
 /// The run, tab-separated: what `Run` holds, in its order.
 const RUN: &str = r#"[.event, .head_branch, .status, .conclusion, .run_attempt, .head_repository.full_name, .head_sha, .created_at, .updated_at, (.pull_requests[0].number // "")] | @tsv"#;
@@ -473,6 +473,17 @@ fn requeue_one(repo: &str, number: u64, run: &Run, gh: Gh, clock: &Clock) -> Res
     let Some(dequeued) = unix_seconds(&completed) else {
         return Err(format!("GitHub gave #{number}'s dequeue as {completed:?}."));
     };
+    queue_again(repo, number, sha, dequeued, gh, clock)
+}
+
+pub(crate) fn queue_again(
+    repo: &str,
+    number: u64,
+    sha: &str,
+    dequeued: i64,
+    gh: Gh,
+    clock: &Clock,
+) -> Result<String> {
     let mut ready = dequeued + SETTLE.as_secs() as i64;
     for _ in 0..TRIES {
         let left = ready - (clock.unix_now)();

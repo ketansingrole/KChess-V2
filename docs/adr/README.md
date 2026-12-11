@@ -245,3 +245,4 @@ the old one's status `Superseded by NNNN`.
 | [0304](0304-voice-board-settles-choices-before-the-board-changes.md) | A voice board records what was heard and the move then meant, and settles a waiting choice before the board changes |
 | [0305](0305-voice-board-tests-use-a-scripted-core.md) | The voice board's tests run against a scripted core |
 | [0306](0306-one-scripted-loopback-server.md) | Tests serve HTTP through one scripted loopback server, faults included |
+| [0307](0307-owner-pull-requests-kept-in-the-merge-queue.md) | The owner's pull requests are kept in the merge queue: main merged into them where only generated or append-only files conflict, and queued again once after a batch's failure |
