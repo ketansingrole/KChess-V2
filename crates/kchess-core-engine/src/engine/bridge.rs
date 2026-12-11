@@ -163,6 +163,7 @@ impl ReviewHost for ReviewBridge {
                 .database
                 .read_async(|ctx| games::get_settings(ctx.db))
                 .await?
+                .into_inner()
                 .core;
             Ok(ReviewSettings {
                 review_auto: settings.review_auto,

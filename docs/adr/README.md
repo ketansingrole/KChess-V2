@@ -375,8 +375,11 @@ the old one's status `Superseded by NNNN`.
 | [0397](0397-release-patches-from-recent-releases.md) | Release CI patches each package from the three newest earlier releases, and publishes a patch only up to three quarters of the package |
 | [0398](0398-windows-installer-read-by-installing.md) | A Windows installer's files are read by installing it silently into a folder of its own |
 | [0399](0399-move-list-scrolls-the-shown-move-into-view.md) | A move list scrolls the shown move into view the least, once per move, and asks for the next frame |
+| [0400](0400-one-scripted-loopback-server.md) | Tests serve HTTP through one scripted loopback server, faults included |
 | [0400](0400-side-panel-narrow-by-its-content-box.md) | A side panel is narrow when its content box is at most 400 px, and then puts two actions per row |
+| [0401](0401-owner-pull-requests-kept-in-the-merge-queue.md) | The owner's pull requests are kept in the merge queue: main merged into them where only generated or append-only files conflict, and queued again once after a batch's failure |
 | [0401](0401-app-quit-saves-then-closes-then-installs.md) | Quitting saves every open surface before the core closes, and runs installers only after both |
+| [0402](0402-a-reqwest-client-is-never-made-by-default.md) | A reqwest client is never made by `Default`, which takes no TLS provider; a source check refuses it |
 | [0402](0402-windows-bluetooth-playing-signal.md) | On Windows, KChess tells a Bluetooth speaker it is playing before a sound |
 | [0403](0403-engine-line-preview-board.md) | An engine line's move previews its position in a board that stays under the lines |
 | [0404](0404-engine-panel-holds-still.md) | The engine panel holds still while the search updates it |

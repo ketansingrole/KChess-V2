@@ -89,7 +89,7 @@ fn script_defaults(script: &kchess_ui_app::scripted::Script) {
 
 /// The accounts the page reads: `followed` players (not connected), and `me` connected.
 pub(super) fn accounts(cx: &mut gpui_kit::App, followed: &[&str], me: Option<&str>) {
-    let settings = kchess_contracts::defaults::default_settings().core;
+    let settings = kchess_contracts::defaults::default_settings().core();
     let account = |username: &str, connected: bool| Account {
         username: username.into(),
         connected,
