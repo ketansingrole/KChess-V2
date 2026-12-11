@@ -533,3 +533,9 @@ the old one's status `Superseded by NNNN`.
 | [0528](0528-rating-history-card-holds-still.md) | The rating history card keeps its height whether or not it has points |
 | [0529](0529-lichess-rating-points-utc-days.md) | A Lichess rating history point is a UTC day whose month counts from 0 |
 | [0530](0530-rating-speeds-chart-colours-ranges-and-height.md) | The rating speeds chart colours each speed by a fixed slot, offers ranges by rating source, and keeps its height in every state |
+| [0538](0538-contracts-wire-conventions.md) | The contracts' types follow one set of wire conventions, and the domain owns the unions it reads |
+| [0539](0539-account-call-reply-or-needs-reconnect.md) | A call made as a Lichess account answers its result, or `{ needsReconnect: true }` |
+| [0540](0540-clock-speed-from-lichess-estimate.md) | Every clock's speed comes from Lichess's estimate and bounds in one domain module |
+| [0541](0541-core-connections-current-alert-owner-and-routing.md) | A call carries its connection in a task-local; one window owns alerts and host requests go to a client that declared the capability |
+| [0542](0542-windows-installer-upgrades-in-place.md) | The Windows installer upgrades any earlier KChess installation in place, under the Electron app's names |
+| [0543](0543-recognise-picture-decoding.md) | A board picture is decoded by each named format's own decoder, within limits, and scaled to 1,600 pixels |

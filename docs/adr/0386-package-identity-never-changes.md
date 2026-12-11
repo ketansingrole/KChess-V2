@@ -24,5 +24,5 @@ instead of upgrading it, and installations stop updating. A new platform field i
 
 ## Where
 - `tooling/xtask/src/package/mod.rs`: `Identity`, `Identity::new`, `NAME`, `GUID`
-- `tooling/xtask/src/package/windows.rs`
+- `tooling/xtask/src/package/windows.rs`: `uninstaller`
 - `tooling/xtask/src/electron_step.rs`
