@@ -1,35 +1,24 @@
-//! What the board paints in one pass: squares and their highlights, pieces, arrows and circles,
-//! and the glow of a king in check.
-
 use super::*;
 use kchess_ui::theme::chess;
 
-/// What one frame paints in the canvas.
-/// A destination dot's width, of a square's: Chessground's `radial-gradient(… 19%, … 20%)` on a
-/// square, whose farthest corner is half its diagonal away.
-const DOT: f32 = 0.195 * std::f32::consts::SQRT_2;
+const DEST_DOT_SHARE: f32 = 0.195 * std::f32::consts::SQRT_2;
 
 pub(super) struct Frame {
     pub(super) state: BoardState,
     pub(super) pieces: Board,
     pub(super) selected: Option<Square>,
-    /// The dragged piece's square: its piece is drawn as a ghost, not here.
     pub(super) lifted: Option<Square>,
     pub(super) hovered: Option<Square>,
     pub(super) show_dests: bool,
     pub(super) set: String,
-    /// The queued premoves' squares, and the targets of a piece picked for one.
     pub(super) queued: Vec<(Square, Square)>,
     pub(super) premove_dests: Vec<Square>,
-    /// Where the picked pocket piece may be dropped.
     pub(super) drop_dests: Vec<Square>,
-    /// Squares whose pieces are sliding in, drawn on top as they move.
     pub(super) sliding: Vec<Square>,
 }
 
-/// A destination dot in the middle of `cell`, Chessground's.
 fn paint_dot(window: &mut Window, cell: Bounds<Pixels>, side: Pixels, color: Hsla) {
-    let diameter = side * DOT;
+    let diameter = side * DEST_DOT_SHARE;
     let dot = Bounds::new(
         point(
             cell.center().x - diameter / 2.,
@@ -49,7 +38,6 @@ pub(super) fn paint_frame(frame: Frame, bounds: Bounds<Pixels>, window: &mut Win
             Color::Black => (7 - file, rank),
         }
     };
-    // A corner square's fill takes the board's own corner: GPUI does not clip to it.
     let rounded = |square: Square| square_corners(place(square), side, &frame.state.corners);
     let at = |square: Square| -> Bounds<Pixels> {
         let (column, row) = place(square);
@@ -154,16 +142,11 @@ fn paint_pieces(
     }
 }
 
-/// Lichess draws every arrow and circle a little see-through, so the pieces show under them
-/// (`.cg-shapes { opacity: 0.6 }`).
-const SHAPES: f32 = 0.6;
+const SHAPE_OPACITY: f32 = 0.6;
 
-/// Chessground's circle: a ring 4/64 of a square wide, 0.47 of a square from
-/// its centre.
 fn paint_circle(circle: &Circle, cell: Bounds<Pixels>, window: &mut Window) {
     let side = cell.size.width;
     let width = side * (4. / 64.);
-    // The stroke is centred on the radius: the ring's outer edge is half a width further out.
     let outer = side * (0.5 - 2. / 64.) + width / 2.;
     let center = cell.center();
     window.paint_quad(
@@ -176,12 +159,10 @@ fn paint_circle(circle: &Circle, cell: Bounds<Pixels>, window: &mut Window) {
         )
         .corner_radii(outer)
         .border_widths(width)
-        .border_color(circle.color.opacity(SHAPES)),
+        .border_color(circle.color.opacity(SHAPE_OPACITY)),
     );
 }
 
-/// The puzzle hint: a thick green ring on a soft white halo,
-/// over a faint green tint, in a square's 100 units: radius 42, halo 14 wide, ring 9 wide.
 fn paint_hint(cell: Bounds<Pixels>, window: &mut Window) {
     let unit = cell.size.width / 100.;
     let center = cell.center();
@@ -221,9 +202,6 @@ fn paint_hint(cell: Bounds<Pixels>, window: &mut Window) {
     ring(42., 9., Hsla::transparent_black(), green, window);
 }
 
-/// Chessground's arrow, in one fill so its overlaps are not darker: a
-/// shaft with a round tail, stopping 10/64 of a square short of the target's centre, and a head
-/// 4 widths wide and 3 long whose point sits 0.95 widths past that end.
 fn paint_arrow(
     arrow: &Arrow,
     side: Pixels,
@@ -242,15 +220,15 @@ fn paint_arrow(
         return;
     }
     let (ux, uy) = (dx / length, dy / length);
-    // Perpendicular, to the left of the arrow's direction.
-    let (nx, ny) = (-uy, ux);
+    let (left_x, left_y) = (-uy, ux);
     let end = (
         to.x.as_f32() - ux * 10. / 64. * side,
         to.y.as_f32() - uy * 10. / 64. * side,
     );
     let base = (end.0 - ux * 2.05 * width, end.1 - uy * 2.05 * width);
     let tip = (end.0 + ux * 0.95 * width, end.1 + uy * 0.95 * width);
-    let at = |(x, y): (f32, f32), offset: f32| point(px(x + nx * offset), px(y + ny * offset));
+    let at =
+        |(x, y): (f32, f32), offset: f32| point(px(x + left_x * offset), px(y + left_y * offset));
     let start = (from.x.as_f32(), from.y.as_f32());
     let half = width / 2.;
     let mut path = PathBuilder::fill();
@@ -261,7 +239,6 @@ fn paint_arrow(
     path.line_to(at(base, -2. * width));
     path.line_to(at(base, -half));
     path.line_to(at(start, -half));
-    // The round tail.
     path.arc_to(
         point(px(half), px(half)),
         px(0.),
@@ -271,13 +248,11 @@ fn paint_arrow(
     );
     path.close();
     if let Ok(path) = path.build() {
-        let color = arrow.color.opacity(arrow.opacity * SHAPES);
+        let color = arrow.color.opacity(arrow.opacity * SHAPE_OPACITY);
         window.paint_path(path, color);
     }
 }
 
-/// The corners of the square at `(column, row)` (from the top left as drawn), `side` wide, on a
-/// board rounded by `board`: a corner square takes the board's corner there, the rest are square.
 fn square_corners(
     (column, row): (u32, u32),
     side: Pixels,
@@ -292,13 +267,12 @@ fn square_corners(
     }
 }
 
-/// Chessground's mark on a square the piece can take: the corners outside a circle, but for one
-/// on the board's rounded corner (`board`), which would stand out past it.
+const CAPTURE_CIRCLE_RADIUS: f32 = 0.5657;
+
 fn paint_corners(window: &mut Window, cell: Bounds<Pixels>, board: Corners<Pixels>, color: Hsla) {
     let side = cell.size.width;
-    // The circle reaches 80% of the way to the corners; it cuts each edge this far from a corner.
-    let radius = side * 0.5657;
-    let cut = side * (0.5 - (0.5657f32.powi(2) - 0.25).sqrt());
+    let radius = side * CAPTURE_CIRCLE_RADIUS;
+    let cut = side * (0.5 - (CAPTURE_CIRCLE_RADIUS.powi(2) - 0.25).sqrt());
     let corners = [
         (cell.origin, 1., 1., board.top_left),
         (
@@ -341,9 +315,6 @@ fn paint_corners(window: &mut Window, cell: Bounds<Pixels>, board: Corners<Pixel
     }
 }
 
-/// Discs from the outermost in, each with the opacity that makes those stacked over a radius add
-/// up to Chessground's check gradient there (`radial-gradient(ellipse at center, #ff0000 0%,
-/// #e70000 25%, transparent 89%)` over a square, its ellipse reaching the corners).
 pub(super) fn check_rings(side: Pixels) -> Vec<(Pixels, Hsla)> {
     const BANDS: usize = 28;
     let glow = chess::check_glow();
@@ -355,15 +326,12 @@ pub(super) fn check_rings(side: Pixels) -> Vec<(Pixels, Hsla)> {
         let outer = gone - (gone - solid) * (band as f32 / BANDS as f32);
         let middle = gone - (gone - solid) * ((band as f32 + 0.5) / BANDS as f32);
         let wanted = (gone - middle) / (gone - solid);
-        // Over what the discs outside it already cover, this one brings the rest.
         let alpha = 1. - (1. - wanted) / (1. - below);
         below = wanted;
-        // Darkening toward #a90000 as it fades out, as the gradient's stops do.
         let mut color = red_between(glow.rim, glow.body, wanted);
         color.a = alpha.clamp(0., 1.);
         rings.push((outer, color));
     }
-    // Solid inside a quarter of the way out, brightening to #ff0000 in the middle.
     const CORE: usize = 6;
     for step in 0..CORE {
         let share = step as f32 / CORE as f32;
@@ -375,7 +343,6 @@ pub(super) fn check_rings(side: Pixels) -> Vec<(Pixels, Hsla)> {
     rings
 }
 
-/// The red `share` of the way from `from` to `to`, opaque.
 fn red_between(from: Hsla, to: Hsla, share: f32) -> Hsla {
     let (from, to) = (from.to_rgb(), to.to_rgb());
     Rgba {

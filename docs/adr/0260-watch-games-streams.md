@@ -44,6 +44,9 @@ has already reported as ended.
 - `merge` lets a stream record keep the position and names an export gave, and never lets an
   export restart a game the stream saw end.
 
+Followed players' presence is kept by their lower-case name (`WatchPage::presence`), inserted
+and looked up with `to_lowercase`, matching names without regard to case.
+
 ## Consequences
 A change that removes a game from the open boards' stream in place must first find Lichess
 letting it go. Raising the followed players past 300 needs a second stream. An update that
@@ -60,3 +63,5 @@ must keep `an_older_export_does_not_restart_a_game_the_stream_saw_end` passing.
 - `crates/kchess-core-lichess/src/lichess/watch/games.rs`: `REFRESH`, `MOST_BOARDS`,
   `GameStreams::add_boards`, `GameStreams::players_stream`, `GameStreams::boards_stream`,
   `GameStreams::read_boards`, `merge`
+- `crates/kchess-page-watch/src/lib.rs`: `WatchPage::presence`
+- `crates/kchess-page-watch/src/lists.rs`: `WatchPage::friends_list`

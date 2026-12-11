@@ -26,6 +26,9 @@ off.
   one round off while the whole tournament is alerted replaces the tournament's alert with one
   alert per remaining round not yet begun or told.
 
+The Watch page reloads its alerts on `BroadcastRoundStarted`, since a round that went live may
+have ended its alert.
+
 ## Consequences
 The watch costs one request per alerted tournament every 15 minutes at rest, and one a minute
 per tournament with a round about to start or running late. A tournament's alert stays stored
@@ -35,3 +38,4 @@ its own round alerts from both announcing the same round.
 ## Where
 - `crates/kchess-core-lichess/src/lichess/watch/alerts.rs`: `AlertWatch`, `look`, `wait_for`,
   `retry_after`, `set`, `look_at_broadcast`, `SOON`, `NEAR`, `LATE`, `LATER`, `RETRY`
+- `crates/kchess-page-watch/src/page.rs`: `WatchPage::subscribe`

@@ -42,6 +42,10 @@ it stops.
 - `kchess-cli --engine <path>` trusts the path with `trustEnginePath` and saves it as the
   engine without a fingerprint prompt, as the app's own "your own Stockfish" setting does: an
   explicit operator path is trusted, and the core still checks the executable when it uses it.
+- `Variant::standard_rules` names the variants Stockfish analyses: standard chess, and Chess960
+  played in Stockfish's `UCI_Chess960` mode with king-takes-rook castling. Every other variant
+  goes to Fairy-Stockfish under its `UCI_Variant` name, `Variant::fairy_name` (`3check`,
+  `kingofthehill`, `racingkings` and so on), which is none for the two standard-rules variants.
 
 ## Consequences
 A change to which engine plays a variant, or to how a stop matches a search, changes these
@@ -55,3 +59,4 @@ answers for every frontend and must keep a late stop from ending a newer search.
 - `crates/kchess-domain/src/games/human.rs`
 - `crates/kchess-core-engine/src/engine/search.rs`: `Search`, `Found`
 - `apps/cli/src/main.rs`: `with_core`
+- `crates/kchess-domain/src/variant.rs`: `Variant::standard_rules`, `Variant::fairy_name`
