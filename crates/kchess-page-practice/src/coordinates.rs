@@ -1,8 +1,3 @@
-//! Board coordinates, the way Lichess trains them: find a square that is
-//! named, or name one shown on the board (by its buttons, by typing it, or by saying it). A timed
-//! run keeps a best score per mode and length, a spoken one apart; untimed practice, or practising
-//! only some files and ranks, keeps none.
-
 use crate::loading::Epoch;
 use crate::prefs::{ViewPreference, ViewPreferences};
 use kchess_domain::color::ColorChoice;
@@ -39,14 +34,11 @@ const FLASH: Duration = Duration::from_millis(350);
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Mode {
     Find,
-    /// Named by its buttons, typed in the box under the board, or said.
     Name,
 }
 
 const MODES: [Mode; 2] = [Mode::Find, Mode::Name];
 
-/// A square that is not `previous`, from `allowed` when given; the rules pick from the draws in
-/// order, and want one more draw each time the first ones give `previous`.
 pub(crate) fn random_square(previous: Option<&str>, allowed: Option<&[String]>) -> String {
     let mut draws: Vec<f64> = Vec::new();
     loop {
@@ -65,8 +57,6 @@ pub(crate) fn random_square(previous: Option<&str>, allowed: Option<&[String]>) 
     }
 }
 
-/// White text over the board, readable on light and dark squares alike: GPUI text has no shadow,
-/// so dark copies set just around it stand in for a text shadow.
 fn shadowed(text: String, size: Pixels, weight: FontWeight, opacity: f32) -> impl IntoElement {
     let copy = |dx: f32, dy: f32, alpha: f32| {
         div()
@@ -92,13 +82,11 @@ fn shadowed(text: String, size: Pixels, weight: FontWeight, opacity: f32) -> imp
         )
 }
 
-/// A switch's reader and the setter that keeps it.
 type Toggle = (
     fn(&ViewPreferences) -> Option<bool>,
     fn(Option<bool>) -> ViewPreference,
 );
 
-/// The stored choice, in board order; all of them when nothing valid was stored.
 fn chosen(all: &[&str], stored: &[String]) -> Vec<String> {
     let list: Vec<String> = all
         .iter()
@@ -112,7 +100,6 @@ fn chosen(all: &[&str], stored: &[String]) -> Vec<String> {
     }
 }
 
-/// Turn one file or rank on or off, always keeping at least one.
 fn toggled(list: &[String], item: &str) -> Vec<String> {
     if !list.iter().any(|entry| entry == item) {
         let mut next = list.to_vec();
@@ -128,7 +115,6 @@ fn toggled(list: &[String], item: &str) -> Vec<String> {
     }
 }
 
-/// The squares on these files and ranks.
 fn squares_on(files: &[String], ranks: &[String]) -> Vec<String> {
     files
         .iter()
@@ -136,18 +122,14 @@ fn squares_on(files: &[String], ranks: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// The name a run's best is kept under, before its length.
 fn record_base(mode: Mode, spoken: bool) -> &'static str {
     match mode {
         Mode::Find => "find",
-        // Saying a square takes longer than typing it: a spoken run has its own best.
         Mode::Name if spoken => "name-voice",
         Mode::Name => "name",
     }
 }
 
-/// What a key pressed in Name the square does: a file waits for its rank, a rank after a file
-/// answers with their square.
 #[derive(Debug, PartialEq)]
 enum Press {
     File(String),
@@ -167,8 +149,6 @@ fn pressed(pending_file: Option<&str>, key: &str) -> Press {
     }
 }
 
-/// Each side's recent runs of `variant`, oldest first, and their average to two decimals; a side
-/// with none is left out.
 fn side_scores(summary: Option<&RunSummary>, variant: &str) -> Vec<(&'static str, Vec<f64>, f64)> {
     let runs: Vec<&RunRecord> = summary
         .iter()
@@ -206,17 +186,12 @@ pub struct Coordinates {
     run_limited: bool,
     board: Entity<ChessBoard>,
     layout: PlayLayout,
-    /// Clears the answer's flash; the next answer replaces it, so a long run keeps only one.
     flash_timer: Option<Task<()>>,
-    /// Name the square's box under the board.
     square_box: SquareBox,
-    /// Name the square by voice: the switch, its log, and a start waiting for voice to load.
     voice: Control,
     voice_log: DrillLog,
     starting: bool,
-    /// The run was started with voice on, so its score is a spoken run's.
     run_voice: bool,
-    /// The run and the question within it, which name what each phrase answered.
     run_epoch: Epoch,
     question: u32,
     _subscriptions: Vec<Subscription>,
@@ -310,7 +285,6 @@ impl Coordinates {
         )
     }
 
-    /// The squares a run asks for: all of them, or those on the chosen files and ranks.
     fn allowed(cx: &App) -> Option<Vec<String>> {
         crate::prefs::get(cx)
             .coordinates_limited
@@ -318,7 +292,6 @@ impl Coordinates {
             .then(|| squares_on(&Self::files(cx), &Self::ranks(cx)))
     }
 
-    /// Squares named by voice: in the run under way or just ended, else as the Voice switch is.
     fn spoken(&self) -> bool {
         match self.run.stage {
             Stage::Idle => self.mode == Mode::Name && self.voice.enabled,
@@ -356,7 +329,6 @@ impl Coordinates {
         self.redraw(cx);
     }
 
-    /// The timers the drill keeps: its clock and the flash of the last answer.
     #[cfg(any(test, feature = "test-support"))]
     pub fn timer_count(&self) -> usize {
         usize::from(self.run.ticking()) + usize::from(self.flash_timer.is_some())
@@ -426,20 +398,17 @@ impl Coordinates {
         self.answer(&square, cx);
     }
 
-    /// A phrase heard in Name the square, as voice would hand it over.
     #[cfg(any(test, feature = "test-support"))]
     pub fn hear_for_test(&mut self, text: &str, cx: &mut Context<Self>) {
         let heard = self.voice.hear_clearly(text);
         self.voice_heard(&heard, cx);
     }
 
-    /// The square asked for in Name the square.
     #[cfg(any(test, feature = "test-support"))]
     pub fn target_for_test(&self) -> &str {
         &self.target
     }
 
-    /// A square typed in Name the square's box under the board.
     fn typed(&mut self, square: &str, cx: &mut Context<Self>) {
         if self.mode == Mode::Name {
             self.pending_file = None;
@@ -447,7 +416,6 @@ impl Coordinates {
         }
     }
 
-    /// Name mode: a file then a rank, from the buttons, the box or the keyboard.
     fn press(&mut self, key: &str, cx: &mut Context<Self>) {
         if self.mode != Mode::Name || !self.run.running() {
             return;
@@ -468,7 +436,6 @@ impl Coordinates {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // A key typed in the box is the box's: answered here too, it counted twice.
         if event.keystroke.modifiers.modified() || self.square_box.focused(window, cx) {
             return;
         }
@@ -506,7 +473,6 @@ impl Coordinates {
         )
         .unwrap_or_default();
         let mut state = BoardState::of(&position, orientation, None, None);
-        // An empty board is no legal position: the board draws the FEN's pieces, none here.
         state.fen = fen.to_string();
         let show = crate::prefs::get(cx).coordinates_show.unwrap_or(false);
         let on_squares = crate::prefs::get(cx)
@@ -544,7 +510,6 @@ impl Coordinates {
         cx.notify();
     }
 
-    /// Each side's recent timed runs of this mode and length, oldest first, and their average.
     fn side_scores(&self, cx: &App) -> Vec<(&'static str, Vec<f64>, f64)> {
         side_scores(self.run.records.summary(), &self.record_variant(cx))
     }
@@ -607,7 +572,6 @@ impl Drill for Coordinates {
             return;
         }
         self.redraw(cx);
-        // An untimed score only grows with time, and some files and ranks are easier: never records.
         if self.run.clock.untimed || self.run_limited {
             return;
         }
@@ -637,11 +601,9 @@ impl Render for Coordinates {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         let running = self.run.running();
-        // No player lines take height: only the row under the board.
         let (board_size, panel_height) =
             self.layout
                 .board_and_panel(under_board::height(), window, cx);
-        // As on Lichess: the square to find over the board, so no row above it takes height.
         let prompt = (running && self.mode == Mode::Find).then(|| self.render_prompt(board_size));
         let page = cx.entity().downgrade();
         let (row, voice_line) = self.render_row(page.clone(), running, &palette, cx);
@@ -659,7 +621,6 @@ impl Render for Coordinates {
         let side_pills = self.side_pills(page, running, &palette);
         let limited = crate::prefs::get(cx).coordinates_limited.unwrap_or(false);
         let length = Self::length(cx);
-        // The run first: with limits showing, the settings fill the panel.
         let drill = self.render_drill(&palette, cx);
 
         let panel = widgets::side_panel(&palette)
@@ -716,7 +677,6 @@ impl Render for Coordinates {
 }
 
 impl Coordinates {
-    /// The square to find over the board, and the one after it.
     fn render_prompt(&self, board_size: Pixels) -> impl IntoElement + use<> {
         v_flex()
             .id("coordinates-target")
@@ -741,7 +701,6 @@ impl Coordinates {
             ))
     }
 
-    /// The row under the board: the answer box and voice for Name the square, else empty.
     fn render_row(
         &self,
         page: WeakEntity<Self>,
@@ -767,12 +726,10 @@ impl Coordinates {
             let row = under_board::row(Some((&self.square_box, running)), Some(voice), palette);
             (row, line)
         } else {
-            // Find the square answers on the board alone: the row stays, empty.
             (under_board::row(None, None, palette), None)
         }
     }
 
-    /// Find the square or Name the square.
     fn mode_pills(
         &self,
         page: WeakEntity<Self>,
@@ -804,7 +761,6 @@ impl Coordinates {
                 move |index, _, cx| {
                     page.update(cx, |this, cx| {
                         this.mode = MODES[index];
-                        // Leaving Name the square turns voice off, as its control goes away.
                         if this.mode != Mode::Name && this.voice.enabled {
                             this.voice.toggle(false, Vec::new(), false, cx);
                         }
@@ -819,7 +775,6 @@ impl Coordinates {
         )
     }
 
-    /// The side the board is seen from.
     fn side_pills(
         &self,
         page: WeakEntity<Self>,
@@ -857,7 +812,6 @@ impl Coordinates {
         )
     }
 
-    /// The run under way: its clock and score, the answer buttons, and End run.
     fn render_drill(&self, palette: &Palette, cx: &Context<Self>) -> Div {
         let mut drill = v_flex().gap(space::M);
         drill = drill.child(run::hud(
@@ -902,7 +856,6 @@ impl Coordinates {
         drill
     }
 
-    /// The board's settings: which files and ranks, coordinates and pieces.
     fn with_board_settings<E: ParentElement + gpui_kit::prelude::FluentBuilder>(
         &self,
         panel: E,
@@ -975,7 +928,6 @@ impl Coordinates {
             ))
     }
 
-    /// Between runs: the last run's result, the averages, the best, and Start.
     fn with_results<E: ParentElement>(&self, mut panel: E, length: u32, cx: &Context<Self>) -> E {
         let palette = *cx.global::<Palette>();
         let variant = self.record_variant(cx);

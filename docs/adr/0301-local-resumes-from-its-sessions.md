@@ -22,6 +22,14 @@ leaves the page refusing to save over the profile's copy.
 - The chess clock's session ends with the app: `LocalPage::end_clock` pauses it and saves it to
   history on quit.
 
+The analysis board takes nothing another page puts on it before its saved session is read
+(`when_read`, through `SessionSaver::when_read`), so what it shows is what the profile kept
+rather than being replaced when the read comes in, and the question about unsaved analysis is
+asked about the kept board. `board` makes the page now if it has not been shown
+(`kchess_ui_nav::shell::made`), so analysis kept from an earlier run counts as unsaved work.
+What runs after the read opens the page through `keeping_keys_since`, so keys the person has
+given elsewhere while the read was on stay there.
+
 ## Consequences
 A new way to change the board game must go through `interactive` or `when_read`, or it is lost to
 the read. Finding a history place by reading the library would replay every played game.
@@ -30,3 +38,4 @@ the read. Finding a history place by reading the library would replay every play
 - `crates/kchess-page-local/src/lib.rs`: `LocalPage::resume`, `LocalPage::interactive`, `LocalPage::replace_game`, `LocalPage::start`, `LocalPage::end_clock`
 - `crates/kchess-ui-board/src/game/session.rs`: `SessionSaver::when_read`, `SessionSaver::open`
 - `crates/kchess-ui-board/src/game/history.rs`: `HistoryPlace::new`
+- `crates/kchess-page-analysis/src/load.rs`: `board`, `when_read`, `replace`, `replace_read`
