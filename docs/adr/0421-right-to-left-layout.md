@@ -1,9 +1,9 @@
-# 0351. The layout reads right to left through logical edges and direction-following rows
+# 0421. The layout reads right to left through logical edges and direction-following rows
 
 Status: Accepted, 2026-12-10.
 
 ## Context
-Stage 4 of localization (ADR 0084 for formats, ADR 0350 for the catalog): before an Arabic
+Stage 4 of localization (ADR 0084 for formats, ADR 0420 for the catalog): before an Arabic
 catalog can ship, the interface has to lay itself out right to left. KChess drew every row with
 GPUI Kit's `h_flex` (621 of them) and placed things with physical edges (`pl`, `left`,
 `border_l_1`, `text_right`, `justify_end`…: 123 calls outside the board and the charts), so a

@@ -1,6 +1,3 @@
-//! The game databases on this computer: their list as the core reports it (`gameDbStatus`,
-//! `gamedb:progress`), importing a PGN file into a new one, and the import's progress.
-
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -31,63 +28,27 @@ use kchess_ui::icon;
 use kchess_ui_app::live::Live;
 
 pub struct GameDb {
-    /// The databases as the profile keeps them, read again whenever they change.
     status: Entity<Live<calls::GameDbStatus>>,
     progress: Option<GameDbProgress>,
-    /// Why the last import, download or delete failed, until the next one.
     error: Option<kchess_contracts::said::Said>,
-    /// Cancel was asked of the import under way: its refusal is no failure to show.
     cancelling: bool,
     _subscriptions: Vec<Subscription>,
 }
 
-/// The broadcast games' database, as the core names it.
 const MASTER: &str = "master";
-/// The engine games' database.
 const TCEC: &str = "tcec";
 
-/// What the databases tell the views that asked for something.
 pub enum GameDbEvent {
-    /// A player's games are in their database, `database`.
-    PlayerInstalled {
-        database: String,
-        username: String,
-    },
-    /// A month of strong Lichess games is in its floor's database, `database`.
-    LichessInstalled {
-        database: String,
-    },
-    /// Games were copied into `database`.
-    Copied {
-        database: DatabaseInfo,
-        added: u64,
-    },
-    /// The copies of games in a database were removed, `removed` of them.
-    DuplicatesRemoved {
-        removed: u64,
-    },
-    GamesDeleted {
-        database: String,
-        removed: u64,
-    },
-    GamesRestored {
-        added: u64,
-    },
-    /// A tournament's games, `added` of them, were downloaded into `database`.
-    TournamentDownloaded {
-        database: DatabaseInfo,
-        added: u64,
-    },
-    /// A broadcast's games, `added` of them, were downloaded into `database`.
-    BroadcastDownloaded {
-        database: DatabaseInfo,
-        added: u64,
-    },
+    PlayerInstalled { database: String, username: String },
+    LichessInstalled { database: String },
+    Copied { database: DatabaseInfo, added: u64 },
+    DuplicatesRemoved { removed: u64 },
+    GamesDeleted { database: String, removed: u64 },
+    GamesRestored { added: u64 },
+    TournamentDownloaded { database: DatabaseInfo, added: u64 },
+    BroadcastDownloaded { database: DatabaseInfo, added: u64 },
 }
 
-/// Saves `pgn` (a game from the board) in the database `into`, or a new one named `name`: a new
-/// game, or in the place of game `replacing` of `into`. Too small to show its progress, it runs
-/// outside the import card; the list follows from the profile's change.
 pub fn save_game(
     into: Option<String>,
     name: Option<String>,
@@ -118,16 +79,13 @@ pub fn save_game(
     }
 }
 
-/// The games an edit acts on: one game, or every game a search finds, whatever its page.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Chosen {
     Game(u64),
-    /// Boxed: a search holds every filter, many times a game's id.
     Search(Box<GameDbQueryFields>),
 }
 
 impl Chosen {
-    /// As the core's edits take them: the games listed, or the search.
     pub fn parts(
         &self,
     ) -> Result<(Option<GameDbGameIds>, Option<GameDbQuery>), kchess_contracts::CoreError> {
@@ -141,12 +99,10 @@ impl Chosen {
     }
 }
 
-/// The databases of strong Lichess games, as the core names them: `lichess-2400`.
-const LICHESS: &str = "lichess-";
+const LICHESS_DB_PREFIX: &str = "lichess-";
 
 impl EventEmitter<GameDbEvent> for GameDb {}
 
-/// How views reach the databases: `cx.global::<GameDbHandle>().0`.
 #[derive(Clone)]
 pub struct GameDbHandle(pub Entity<GameDb>);
 
@@ -173,7 +129,6 @@ pub fn init(cx: &mut App) {
 }
 
 impl GameDb {
-    /// The databases, as last read; none until the first read answers.
     pub fn databases<'a>(&self, cx: &'a App) -> &'a [DatabaseInfo] {
         self.status
             .read(cx)
@@ -181,8 +136,6 @@ impl GameDb {
             .map_or(&[], |status| &status.databases)
     }
 
-    /// What went wrong with the last import, download or delete, or else the last read, as the
-    /// import card shows it.
     #[doc(hidden)]
     pub fn error(&self, cx: &App) -> Option<SharedString> {
         self.error
@@ -191,11 +144,7 @@ impl GameDb {
             .or_else(|| self.status.read(cx).error())
     }
 
-    /// An import's progress, whichever window started it.
     fn progressed(&mut self, progress: &GameDbProgress, cx: &mut Context<Self>) {
-        // An import that ended is no longer running, whatever an earlier read said; one that
-        // worked lists its database. The event and the import's answer come apart, in either
-        // order, so either one reads the list again.
         if progress.phase.is_terminal() {
             let done = progress.phase == GameDbPhase::Done;
             self.status.update(cx, |status, cx| {
@@ -209,8 +158,6 @@ impl GameDb {
         cx.notify();
     }
 
-    /// Read the list again (a page was shown): the failure of the last import, download or
-    /// delete is no longer shown.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
         self.error = None;
         self.status.update(cx, |status, cx| status.refresh(cx));
@@ -221,8 +168,6 @@ impl GameDb {
         self.error = Some(crate::loading::failed("game-db", cause));
     }
 
-    /// Imports the PGN file at `path` (`.pgn`, `.pgn.zst`, or a `.zip` or `.7z` of them) into a new
-    /// database named after it.
     pub(crate) fn import(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         let import = cx.global::<AppCore>().request(calls::build(|| {
             Ok(calls::GameDbImport {
@@ -234,8 +179,6 @@ impl GameDb {
         self.run(GameDbPhase::Reading, "", import, |_, _| {}, cx);
     }
 
-    /// Downloads the broadcast games their database lacks: every month at first, then the
-    /// months published since.
     pub fn install_masters(&mut self, cx: &mut Context<Self>) {
         let install = cx
             .global::<AppCore>()
@@ -243,15 +186,11 @@ impl GameDb {
         self.run(GameDbPhase::Downloading, MASTER, install, |_, _| {}, cx);
     }
 
-    /// Downloads TCEC's latest engine games, replacing those of an older release.
     pub fn install_tcec(&mut self, cx: &mut Context<Self>) {
         let install = cx.global::<AppCore>().request(calls::GameDbTcecInstall {});
         self.run(GameDbPhase::Downloading, TCEC, install, |_, _| {}, cx);
     }
 
-    /// Downloads the games `request` names into its player's database, replacing those an
-    /// earlier download brought; `GameDbEvent::PlayerInstalled` follows once they are in, and the
-    /// player is among the site's recent ones.
     pub fn install_player(&mut self, request: PlayerGames, cx: &mut Context<Self>) {
         let username = request.username.clone();
         let site = request.site;
@@ -273,8 +212,6 @@ impl GameDb {
         );
     }
 
-    /// Downloads the games of a Lichess arena or Swiss event into the database `into`, or a new
-    /// one named `name`; `GameDbEvent::TournamentDownloaded` follows once they are in.
     pub fn install_tournament(
         &mut self,
         system: TournamentSystem,
@@ -306,9 +243,6 @@ impl GameDb {
         );
     }
 
-    /// Downloads a Lichess broadcast's games, one round's or every round's (`scope`), into the
-    /// database `into`, or a new one named `name`; `GameDbEvent::BroadcastDownloaded` follows
-    /// once they are in.
     pub fn install_broadcast(
         &mut self,
         scope: BroadcastScope,
@@ -340,11 +274,8 @@ impl GameDb {
         );
     }
 
-    /// Downloads the month of Lichess's rated games `request` names (the newest its floor's
-    /// database lacks, when none), keeping its strong games there; `GameDbEvent::LichessInstalled`
-    /// follows once they are in.
     pub fn install_lichess(&mut self, request: LichessGames, cx: &mut Context<Self>) {
-        let database = format!("{LICHESS}{}", request.min_rating);
+        let database = format!("{LICHESS_DB_PREFIX}{}", request.min_rating);
         let install = cx
             .global::<AppCore>()
             .request(calls::GameDbLichessInstall { request });
@@ -361,7 +292,6 @@ impl GameDb {
         );
     }
 
-    /// Removes the `chosen` games from `database`, its opening tree built again from those left.
     pub fn delete_games(&mut self, database: String, chosen: Chosen, cx: &mut Context<Self>) {
         let delete = cx.global::<AppCore>().request(calls::build(|| {
             let (games, search) = chosen.parts()?;
@@ -405,7 +335,6 @@ impl GameDb {
         );
     }
 
-    /// Removes the games of `database` that copy an earlier one, its indexes built again.
     pub fn remove_duplicates(&mut self, database: String, cx: &mut Context<Self>) {
         let remove = cx.global::<AppCore>().request(calls::build(|| {
             Ok(calls::GameDbRemoveDuplicates {
@@ -421,7 +350,6 @@ impl GameDb {
         );
     }
 
-    /// Copies the `chosen` games of `from` into the database `into`, or a new one named `name`.
     pub(crate) fn copy_games(
         &mut self,
         from: String,
@@ -455,8 +383,6 @@ impl GameDb {
         );
     }
 
-    /// Runs an import or download into `database` (empty while the core has not named it), its
-    /// progress shown from `phase` until it ends; `then` has its answer once it worked.
     fn run<T: 'static>(
         &mut self,
         phase: GameDbPhase,
@@ -483,13 +409,10 @@ impl GameDb {
             this.update(cx, |this, cx| {
                 this.progress = None;
                 match result {
-                    // The new or grown database is listed.
                     Ok(answer) => {
                         this.refresh(cx);
                         then(answer, cx);
                     }
-                    // A failed or cancelled run leaves every database as it was, but for the
-                    // months a download already added, which the list then shows.
                     Err(_) if this.cancelling => this.refresh(cx),
                     Err(cause) => {
                         this.failed(&cause);
@@ -503,9 +426,6 @@ impl GameDb {
         .detach();
     }
 
-    /// Deletes database `id`; the list follows the core's answer, unless a later delete or
-    /// rename was sent before it came (`Live::write`): two deletes answered the other way round
-    /// listed the second database again.
     pub fn delete(&mut self, id: String, cx: &mut Context<Self>) {
         self.error = None;
         let delete = self.status.update(cx, |live, cx| {
@@ -531,9 +451,6 @@ impl GameDb {
         .detach();
     }
 
-    /// Renames database `id` to `name`; the list follows the core's answer as a delete's does. A
-    /// refusal (a name another database has, say) is the asker's to show, so it is answered, not
-    /// shown here.
     pub fn rename(
         &mut self,
         id: String,
@@ -571,7 +488,7 @@ impl GameDb {
                     .filter(|total| *total > 0)
                     .map(|total| (progress.bytes as f64 / total as f64).min(1.) as f32),
                 match &progress.month {
-                    Some(month) if progress.database.starts_with(LICHESS) => {
+                    Some(month) if progress.database.starts_with(LICHESS_DB_PREFIX) => {
                         text::data::downloading_lichess_games(
                             month,
                             text::games_count(text::Count::of(progress.games as f64)),
@@ -607,7 +524,6 @@ impl GameDb {
         }
     }
 
-    /// Whether an import runs: its progress then shows, with Cancel.
     pub fn busy(&self, cx: &App) -> bool {
         self.status
             .read(cx)
@@ -620,23 +536,16 @@ impl GameDb {
     }
 }
 
-/// A database grows to about twice its download once its games are indexed: TCEC's 27 MB
-/// download made a 57 MB database (measured 2026-11-25). Three times leaves room for indexing.
 const GROWTH: u64 = 3;
 
-/// What a download or import of `size` bytes takes once its games are in a database.
 pub(crate) fn grown(size: Option<u64>) -> Option<u64> {
     size.map(|size| size.saturating_mul(GROWTH))
 }
 
-/// The bytes every database takes on this computer, as the Database page's list and Settings →
-/// Storage total them.
 pub fn total_bytes(databases: &[DatabaseInfo]) -> u64 {
     databases.iter().map(|info| info.bytes).sum()
 }
 
-/// Run `start` when the disk has room for a database made from `size` bytes of games
-/// (`crate::room::with_room`); otherwise only once the person says to `go` ahead anyway.
 pub fn with_room(
     size: Option<u64>,
     go: &'static str,
@@ -647,8 +556,6 @@ pub fn with_room(
     crate::room::with_room(grown(size), go, window, cx, start);
 }
 
-/// Import the file at `path`, once its size is read (off the main thread) and the disk has room
-/// for it (`with_room`).
 pub fn import_with_room(path: PathBuf, window: &mut Window, cx: &mut App) {
     let size = cx.background_spawn({
         let path = path.clone();
@@ -674,7 +581,6 @@ pub fn import_with_room(path: PathBuf, window: &mut Window, cx: &mut App) {
         .detach();
 }
 
-/// Ask for a PGN file, then import it. Nothing happens when the dialog is cancelled.
 pub fn choose_and_import(window: &mut Window, cx: &mut App) {
     let chosen = cx.prompt_for_paths(PathPromptOptions {
         files: true,
@@ -696,8 +602,6 @@ pub fn choose_and_import(window: &mut Window, cx: &mut App) {
         .detach();
 }
 
-/// Import a PGN file, and the import's progress with Cancel while it runs; `primary` where
-/// importing is the page's main action.
 pub fn import_card(cx: &App, primary: bool, palette: &Palette) -> impl IntoElement + use<> {
     let handle = cx.global::<GameDbHandle>().0.clone();
     let this = handle.read(cx);

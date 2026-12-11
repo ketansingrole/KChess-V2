@@ -1,9 +1,9 @@
-# 0353. Pages relabel themselves when the language changes
+# 0423. Pages relabel themselves when the language changes
 
 Status: Accepted, 2026-12-10.
 
 ## Context
-ADR 0352 made the language a setting that takes effect at once: the menus relabel, the layout
+ADR 0422 made the language a setting that takes effect at once: the menus relabel, the layout
 direction flips, and every window redraws. A redraw is enough for text a page writes in `render`,
 but pages are kept alive once opened, and some text is held in state made when the page opened:
 an input's placeholder, a select's items and the item it shows. After a switch to German those

@@ -258,7 +258,7 @@ short time) and Linux (`LC_ALL`, `LC_TIME`, `LANG`); the 58 fixed `strftime` pat
 and Insights' own month and weekday names, and the "," grouping in counts, percentages and sizes
 go through one module (`kchess_ui::locale`), and a boundary test refuses a new fixed pattern.
 
-The app's words live in a Fluent catalog (ADR 0350): 3,478 messages in 28 files under
+The app's words live in a Fluent catalog (ADR 0420): 3,478 messages in 28 files under
 `crates/kchess-ui/src/text/`, one per page, the shell and each shared crate, compiled in and read
 through typed lookups (`kchess_ui::text`). Every page, the shared UI crates and all of
 `apps/gpui/src` (the shell, menus, Quick Pick, dialogs, notifications, updates) read from it. 47
@@ -273,7 +273,7 @@ at every audit size, and nothing is cut off or overlaps; it found six layouts th
 words grew (Tournaments' toolbar, Analysis's tool tabs, Settings' rows, Board editor's castling
 boxes, Puzzles' empty-board buttons, a one-symbol segment), which now wrap or shorten.
 
-The layout reads right to left (ADR 0351). Every row is `kchess_ui::direction::h_flex`, which
+The layout reads right to left (ADR 0421). Every row is `kchess_ui::direction::h_flex`, which
 follows the language's direction, and the 123 edges outside the board and the charts are logical
 (`pad_start`, `inset_end`, `border_start_1`, `text_align_end`…); GPUI Kit's components follow the
 same direction, set from the language. Direction-bearing icons (chevrons, arrows, the sidebar's
@@ -283,7 +283,7 @@ isolation marks are on in right-to-left languages. A right-to-left pseudo-locale
 the sidebar and the page title sit on the right; a lint (`physical_edge`) refuses a new physical
 edge or a left-to-right-only row.
 
-German and Arabic ship (ADR 0352): every one of the 3,503 en-GB messages has a German and an Arabic
+German and Arabic ship (ADR 0422): every one of the 3,503 en-GB messages has a German and an Arabic
 entry, drafted by machine and marked in every file as awaiting review by native speakers. A test
 fails when an entry is missing, names other variables or cannot be read; a message missing at run
 time reads in English. The language follows the system's, and Settings › Appearance › Language
@@ -291,7 +291,7 @@ overrides it (System, English (UK), Deutsch, العربية), redrawing every wi
 menus at once; dates and numbers take the chosen language in the system's region. Variant, speed,
 piece and side names come from the catalog, not from `kchess-domain`'s English labels. The layout
 audit runs every page at every size in German and in Arabic as well as under both pseudo-locales.
-The core's messages carry ids (ADR 0354): its errors, notices, status lines, the activity feed,
+The core's messages carry ids (ADR 0424): its errors, notices, status lines, the activity feed,
 insight bands and the service's start and refusal reasons are entries of one more catalog
 (`crates/kchess-domain/src/said/`), sent as an id with typed arguments beside the English text
 the log and older clients read; plurals and case-dependent sentences are Fluent selectors, never
@@ -299,17 +299,17 @@ English joined in code. The app writes each in the language shown, and every ent
 and an Arabic draft. The sign-in page the core serves to the browser follows the browser's
 language. Two boundary tests refuse a literal or `format!` written into `Said::data` in the
 core-side crates and a contract field of words typed as a String; `CoreError` cannot be made from
-a string. Pages kept open relabel when the language changes (ADR 0353): inputs' placeholders and
+a string. Pages kept open relabel when the language changes (ADR 0423): inputs' placeholders and
 fixed selects rebuild through the notification the menus use, and a test opens every page,
 switches to German, and fails on any English label left on a page that was not reopened.
-`kchess-domain` writes no sentence of its own (ADR 0355): FEN problems, game-end reasons, the
+`kchess-domain` writes no sentence of its own (ADR 0425): FEN problems, game-end reasons, the
 computer game's verdicts, the online game's notifications, the coach's reasons and clues,
 practice ratings, drills' statuses and fallback names ("Opponent", "Stockfish level 3") return
 ids of the same catalog; game-end reasons are still stored in English, as earlier
 releases read them, and mapped back to their ids when read. A boundary test reads every literal
 in `kchess-domain` and fails on a new sentence a player would read. Failures a page keeps until
 the next attempt hold the id and are written when drawn, so they too change with the language.
-The contracts' argument checks refuse with ids too (ADR 0356): some 190 refusals such as
+The contracts' argument checks refuse with ids too (ADR 0426): some 190 refusals such as
 "Searches are limited to 100 characters." are entries of the same catalog, now 1,014 entries, and
 the boundary test reads `kchess-contracts/src/check` as it reads `kchess-domain`.
 
