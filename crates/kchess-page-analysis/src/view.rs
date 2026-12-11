@@ -1,6 +1,3 @@
-//! The analysis board drawn: the board with its bars, the move list, the engine and tools
-//! beside it, and the controls under it.
-
 use super::position::{game_over, result_of};
 use super::*;
 use crate::prefs::ViewPreference;
@@ -9,7 +6,6 @@ use kchess_ui::theme::font;
 use kchess_ui_nav::link::{Link, follow};
 
 impl AnalysisPage {
-    /// The tool under the engine, one at a time.
     fn render_tabs(&self, tool: Tool, palette: &Palette) -> impl IntoElement {
         widgets::pill_tabs(
             "analysis-tools",
@@ -53,9 +49,6 @@ impl AnalysisPage {
             figurine: crate::notation::figurine(cx),
         };
         v_flex()
-            // The opening's line is kept, blank at the start or out of book, and one line high:
-            // shown only once named, it pushed the moves under the pointer down a line as you
-            // stepped off the start and up again as you went back.
             .when(self.names_openings(cx), |list| {
                 let opening = self.opening(cx);
                 list.child(
@@ -72,7 +65,6 @@ impl AnalysisPage {
                         .truncate()
                         .map(|line| match opening {
                             Some(opening) => line.aria_label(opening.clone()).child(opening),
-                            // A blank keeps the line as high as a named one.
                             None => line.child("\u{a0}"),
                         }),
                 )
@@ -81,12 +73,10 @@ impl AnalysisPage {
             .into_any_element()
     }
 
-    /// Whether the move list names openings: in standard chess, while Settings show their names.
     fn names_openings(&self, cx: &App) -> bool {
         crate::settings::frontend(cx).show_opening_name && self.root.variant() == Variant::Standard
     }
 
-    /// The opening the moves up to the one shown reached, as the game pages name it.
     fn opening(&self, cx: &App) -> Option<String> {
         if !self.names_openings(cx) {
             return None;
@@ -129,7 +119,6 @@ impl AnalysisPage {
         }
     }
 
-    /// First, previous, next and last move, flip, import, and the rest in a menu.
     fn render_controls(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let at_start = self.path.is_empty();
         let at_end = self.node().children.is_empty();
@@ -213,24 +202,19 @@ impl AnalysisPage {
     }
 }
 
-/// What the analysis menu offers at the current move.
 #[derive(Clone, Copy)]
 struct MenuState {
     at_start: bool,
     can_undo: bool,
     can_redo: bool,
     on_variation: bool,
-    /// A finished game cannot be played on from its last position.
     over: bool,
-    /// Game databases hold ordinary chess; their items show once there is one.
     searchable: bool,
-    /// Withheld during a live game, as the explorer is.
     assisted: bool,
     standard: bool,
     practisable: bool,
 }
 
-/// The analysis menu's editing items: undo, copying, importing and the line's moves.
 fn edit_items(menu: PopupMenu, page: &WeakEntity<AnalysisPage>, state: MenuState) -> PopupMenu {
     menu.item(
         PopupMenuItem::new("Undo")
@@ -301,7 +285,6 @@ fn edit_items(menu: PopupMenu, page: &WeakEntity<AnalysisPage>, state: MenuState
     )
 }
 
-/// The analysis menu's items that take the position elsewhere, or start afresh.
 fn leave_items(menu: PopupMenu, page: &WeakEntity<AnalysisPage>, state: MenuState) -> PopupMenu {
     menu.separator()
         .item(
@@ -363,7 +346,6 @@ fn leave_items(menu: PopupMenu, page: &WeakEntity<AnalysisPage>, state: MenuStat
         )
 }
 
-/// A menu item's handler that runs `run` on the page.
 fn page_action(
     page: &WeakEntity<AnalysisPage>,
     run: fn(&mut AnalysisPage, &mut Window, &mut Context<AnalysisPage>),
@@ -374,9 +356,6 @@ fn page_action(
     }
 }
 
-// Leaving for another page takes the position and orientation first: the
-// switch stops this page's engine, which must not happen inside an update
-// of this page.
 fn leave_page(
     page: &WeakEntity<AnalysisPage>,
     run: fn(Setup, Color, &mut Window, &mut App),
@@ -392,7 +371,6 @@ fn leave_page(
     }
 }
 
-/// The same, with the position's setup: its variant and FEN.
 fn play_from(
     page: &WeakEntity<AnalysisPage>,
     run: fn(Setup, &mut Window, &mut App),
@@ -406,9 +384,7 @@ fn play_from(
 }
 
 impl AnalysisPage {
-    /// The move list, with the selected move's comment under it.
     fn render_moves_tool(&self, palette: &Palette, cx: &mut Context<Self>) -> AnyElement {
-        // Never shorter than its list's minimum (`.moves-tool { min-height: auto }`).
         v_flex()
             .flex_1()
             .gap(space::S)
@@ -416,7 +392,6 @@ impl AnalysisPage {
                 div()
                     .id("analysis-moves")
                     .flex_1()
-                    // Under the board the list has a height of its own.
                     .min_h(if self.layout.is_stacked() {
                         px(240.)
                     } else {
@@ -428,7 +403,6 @@ impl AnalysisPage {
                     .border_color(palette.border)
                     .rounded(radii::BOX)
                     .bg(palette.bg)
-                    // Away from any move, the list's menu copies the game.
                     .context_menu({
                         let page = cx.entity().downgrade();
                         move |menu, _, _| {
@@ -452,7 +426,6 @@ impl AnalysisPage {
             .into_any_element()
     }
 
-    /// The game's review, or why there is none to show.
     fn render_review_tool(
         &self,
         pause: Option<Pause>,
@@ -484,8 +457,6 @@ impl AnalysisPage {
             .into_any_element()
     }
 
-    /// The opening explorer at the current position, unless practice or a live game's pause
-    /// hides it.
     fn render_explorer_tool(
         &mut self,
         pause: Option<Pause>,
@@ -531,9 +502,6 @@ impl AnalysisPage {
         }
     }
 
-    /// The tools beside (or under) the board: the engine or practice, the tabs and the tool
-    /// shown, and the controls. Beside the board it is the page's `Part`, so a board animation
-    /// or the move box redrawing reuses it.
     pub(super) fn render_panel(
         &mut self,
         window: &mut Window,
@@ -550,10 +518,7 @@ impl AnalysisPage {
         };
         // gpui-lints: allow(assign_in_render) whether the explorer was drawn last frame: `show` above looks it up afresh once opened
         self.explorer_open = tool == Tool::Explorer;
-        // A click in the panel gives the keys back to the board, before a text field in it
-        // (a comment, the explorer's player) takes them for itself.
         widgets::side_panel(&palette)
-            // A short window scrolls the panel rather than let the move list cover the controls.
             .id("analysis-panel")
             .overflow_y_scroll()
             .takes_keys(&self.focus)
@@ -578,14 +543,10 @@ impl AnalysisPage {
             .into_any_element()
     }
 
-    /// The panel's height beside a board of `board_size`: the board and the move box under it.
-    /// The panel beside the board runs from the board's top to the move box's bottom: the row
-    /// of material above the board is the board's alone.
     fn panel_height(&self, board_size: Pixels) -> Pixels {
         board_size + px(36.) + widgets::STACK_GAP
     }
 
-    /// The board's size in the page, the eval bar beside it and the study bar above.
     fn board_size(&self, window: &Window, cx: &App) -> Pixels {
         self.layout.board_size_around(
             EVAL_BAR + EVAL_GAP,
@@ -598,7 +559,6 @@ impl AnalysisPage {
 }
 
 impl AnalysisPage {
-    /// The voice button beside the move box, and the line of what it heard.
     fn voice_bar(&self, cx: &Context<Self>) -> (AnyElement, Option<AnyElement>) {
         board_bar(
             &self.voice,
@@ -621,8 +581,6 @@ impl AnalysisPage {
         )
     }
 
-    /// Under the board: the side's won material, the move box and voice, and any problem
-    /// saving the analysis.
     fn render_move_box(
         &self,
         entry: Div,
@@ -673,19 +631,14 @@ impl Render for AnalysisPage {
             .as_ref()
             .filter(|position| game_over(Some(position)).is_some())
             .map(result_of);
-        // The column always keeps the eval bar's width beside the board.
-        // The column holds the board and the move box under it.
         let board_size = self.board_size(window, cx);
         let entry = widgets::move_entry(&self.move_box.input, true, &palette);
         let (voice, voice_line) = self.voice_bar(cx);
-        // A Crazyhouse game's pockets: the far side's above the board, the near side's below.
         let pocket = |color: Color| {
             crate::board::pocket(&self.board, color, cx)
                 .map(|pocket| div().pl(EVAL_BAR + EVAL_GAP).child(pocket))
         };
         let (top_pocket, bottom_pocket) = (pocket(!self.orientation), pocket(self.orientation));
-        // What each side has won, as in a game: the far side's above the board, the near
-        // side's beside the move box. The row above keeps its place, so the board holds still.
         let fen = self.node().fen.clone();
         let piece_set = crate::settings::frontend(cx).piece_set.clone();
         let material = |color: Color, id: &'static str| {
@@ -708,7 +661,6 @@ impl Render for AnalysisPage {
                     .items_stretch()
                     .gap(EVAL_GAP)
                     .when(show_bar, |row| {
-                        // The bar ends where the squares end, above any outside coordinates.
                         row.child(div().pb(crate::board::outside_gutter(cx)).child(
                             crate::engine_view::eval_bar(
                                 bar_line.as_ref(),
@@ -717,14 +669,10 @@ impl Render for AnalysisPage {
                             ),
                         ))
                     })
-                    // The bar's place and the gap after it, so the board holds still as the
-                    // engine turns on and off.
                     .when(!show_bar, |row| row.pl(EVAL_BAR + EVAL_GAP))
                     .child(
                         crate::game::surface::wheel(div().id("analysis-board").test_support(), cx)
                             .w(board_size)
-                            // The board takes the keys back from the move box, as a click
-                            // outside a text field does in the browser.
                             .on_mouse_down(
                                 MouseButton::Left,
                                 cx.listener(|this, _, window, cx| window.focus(&this.focus, cx)),
@@ -754,7 +702,6 @@ impl Render for AnalysisPage {
             .size_full()
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key))
-            // A text field takes these for its own text first.
             .on_action(cx.listener(|this, _: &Undo, window, cx| this.undo(window, cx)))
             .on_action(cx.listener(|this, _: &Redo, window, cx| this.redo(window, cx)))
             .child(self.layout.render_under(

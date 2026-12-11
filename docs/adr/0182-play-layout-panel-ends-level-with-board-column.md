@@ -14,6 +14,12 @@ lower line. Every page without player lines sizes with `board_and_panel` (or
 board's rows (`PuzzleBoard::around`), the move box's row, or nothing for a bare board. When the
 panel is stacked under the board it takes its own height.
 
+The analysis board sizes its panel itself (`AnalysisPage::panel_height`): from
+the board's top to the bottom of the move box under it. The row of won material above the board
+is the board's alone, so the panel starts below it (its top margin is `MATERIAL_ROW` plus the
+stack gap). In a window too short for that height the panel scrolls, rather than let the move
+list cover the controls under it.
+
 ## Consequences
 A page that adds or removes a row around its board must change what it passes as `around`, or its
 panel no longer ends level with the column.
@@ -22,3 +28,4 @@ panel no longer ends level with the column.
 - `crates/kchess-ui-nav/src/play_layout.rs`: `PlayLayout::panel_height`,
   `PlayLayout::board_and_panel`, `PlayLayout::board_and_panel_beside`
 - `crates/kchess-ui-board/src/puzzle_board.rs`: `PuzzleBoard::around`
+- `crates/kchess-page-analysis/src/view.rs`: `AnalysisPage::panel_height`, `AnalysisPage::board_size`, `AnalysisPage::render_panel`
