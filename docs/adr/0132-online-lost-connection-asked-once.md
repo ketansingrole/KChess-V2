@@ -11,6 +11,9 @@ stream. A correspondence game, played without a live connection, reads as discon
 nothing lost. Only a failure that ended the stream carries an error kind, and the event stream's
 own states must not clear the game's failure.
 
+Lichess keeps one stream per player and game: opening it on another device closes this one.
+Reconnecting would only take it back, and the two devices would trade it about once a second.
+
 ## Decision
 A lost game connection is noted (`lost`) and asked about in a dialog once the game's page shows
 it (`connection_lost`), once per loss (`alerted`, cleared when the connection comes back).
@@ -18,6 +21,9 @@ Reconnecting is told only in the game's panel. The failed state is kept (`failed
 replayed when a game start for the same game arrives after it. `failure` is set from the game
 lane's reports, and only raised, never cleared, by the event lane's.
 
+In the core, a game stream that Lichess closes cleanly within `SUPERSEDED_WITHIN` (ten seconds)
+of opening, with the game still on, `SUPERSEDED_TIMES` (two) times in a row, is taken to be
+played on another device: it is not reopened, and the loss is reported as `PLAYED_ELSEWHERE`.
 Play on Lichess asks about a loss that came before the page once the shell has shown the page (`window.defer(cx, game::connection_lost)` in its `PageView::shown`).
 
 ## Consequences
@@ -27,4 +33,6 @@ the failure standing.
 ## Where
 - `crates/kchess-page-online/src/state/mod.rs`: `OnlineState::alert_if_lost`, `OnlineState::mark_alerted`, `OnlineState::receive`
 - `crates/kchess-page-online/src/game/connection.rs`: `connection_lost`
+- `crates/kchess-core-lichess/src/lichess/online/state.rs`: `SUPERSEDED_WITHIN`, `SUPERSEDED_TIMES`, `PLAYED_ELSEWHERE`
+- `crates/kchess-core-lichess/src/lichess/online/session.rs`: `OnlineSession::listen_loop`
 - `crates/kchess-page-online/src/lib.rs`: `PageView for OnlinePage`, `shown`
