@@ -1,7 +1,3 @@
-//! Broadcasts beyond Lichess's featured list: its official ones, a creator's, and your own; a
-//! tournament's games downloaded into a database; and running a broadcast of your own (the
-//! event, its rounds, games sent to a round, a round reset).
-
 use super::*;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::input::{Textarea, TextareaState};
@@ -18,44 +14,32 @@ use kchess_ui::theme::font;
 use kchess_ui_data::game_db::GameDbHandle;
 use std::collections::HashSet;
 
-/// Which broadcasts the directory lists.
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
 pub(super) enum Filter {
-    /// Lichess's featured list.
     #[default]
     Top,
     Official,
-    /// The active account's.
     Mine,
 }
 
-/// The round choice that follows every live round of the tournament at once.
 pub(super) const ALL_ROUNDS: &str = "all-live-rounds";
 
-/// The lists beyond the featured one, and what the active account runs.
 #[derive(Default)]
 pub(super) struct Directory {
     pub(super) filter: Filter,
     official: Option<Vec<BroadcastSummary>>,
-    /// The active account's broadcasts, a page at a time, with the rounds it may edit.
     mine: Option<BroadcastPage>,
     my_rounds: Vec<MyBroadcastRound>,
-    /// The lists' reads; for Mine, whether Lichess asked the account to connect again before it
-    /// lists its rounds (`needs_reconnect`).
     reads: Loading,
-    /// The tournaments the active account runs, and which account that is.
     owned: HashSet<String>,
     owner: Option<String>,
-    /// A creator's search ("@name"): whose, and the page shown.
     pub(super) creator: Option<(String, BroadcastPage)>,
 }
 
-/// The active account, when one is connected.
 pub(super) fn account(cx: &App) -> Option<String> {
     crate::accounts::handle(cx).read(cx).active(cx)
 }
 
-/// What a broadcast the account is in looks like in a list.
 fn round_card(round: &MyBroadcastRound) -> BroadcastSummary {
     BroadcastSummary {
         players: None,
@@ -78,7 +62,6 @@ fn round_card(round: &MyBroadcastRound) -> BroadcastSummary {
 }
 
 impl Directory {
-    /// The broadcasts listed under Mine: the account's own, then those it was let into.
     pub(super) fn mine(&self) -> Vec<BroadcastSummary> {
         let mut list: Vec<BroadcastSummary> = self
             .mine
@@ -108,20 +91,16 @@ impl Directory {
         self.reads.error()
     }
 
-    /// Whether the active account runs tournament `tour`.
     pub(super) fn owns(&self, tour: &str, cx: &App) -> bool {
         self.owner.is_some() && self.owner == account(cx) && self.owned.contains(tour)
     }
 
-    /// The account's own tournaments and rounds it may edit: the account changed or they were
-    /// never read.
     fn owned_out_of_date(&self, cx: &App) -> bool {
         self.owner != account(cx)
     }
 }
 
 impl WatchPage {
-    /// Shows the broadcasts `filter` lists, reading them afresh.
     pub(super) fn choose_filter(&mut self, filter: Filter, cx: &mut Context<Self>) {
         self.broadcasts.directory.filter = filter;
         match filter {
@@ -148,7 +127,6 @@ impl WatchPage {
         cx.notify();
     }
 
-    /// The account's broadcasts, page `page`, and the rounds it may edit.
     pub(super) fn load_mine(&mut self, page: u32, cx: &mut Context<Self>) {
         let Some(account) = account(cx) else {
             return;
@@ -189,9 +167,6 @@ impl WatchPage {
         );
     }
 
-    /// Reads which rounds the account may edit, once they are answered: only while the list they
-    /// came with is still the latest one asked for. Asked for one account, then another, the first
-    /// account's rounds once arrived last and were listed and editable as the second's.
     fn adopt_my_rounds(
         &mut self,
         rounds: impl std::future::Future<
@@ -229,15 +204,12 @@ impl WatchPage {
         .detach();
     }
 
-    /// The account's tournaments, read once a tournament opens while they are out of date, so
-    /// its organiser tools show.
     pub(super) fn check_owner(&mut self, cx: &mut Context<Self>) {
         if self.broadcasts.directory.owned_out_of_date(cx) && !self.broadcasts.directory.busy() {
             self.load_mine(1, cx);
         }
     }
 
-    /// The directory's filter pills: Top, Official and, with an account, Mine.
     pub(super) fn filter_pills(&self, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
         let mut filters = vec![Filter::Top, Filter::Official];
         if account(cx).is_some() {
@@ -275,7 +247,6 @@ impl WatchPage {
         .into_any_element()
     }
 
-    /// Mine's notices: Lichess wants the account connected again, or it has no broadcast yet.
     pub(super) fn mine_notice(
         &self,
         cx: &mut Context<Self>,
@@ -305,7 +276,6 @@ impl WatchPage {
         })
     }
 
-    /// Mine's or a creator's pages, when there is more than one.
     pub(super) fn creator_pager(&self, mine: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
         let directory = &self.broadcasts.directory;
         let page = if mine {
@@ -335,7 +305,6 @@ impl WatchPage {
         })
     }
 
-    /// New broadcast, for the active account.
     pub(super) fn new_broadcast_button(&self, cx: &mut Context<Self>) -> Button {
         Button::new("broadcast-new")
             .small()
@@ -345,7 +314,6 @@ impl WatchPage {
             .on_click(cx.listener(|this, _, window, cx| this.edit_event(false, window, cx)))
     }
 
-    /// The open tournament's menu: its downloads and, for its organiser, its tools.
     pub(super) fn tour_menu(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let tour = self.broadcasts.tour.as_ref()?;
         let owner = self.broadcasts.directory.owns(&tour.id, cx);
@@ -405,7 +373,6 @@ impl WatchPage {
         )
     }
 
-    /// The open round's games, or every round's, into a database the person picks.
     fn download(&mut self, scope: BroadcastScope, window: &mut Window, cx: &mut Context<Self>) {
         let Some(tour) = self.broadcasts.tour.as_ref() else {
             return;
@@ -441,7 +408,6 @@ impl WatchPage {
         });
     }
 
-    /// The event form: a new broadcast, or the open one's (`editing`).
     fn edit_event(&mut self, editing: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(account) = account(cx) else {
             return;
@@ -469,7 +435,6 @@ impl WatchPage {
         });
     }
 
-    /// The round form: a new round of the open tournament, or the open round (`editing`).
     fn edit_round(&mut self, editing: bool, window: &mut Window, cx: &mut Context<Self>) {
         let (Some(account), Some(tour)) = (account(cx), self.broadcasts.tour.as_ref()) else {
             return;
@@ -495,7 +460,6 @@ impl WatchPage {
         });
     }
 
-    /// Games as PGN sent to the open round.
     fn send_games(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(account) = account(cx) else {
             return;
@@ -504,7 +468,6 @@ impl WatchPage {
         kchess_ui_board::broadcast_push::open(account, Some(round), None, window, cx);
     }
 
-    /// Asks, then removes every game of the open round.
     fn reset_round(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (Some(account), Some(tour)) = (account(cx), self.broadcasts.tour.as_ref()) else {
             return;
@@ -563,7 +526,6 @@ impl WatchPage {
         );
     }
 
-    /// A tournament the account just made or changed: it is the account's, and opens.
     fn adopt_tour(
         &mut self,
         tour: String,
@@ -579,7 +541,6 @@ impl WatchPage {
     }
 }
 
-/// A one-line field of a form.
 fn line(
     window: &mut Window,
     cx: &mut App,
@@ -595,7 +556,6 @@ fn line(
     })
 }
 
-/// A yes/no option of the event form, writing its choice into the form.
 fn event_switch(
     (id, label): (&'static str, &'static str),
     on: bool,
@@ -615,7 +575,6 @@ fn event_switch(
     .text_size(font::LARGE)
 }
 
-/// A choice of a form, `chosen` at first.
 fn choices(
     items: Vec<Choice>,
     chosen: Option<&str>,
@@ -632,17 +591,13 @@ fn choices(
     state
 }
 
-/// A field's text, trimmed; `None` when empty.
 fn text(state: &Entity<InputState>, cx: &App) -> Option<String> {
     Some(state.read(cx).value().trim().to_string()).filter(|text| !text.is_empty())
 }
 
-/// A broadcast's event: its name, what it says of itself, who sees it and what it shows.
 pub(super) struct EventDialog {
     page: WeakEntity<WatchPage>,
     account: String,
-    /// The tournament being changed: Lichess empties what an edit leaves out, so what the form
-    /// does not show is sent back as it was.
     editing: Option<BroadcastTourDetail>,
     name: Entity<InputState>,
     format: Entity<InputState>,
@@ -684,8 +639,6 @@ impl EventDialog {
                 None => state,
             }
         });
-        // Lichess does not say who sees a broadcast: an edit asks again rather than make a
-        // private one public.
         let visibility = choices(
             vec![
                 Choice::new(BroadcastVisibility::Public.as_str(), "Everyone"),
@@ -899,10 +852,8 @@ impl Render for EventDialog {
     }
 }
 
-/// An edit's source choice that leaves the round's source as it is.
 const KEEP_SOURCE: &str = "keep";
 
-/// A round's form: its name, where its games come from, when it starts and how long moves wait.
 pub(super) struct RoundDialog {
     page: WeakEntity<WatchPage>,
     account: String,
@@ -984,7 +935,6 @@ impl RoundDialog {
         }
     }
 
-    /// The source chosen; `None` for an edit's "as it is".
     fn source_kind(&self, cx: &App) -> Option<BroadcastSourceKind> {
         let chosen = self.source.read(cx).selected_value()?;
         BroadcastSourceKind::ALL
