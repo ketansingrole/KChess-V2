@@ -1,16 +1,11 @@
-//! The pointer on the board: pressing, dragging and letting go, and the square it hovers.
-
 use super::*;
 
-/// Whether the pointer went far enough from where it was pressed to be a drag.
-fn far(start: Point<Pixels>, now: Point<Pixels>) -> bool {
+fn moved_far_enough_to_drag(start: Point<Pixels>, now: Point<Pixels>) -> bool {
     let (dx, dy) = ((now.x - start.x).as_f32(), (now.y - start.y).as_f32());
     dx * dx + dy * dy >= DRAG_THRESHOLD.as_f32().powi(2)
 }
 
 impl ChessBoard {
-    /// A left press (Chessground's `startDragOrDraw`): it ends a drag or a drawing under way,
-    /// Shift starts a drawing, and otherwise it plays, premoves or picks up.
     pub(in crate::board) fn press(&mut self, event: &MouseDownEvent, cx: &mut Context<Self>) {
         if self.promotion.is_some() || self.state.preview {
             return;
@@ -29,7 +24,6 @@ impl ChessBoard {
         if let Some(tool) = self.state.edit {
             return self.edit_press(tool, square, event.position, cx);
         }
-        // A press with nothing selected clears the drawings (`eraseOnMovablePieceClick`).
         if self.selected.is_none() && !self.drawn.is_empty() {
             self.drawn.clear();
             self.drew(cx);
@@ -38,13 +32,10 @@ impl ChessBoard {
         match self.decide(square) {
             Press::Drop(role) => return self.drop_piece(role, square, cx),
             Press::Play(from) => {
-                // A click-to-move slides its piece, and the next piece pressed waits for a drag.
                 self.dragged = false;
                 return self.play_move(from, square, false, true, cx);
             }
             Press::Pick { piece, again } => {
-                // The piece lifts as it is pressed, unless the last move was clicked; a second
-                // press on the selected piece lets go of it on release, unless it is dragged.
                 self.drag = Some(Drag {
                     from: square,
                     piece,
@@ -55,7 +46,6 @@ impl ChessBoard {
                     left: false,
                 });
             }
-            // A premove clicked in counts as a click-to-move.
             Press::Queued if !self.queued.is_empty() => {
                 self.dragged = false;
                 self.ask_pre_promotion(cx);
@@ -65,8 +55,6 @@ impl ChessBoard {
         cx.notify();
     }
 
-    /// A press while a drag or a drawing is under way ends it, and does nothing else. Whether
-    /// there was one.
     pub(super) fn cancel_gesture(&mut self, cx: &mut Context<Self>) -> bool {
         if self.drag.take().is_some() {
             self.selected = None;
@@ -77,11 +65,6 @@ impl ChessBoard {
         true
     }
 
-    /// What pressing `square` does to the selection, a picked pocket piece and a queued premove,
-    /// and what is left to play (Chessground's `selectSquare` and the press around it): the
-    /// selected piece moves or premoves there, or the press picks up a piece of the side to move
-    /// or to premove, even one with nowhere to go. A premove waiting stays while a piece is
-    /// picked up, which a release ends, and goes on any other press.
     pub(super) fn decide(&mut self, square: Square) -> Press {
         if let Some(role) = self.selected_drop.take()
             && self.drops_to(role, square)
@@ -103,7 +86,6 @@ impl ChessBoard {
                 return Press::Queued;
             }
         }
-        // While premoving with the queue, pieces are picked where the premoves left them.
         let board = if self.state.movable.is_none() {
             self.planned()
         } else {
@@ -142,7 +124,7 @@ impl ChessBoard {
             return;
         };
         drag.position = position;
-        if far(drag.start, position) {
+        if moved_far_enough_to_drag(drag.start, position) {
             drag.moved = true;
         }
         if drag.moved && square != Some(drag.from) {
@@ -151,7 +133,6 @@ impl ChessBoard {
         cx.notify();
     }
 
-    /// The pointer over the board: a square a selected piece could go to fills under it.
     pub(in crate::board) fn hover_at(
         &mut self,
         position: Option<Point<Pixels>>,
@@ -167,7 +148,6 @@ impl ChessBoard {
     }
 
     pub(in crate::board) fn release(&mut self, position: Point<Pixels>, cx: &mut Context<Self>) {
-        // A Shift-drag of the left button draws.
         if self.drawing.is_some() {
             return self.finish_drawing(position, cx);
         }
@@ -176,8 +156,7 @@ impl ChessBoard {
         };
         let target = self.square_at(position);
         if self.state.edit.is_some() {
-            // Dragged anywhere on the board, the piece moves there; dragged off it, it is gone.
-            if drag.moved || far(drag.start, position) {
+            if drag.moved || moved_far_enough_to_drag(drag.start, position) {
                 match target {
                     Some(to) if to == drag.from => {}
                     Some(to) => {
@@ -194,14 +173,10 @@ impl ChessBoard {
             cx.notify();
             return;
         }
-        // As Chessground's `end`: a premove waiting goes, and a drag that left its square moves
-        // there, premoves there or lets go. The moves of a quick drag may all have come before
-        // the board was listening.
-        // The premove queue keeps its line while a piece is picked up to add to it.
         if !self.queue_mode {
             self.clear_queue();
         }
-        let started = drag.moved || far(drag.start, position);
+        let started = drag.moved || moved_far_enough_to_drag(drag.start, position);
         if let Some(to) = target
             && started
             && to != drag.from
@@ -216,7 +191,6 @@ impl ChessBoard {
                 self.ask_pre_promotion(cx);
             }
         }
-        // Let go of a piece pressed again, or dragged away and back or off the board.
         if (drag.again || drag.left) && (target == Some(drag.from) || target.is_none()) {
             self.selected = None;
         }
@@ -224,7 +198,6 @@ impl ChessBoard {
     }
 }
 
-/// The pointer on the board, as Chessground's `drag.ts` and `board.ts` answer it.
 #[cfg(test)]
 mod pointer_tests {
     use super::super::{BoardEvent, BoardState, ChessBoard, apply_move, board_of};
@@ -237,7 +210,6 @@ mod pointer_tests {
 
     const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
-    /// A board 800 px across, White to move and to premove, and the moves it sends.
     fn board(cx: &mut TestAppContext, fen: &str) -> (Entity<ChessBoard>, Rc<RefCell<Vec<String>>>) {
         cx.update(|cx| {
             gpui_kit::init(cx);
@@ -304,9 +276,6 @@ mod pointer_tests {
         release(board, square, cx);
     }
 
-    /// A clicked move slid in from its square and a dragged one landed where it was let go
-    /// (`anim` wraps only `selectSquare`); the piece pressed next lifts at once only after a
-    /// drag (`autoDistance && stats.dragged`).
     #[gpui_kit::test]
     fn a_clicked_move_slides_and_a_dragged_one_lands(cx: &mut TestAppContext) {
         let (clicked, moves) = board(cx, START);
@@ -335,8 +304,6 @@ mod pointer_tests {
         });
     }
 
-    /// The pawn stood on the last rank, its turn over, while the picker asked; the piece picked
-    /// took its place, and closing the picker put the pawn back.
     #[gpui_kit::test]
     fn the_pawn_waits_on_the_last_rank_while_the_picker_asks(cx: &mut TestAppContext) {
         use shakmaty::{Piece, Role};
@@ -379,7 +346,6 @@ mod pointer_tests {
         (board, moves)
     }
 
-    /// The page's position after `fen`, White playing and premoving.
     fn answer(board: &Entity<ChessBoard>, fen: &str, cx: &mut TestAppContext) {
         board.update(cx, |board, cx| {
             let position =
@@ -395,9 +361,6 @@ mod pointer_tests {
         cx.update(|cx| kchess_ui_app::settings::change(cx, |s| s.frontend.premove_queue = true));
     }
 
-    /// With Settings' premove queue, premoves line up, each planned where the one before
-    /// leaves the pieces (the knight premoved to f3 goes on from there), and each plays as its
-    /// turn comes.
     #[gpui_kit::test]
     fn queued_premoves_play_one_a_turn(cx: &mut TestAppContext) {
         let (board, moves) = board(cx, START);
@@ -449,8 +412,6 @@ mod pointer_tests {
         board.update(cx, |board, _| assert!(board.queued.is_empty()));
     }
 
-    /// Castling put the rook beside the king, the king dragged onto its rook castled too, and a
-    /// pawn taken en passant left the board, all before the page's next position.
     #[test]
     fn castling_and_en_passant_move_both_pieces_at_once() {
         let castles = "4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1";

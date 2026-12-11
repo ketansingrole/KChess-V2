@@ -1,21 +1,9 @@
-//! Every dependency a member's manifest lists is named in its Rust: a crate left behind when the
-//! code using it moved still compiled and linked into every build (the app kept `resvg`, `image`
-//! and `getrandom` after the code drawing a game's picture and drawing a Chess960 start had moved
-//! to `kchess-ui-board` and `kchess-games`; the command line kept `kchess-core`). `cargo machete`
-//! finds the same from the same reading: a crate is used when its name is a path's first segment
-//! (`serde::`, `use serde`) somewhere in the member's sources.
-
 #[cfg(test)]
 mod tests {
     use std::path::Path;
 
     use crate::util::root;
 
-    /// A dependency named nowhere in its member's Rust that it still needs, and why.
-    /// A helper the core crates' tests share is a dependency of theirs (`kchess-core-testkit`),
-    /// never a file one crate's tests include from another's folder by `#[path]`: those named
-    /// their dependencies only in the other crate's Rust, so each needed an entry here
-    /// (`kchess-testkit` for the loopback fixture, `kchess-host` for the wire recordings' check).
     const KEPT: [(&str, &str, &str); 3] = [
         (
             "apps/gpui",
@@ -35,7 +23,6 @@ mod tests {
         ),
     ];
 
-    /// The `[workspace] members` of the root manifest.
     fn members(manifest: &str) -> Vec<String> {
         manifest
             .lines()
@@ -50,7 +37,6 @@ mod tests {
             .unwrap_or_default()
     }
 
-    /// The dependencies a manifest lists, in any dependencies section (a target's too).
     fn dependencies(manifest: &str) -> Vec<String> {
         let mut listed = Vec::new();
         let mut in_section = false;
@@ -74,8 +60,7 @@ mod tests {
         listed
     }
 
-    /// Whether `text` names the crate `ident` as a path's first segment.
-    fn names(text: &str, ident: &str) -> bool {
+    fn names_as_first_segment(text: &str, ident: &str) -> bool {
         let bytes = text.as_bytes();
         let mut from = 0;
         while let Some(found) = text[from..].find(ident) {
@@ -121,8 +106,6 @@ mod tests {
         }
     }
 
-    /// A member's lines that name a workspace crate by its path rather than through
-    /// `[workspace.dependencies]`; `kchess-hack` stays per package, as `cargo hakari` writes it.
     fn by_path(manifest: &str) -> Vec<String> {
         manifest
             .lines()
@@ -133,8 +116,6 @@ mod tests {
             .collect()
     }
 
-    /// A member names another workspace crate as `kchess-core.workspace = true`, so a moved crate
-    /// changes one line of the root manifest.
     #[test]
     fn members_name_workspace_crates_through_the_workspace() {
         let root = root();
@@ -163,7 +144,6 @@ mod tests {
             let dir = root.join(&member);
             let manifest =
                 std::fs::read_to_string(dir.join("Cargo.toml")).expect("a member's manifest");
-            // The workspace hack names its dependencies only to fix their features.
             if member == "crates/kchess-hack" {
                 continue;
             }
@@ -174,7 +154,7 @@ mod tests {
                 let kept = KEPT
                     .iter()
                     .any(|(kept_in, name, _)| *kept_in == member && *name == dependency);
-                if dependency != "kchess-hack" && !kept && !names(&text, &ident) {
+                if dependency != "kchess-hack" && !kept && !names_as_first_segment(&text, &ident) {
                     unused.push(format!("{member}: {dependency}"));
                 }
             }
@@ -186,8 +166,6 @@ mod tests {
         );
     }
 
-    /// Each `#[path = "…"]` in `text` (a file in `dir`) that leaves `member`'s folder, as the path
-    /// it names. Lexical: `..` steps out of the folder the file is in.
     fn outside_paths(member: &Path, dir: &Path, text: &str) -> Vec<String> {
         let mut found = Vec::new();
         for line in text.lines() {
@@ -234,12 +212,6 @@ mod tests {
         }
     }
 
-    /// No member includes a file from another member's folder by `#[path]`: the core crates'
-    /// tests shared some ten helpers so (`kchess-core/tests/support/mod.rs` → the engines' → the
-    /// Lichess service's `waits.rs`), each crate's dependencies named only in another's Rust,
-    /// until they moved into `kchess-core-testkit`, and xtask compiled the core's third-party
-    /// addresses and Stockfish pin so until they moved into `kchess-upstream`. A helper tests
-    /// share goes in a test-support crate, data the tooling checks in a crate both depend on.
     #[test]
     fn no_member_includes_another_members_files() {
         let root = root();
@@ -257,9 +229,6 @@ mod tests {
         );
     }
 
-    /// The members only tests link (`members::Role::TestSupport`, `kchess-core-testkit`) are only
-    /// ever a dev-dependency, so nothing shipped builds them, and a program cannot come to rely
-    /// on a test's helper.
     fn test_support_built(metadata: &serde_json::Value) -> Vec<String> {
         let mut found = Vec::new();
         for package in metadata["packages"].as_array().into_iter().flatten() {
@@ -292,9 +261,7 @@ mod tests {
         );
     }
 
-    /// The features `features` turn on in a package whose feature table is `table`, its own
-    /// features followed through (`real-core` turns on `test-support`).
-    fn closure(table: &serde_json::Value, features: &[String]) -> Vec<String> {
+    fn features_turned_on(table: &serde_json::Value, features: &[String]) -> Vec<String> {
         let mut on: Vec<String> = features.to_vec();
         let mut next = 0;
         while next < on.len() {
@@ -311,12 +278,6 @@ mod tests {
         on
     }
 
-    /// What a member's `test-support` feature turns on in its dependencies, its own tests turn on
-    /// too. Its `cfg(any(test, feature = "test-support"))` code builds in both, and calls into
-    /// what those dependencies build only under their own `test-support`: `kchess-ui-board`'s
-    /// puzzle board heard a phrase through `kchess-ui-audio`'s, which its tests never turned on.
-    /// A workspace run unifies the features, so only `cargo test -p kchess-ui-board` failed to
-    /// compile.
     #[test]
     fn a_members_tests_turn_on_what_its_test_support_does() {
         let text = crate::util::output(
@@ -365,7 +326,10 @@ mod tests {
                         );
                     }
                 }
-                if !closure(&features, &asked).iter().any(|on| on == feature) {
+                if !features_turned_on(&features, &asked)
+                    .iter()
+                    .any(|on| on == feature)
+                {
                     missing.push(format!("{name}: {dependency}/{feature}"));
                 }
             }
