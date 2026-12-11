@@ -1,6 +1,3 @@
-//! The game under way on the Board API: the account's games, its event and board streams, its
-//! moves and seeks, and its challenges.
-
 use std::net::TcpStream;
 use std::time::{Duration, Instant};
 
@@ -15,10 +12,8 @@ use super::{
     refuse, reply, stream,
 };
 
-/// Black answers White's moves from this line while the game follows it.
-const REPLIES: [(&str, &str); 3] = [("e2e4", "e7e5"), ("g1f3", "b8c6"), ("f1c4", "g8f6")];
+const BLACK_REPLIES: [(&str, &str); 3] = [("e2e4", "e7e5"), ("g1f3", "b8c6"), ("f1c4", "g8f6")];
 
-/// The account and its games: what it plays, its streams and its moves, seeks and arena joins.
 pub(super) fn own_games(
     request: &Request,
     session: &Handle,
@@ -48,7 +43,6 @@ pub(super) fn own_games(
         }
         ("GET", "/api/stream/event") => event_stream(session, out),
         ("GET", p) if p == stream_path => board_stream(session, out),
-        // Joining the public arena, with its entry code when one is given.
         ("POST", p) if p == format!("/api/tournament/{ARENA}/join") => {
             let mut session = session.lock();
             session.writes.push(format!("POST {p} {}", request.body));
@@ -58,8 +52,6 @@ pub(super) fn own_games(
             write_game(session, p);
             reply(out, &json!({ "ok": true }))
         }
-        // A seek is recorded with what it asks for; nobody takes it up. As on Lichess, it lasts
-        // while its request stays open, until the app cancels it by hanging up.
         ("POST", "/api/board/seek") => {
             session
                 .lock()
@@ -72,7 +64,6 @@ pub(super) fn own_games(
     })
 }
 
-/// The games under way, once the playing hold lets them go; the first check of a login may fail.
 fn playing(request: &Request, session: &Handle, out: &mut TcpStream) -> std::io::Result<()> {
     while session.lock().hold_playing {
         std::thread::sleep(Duration::from_millis(5));
@@ -102,16 +93,11 @@ fn playing(request: &Request, session: &Handle, out: &mut TcpStream) -> std::io:
     reply(out, &json!({ "nowPlaying": playing }))
 }
 
-/// The account's event stream: the game under way and the inbox, then what a test queues.
 fn event_stream(session: &Handle, out: &mut TcpStream) -> std::io::Result<()> {
     let (start, elsewhere, variant) = {
         let mut session = session.lock();
         session.streams += 1;
         session.listening += 1;
-        // Only a game still under way is announced, as on Lichess (and as
-        // `/api/account/playing` answers). A finished one announced again when a new seek
-        // reopened this stream read as the seek's game: the core took it up and cancelled
-        // the seek, before it was sent when the run was slow (New opponent, Linux CI).
         (
             session.game && session.finished.is_none(),
             session.elsewhere,
@@ -124,21 +110,12 @@ fn event_stream(session: &Handle, out: &mut TcpStream) -> std::io::Result<()> {
         .chain(session.lock().inbox.iter().cloned())
         .collect();
     let listening = session.clone();
-    // A refused game's announcement comes after the refusal, the order that once lost it.
-    let waited = Instant::now();
-    while session.lock().board_refused
-        && session.lock().refusals == 0
-        && waited.elapsed() < Duration::from_secs(5)
-    {
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    wait_for_board_refusal(session);
     let open = {
         let session = session.clone();
         move || !session.lock().revoked
     };
     let queued = session.clone();
-    // Until the app hangs up (a keep-alive fails to send) or the login is revoked; the
-    // events a test queues go out as they come.
     let ended = stream(out, first, open, move |_| {
         let mut session = queued.lock();
         let event = (!session.events.is_empty()).then(|| session.events.remove(0))?;
@@ -151,7 +128,16 @@ fn event_stream(session: &Handle, out: &mut TcpStream) -> std::io::Result<()> {
     ended
 }
 
-/// The game's board stream: refused, played out by itself, or each new state as it comes.
+fn wait_for_board_refusal(session: &Handle) {
+    let waited = Instant::now();
+    while session.lock().board_refused
+        && session.lock().refusals == 0
+        && waited.elapsed() < Duration::from_secs(5)
+    {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
 fn board_stream(session: &Handle, out: &mut TcpStream) -> std::io::Result<()> {
     let (first, seen, heard, elsewhere) = {
         let mut session = session.lock();
@@ -177,14 +163,11 @@ fn board_stream(session: &Handle, out: &mut TcpStream) -> std::io::Result<()> {
             move |sent| line_game_next(line, sent, since),
         );
     }
-    // The lines said before the stream opened are not sent again: as on Lichess, the chat's read
-    // brings them.
     let (mut seen, mut heard) = (seen, heard);
     let watched = session.clone();
     stream(
         out,
         vec![first],
-        // Refusing the game later ends its open stream; the app's reconnect gets the 400.
         move || !watched.lock().board_refused,
         move |_| {
             let session = session.lock();
@@ -202,7 +185,6 @@ fn board_stream(session: &Handle, out: &mut TcpStream) -> std::io::Result<()> {
     )
 }
 
-/// The account's challenges and the round's writes.
 pub(super) fn own_challenges(
     request: &Request,
     session: &Handle,
@@ -219,7 +201,6 @@ pub(super) fn own_challenges(
                 .collect();
             reply(out, &json!({ "in": inbox, "out": [] }))
         }
-        // A game against the computer starts at once, as the event stream then says.
         ("POST", "/api/challenge/ai") => {
             let mut session = session.lock();
             session
@@ -249,7 +230,6 @@ pub(super) fn own_challenges(
                          "fullId": format!("{GAME}abcd") }),
             )
         }
-        // A game link, which nobody opens.
         ("POST", "/api/challenge/open") => {
             session
                 .lock()
@@ -265,7 +245,6 @@ pub(super) fn own_challenges(
                 }),
             )
         }
-        // A challenge by its link: Bob's to the account, still open.
         ("GET", p) if p.starts_with("/api/challenge/") && p.ends_with("/show") => {
             let id = p
                 .trim_start_matches("/api/challenge/")
@@ -290,7 +269,6 @@ pub(super) fn own_challenges(
                 }),
             )
         }
-        // Time given to the opponent of the game under way.
         ("POST", p) if p.starts_with("/api/round/") => {
             session.lock().writes.push(format!("POST {p}"));
             reply(out, &json!({ "ok": true }))
@@ -313,7 +291,6 @@ pub(super) fn own_challenges(
     })
 }
 
-/// The app acted in the game: Lichess records it, and Black answers a move.
 fn write_game(session: &Handle, path: &str) {
     let mut session = session.lock();
     session.writes.push(format!("POST {path}"));
@@ -322,7 +299,7 @@ fn write_game(session: &Handle, path: &str) {
     match action.split('/').collect::<Vec<_>>().as_slice() {
         ["move", uci] => {
             session.moves.push((*uci).to_string());
-            if let Some((_, reply)) = REPLIES.iter().find(|(played, _)| played == uci) {
+            if let Some((_, reply)) = BLACK_REPLIES.iter().find(|(played, _)| played == uci) {
                 session.moves.push((*reply).to_string());
             }
         }

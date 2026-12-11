@@ -27,3 +27,4 @@ the signed checksums.
 - `crates/kchess-updater/src/signing.rs`: `signed_as_running`
 - `crates/kchess-updater/src/tests.rs`: `downloads_never_go_through_a_folder_that_is_not_private`,
   `an_update_needs_checksums_signed_by_the_release_key`
+- `crates/kchess-updater/src/tests.rs`: `an_update_is_signed_as_the_app_it_replaces`

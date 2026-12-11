@@ -10,8 +10,6 @@ use sha2::{Digest, Sha256};
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
-/// Held by tests that start processes and by those that check a lock is free once dropped: a
-/// process started meanwhile can briefly share another test's lock.
 static PROCESSES: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn processes() -> std::sync::MutexGuard<'static, ()> {
@@ -84,7 +82,6 @@ fn only_a_package_updates_itself() {
     let _ = std::fs::remove_dir_all(&folder);
 }
 
-/// Only macOS exchanges two paths in one step; elsewhere a bundle is never replaced.
 #[cfg(target_os = "macos")]
 #[test]
 fn the_new_bundle_takes_the_old_ones_place() {
@@ -110,7 +107,6 @@ fn an_interrupted_replacement_leaves_the_installed_app_whole() {
     let installed = folder.join("KChess.app");
     std::fs::create_dir_all(&installed).unwrap();
     std::fs::write(installed.join("kchess"), "old").unwrap();
-    // Stopped halfway through copying the new bundle beside the installed one.
     let partial = incoming(&installed);
     std::fs::create_dir_all(&partial).unwrap();
     std::fs::write(partial.join("half"), "").unwrap();
@@ -127,8 +123,6 @@ fn an_interrupted_replacement_leaves_the_installed_app_whole() {
     let _ = std::fs::remove_dir_all(&folder);
 }
 
-/// Where the disk cannot exchange the two bundles, nothing moves the installed app: a crash
-/// between moving it aside and moving the new one in would leave no app to open.
 #[test]
 fn without_an_exchange_the_installed_app_stays_in_place() {
     let folder = scratch("no-exchange");
@@ -158,10 +152,8 @@ fn each_running_app_keeps_its_own_downloads() {
     let staged = first.path.join("2026.11.0/update");
     std::fs::create_dir_all(staged.parent().unwrap()).unwrap();
     std::fs::write(&staged, "checked").unwrap();
-    // Another app starting (a development build, another profile) leaves it alone.
     let second = Workspace::open(&root).unwrap();
     assert!(staged.exists());
-    // Once the first app has stopped, the next one to start clears its folder.
     let stopped = first.path.clone();
     drop(first);
     let _third = Workspace::open(&root).unwrap();
@@ -230,7 +222,6 @@ fn an_update_is_signed_as_the_app_it_replaces() {
         signed_alike(&developer, &ad_hoc).is_err(),
         "lost its signer"
     );
-    // An ad hoc build accepts another ad hoc build of the same app, never a broken one.
     assert_eq!(signed_alike(&ad_hoc, &ad_hoc.clone()), Ok(()));
     let broken = Signer {
         valid: false,
@@ -242,13 +233,11 @@ fn an_update_is_signed_as_the_app_it_replaces() {
         ..ad_hoc.clone()
     };
     assert!(signed_alike(&ad_hoc, &other_app).is_err());
-    // The way off ad hoc signing: a Developer ID build of the same app.
     let ad_hoc_build = Signer {
         app: developer.app.clone(),
         ..ad_hoc.clone()
     };
     assert_eq!(signed_alike(&ad_hoc_build, &developer), Ok(()));
-    // Unsigned (Linux, or Windows without a certificate): the checksum is the check.
     assert_eq!(signed_alike(&Signer::default(), &Signer::default()), Ok(()));
 }
 
@@ -291,13 +280,10 @@ impl Feed {
     }
 }
 
-/// A feed whose latest release is `version`, with `package` and `sums` (given the package's
-/// real digest); the feed's URL.
 fn feed(version: &str, package: &[u8], sums: impl Fn(&str, &str) -> String) -> Feed {
     feed_signed(version, package, sums, |_| None)
 }
 
-/// `feed`, with `sign` giving the checksums' `SHA256SUMS.txt.sig` (none when `None`).
 fn feed_signed(
     version: &str,
     package: &[u8],
@@ -311,7 +297,6 @@ fn feed_signed(
         .collect();
     let sums = sums(&digest, &name).into_bytes();
     let signature = sign(&sums);
-    // The release names its assets' URLs, so they are served first.
     let mut files = vec![
         (format!("/{name}"), package.to_vec()),
         ("/SHA256SUMS.txt".into(), sums),
@@ -349,7 +334,6 @@ fn feed_signed(
     Feed { server }
 }
 
-/// Only the version being downloaded is kept, never one another KChess is downloading.
 #[test]
 fn old_kept_downloads_are_removed() {
     let _processes = processes();
@@ -360,8 +344,6 @@ fn old_kept_downloads_are_removed() {
     }
     let busy = std::fs::File::create(kept("2026.10.1").join(".lock")).unwrap();
     busy.lock().unwrap();
-    // Another KChess offers 2026.10.2 as ready: a newer download here once removed it, and
-    // installing it there failed.
     std::fs::create_dir_all(kept("2026.10.2")).unwrap();
     let ready = kept("2026.10.2").join("KChess.AppImage");
     std::fs::write(&ready, "package").unwrap();
@@ -377,7 +359,6 @@ fn old_kept_downloads_are_removed() {
     super::prune_kept(&root, |version| version.is_none() || version <= current);
     assert!(!kept("2026.10.2").exists(), "no longer offered");
 
-    // A running app's start never clears the kept downloads.
     super::clear_stopped(&root);
     assert!(kept("2026.12.0").exists());
     let _ = std::fs::remove_dir_all(&root);
@@ -463,9 +444,6 @@ fn base64(bytes: &[u8]) -> String {
     base64::engine::general_purpose::STANDARD.encode(bytes)
 }
 
-/// A release whose packages and checksums were both replaced (anyone who can change release
-/// assets can rewrite SHA256SUMS.txt) is refused: the checksums must carry the release
-/// key's signature.
 #[test]
 fn an_update_needs_checksums_signed_by_the_release_key() {
     use ring::signature::KeyPair as _;
@@ -530,7 +508,6 @@ fn a_developer_id_update_must_be_signed_through_apple() {
     );
 }
 
-/// Bytes that compress no more than a program's.
 fn noise(seed: u32, len: usize) -> Vec<u8> {
     let mut state = seed.max(1);
     (0..len)
@@ -543,7 +520,6 @@ fn noise(seed: u32, len: usize) -> Vec<u8> {
         .collect()
 }
 
-/// The patch from `old` to `new` (release 2026.11.0 to 2026.11.1), with `extras`.
 fn patch_between(
     old: &kchess_delta::Tree,
     new: &kchess_delta::Tree,
@@ -561,7 +537,6 @@ fn file_node(data: &[u8], executable: bool) -> kchess_delta::Node {
     }
 }
 
-/// What a patch makes is staged as the whole package's download is, for each kind of package.
 #[test]
 fn a_patch_is_staged_as_its_package_installs() {
     use super::patch::{Patch, rebuild};
@@ -624,7 +599,6 @@ fn a_patch_is_staged_as_its_package_installs() {
         noise(8, 40_000)
     );
 
-    // The .deb: dpkg's three members, the release's control archive, the files with their modes.
     let deb = staged(Package::Deb, "deb").unwrap();
     assert!(deb.ends_with("KChess-2026.11.1-linux-amd64.deb"));
     let bytes = std::fs::read(&deb).unwrap();
@@ -692,7 +666,6 @@ fn a_patch_is_staged_as_its_package_installs() {
     .unwrap();
     assert_eq!(std::fs::read(&image).unwrap(), app_next);
 
-    // A patch for another pair of versions is not used.
     let refused = rebuild(
         &Patch {
             delta: &delta,
