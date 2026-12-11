@@ -1,5 +1,3 @@
-//! Decoding the TV and game feeds and broadcast PGN, all pure.
-// Feed data is outside input: read it without indexing that can panic.
 #![cfg_attr(not(test), deny(clippy::indexing_slicing))]
 
 use serde::Deserialize;
@@ -17,10 +15,6 @@ use kchess_domain::result::GameResult;
 use kchess_domain::variant::{Setup, Variant};
 use kchess_domain::{js, position, rules};
 
-/* ── Feed decoding (pure) ── */
-
-/// The board and side to move only; Crazyhouse pockets and other fields are
-/// dropped. None when the placement is not eight ranks of known squares.
 pub(crate) fn display_fen(raw: &str) -> Option<String> {
     let parts: Vec<&str> = split_whitespace(js::trim(raw));
     let board = parts.first().copied().unwrap_or("");
@@ -41,7 +35,6 @@ pub(crate) fn display_fen(raw: &str) -> Option<String> {
     ))
 }
 
-/// The placement without a trailing bracketed pocket (`[...]`).
 fn strip_trailing_pocket(board: &str) -> &str {
     if let Some(stripped) = board.strip_suffix(']')
         && let Some(open) = stripped.rfind('[')
@@ -52,7 +45,6 @@ fn strip_trailing_pocket(board: &str) -> &str {
     board
 }
 
-/// `/^[1-8pnbrqkPNBRQK~]{1,16}$/`
 fn is_rank(rank: &str) -> bool {
     (1..=16).contains(&rank.len())
         && rank.chars().all(|c| {
@@ -76,7 +68,6 @@ fn is_rank(rank: &str) -> bool {
         })
 }
 
-/// `/^[KQkqA-Ha-h]{1,4}$|^-$/`
 fn is_castling(text: &str) -> bool {
     text == "-"
         || ((1..=4).contains(&text.len())
@@ -85,19 +76,16 @@ fn is_castling(text: &str) -> bool {
                 .all(|c| matches!(c, 'K' | 'Q' | 'k' | 'q' | 'A'..='H' | 'a'..='h')))
 }
 
-/// `/^[a-h][36]$|^-$/`
 fn is_en_passant(text: &str) -> bool {
     text == "-" || matches!(text.as_bytes(), [b'a'..=b'h', b'3' | b'6'])
 }
 
-/// A move the feed named: UCI, or a drop (`P@e4`); anything else is not kept.
 pub(super) fn uci_or_none(text: Option<&str>) -> Option<String> {
     let text = text?;
     let square = |file: u8, rank: u8| matches!(file, b'a'..=b'h') && matches!(rank, b'1'..=b'8');
     let kept = match *text.as_bytes() {
         [f1, r1, f2, r2] => {
             (square(f1, r1) && square(f2, r2))
-                // A drop: `P@e4`.
                 || (matches!(f1, b'P' | b'N' | b'B' | b'R' | b'Q') && r1 == b'@' && square(f2, r2))
         }
         [f1, r1, f2, r2, promotion] => {
@@ -110,7 +98,6 @@ pub(super) fn uci_or_none(text: Option<&str>) -> Option<String> {
     kept.then(|| text.to_string())
 }
 
-/// The board and side to move of a FEN: what the feed's positions and a replay compare on.
 pub(super) fn position_key(fen: &str) -> String {
     let mut spaces = 0;
     for (index, byte) in fen.bytes().enumerate() {
@@ -129,13 +116,12 @@ struct RawUser {
     #[serde(default)]
     name: Option<Text<40>>,
     #[serde(default)]
-    #[allow(dead_code)] // Checked, not kept.
+    #[allow(dead_code)]
     id: Option<Text<40>>,
     #[serde(default)]
     title: Option<Text<8>>,
 }
 
-/// A feed player: absent or null fields are fine, fields of another shape are not.
 #[derive(Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct RawPlayer {
@@ -149,7 +135,6 @@ pub(super) struct RawPlayer {
     name: Option<Text<40>>,
 }
 
-/// A game's players by colour (`players` of a game record), each read as `player_of` reads one.
 #[derive(Default, Deserialize)]
 #[serde(default)]
 pub(super) struct Players {
@@ -157,8 +142,6 @@ pub(super) struct Players {
     pub black: Object<RawPlayer>,
 }
 
-/// A player record of the feed: a name, title and rating, or `?` when absent, not an object or
-/// unreadable.
 pub(super) fn player_of(raw: &Object<RawPlayer>) -> WatchPlayer {
     let Some(player) = raw.0.clone() else {
         return WatchPlayer {
@@ -173,7 +156,6 @@ pub(super) fn player_of(raw: &Object<RawPlayer>) -> WatchPlayer {
         .or(player.name)
         .map(String::from)
         .unwrap_or_else(|| match player.ai_level {
-            // `aiLevel ? ... : 'Anonymous'`: zero is no level.
             Some(level) if level != 0.0 => {
                 format!("Stockfish level {}", js::number_to_string(level))
             }
@@ -186,7 +168,6 @@ pub(super) fn player_of(raw: &Object<RawPlayer>) -> WatchPlayer {
     }
 }
 
-/// The details the TV feed leaves out: rated flag, speed and time control.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GameDetails {
     pub rated: Option<bool>,
@@ -210,8 +191,6 @@ struct RawDetails {
     clock: Option<RawClock>,
 }
 
-/// Each field kept when it has the right type; an unreadable clock or
-/// speed drops all details.
 pub fn parse_game_details(raw: &Value) -> GameDetails {
     if !raw.is_object() {
         return GameDetails::default();
@@ -226,11 +205,9 @@ pub fn parse_game_details(raw: &Value) -> GameDetails {
     })
 }
 
-/// A game's details, start and SAN moves from its JSON export (`TvGame`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct TvGame {
     pub details: GameDetails,
-    /// Absent for variants KChess cannot replay.
     pub setup: Option<Setup>,
     pub san: Vec<String>,
     pub status: Option<Named<GameStatus>>,
@@ -244,7 +221,6 @@ enum Winner {
     Black,
 }
 
-/// A game export; `null` is not an absent field here.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RawTvGame {
@@ -260,8 +236,6 @@ struct RawTvGame {
     winner: Option<Winner>,
 }
 
-/// The start, moves and result of a game export. A malformed export keeps
-/// its details and gets no moves.
 pub fn parse_tv_game(raw: &Value) -> TvGame {
     let details = parse_game_details(raw);
     let Some(game) = Some(raw)
@@ -307,14 +281,10 @@ pub fn parse_tv_game(raw: &Value) -> TvGame {
     }
 }
 
-/* ── Lists of games (pure) ── */
-
-/// Whether a game of this Lichess status is still being played.
 pub(crate) fn playing(status: &Named<GameStatus>) -> bool {
     status.known().is_some_and(GameStatus::in_progress)
 }
 
-/// The fields of a listed game (an export, or a TV channel's) that `parse_tv_game` leaves out.
 #[derive(Deserialize)]
 struct RawListed {
     id: Text<12>,
@@ -326,8 +296,6 @@ struct RawListed {
     speed: Loose<Named<Speed>>,
 }
 
-/// A game as Lichess exports it (JSON): its players, result and position as far as the moves
-/// go. None without an id.
 pub fn live_game(raw: &Value) -> Option<LiveGame> {
     let listed: RawListed = read(raw)?;
     let game = parse_tv_game(raw);
@@ -360,7 +328,6 @@ pub fn live_game(raw: &Value) -> Option<LiveGame> {
     })
 }
 
-/// A player of a games stream: their id and rating.
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RawStreamPlayer {
@@ -378,8 +345,6 @@ struct RawStreamPlayers {
     black: Loose<RawStreamPlayer>,
 }
 
-/// A record of a games stream (`/api/stream/games-by-users`, `/api/stream/games/{id}`): a game
-/// that started or ended.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RawStreamed {
@@ -396,8 +361,6 @@ struct RawStreamed {
     winner: Loose<String>,
 }
 
-/// A games stream's record: the game it names, its players known by id, without a position.
-/// None without an id.
 pub(crate) fn streamed_game(raw: &Value) -> Option<LiveGame> {
     let game: RawStreamed = read(raw)?;
     let players = game.players.0.unwrap_or_default();
@@ -435,9 +398,6 @@ pub(crate) fn streamed_game(raw: &Value) -> Option<LiveGame> {
     })
 }
 
-/// The export's moves joined to the moves the feed sent
-/// after it. `feed` holds the positions the feed showed, and `live[i]` is the move from `feed[i]`
-/// to `feed[i + 1]`. Undefined until the export reaches a position the feed sent.
 pub fn align_tv_moves(
     setup: &Setup,
     san: &[String],
@@ -475,26 +435,15 @@ pub fn align_tv_moves(
     None
 }
 
-/// Plies the line-up may find between the export and the feed: Lichess leaves out an ongoing
-/// game's last three.
 const MOST_BRIDGED: u32 = 3;
 
-/// What the export and the feed together say of a TV game's moves.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TvMoves {
-    /// Every move, up to the feed's last position.
     Lined(Vec<String>),
-    /// The moves up to a position this many plies before the feed's last: the export stops
-    /// short of it, and nothing tells which moves came between.
     Behind(Vec<String>, u32),
-    /// Nothing that can be shown yet.
     Unknown,
 }
 
-/// Lines the export up with the feed: as `align_tv_moves` does once the export reaches a
-/// position the feed showed, or else by finding the one line of up to three plies that joins the
-/// export's last position to the feed's (`raw[i]` is the FEN the feed sent as `feed[i]`).
-/// When no single line joins them, the export's moves are shown with how far they stop short.
 pub fn tv_moves(
     setup: &Setup,
     san: &[String],
@@ -514,8 +463,6 @@ pub fn tv_moves(
     }
     let exported: Vec<String> = line.into_iter().map(|played| played.uci).collect();
     let exported_ply = rules::ply_of(&end);
-    // The bridge reaches the position after the feed's last unnamed move; the named moves since
-    // then follow it.
     let from = live
         .iter()
         .rposition(Option::is_none)
@@ -527,7 +474,6 @@ pub fn tv_moves(
         return TvMoves::Unknown;
     };
     if target_ply <= exported_ply {
-        // The export reaches the feed's positions but none of them matched: it is another line.
         return TvMoves::Unknown;
     }
     let plies = target_ply - exported_ply;
@@ -548,9 +494,6 @@ pub fn tv_moves(
     TvMoves::Behind(exported, last_ply - exported_ply)
 }
 
-/// `moves`, worked out while the feed had shown `seen` positions, brought up to the feed as it
-/// is now (`raw` and `live` as `tv_moves` takes them): the moves it named since follow the list,
-/// and once one is unnamed, the list stops short of every ply played since.
 pub fn tv_moves_since(
     moves: TvMoves,
     seen: usize,
@@ -558,7 +501,6 @@ pub fn tv_moves_since(
     live: &[Option<String>],
 ) -> TvMoves {
     let since = live.get(seen.saturating_sub(1)..).unwrap_or(&[]);
-    // Plies, not records: a feed that reconnected sends one record for every move it missed.
     let plies = |at: Option<&String>| fen_ply(at?);
     let more = plies(raw.last())
         .zip(plies(raw.get(seen.saturating_sub(1))))
@@ -577,7 +519,6 @@ pub fn tv_moves_since(
     }
 }
 
-/// The plies played before a FEN's position, from its move number and side to move.
 pub(super) fn fen_ply(fen: &str) -> Option<u32> {
     let mut fields = fen.split_whitespace().skip(1);
     let black = match fields.next()? {
@@ -589,13 +530,11 @@ pub(super) fn fen_ply(fen: &str) -> Option<u32> {
     Some((number - 1) * 2 + u32::from(black))
 }
 
-/// How many UCI moves replay and the position after them.
 fn replay_uci(setup: &Setup, moves: &[String]) -> Option<(usize, String)> {
     let replay = kchess_domain::replay::replay_setup(setup.variant, &setup.fen, moves)?;
     Some((replay.played.len(), replay.fen))
 }
 
-/// One broadcast board, with the main line replayed and checked.
 pub fn broadcast_game(pgn: &str) -> Option<BroadcastGame> {
     let text = js::slice_utf16(pgn, MAX_BROADCAST_PGN).to_string();
     let game = position::pgn_mainline(&text, 1001)?;
@@ -632,7 +571,6 @@ pub fn broadcast_game(pgn: &str) -> Option<BroadcastGame> {
                 header("Board").unwrap_or("")
             )
         });
-    // The parsed `Result` header is always one of the four.
     let result = header("Result").map_or(GameResult::Unknown, GameResult::parse);
     let fen = game
         .moves
@@ -667,7 +605,6 @@ pub fn broadcast_game(pgn: &str) -> Option<BroadcastGame> {
     })
 }
 
-/// `/\/([a-zA-Z0-9]{8})$/` on a broadcast URL: the chapter id.
 fn last_path_id(url: Option<&str>) -> Option<String> {
     let (_, id) = url?.rsplit_once('/')?;
     crate::lichess::is_lichess_id(id).then(|| id.to_string())

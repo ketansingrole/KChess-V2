@@ -1,8 +1,3 @@
-//! The analysis board: a move tree explored on the
-//! board, Stockfish's lines and arrows for the position shown, Lichess's cloud evaluation, and the
-//! session the profile keeps (`sessions.analysis`), so it opens as it was left.
-
-// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![warn(unreachable_pub)]
@@ -14,14 +9,11 @@
     )
 )]
 
-// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_contracts::types::AnalysisTool as Tool;
 use kchess_hack as _;
 use kchess_ui::space;
 use kchess_ui::theme::font;
 
-// The app's services, the design system, the board and the shell, under the names this page's
-// modules use.
 use kchess_ui::{name_dialog, theme};
 use kchess_ui_app::{
     accounts, core, lichess_engines, loading, log, prefs, quit, reviews, setting_notice, settings,
@@ -56,7 +48,6 @@ mod study_bar;
 mod tree_view;
 mod view;
 
-// What the app's end-to-end tests name.
 #[cfg(feature = "test-support")]
 pub use study_bar::save_game;
 
@@ -68,7 +59,6 @@ use kchess_contracts::types::AnalysisUpdate;
 use kchess_ui_nav::page::PageKey;
 use tree_view::TreeView;
 
-/// What the analysis board's own keys do.
 #[derive(Clone, Copy)]
 pub enum AnalysisKey {
     Engine,
@@ -81,7 +71,6 @@ pub enum AnalysisKey {
     Glyph,
 }
 
-/// The analysis board's own keys, which the shortcuts list shows.
 pub const KEYS: &[PageKey<AnalysisKey>] = &[
     PageKey {
         action: AnalysisKey::Engine,
@@ -185,34 +174,26 @@ use kchess_ui_board::live_game::{Pause, check_again_button};
 use kchess_ui_explorer::PositionExplorer;
 use position::{game_over, now_square, position_of};
 
-/// Why the board left its study: another window changed the chapter it was saving to.
 const STALE_COPY: &str = "This study was changed in another KChess window. Your board is kept as an unsaved copy; save it under a new name or reopen the study.";
 const CONFLICT: &str = "Recovered session differs from the saved study. It is kept as an unsaved copy; save it under a new name or reopen the saved study.";
 
-/// A study write's answer, which the quit and the page's own handling both wait on.
 type StudySave = futures::future::Shared<
     std::pin::Pin<
         Box<dyn Future<Output = Result<kchess_contracts::types::StudyCommandResult, CoreError>>>,
     >,
 >;
 
-/// Evaluations kept per position, so stepping back and forth shows them at once.
-const CACHE_SIZE: usize = 600;
-/// Stepping quickly through a game should not send every position on the way to Lichess.
+const EVALUATIONS_KEPT: usize = 600;
 const CLOUD_DELAY: Duration = Duration::from_millis(300);
-/// The evaluation bar's gap to the board; without the bar the board keeps its place.
 const EVAL_GAP: Pixels = px(8.);
-/// The row above the board that holds what the far side has won.
 const MATERIAL_ROW: Pixels = px(18.);
 
 fn shown_tool(cx: &App) -> Tool {
     crate::prefs::get(cx).analysis_tool.unwrap_or(Tool::Moves)
 }
 
-/// The choice of how many engine lines to show.
 type LinesChoice = SelectState<Vec<SharedString>>;
 
-/// The choice of how many engine lines to show, one to five.
 fn lines_select(lines: usize, window: &mut Window, cx: &mut Context<LinesChoice>) -> LinesChoice {
     SelectState::new(
         (1..=5)
@@ -230,8 +211,6 @@ fn lines_select(lines: usize, window: &mut Window, cx: &mut Context<LinesChoice>
     )
 }
 
-/// Why the review or the explorer is held back, and Check again when a check for a Lichess game
-/// failed.
 fn paused_note(pause: Pause, palette: &Palette) -> AnyElement {
     v_flex()
         .flex_1()
@@ -252,49 +231,30 @@ fn paused_note(pause: Pause, palette: &Palette) -> AnyElement {
 pub struct AnalysisPage {
     root: TreeNode,
     path: String,
-    /// Undo and Redo over the tree's edits.
     edits: edits::Edits,
-    /// The move whose comment the last change typed, so a comment's typing is one step.
     typing_comment: Option<String>,
-    /// The threat is shown (X): the engine searches the position with the other side to move.
     threat: bool,
     orientation: Color,
-    /// The saved study the board is showing, and its chapter; edits are saved back to it.
     study: String,
     chapter: String,
-    /// The PGN last written to the open study, so opening one does not count as an edit.
     study_pgn: String,
-    /// Why the study could not be saved (or a recovered session that differs from it).
     study_error: Option<String>,
     study_save: kchess_ui_app::timer::Debounce,
-    /// The chapter write not yet answered, and its number: the text counts as saved meanwhile,
-    /// so a flush waits for it rather than for nothing.
     study_writing: Option<(u64, StudySave)>,
     study_writes: u64,
-    /// Bumped whenever another document takes the board, so a late save-as does not link it.
     navigation: u64,
     study_bar: Entity<StudyBar>,
-    /// The main line's game review, and practising its mistakes.
     review: review::ReviewState,
-    /// The explanation of the review's move on the board.
     explainer: Entity<crate::ai::Explainer>,
     practice: Option<practice::Practice>,
-    /// Practising with the computer from a position on the board.
     computer: Option<computer_practice::ComputerPractice>,
-    /// The engine made way for a review of this game.
     paused_for_review: bool,
-    /// Engine help was lent when the online state last changed: its review is asked for when
-    /// that comes back.
     assisted: bool,
-    /// The comment and annotation of the move shown.
     notes: notes::Notes,
-    /// The move list's scrolling, brought to the move shown after it changes.
     moves_scroll: ScrollHandle,
     reveal_move: std::rc::Rc<std::cell::Cell<bool>>,
-    /// The Explorer tool, and whether it was shown at the last render.
     explorer: Entity<PositionExplorer>,
     explorer_open: bool,
-    /// The panel beside the board, drawn as a cached view of its own (`render_panel`).
     panel: Entity<Part<AnalysisPage>>,
     exporter: Entity<Exporter>,
     board: Entity<ChessBoard>,
@@ -303,40 +263,25 @@ pub struct AnalysisPage {
     lines_choice: Entity<SelectState<Vec<SharedString>>>,
     import: Entity<TextareaState>,
     import_error: Option<SharedString>,
-    /// A Lichess game being fetched for the import, by its turn: a later import replaces it.
     importing: Option<u64>,
     import_turn: u64,
-    /// Shown while the page is open: the engine follows the board.
     attached: bool,
-    /// Whether the engine can analyse: `None` until the core says, so the page neither offers
-    /// to set Stockfish up nor makes room for nothing while it asks.
     engine_ready: Option<bool>,
     engine_identity: Option<String>,
-    /// The engine registered on Lichess the board analyses with, while it is still registered
-    /// and plays this variant; this computer's engine otherwise.
     lichess_engine: Option<kchess_contracts::types::LichessEngineChoice>,
     evaluations: evaluations::Evaluations,
-    /// The search of the position shown, as every board searches one: its latest update, error
-    /// and whether it runs.
     search: crate::position_engine::PositionEngine,
     cloud: Option<kchess_contracts::types::CloudEval>,
     cloud_busy: bool,
     cloud_error: Option<String>,
-    /// The cloud lookup under way: replacing it drops the one before, whose answer never lands.
     cloud_task: Option<Task<()>>,
-    /// The main line's novelty in the game databases.
     novelty: novelty::Novelty,
     saver: SessionSaver<AnalysisPage>,
     wheel: crate::game::view::Wheel,
     focus: FocusHandle,
-    /// Spoken moves, and “back”, “next”, “best move”, “flip board”.
     voice: VoiceMoves,
-    /// Moves tried instead of a studied puzzle's solution, waiting for their reviews to be
-    /// labelled.
     tried_labels: Vec<Subscription>,
-    /// The tried moves already labelled, by path.
     tried_done: Vec<String>,
-    /// Moves played without their sound: all but the last of an engine line played at once.
     quiet_moves: bool,
     _subscriptions: Vec<Subscription>,
 }
@@ -347,8 +292,6 @@ impl Focusable for AnalysisPage {
     }
 }
 
-/// The mouse wheel over the board steps along the line shown, as the arrows do; the moves are a
-/// tree, so the page steps by `step_by` alone.
 impl Steps for AnalysisPage {
     fn steps(&self, _: &App) -> Option<(usize, usize)> {
         None
@@ -383,8 +326,6 @@ impl Resumes for AnalysisPage {
         })
     }
 
-    /// The board opens as it was left, unless another document took it while the session was
-    /// read: that one is kept, and saved in its place.
     fn resume(&mut self, saved: Option<Sessions>, _: &mut Window, cx: &mut Context<Self>) {
         let Some(mut saved) = saved else {
             return;
@@ -493,7 +434,7 @@ impl AnalysisPage {
             engine_ready: None,
             engine_identity: None,
             lichess_engine: None,
-            evaluations: evaluations::Evaluations::new(CACHE_SIZE),
+            evaluations: evaluations::Evaluations::new(EVALUATIONS_KEPT),
             search: Default::default(),
             cloud: None,
             cloud_busy: false,
@@ -515,8 +456,6 @@ impl AnalysisPage {
         page
     }
 
-    /* ── The tree ─────────────────────────────────────────────────────── */
-
     fn node(&self) -> &TreeNode {
         self.root.node_at(&self.path)
     }
@@ -526,7 +465,6 @@ impl AnalysisPage {
         self.board.read(cx).state().badge.clone()
     }
 
-    /// Answer a drill in practice, as solving or missing it on the board does.
     #[cfg(any(test, feature = "test-support"))]
     pub fn answer_drill(
         &mut self,
@@ -537,7 +475,6 @@ impl AnalysisPage {
         self.answer_mistake(item, clean, cx);
     }
 
-    /// The positions in practice, as this page last read them.
     #[cfg(any(test, feature = "test-support"))]
     pub fn drills(&self) -> &[kchess_contracts::types::Drill] {
         &self.review.mistakes
@@ -553,7 +490,6 @@ impl AnalysisPage {
         self.engine_status(cx)
     }
 
-    /// The review shown, once it covers the whole main line and is finished, with its summary.
     #[cfg(any(test, feature = "test-support"))]
     pub fn finished_review(
         &self,
@@ -569,19 +505,16 @@ impl AnalysisPage {
         Some(((*review).clone(), analysis.clone()))
     }
 
-    /// The delayed save of the open study's chapter, run now.
     #[cfg(any(test, feature = "test-support"))]
     pub fn autosave_for_test(&mut self, cx: &mut Context<Self>) {
         self.persist_study(cx);
     }
 
-    /// A move on the board, as a click would make it.
     #[cfg(any(test, feature = "test-support"))]
     pub fn play_for_test(&mut self, uci: &str, cx: &mut Context<Self>) -> bool {
         self.play(uci, cx)
     }
 
-    /// `text` said clearly, with voice on: as the recognizer's phrase reaches the board.
     #[cfg(any(test, feature = "test-support"))]
     pub fn hear_for_test(&mut self, text: &str, cx: &mut Context<Self>) {
         let heard = self.voice.control.hear_clearly(text);
