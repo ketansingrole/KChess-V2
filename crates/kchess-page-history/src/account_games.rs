@@ -1,6 +1,3 @@
-//! The games an account keeps on Lichess beyond those it played: its bookmarks, which can be
-//! added and removed here, and the games it imported.
-
 use super::*;
 use kchess_contracts::check::LichessId;
 use kchess_contracts::types::UploadedGame;
@@ -8,13 +5,9 @@ use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
 
-/// A list read from Lichess as the active account: the games once read, or why they are not.
 pub(crate) struct AccountGames<T> {
     pub games: Option<Vec<T>>,
-    /// The account they were read as: another one made active reads them again.
     pub account: Option<String>,
-    /// Reading them, and whether Lichess refused the account's login for want of a permission
-    /// (`needs_reconnect`), there or when a bookmark was set.
     pub loading: Loading,
 }
 
@@ -29,13 +22,11 @@ impl<T> Default for AccountGames<T> {
 }
 
 impl<T> AccountGames<T> {
-    /// Forget what was read, before reading again.
     fn reset(&mut self) {
         self.games = None;
         self.account = None;
     }
 
-    /// Read, or being read, as an account other than `active`.
     fn read_as_another(&self, active: Option<&str>) -> bool {
         (self.games.is_some() || self.loading.busy()) && self.account.as_deref() != active
     }
@@ -47,7 +38,6 @@ impl<T> AccountGames<T> {
     }
 }
 
-/// The active account, while online: the one these lists are read as.
 fn online_account(cx: &App) -> Option<String> {
     crate::accounts::handle(cx)
         .read(cx)
@@ -56,8 +46,6 @@ fn online_account(cx: &App) -> Option<String> {
 }
 
 impl HistoryPage {
-    /// The active account changed: the lists read as the one before are read again. They once
-    /// stayed, and removing a bookmark from them removed the new account's.
     pub(super) fn account_changed(&mut self, cx: &mut Context<Self>) {
         let active = online_account(cx);
         if self.bookmarks.read_as_another(active.as_deref()) {
@@ -110,20 +98,17 @@ impl HistoryPage {
         );
     }
 
-    /// Whether the account bookmarked the game `id`: None until its bookmarks are read.
     pub(super) fn bookmarked(&self, id: &str) -> Option<bool> {
         let games = self.bookmarks.games.as_ref()?;
         Some(games.iter().any(|game| game.id == id))
     }
 
-    /// The bookmarks, read when a game opens so its Bookmark button can say whether it is one.
     pub(super) fn want_bookmarks(&mut self, cx: &mut Context<Self>) {
         if self.bookmarks.games.is_none() && !self.bookmarks.loading.busy() {
             self.load_bookmarks(cx);
         }
     }
 
-    /// Bookmark `game` on Lichess (`on`), or remove its bookmark.
     pub(super) fn set_bookmark(
         &mut self,
         game: LichessGame,
@@ -155,7 +140,6 @@ impl HistoryPage {
                     this.bookmarks.loading.show_reconnect();
                 }
                 match answer {
-                    // The list of the account it was asked as, not one read since as another.
                     Ok(Reply::Done(_)) if this.bookmarks.account.as_deref() != Some(&account) => {}
                     Ok(Reply::Done(_)) => {
                         if let Some(games) = &mut this.bookmarks.games {
@@ -165,7 +149,6 @@ impl HistoryPage {
                             }
                         }
                     }
-                    // Asked to reconnect: the bookmarks say so.
                     Ok(_) => {}
                     Err(cause) => {
                         let message = crate::loading::failure("history", &cause);
@@ -179,7 +162,6 @@ impl HistoryPage {
         .detach();
     }
 
-    /// The open Lichess game's Bookmark button: what it is, once the bookmarks are read.
     pub(super) fn bookmark_button(&self, game: &LichessGame, cx: &mut Context<Self>) -> Button {
         let on = self.bookmarked(&game.id);
         let busy = self.bookmarking.contains(&game.id);
@@ -285,8 +267,6 @@ impl HistoryPage {
         )
     }
 
-    /// A list of the active account's: offline, reconnect, failure, loading, empty or its
-    /// `rows`.
     fn account_card(
         &self,
         what: &'static str,
@@ -349,8 +329,6 @@ impl HistoryPage {
     }
 }
 
-/// A game the account imported: who played it, how it ended, and where and when; it opens on
-/// the analysis board.
 fn imported_row(index: usize, game: &UploadedGame, palette: &Palette) -> AnyElement {
     let players = format!("{} – {}", game.white, game.black);
     let place: Vec<&str> = [game.event.as_deref(), game.date.as_deref()]

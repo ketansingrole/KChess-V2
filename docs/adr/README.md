@@ -620,6 +620,17 @@ the old one's status `Superseded by NNNN`.
 | [0631](0631-study-bar-chapter-changes-wait-for-the-board.md) | A chapter change from the study bar waits for the board's save, and opens its result only over a board that has not moved on |
 | [0632](0632-lichess-external-engine-secrets-and-host.md) | A Lichess external engine's secrets stay in the core, and the engine host is reached through a trait with no login |
 | [0633](0633-tournament-timeline-keeps-finished-arenas-and-team-events-once.md) | The tournament timeline keeps recently finished arenas, lists a team's arena once and names a failing team once |
+| [0634](0634-otb-clock-monotonic-milliseconds.md) | The chess clock counts milliseconds on a monotonic time its caller passes in, its top face the player across the table |
+| [0635](0635-studies-table-migration-and-whole-read.md) | Studies move to the `studies` table once, marked by version 3, and a read that cannot read every row refuses them all |
+| [0636](0636-select-choice-known-by-value.md) | A select's entry is known by its value, not its label |
+| [0637](0637-study-card-picture-and-rows.md) | A study card rounds its own picture and keeps a fixed number of detail rows |
+| [0638](0638-online-add-time-where-lichess-gives-it.md) | A live game offers "+15 seconds" only where Lichess gives time |
+| [0639](0639-online-live-row-holds-still.md) | Takeback and Offer draw keep their places in the live game's row |
+| [0640](0640-computer-player-lines-show-the-live-turn.md) | On the computer page, the running clock shows the live game's turn, and the avatar's outline only in an untimed game |
+| [0641](0641-history-account-lists-read-as-their-account.md) | The History page's bookmarks and imported games belong to the account they were read as |
+| [0642](0642-release-checksums-read-by-one-parser.md) | The release tooling and the app read checksums, their signature and the release key through one parser, which accepts exactly `sha256sum`'s two line forms |
+| [0643](0643-lichess-pictures-from-either-picture-host.md) | Pictures are taken from either of Lichess's picture hosts, over https only |
+| [0644](0644-usage-counted-in-memory-and-written-every-five-seconds.md) | Network usage is counted in memory per account and kind, and written at most every five seconds |
 | [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |
