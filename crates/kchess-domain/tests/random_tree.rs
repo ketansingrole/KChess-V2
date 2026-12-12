@@ -1,8 +1,3 @@
-//! The analysis tree under random edits, as Zed tests its buffers (`random_*` tests): moves added
-//! anywhere in the tree, lines deleted and promoted, comments and annotations written, over many
-//! seeds, with what must hold checked after every edit. A failure names its seed:
-//! `SEED=<n> cargo test -p kchess-domain --test random_tree` replays it.
-
 #![allow(
     clippy::disallowed_types,
     reason = "tests write their fixtures as JSON"
@@ -14,11 +9,10 @@ use kchess_domain::tree::TreeNode;
 use kchess_testkit::random::{self, Rng};
 use shakmaty::{CastlingMode, Position as _};
 
-/// Seeds a run tries; each makes `EDITS` edits.
 const RUNS: u64 = 48;
 const EDITS: usize = 40;
+const MOVE_AND_POSITION_NAGS: [u32; 8] = [1, 2, 3, 4, 5, 6, 10, 13];
 
-/// Every node's path, the root's (empty) first.
 fn paths(tree: &TreeNode) -> Vec<String> {
     fn walk(node: &TreeNode, moves: &mut Vec<String>, out: &mut Vec<String>) {
         out.push(path_of(moves));
@@ -33,7 +27,6 @@ fn paths(tree: &TreeNode) -> Vec<String> {
     out
 }
 
-/// The legal moves at `fen`, in UCI as the tree writes them (castling as the king's two squares).
 fn legal_ucis(fen: &str) -> Vec<String> {
     let Some(position) = rules::standard_from_fen(fen) else {
         return Vec::new();
@@ -45,7 +38,6 @@ fn legal_ucis(fen: &str) -> Vec<String> {
         .collect()
 }
 
-/// What PGN keeps of a tree: every move, position, comment and annotation, in order.
 #[derive(Debug, PartialEq)]
 struct Kept {
     uci: String,
@@ -67,8 +59,6 @@ fn kept(node: &TreeNode) -> Kept {
     }
 }
 
-/// What holds of any tree: each move is legal where it is played, follows its parent by one ply
-/// and is the only child with that move; and the tree reads back from its PGN unchanged.
 fn check_whole(tree: &TreeNode) {
     fn sound(node: &TreeNode) {
         let legal = legal_ucis(&node.fen);
@@ -101,7 +91,6 @@ fn check_whole(tree: &TreeNode) {
     );
 }
 
-/// A comment of a few words, as a person types one.
 fn comment(rng: &mut Rng) -> String {
     const WORDS: [&str; 8] = [
         "good", "idea", "but", "the", "knight", "hangs", "later", "!",
@@ -113,12 +102,10 @@ fn comment(rng: &mut Rng) -> String {
     words.join(" ")
 }
 
-/// One random edit at a random node, with what it promises checked at once.
 fn edit(tree: &mut TreeNode, rng: &mut Rng) {
     let all = paths(tree);
     let path = rng.pick(&all).cloned().unwrap_or_default();
     match rng.below(10) {
-        // Most edits play a move, so the tree grows.
         0..=5 => {
             let Some(uci) = rng.pick(&legal_ucis(&tree.node_at(&path).fen)).cloned() else {
                 return;
@@ -168,8 +155,7 @@ fn edit(tree: &mut TreeNode, rng: &mut Rng) {
                 .push(text);
         }
         9 if !path.is_empty() => {
-            // Move and position annotations: !, ?, !!, ??, !?, ?! and =, ∞.
-            let nag = *rng.pick(&[1, 2, 3, 4, 5, 6, 10, 13]).unwrap_or(&1);
+            let nag = *rng.pick(&MOVE_AND_POSITION_NAGS).unwrap_or(&1);
             let nags = tree.node_at_mut(&path).nags.get_or_insert_with(Vec::new);
             if !nags.contains(&nag) {
                 nags.push(nag);

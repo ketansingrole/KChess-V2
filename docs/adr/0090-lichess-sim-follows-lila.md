@@ -56,6 +56,11 @@ systems that the simulation's code cannot show on its own:
   (ten credits, five a message); it reaches every member, the leader too.
 - Team messages read back six to a page (`maxPerPage`), the newest first; reading one team's page
   marks its messages seen.
+- A Lichess TV channel features one game at a time, each played to its end by others, then the
+  next. Its feed (`/api/tv/{channel}/feed`) sends the featured game (`featured`) on connect and
+  whenever the channel turns to the next, then each move (`fen`), its FEN carrying the move number;
+  it has no keep-alive, so it is silent while a player thinks, sometimes for a minute. A gallery
+  talks in each game's spectators' room while it is on, and a little after it ends.
 
 ## Decision
 The simulation answers by these rules, and names lila's function where it copies one.
@@ -89,3 +94,5 @@ expects.
   `Teams::answer`, `Teams::page`
 - `crates/kchess-core/tests/support/lichess_sim_chat.rs`: `FLOOD_WINDOW`, `KEPT`, `Chat::say`,
   `Chat::end`, `Chat::said_while_on`, `Chat::players_json`, `Chat::spectators_json`
+- `crates/kchess-core/tests/support/lichess_sim_tv.rs`: `Tv`, `TvGame::featured`, `TvGame::moved`,
+  `TvGame::feed_fen`

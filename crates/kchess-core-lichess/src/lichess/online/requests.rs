@@ -8,8 +8,6 @@ use serde_json::Value;
 use super::state::{Lane, OnlineOptions};
 use crate::lichess::client::Auth;
 
-/// One request of a stream: the method, the path, the query, who makes it, and a form body (for
-/// the seek).
 #[derive(Clone)]
 pub(crate) struct StreamRequest {
     pub(crate) method: reqwest::Method,
@@ -44,28 +42,19 @@ pub(crate) type Emitter = Arc<dyn Fn(Value) + Send + Sync>;
 pub(crate) type Quiet =
     Arc<dyn Fn(OnlinePhase, Option<&kchess_contracts::said::Said>) + Send + Sync>;
 
-/// How one `listen` runs (`ListenOptions`), with the session facts it captured at the start.
 #[derive(Clone)]
 pub(crate) struct Listen {
     pub(crate) lane: Lane,
     pub(crate) reconnect: bool,
-    /// Set by the emitter when the game is over: a clean end of stream does not reconnect.
     pub(crate) finished: Option<Arc<AtomicBool>>,
-    /// Reports the stream's health instead of the game connection (the idle lobby stream).
     pub(crate) quiet: Option<Quiet>,
     pub(crate) session: u64,
     pub(crate) account: String,
     pub(crate) game_id: String,
-    /// What the player is told when Lichess refuses the request (the seek's rules).
     pub(crate) refused: Option<&'static kchess_contracts::said::Said>,
-    /// The account's challenges come on this stream, with its login: each time it opens, the
-    /// inbox is brought up to date from Lichess's listing. A reconnect replays only the
-    /// challenges still open, so one withdrawn or answered while the stream was down stayed in
-    /// the inbox (2026-12-03, `simulation::challenges`).
     pub(crate) challenges: Option<Auth>,
 }
 
-/// The form fields of a seek or challenge.
 pub(crate) fn game_body(options: &OnlineOptions) -> Vec<(&'static str, String)> {
     let has_fen = options.fen.as_deref().is_some_and(|fen| !fen.is_empty());
     let variant = if has_fen && options.variant != Some(Variant::Chess960) {
@@ -93,8 +82,6 @@ mod tests {
 
     use super::*;
 
-    /// The variant field a seek or challenge sends: none for standard chess, the variant's key,
-    /// and `fromPosition` for a position unless the game is Chess960 (whose position it is).
     #[test]
     fn the_variant_sent_follows_the_variant_and_the_position() {
         const FEN: &str = "4k3/8/8/8/8/8/8/4K3 w - - 0 1";

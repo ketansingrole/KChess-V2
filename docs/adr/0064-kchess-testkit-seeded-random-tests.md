@@ -19,3 +19,7 @@ with an `StdRng` argument), which also shuffles task order under the same `SEED`
 ## Where
 - `crates/kchess-testkit/src/random.rs`: module docs
 - `crates/kchess-testkit/src/random.rs`: `Rng`
+- `crates/kchess-domain/tests/random_tree.rs`: `random_edits_keep_the_tree_sound_and_its_pgn_whole`
+  (the analysis tree under random edits: moves added anywhere, lines deleted and promoted,
+  comments and annotations written, checked after every edit; `SEED=<n> cargo test -p
+  kchess-domain --test random_tree` replays a failure)

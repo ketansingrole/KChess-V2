@@ -700,6 +700,14 @@ the old one's status `Superseded by NNNN`.
 | [0698](0698-session-document-meanings.md) | A page's saved session is one document per session kind, and its fields keep these meanings |
 | [0699](0699-lichess-unknown-write-settled-by-reading.md) | A Lichess write whose outcome is unknown is settled by reading Lichess, never by sending it again |
 | [0700](0700-voice-log-keeps-newest-5000.md) | The voice log keeps its newest 5,000 entries |
+| [0701](0701-reduced-motion-follows-the-system.md) | Reduced motion follows the system's setting, read at start and whenever a window becomes active, unless the app has fixed it |
+| [0702](0702-xtask-engines-answers-a-kept-stockfish.md) | `cargo xtask engines` fetches Stockfish through the core's installer, and answers a folder that holds the pinned release without building it |
+| [0703](0703-ai-wire-meanings.md) | An AI explanation request names the move played and the engine's lines around it, and the ChatGPT connection's empty fields have a meaning |
+| [0704](0704-analysis-board-follows-one-path.md) | A change and a reopened session bring the analysis board's views up to date through one step |
+| [0705](0705-online-page-side-lists.md) | The online page's side lists read Lichess's challenge colour from the challenger, show ratings without a fraction and keep the bots last |
+| [0706](0706-local-run-scores.md) | Local run scores stay on this computer, kept as earlier builds wrote them |
+| [0707](0707-online-wire-meanings.md) | Online play's wire types say what a start began, see a game in progress from the account's side, and seat a game link's openers |
+| [0708](0708-electron-leftovers-cleaned-by-name.md) | Clean up removes only Chromium's own files, by name, from the profile the Electron app shared |
 | [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

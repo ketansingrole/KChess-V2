@@ -30,6 +30,14 @@ meanwhile.
   only as it returns.
 - After a download or a delete the opened tables are dropped and opened again at the next probe;
   a missing folder opens as no tables yet.
+- The wire types (`crates/kchess-contracts/src/types/tablebase.rs`) carry these meanings:
+  `TablebaseProgress` is streamed to every window; its `received` is the bytes on disk so far, the
+  files kept from an earlier download included, and `message` says why it failed.
+  `TablebasePhase::is_terminal` marks the last report of a download (done, cancelled or failed):
+  none follows it. `TablebaseStatus.installed` is true when every table is on disk;
+  `files`/`total_files` and `bytes`/`total_bytes` are what is on disk against all there are;
+  `pieces` is the most pieces the tables cover (`PIECES`, 5); `busy` is true while a download runs,
+  whose progress arrives as events.
 
 ## Consequences
 A file on disk at its listed size is trusted without hashing it again: anything else that writes
@@ -41,3 +49,5 @@ running fetch.
 - `crates/kchess-core-store/src/tablebase/mod.rs`: `TableFile::url`, `parse_files`, `Tablebases::install`, `Tablebases::download`, `Tablebases::fetch`, `Tablebases::write`, `Tablebases::remove_parts`, `Tablebases::shutdown`, `Tablebases::tables`
 - `crates/kchess-upstream/src/tablebases.rs`: `FILES`
 - `crates/kchess-upstream/src/tablebases.txt`
+- `crates/kchess-contracts/src/types/tablebase.rs`: `TablebasePhase::is_terminal`,
+  `TablebaseProgress`, `TablebaseStatus`

@@ -29,6 +29,8 @@ out for many games. A game stream is opened for one game, whatever id its events
   `as_the_replaced_reader_read`). Lichess's computer opponent is `opponent.ai`, its level; a level
   of 0 is no level and the opponent is a player (`computer_level`).
 - `GameRef::board_compatible` refuses a game only when Lichess says `compat.board` is false.
+- The online page offers Play only for a game in progress that Lichess lets the Board API play
+  (`OngoingGame::playable`); the others read "played elsewhere" and are watched.
 
 ## Consequences
 A reader of these types treats every field as possibly absent. A new event type needs a variant,
@@ -40,3 +42,4 @@ or it arrives as `Other`. Changing a field's name or type changes the `online:ev
 - `crates/kchess-core-lichess/src/lichess/online/session/play.rs`
 - `crates/kchess-core-lichess/src/lichess/online/ongoing.rs`: `PlayingGame`, `PlayingFields`,
   `computer_level`, `ongoing_game`
+- `crates/kchess-page-online/src/lists.rs`: `ongoing_row`

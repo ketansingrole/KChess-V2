@@ -28,6 +28,19 @@ test has no generator of its own, so two runs sample the same positions and play
 `gamedb_sample` (`KCHESS_GAMEDB_SAMPLE`) prints the start of a `.pgn.zst` file's text, skipping
 Lichess's leading skippable frames before decoding.
 
+`gamedb_explore_scale` measures how fast the explorer looks a position up in a large database, with
+and without filters. It is ignored by default; `KCHESS_GAMEDB_PROFILE` names a profile folder kept
+between runs: the first run imports `KCHESS_GAMEDB_SCALE` (a `.pgn` or `.pgn.zst` file) into it,
+later runs reuse that database. Run `cargo test --release -p kchess-core-gamedb --test gamedb
+gamedb_explore_scale -- --ignored --nocapture`. It prints, in turn: the time to read the matching
+games' rows alone, without replaying them (what SQLite costs, the floor under a lookup); the time
+to build the position index of a file an older release wrote (it clears `deep` and `deep_built`,
+then upgrades); the first lookup, which opens and upgrades the file; player and event searches;
+lookups under each filter of the opening tree's positions, of positions from the middle and end of
+long games (past the tree), and of the position two plies past the tree that most of the first
+300,000 games reached (the most games the position index can hand a lookup to replay); and the
+games with each position, first page (finds them) and next page (reads the ones found).
+
 ## Consequences
 The numbers are read by a person, not asserted: a change to the import, the tree or the searches
 should be measured with it on a real file before and after. Changing the seed or the sample counts
@@ -36,3 +49,4 @@ makes runs incomparable with earlier ones. A change to `footprint`'s output line
 ## Where
 - `crates/kchess-core-gamedb/tests/gamedb/gamedb_scale.rs`: `gamedb_scale`, `gamedb_sample`, `percentiles`
 - `crates/kchess-testkit/src/random.rs`: `Rng`
+- `crates/kchess-core-gamedb/tests/gamedb/gamedb_explore_scale.rs`: `gamedb_explore_scale`
