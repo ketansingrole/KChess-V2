@@ -6671,25 +6671,12 @@
       ]
     },
     "Assistance": {
-      "oneOf": [
-        {
-          "type": "string",
-          "enum": [
-            "allowed"
-          ]
-        },
-        {
-          "type": "string",
-          "const": "liveGame"
-        },
-        {
-          "type": "string",
-          "const": "unverified"
-        },
-        {
-          "type": "string",
-          "const": "arena"
-        }
+      "type": "string",
+      "enum": [
+        "allowed",
+        "liveGame",
+        "unverified",
+        "arena"
       ]
     },
     "BandRecord": {

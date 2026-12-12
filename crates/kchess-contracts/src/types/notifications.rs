@@ -5,8 +5,13 @@ use super::*;
 pub enum NotificationLink {
     #[default]
     None,
-    Challenge { id: String },
-    Correspondence { account: String, game: String },
+    Challenge {
+        id: String,
+    },
+    Correspondence {
+        account: String,
+        game: String,
+    },
     LiveGame,
     ComputerGame,
     BroadcastRound {
@@ -14,8 +19,12 @@ pub enum NotificationLink {
         #[serde(default)]
         game: String,
     },
-    Watch { game: String },
-    Update { version: String },
+    Watch {
+        game: String,
+    },
+    Update {
+        version: String,
+    },
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]

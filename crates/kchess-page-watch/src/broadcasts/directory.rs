@@ -103,6 +103,32 @@ impl WatchPage {
         })
     }
 
+    fn filter_progress(
+        &self,
+        searching: bool,
+        cx: &mut Context<Self>,
+        palette: &Palette,
+    ) -> Vec<AnyElement> {
+        let directory = &self.broadcasts.directory;
+        if searching || directory.filter == Filter::Top {
+            return Vec::new();
+        }
+        let filter = directory.filter;
+        let loading = directory.busy().then(|| {
+            widgets::loading(text::watch::READING_THE_BROADCASTS, palette).into_any_element()
+        });
+        let error = directory.error().map(|error| {
+            widgets::retry_line(
+                "broadcasts-filter-retry",
+                error,
+                palette.error,
+                cx.listener(move |this, _, _, cx| this.choose_filter(filter, cx)),
+            )
+            .into_any_element()
+        });
+        loading.into_iter().chain(error).collect()
+    }
+
     pub(super) fn directory(
         &mut self,
         window: &mut Window,
@@ -129,32 +155,7 @@ impl WatchPage {
             .when(!searching, |body| {
                 body.child(self.filter_pills(cx, palette))
             })
-            .when(
-                !searching
-                    && broadcasts.directory.filter != Filter::Top
-                    && broadcasts.directory.busy(),
-                |body| {
-                    body.child(widgets::loading(
-                        text::watch::READING_THE_BROADCASTS,
-                        palette,
-                    ))
-                },
-            )
-            .when_some(
-                broadcasts
-                    .directory
-                    .error()
-                    .filter(|_| !searching && broadcasts.directory.filter != Filter::Top),
-                |body, error| {
-                    let filter = broadcasts.directory.filter;
-                    body.child(widgets::retry_line(
-                        "broadcasts-filter-retry",
-                        error,
-                        palette.error,
-                        cx.listener(move |this, _, _, cx| this.choose_filter(filter, cx)),
-                    ))
-                },
-            )
+            .children(self.filter_progress(searching, cx, palette))
             .when(
                 !searching && broadcasts.directory.filter == Filter::Mine,
                 |body| body.children(self.mine_notice(cx, palette)),

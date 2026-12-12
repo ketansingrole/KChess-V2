@@ -20,10 +20,7 @@ fn kchess_cli_without_environment_engines() -> Command {
     command
 }
 
-fn confined_to_profile<'a>(
-    command: &'a mut Command,
-    profile: &std::path::Path,
-) -> &'a mut Command {
+fn confined_to_profile<'a>(command: &'a mut Command, profile: &std::path::Path) -> &'a mut Command {
     command
         .env("KCHESS_USER_DATA_DIR", profile)
         .env_remove("KCHESS_SERVICE_BINARY")
