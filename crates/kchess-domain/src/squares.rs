@@ -1,11 +1,7 @@
-//! Square names as players and stored documents write them (`e4`), read with JavaScript's
-//! semantics where the rules corpus pins them.
-
 use crate::js;
 
 pub(crate) const FILES: [char; 8] = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 
-/// Every square, file by file: a1, a2, … h8.
 pub fn all_squares() -> Vec<String> {
     FILES
         .iter()
@@ -13,7 +9,6 @@ pub fn all_squares() -> Vec<String> {
         .collect()
 }
 
-/// `Number(unit)` for one UTF-16 code unit of a square name (NaN when absent).
 pub(crate) fn unit_number(unit: Option<&u16>) -> f64 {
     match unit {
         None => f64::NAN,
@@ -21,7 +16,6 @@ pub(crate) fn unit_number(unit: Option<&u16>) -> f64 {
     }
 }
 
-/// A square name's first UTF-16 unit minus `a`'s (so `a` is 0); None when empty.
 pub(crate) fn file_offset(square: &str) -> Option<i64> {
     square
         .encode_utf16()

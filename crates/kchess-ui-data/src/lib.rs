@@ -21,8 +21,6 @@ pub mod player_search;
 pub mod puzzle_db;
 pub mod rating_history;
 pub mod room;
-#[cfg(test)]
-mod test_app;
 
 use kchess_ui::{chart, dates, theme, widgets};
 use kchess_ui_app::{core, loading, network, prefs};

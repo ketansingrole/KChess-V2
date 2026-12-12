@@ -1,6 +1,3 @@
-//! `icon_per_label`: one label, one icon, across the app.
-
-/// The string a literal expression writes (`"Reconnect"`).
 pub(super) fn literal(expr: &syn::Expr) -> Option<String> {
     match expr {
         syn::Expr::Lit(syn::ExprLit {
@@ -11,7 +8,6 @@ pub(super) fn literal(expr: &syn::Expr) -> Option<String> {
     }
 }
 
-/// Each label drawn with more than one icon, at every place it is: `icon_per_label`.
 pub(super) fn mixed_icons(buttons: &[(String, Labelled)]) -> Vec<String> {
     let mut by_label: std::collections::BTreeMap<&str, Vec<&(String, Labelled)>> =
         std::collections::BTreeMap::new();
@@ -40,7 +36,6 @@ pub(super) fn mixed_icons(buttons: &[(String, Labelled)]) -> Vec<String> {
     found
 }
 
-/// A kit button's label and its icon's name, where the label is.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Labelled {
     pub(super) label: String,

@@ -1,7 +1,3 @@
-//! Bulk pairings between connected accounts over a local Lichess: each player's own login goes
-//! with the pairing, a player who is not connected sends nothing, and a game's clocks start with
-//! both players' logins.
-
 use crate::fixtures::{Reply, serve};
 use crate::signed_in::{self, ALICE_LOGIN};
 use kchess_core_store::store::games;
@@ -85,7 +81,6 @@ async fn a_bulk_pairing_carries_every_players_login_and_its_games_come_back() {
         .unwrap();
     assert_eq!(listed[0]["games"][0]["black"], json!("bob"));
     assert_eq!(listed[0]["clock"]["limit"], json!(300));
-    // One pairing alone, as its own page reads it.
     let shown = core
         .call("bulkPairing", vec![json!("Alice"), json!("rd6H425E")])
         .await
@@ -115,7 +110,6 @@ async fn a_bulk_pairing_carries_every_players_login_and_its_games_come_back() {
     let start = &fixture.to("/api/challenge/efC9e9X2/start-clocks")[0];
     assert_eq!(start.query("token1").as_deref(), Some("lip_alice"));
     assert_eq!(start.query("token2").as_deref(), Some("lip_bob"));
-    // The logins in its query never reach the log.
     let logs = profile.host.logs.lock().unwrap().join("\n");
     assert!(!logs.contains("lip_bob"), "{logs}");
 }

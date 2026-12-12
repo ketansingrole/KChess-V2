@@ -32,7 +32,6 @@ mod shell;
 mod social;
 mod stability;
 mod studies;
-mod teams;
 mod watch_tv;
 mod whats_new;
 

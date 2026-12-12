@@ -1,6 +1,3 @@
-//! An arena's, a Swiss event's or a broadcast's games downloaded into a database, through the
-//! core's methods, against a local stand-in for Lichess's game exports.
-
 use std::path::Path;
 use std::sync::Arc;
 
@@ -28,7 +25,6 @@ fn open(profile: &Path, base: &str) -> Arc<Core> {
     Arc::new(Core::open(config, support::host()).expect("opens"))
 }
 
-/// What the databases folder holds besides the databases themselves.
 fn leftovers(profile: &Path) -> Vec<String> {
     std::fs::read_dir(profile.join("databases"))
         .map(|entries| {
@@ -95,7 +91,6 @@ async fn an_events_games_make_a_new_database_or_join_one_already_here() {
     assert_eq!(asked.header("accept"), Some("application/x-chess-pgn"));
     assert_eq!(asked.query("clocks").as_deref(), Some("true"));
 
-    // A Swiss event's games join the database already here.
     let joined = core
         .call(
             "gameDbTournamentInstall",
@@ -108,7 +103,6 @@ async fn an_events_games_make_a_new_database_or_join_one_already_here() {
     assert_eq!(joined["database"]["games"], 3);
     assert_eq!(databases(&core).await.len(), 1);
 
-    // An event without games leaves nothing behind.
     let empty = core
         .call(
             "gameDbTournamentInstall",

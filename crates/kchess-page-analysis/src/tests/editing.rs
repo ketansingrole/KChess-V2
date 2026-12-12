@@ -1,11 +1,5 @@
-//! Moving through a game and editing it as a person does: the step buttons and keys, a move
-//! clicked in the list, moves played on the board, the More menu's edits and their Undo, and
-//! a move's comment and annotation written under the list.
-
 use super::{Board, GAME, open};
 
-/// Copy FEN, Copy PGN and Copy line put the position, the game and the line shown on the
-/// clipboard.
 #[gpui_kit::test]
 fn the_copies_reach_the_clipboard(cx: &mut gpui_kit::TestAppContext) {
     let mut board: Board = open(cx);

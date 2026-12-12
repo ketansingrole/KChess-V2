@@ -1,5 +1,3 @@
-//! Lichess's engine host and the engines registered on the account.
-
 use std::net::TcpStream;
 
 use kchess_testkit::Request;
@@ -7,8 +5,6 @@ use serde_json::{Value, json};
 
 use super::{Handle, ndjson_lines, not_found, reply};
 
-/// Lichess's engine host, which takes no login: no work waits for an engine served from here,
-/// and an engine registered on Lichess analyses any position as 1. e4 e5 at +0.35.
 pub(super) fn engine_host(out: &mut TcpStream, request: &Request) -> Option<std::io::Result<()>> {
     let path = request
         .path()
@@ -26,8 +22,6 @@ pub(super) fn engine_host(out: &mut TcpStream, request: &Request) -> Option<std:
     Some(ndjson_lines(out, &[report(12), report(26)]))
 }
 
-/// The engines registered on the account: listed, registered, renamed and deleted, each change
-/// kept among its writes.
 pub(super) fn external_engines(
     out: &mut TcpStream,
     request: &Request,

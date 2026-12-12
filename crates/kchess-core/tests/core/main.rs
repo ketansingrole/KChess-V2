@@ -1,14 +1,8 @@
-//! The core's integration tests as one test binary: each file here was its own binary, and linking
-//! some forty of them made every change to the core wait for the linker (2026-11-06: 45 s to
-//! rebuild them after an edit). Tests that need the whole process (a panic hook, a counting
-//! allocator) stay binaries of their own beside this directory.
-
 #![allow(
     clippy::disallowed_types,
     reason = "the core reads Lichess and Chess.com, and keeps the profile, as JSON; its tests write them so"
 )]
 
-// The Lichess fixtures, which the Lichess service's tests share (`kchess-core-testkit`).
 use kchess_core_testkit::lichess_http as fixtures;
 #[path = "../support/lichess_sim.rs"]
 mod lichess_sim;
