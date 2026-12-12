@@ -29,8 +29,5 @@ A change to the import must keep every write before `finish_import` invisible, a
 - `crates/kchess-core-gamedb/src/gamedb/schema.rs`: `create`, `finish`
 - `crates/kchess-core-gamedb/src/gamedb/search.rs`: `visible`
 - `crates/kchess-core-gamedb/src/gamedb/mod.rs`: `Inner::new_target`, `Inner::run_import`, `Inner::sweep`
-<<<<<<< HEAD
-- `crates/kchess-core-gamedb/src/gamedb/edit.rs`: `remove`
-=======
 - `crates/kchess-contracts/src/check/gamedb.rs`: `PgnFilePath`
->>>>>>> origin/main
+- `crates/kchess-core-gamedb/src/gamedb/edit.rs`: `remove`
