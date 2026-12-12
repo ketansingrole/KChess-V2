@@ -1,6 +1,3 @@
-//! The app's pages, one per sidebar entry: each describes itself once as a `PageView`
-//! (`kchess_ui_nav::page`), and the registry below lists them in the sidebar's order.
-
 pub(crate) use kchess_page_analysis as analysis;
 pub(crate) use kchess_page_books as books;
 pub(crate) use kchess_page_computer as computer;
@@ -50,7 +47,6 @@ const PAGES: [Registered; 20] = [
     register::<settings::SettingsPage>(),
 ];
 
-// The registry is indexed by `Page`: each page sits at its own place, or the build fails.
 const _: () = {
     let mut index = 0;
     while index < PAGES.len() {
@@ -62,7 +58,6 @@ const _: () = {
     }
 };
 
-/// Register the app's pages with the shell's (`kchess_ui_nav::page::set_registry`).
 pub(crate) fn register_pages(cx: &mut App) {
     set_registry(&REGISTRY, cx);
 }

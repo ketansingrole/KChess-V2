@@ -1,5 +1,3 @@
-//! The arguments of the notification centre's methods.
-
 use serde::Serialize;
 
 use super::*;
@@ -7,7 +5,6 @@ use crate::types::{NotificationInput, NotificationInputFields, NotificationLink}
 
 const NOTIFICATION: crate::said::Said = crate::said::CHECK_INVALID_NOTIFICATION;
 
-/// A kept notification's id: 1 to 64 letters, digits and `-`.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct NotificationId(String);
@@ -22,7 +19,6 @@ impl TryFrom<Value> for NotificationId {
     }
 }
 
-/// 1 to 64 letters, digits, `-`, `_`, `.`, `:` and `/`: the ids Lichess and KChess give.
 fn identifier(text: &str) -> bool {
     (1..=64).contains(&text.len())
         && text
@@ -30,7 +26,6 @@ fn identifier(text: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':' | b'/'))
 }
 
-/// An id inside a link: empty only where `empty` allows it.
 fn link_id(text: &str, empty: bool) -> Result<(), Refusal> {
     ensure(
         (empty && text.is_empty()) || identifier(text),

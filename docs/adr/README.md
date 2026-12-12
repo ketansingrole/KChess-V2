@@ -745,7 +745,7 @@ the old one's status `Superseded by NNNN`.
 | [0739](0739-challenge-answered-not-found-leaves-the-inbox.md) | An answer to a challenge that Lichess no longer has takes it out of the inbox |
 | [0740](0740-kchess-core-lichess-test-binary.md) | The Lichess service's integration tests are one test binary in its own crate |
 | [0741](0741-panics-reach-the-host-log.md) | Panics are sent to the host's log through a weak, try-locked host |
-| [0742](0742-the-core-and-store-integration-tests-are-one-binary-each.md) | The core's and the store's integration tests are one test binary each |
+| [0742](0742-the-core-and-store-integration-tests-are-one-binary-each.md) | The core's and its services' integration tests are one test binary each |
 | [0743](0743-library-documents-live-in-the-domain-and-built-in-data-panics.md) | Library documents live in the domain, and unreadable built-in data panics |
 | [0744](0744-setting-a-team-battles-teams-sends-every-team.md) | Setting a team battle's teams sends every team |
 | [0745](0745-release-executables-archive-is-checked-whole-before-any-is-replaced.md) | The release executables archive is unpacked aside and checked whole before any executable is replaced |

@@ -80,3 +80,4 @@ A new workspace package's root needs `use kchess_hack as _;`. The hack's `build.
 - `crates/kchess-core/src/lib.rs`: `use kchess_hack as _`
 - `crates/kchess-core-lichess/src/lib.rs`: `use kchess_hack as _`
 - `crates/kchess-core-gamedb/src/lib.rs`: `use kchess_hack as _`
+- `crates/kchess-domain/src/lib.rs`: `use kchess_hack as _`

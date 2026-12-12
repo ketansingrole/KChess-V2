@@ -782,13 +782,9 @@
           "name": "id",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/NotificationId"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         }
@@ -2993,13 +2989,9 @@
           "name": "id",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/NotificationId"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         }
@@ -12715,9 +12707,6 @@
         "at",
         "title"
       ]
-    },
-    "NotificationId": {
-      "type": "string"
     },
     "NotificationInput": {
       "type": "object",

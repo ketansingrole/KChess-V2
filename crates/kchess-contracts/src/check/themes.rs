@@ -1,5 +1,3 @@
-//! A custom theme file, checked as the core reads it from the profile's `themes` folder.
-
 use serde::{Deserialize, Serialize};
 
 use kchess_domain::js;
@@ -11,7 +9,6 @@ use crate::types::{AppTheme, ThemePalette};
 const HEX: crate::said::Said = crate::said::CHECK_COLOURS_MUST_BE_HEX_LIKE_1A2B3C;
 const NAME: crate::said::Said = crate::said::CHECK_A_THEME_NEEDS_A_NAME;
 
-/// The file as read: every field checked for its own message.
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 struct SentTheme {
@@ -39,7 +36,6 @@ struct SentPalette {
 }
 
 impl SentPalette {
-    /// The palette, every color hex.
     fn checked(self) -> Result<ThemePalette, Refusal> {
         let optional = [
             &self.muted,
@@ -73,7 +69,6 @@ impl SentPalette {
     }
 }
 
-/// A theme file: an id, a name (trimmed) and at least one palette of hex colors.
 impl TryFrom<Value> for ThemeFile {
     type Error = Refusal;
 

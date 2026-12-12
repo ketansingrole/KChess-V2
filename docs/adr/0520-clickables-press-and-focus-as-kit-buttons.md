@@ -22,6 +22,10 @@ pressed (`active`) state only for an element with an id. A touch press has no ho
   hover, still shows the hover style under it.
 - `Pressable::pressable_ring`, for a picture that opens something (a board), draws a ring around it
   rather than a fill or a fade, so the picture keeps its own colours.
+- The square colours drill's two answers, Light and Dark, are drawn by the page in this way, not
+  taken from GPUI Kit: the kit's custom buttons only tint, so they cannot be a solid light or dark
+  square. The light answer takes the board's light square colour, and the dark one the palette's
+  `highlighted`.
 
 ## Consequences
 A new clickable element that is not a kit button takes `keyboard_focus` and one of the `Pressable`
@@ -31,3 +35,4 @@ take the page's keys away after every click.
 ## Where
 - `crates/kchess-ui/src/widgets/mod.rs`: `KeyboardFocus`, `Pressable`, `Pressable::press`,
   `Pressable::pressable_ring`
+- `crates/kchess-page-practice/src/square_color.rs`: `answer`

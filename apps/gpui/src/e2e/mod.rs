@@ -6,7 +6,6 @@ mod background;
 mod books;
 mod broadcasts;
 mod chesscom;
-mod computer;
 mod database;
 mod fake_chesscom;
 mod fide;

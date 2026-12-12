@@ -12,7 +12,6 @@ mod signed_in;
 mod support;
 
 mod ai_connection;
-mod ai_effort;
 mod broadcast_alerts;
 mod core_close;
 mod core_migration;
