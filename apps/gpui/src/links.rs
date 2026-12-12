@@ -1,7 +1,3 @@
-//! What comes into the app from outside it: pasted text (a Lichess link, moves, a position), a
-//! pasted picture of a board, and dropped files. Paste outside a text field, Quick Pick and a
-//! dropped file all read it here, so they agree on what each one is and where it opens.
-
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::text;
 use std::rc::Rc;
@@ -9,8 +5,8 @@ use std::rc::Rc;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
 
+use crate::export::read_game_file;
 use crate::game::BroadcastLink;
-// What pasted text is (`crates/kchess-ui-board`).
 use crate::pages::analysis::Opening;
 use crate::pages::{ActionInfo, PageCommand};
 pub(crate) use kchess_domain::pasted::{Pasted, classify};
@@ -27,7 +23,6 @@ fn command(
     }
 }
 
-/// Show the challenge `id` on Play on Lichess, to accept or decline.
 fn answer_challenge(id: String) -> PageCommand {
     command(
         ActionInfo::new(
@@ -41,7 +36,6 @@ fn answer_challenge(id: String) -> PageCommand {
     )
 }
 
-/// What `pasted` can open, first what a paste opens.
 fn commands(pasted: Pasted) -> Vec<PageCommand> {
     match pasted {
         Pasted::StudyChapter { study, chapter } => vec![command(
@@ -118,8 +112,6 @@ fn commands(pasted: Pasted) -> Vec<PageCommand> {
         Pasted::Challenge(id) => vec![answer_challenge(id)],
         Pasted::Game(link) => {
             let id = link.id.clone();
-            // A plain link may name a challenge: one with no game is shown as one
-            // (`open_linked`).
             vec![command(
                 ActionInfo::new(
                     format!("pasted:game:{id}"),
@@ -146,7 +138,6 @@ fn commands(pasted: Pasted) -> Vec<PageCommand> {
     }
 }
 
-/// Watch the pasted broadcast.
 fn broadcast_commands(link: BroadcastLink) -> Vec<PageCommand> {
     vec![command(
         ActionInfo::new(
@@ -169,7 +160,6 @@ fn broadcast_commands(link: BroadcastLink) -> Vec<PageCommand> {
     )]
 }
 
-/// Analyse the pasted moves.
 fn moves_commands(pgn: String) -> Vec<PageCommand> {
     vec![command(
         ActionInfo::new(
@@ -192,7 +182,6 @@ fn moves_commands(pgn: String) -> Vec<PageCommand> {
     )]
 }
 
-/// Analyse or edit the pasted position.
 fn position_commands(fen: String) -> Vec<PageCommand> {
     let orientation = kchess_domain::rules::fen_turn(&fen);
     let (analysed, edited) = (fen.clone(), fen);
@@ -229,15 +218,10 @@ fn position_commands(fen: String) -> Vec<PageCommand> {
     ]
 }
 
-/// What a pasted FEN, moves, Lichess or Chess.com link can open, for Quick Pick.
 pub(crate) fn pasted(text: &str) -> Vec<PageCommand> {
     classify(text).map(commands).unwrap_or_default()
 }
 
-/// Paste outside a text field: what the clipboard holds opens as Quick Pick's first suggestion
-/// for it would (a game or position on the analysis board, a Lichess link where it belongs); a
-/// picture of a board opens its position in the board editor. Under a dialog nothing happens;
-/// anything else is said in a notice.
 pub(crate) fn open_pasted(window: &mut Window, cx: &mut App) {
     if window.has_active_dialog(cx) {
         return;
@@ -257,7 +241,6 @@ pub(crate) fn open_pasted(window: &mut Window, cx: &mut App) {
     }
 }
 
-/// The picture `item` holds, if any: a screenshot or an image copied from a page.
 pub(crate) fn clipboard_picture(item: &ClipboardItem) -> Option<Vec<u8>> {
     item.entries().iter().find_map(|entry| match entry {
         ClipboardEntry::Image(image) => Some(image.bytes.clone()),
@@ -265,8 +248,6 @@ pub(crate) fn clipboard_picture(item: &ClipboardItem) -> Option<Vec<u8>> {
     })
 }
 
-/// The board in a picture, read off the main thread, set up in the board editor to check; a
-/// picture without one says so.
 pub(crate) fn open_picture(bytes: Vec<u8>, window: &mut Window, cx: &mut App) {
     let read =
         cx.background_spawn(async move { kchess_ui_reader::picture::read_board_picture(&bytes) });
@@ -278,7 +259,6 @@ pub(crate) fn open_picture(bytes: Vec<u8>, window: &mut Window, cx: &mut App) {
         .detach();
 }
 
-/// What a picture was read as: its position in the board editor, or why there is none.
 fn show_picture(
     read: Result<kchess_ui_reader::picture::Recognised, kchess_ui_reader::picture::Refusal>,
     window: &mut Window,
@@ -315,56 +295,24 @@ fn show_picture(
     }
 }
 
-/// The largest picture file read when dropped.
-const MAX_PICTURE_FILE: u64 = 40 * 1024 * 1024;
+const DROPPED_PICTURE_MAX_BYTES: u64 = 40 * 1024 * 1024;
 
-// Reading a game file, here and from the pages that open one (`kchess_ui_board::export`).
-use crate::export::read_game_file;
+const DATABASE_IMPORT_EXTENSIONS: [&str; 5] = [".pgn", ".pgn.zst", ".pgn.bz2", ".zip", ".7z"];
 
-/// A PGN or FEN file dropped on the window, from any page: one game or a position opens on the
-/// analysis board, as if pasted into its import; several games are offered as a study, in the
-/// Studies import; anything else is refused with a notice. On the Database page a PGN file, or a
-/// `.zip` or `.7z` of them, is imported into a game database instead.
 pub(crate) fn open_dropped(paths: &ExternalPaths, window: &mut Window, cx: &mut App) {
     let Some(path) = paths.paths().first().cloned() else {
         return;
     };
-    // A picture of a board: its position in the board editor. Read and recognised off the main
-    // thread.
     if kchess_ui_reader::picture::is_picture_file(&path) {
-        let read = cx.background_spawn(async move {
-            use crate::log::ResultExt as _;
-            let size = std::fs::metadata(&path)
-                .warn_on_err()
-                .map(|file| file.len());
-            if size.is_none_or(|size| size > MAX_PICTURE_FILE) {
-                return Err(kchess_ui_reader::picture::Refusal::Unreadable);
-            }
-            std::fs::read(&path)
-                .warn_on_err()
-                .ok_or(kchess_ui_reader::picture::Refusal::Unreadable)
-                .and_then(|bytes| kchess_ui_reader::picture::read_board_picture(&bytes))
-        });
-        window
-            .spawn(cx, async move |cx| {
-                let read = read.await;
-                cx.update(|window, cx| show_picture(read, window, cx)).ok();
-            })
-            .detach();
+        open_dropped_picture(path, window, cx);
         return;
     }
-    // On the Database page a PGN file of any size, or a zip of them, is imported into a game
-    // database.
-    let name = path.to_string_lossy().to_ascii_lowercase();
     if crate::shell::current_page(cx) == Some(crate::pages::Page::Database)
-        && [".pgn", ".pgn.zst", ".pgn.bz2", ".zip", ".7z"]
-            .iter()
-            .any(|extension| name.ends_with(extension))
+        && is_database_import(&path)
     {
         crate::pages::database::import_dropped(path, window, cx);
         return;
     }
-    // Read off the main thread: a file on a stalled network folder froze every window.
     let read = cx.background_spawn(async move { read_game_file(&path) });
     window
         .spawn(cx, async move |cx| {
@@ -375,7 +323,35 @@ pub(crate) fn open_dropped(paths: &ExternalPaths, window: &mut Window, cx: &mut 
         .detach();
 }
 
-/// What `open_dropped` read: opened as a game, a position or a study, or refused.
+fn is_database_import(path: &std::path::Path) -> bool {
+    let name = path.to_string_lossy().to_ascii_lowercase();
+    DATABASE_IMPORT_EXTENSIONS
+        .iter()
+        .any(|extension| name.ends_with(extension))
+}
+
+fn open_dropped_picture(path: std::path::PathBuf, window: &mut Window, cx: &mut App) {
+    let read = cx.background_spawn(async move {
+        use crate::log::ResultExt as _;
+        let size = std::fs::metadata(&path)
+            .warn_on_err()
+            .map(|file| file.len());
+        if size.is_none_or(|size| size > DROPPED_PICTURE_MAX_BYTES) {
+            return Err(kchess_ui_reader::picture::Refusal::Unreadable);
+        }
+        std::fs::read(&path)
+            .warn_on_err()
+            .ok_or(kchess_ui_reader::picture::Refusal::Unreadable)
+            .and_then(|bytes| kchess_ui_reader::picture::read_board_picture(&bytes))
+    });
+    window
+        .spawn(cx, async move |cx| {
+            let read = read.await;
+            cx.update(|window, cx| show_picture(read, window, cx)).ok();
+        })
+        .detach();
+}
+
 fn open_dropped_text(text: Option<String>, window: &mut Window, cx: &mut App) {
     let Some(text) = text else {
         kchess_ui_app::notifications::error(

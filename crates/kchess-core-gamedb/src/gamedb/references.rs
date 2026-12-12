@@ -1,6 +1,3 @@
-//! The board's and the repertoire's checks across databases: every database but Your games as
-//! references, Your games for your own play, and a player's games.
-
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -13,8 +10,6 @@ use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{GameDbNovelty, GameDbOpeningReport};
 
 impl GameDbService {
-    /// Every database but Your games, which follows the games you play: the games the board's
-    /// lookups compare with.
     fn reference_files(&self) -> Vec<(String, PathBuf)> {
         self.inner
             .ids()
@@ -27,10 +22,8 @@ impl GameDbService {
             .collect()
     }
 
-    /// The position `fen` through every database but Your games.
     pub async fn opening_report(&self, fen: String) -> Result<GameDbOpeningReport> {
         let files = self.reference_files();
-        // Dropped by its caller (the dialog closed), the walk stops at its next lookup.
         let stop = StopOnDrop(Arc::new(AtomicBool::new(false)));
         let stopped = Arc::clone(&stop.0);
         let result = tokio::task::spawn_blocking(move || {
@@ -45,11 +38,8 @@ impl GameDbService {
         self.inner.logged("opening report", result)
     }
 
-    /// The line's first move no game of the databases played (Your games aside, which follows
-    /// the games you play).
     pub async fn novelty(&self, line: novelty::Line) -> Result<GameDbNovelty> {
         let files = self.reference_files();
-        // Dropped by its caller (the board moved on), the walk stops at its next lookup.
         let stop = StopOnDrop(Arc::new(AtomicBool::new(false)));
         let stopped = Arc::clone(&stop.0);
         let result = tokio::task::spawn_blocking(move || {
@@ -62,14 +52,11 @@ impl GameDbService {
         self.inner.logged("novelty", result)
     }
 
-    /// Each of a repertoire's positions through every database but Your games, which follows
-    /// the games you play.
     pub async fn repertoire(
         &self,
         steps: Vec<kchess_contracts::types::RepertoireStep>,
     ) -> Result<Vec<kchess_contracts::types::GameDbRepertoireCheck>> {
         let files = self.reference_files();
-        // Dropped by its caller (the dialog closed), the check stops at its next position.
         let stop = StopOnDrop(Arc::new(AtomicBool::new(false)));
         let stopped = Arc::clone(&stop.0);
         let result = tokio::task::spawn_blocking(move || {
@@ -82,8 +69,6 @@ impl GameDbService {
         self.inner.logged("repertoire check", result)
     }
 
-    /// A repertoire's positions through your games in Your games where one of `names` had
-    /// `color`: none without Your games.
     pub async fn repertoire_games(
         &self,
         steps: Vec<kchess_contracts::types::RepertoireStep>,
@@ -94,7 +79,6 @@ impl GameDbService {
             return Ok(Default::default());
         }
         let file = self.inner.file(own::OWN_ID);
-        // Dropped by its caller (the dialog closed), the check stops at its next game.
         let stop = StopOnDrop(Arc::new(AtomicBool::new(false)));
         let stopped = Arc::clone(&stop.0);
         let result = tokio::task::spawn_blocking(move || {
@@ -108,8 +92,6 @@ impl GameDbService {
         self.inner.logged("repertoire check of your games", result)
     }
 
-    /// A repertoire of `color`'s through the games of player's database `database`, where its
-    /// player had the other side.
     pub async fn repertoire_player(
         &self,
         steps: Vec<kchess_contracts::types::RepertoireStep>,
@@ -127,7 +109,6 @@ impl GameDbService {
             ));
         };
         let file = self.inner.file(&database);
-        // Dropped by its caller (the dialog closed), the check stops at its next game.
         let stop = StopOnDrop(Arc::new(AtomicBool::new(false)));
         let stopped = Arc::clone(&stop.0);
         let result = tokio::task::spawn_blocking(move || {
@@ -142,8 +123,6 @@ impl GameDbService {
             .logged("repertoire check of a player's games", result)
     }
 
-    /// Insights over the games of player's database `database`, as an account's, of the games
-    /// `filters` keep; endgames are decided with `tablebases` when they are on this computer.
     pub async fn insights(
         &self,
         database: String,
@@ -163,11 +142,9 @@ impl GameDbService {
         let file = self.inner.file(&database);
         let host = Arc::clone(&self.inner.host);
         let now = crate::time::now_ms() as f64;
-        // Dropped by its caller (the page moved on), the report stops at its next game.
         let stop = StopOnDrop(Arc::new(AtomicBool::new(false)));
         let stopped = Arc::clone(&stop.0);
         let result = tokio::task::spawn_blocking(move || {
-            // Opening the tables reads their folder: off the async threads.
             let tables = tablebases.tables();
             let db = open_stoppable(&file, &stopped)?;
             insights::insights(
@@ -187,8 +164,6 @@ impl GameDbService {
         self.inner.logged("player insights", result)
     }
 
-    /// The endgames of Your games, whose player is any of `names`, where a move gave away a win
-    /// or a draw in `tablebases`; none without the tables or Your games.
     pub async fn your_endgames(
         &self,
         names: Vec<String>,
@@ -197,11 +172,9 @@ impl GameDbService {
         use kchess_contracts::types::YourEndgames;
         let own = self.inner.ids().iter().any(|id| id == own::OWN_ID);
         let file = self.inner.file(own::OWN_ID);
-        // Dropped by its caller, the search stops at its next game.
         let stop = StopOnDrop(Arc::new(AtomicBool::new(false)));
         let stopped = Arc::clone(&stop.0);
         let result = tokio::task::spawn_blocking(move || {
-            // Opening the tables reads their folder: off the async threads.
             let Some(tables) = tablebases.tables() else {
                 return Ok(YourEndgames::default());
             };
@@ -226,8 +199,6 @@ impl GameDbService {
         self.inner.logged("your endgames", result)
     }
 
-    /// A repertoire of `color` made from `database`'s games where its player had it: Your
-    /// games, whose player is any of `names`, or a player's from Player's games.
     pub async fn repertoire_build(
         &self,
         color: shakmaty::Color,
@@ -249,7 +220,6 @@ impl GameDbService {
             }
         };
         let file = self.inner.file(&database);
-        // Dropped by its caller, the build stops at its next game.
         let stop = StopOnDrop(Arc::new(AtomicBool::new(false)));
         let stopped = Arc::clone(&stop.0);
         let result = tokio::task::spawn_blocking(move || {
@@ -267,7 +237,6 @@ impl GameDbService {
     }
 }
 
-/// The moves of `tree`, every line's.
 fn tree_moves(tree: &kchess_domain::tree::TreeNode) -> u64 {
     let mut count = 0;
     let mut open = vec![tree];
@@ -285,8 +254,6 @@ mod tests {
 
     const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
-    /// The opening report reads every database but Your games, which follows the games you
-    /// play: a copy of a database's games as Your games adds nothing to it.
     #[tokio::test]
     async fn the_opening_report_leaves_out_your_games() {
         let (profile, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
