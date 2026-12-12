@@ -394,7 +394,9 @@ pub fn sources_under(repo: &Path, dir: &str, into: &mut Vec<(String, String)>) -
         let path = format!("{dir}/{name}");
         let full = repo.join(&path);
         if full.is_dir() {
-            sources_under(repo, &path, into)?;
+            if name != "target" {
+                sources_under(repo, &path, into)?;
+            }
         } else if name.ends_with(".rs") {
             let text = std::fs::read_to_string(&full)
                 .map_err(|cause| format!("{}: {cause}", full.display()))?;
@@ -407,6 +409,18 @@ pub fn sources_under(repo: &Path, dir: &str, into: &mut Vec<(String, String)>) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn source_scans_ignore_nested_cargo_build_outputs() {
+        let repo = tempfile::tempdir().unwrap();
+        let app = repo.path().join("apps/example");
+        std::fs::create_dir_all(app.join("target/debug")).unwrap();
+        std::fs::write(app.join("target/debug/bindgen.rs"), "generated").unwrap();
+        std::fs::write(app.join("build.rs"), "source").unwrap();
+        let mut files = Vec::new();
+        sources_under(repo.path(), "apps", &mut files).unwrap();
+        assert_eq!(files, [("apps/example/build.rs".into(), "source".into())]);
+    }
 
     const HELLO_SHA256: &str = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
 
