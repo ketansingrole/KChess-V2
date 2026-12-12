@@ -19,6 +19,9 @@ Some rules of the app's look hold across every page, and no test of one page can
   `widgets::timer`, and the title bar's update button uses `widgets::tabular()` figures.
 - Each `Select` is given its `accessibility_label` in the builder chain that makes it.
 - The app reads its look and feel through `settings::frontend(cx)` only.
+- A player's clock (`clock`) is centred in its 72px minimum width, not right-aligned: a short time
+  ("5:00") right-aligned left a gap on its left. It draws in `tabular()` figures so it holds still
+  as it counts down.
 
 Tests over the app's shipped sources (`APP_SOURCES`, test modules left out) hold each:
 `ticking_times_in_the_app_hold_still`, `every_select_in_the_app_is_named` and
@@ -32,7 +35,7 @@ function `title_bar_button`, so moving or renaming those needs the tests to foll
 
 ## Where
 - `tooling/xtask/src/boundaries/look.rs`: `proportional_timers`, `unnamed_selects`, `frontend_read_by_hand`
-- `crates/kchess-ui-board/src/widgets/players.rs`: `timer`
+- `crates/kchess-ui-board/src/widgets/players.rs`: `timer`, `clock`
 - `crates/kchess-ui/src/widgets/badges.rs`: `tabular`
 - `apps/gpui/src/updates/view.rs`: `title_bar_button`
 - `crates/kchess-ui-app/src/settings.rs`: `frontend`

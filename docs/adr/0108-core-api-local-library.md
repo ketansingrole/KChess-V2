@@ -23,12 +23,19 @@ A frontend draws from what each change answers, and two windows can edit the sam
   other edits still upload; it is refused for the study's only chapter and once its chapters
   were moved, added or removed since the download.
 - **Order and scheduling.** A saved played game becomes the most recent; `playedGames` and
-  `mistakeGames` are the most recently played first. `addMistakes` makes drills from a stored
+  `mistakeGames` are the most recently played first. A `MistakeGame` is a reviewed game with drills
+  in practice. `key` is the review's `review_key` (ADR 0518). Its game is named when known: a
+  synced Lichess game sets `gameId` and `account` (and `player` is the account's side), a game
+  played here against the computer sets `player` to the side named "You"
+  (`PlayedGame::player_side`); otherwise all are absent. `addMistakes` makes drills from a stored
   review's mistakes (one side's when `color` is given) and `practiseTactic` from the player's
   mistakes and blunders of one tactic in an Insights filter's reviewed games, newest first, a few
   at a time; both count only new drills in `added`. `puzzleSchedule` and `runSchedule` list what
   was missed at least once, due soonest first. `clearRepertoireMisses` answers the misses left and
-  those removed, for Undo; restoring adds them to any recorded since.
+  those removed, for Undo; restoring adds them to any recorded since. `ClearedMisses` answers every
+  repertoire's misses left and the cleared repertoire's counts as they were stored (`removed`), so
+  Undo adds back what was stored. A window that cleared knows only its own copy; an Undo that put
+  that copy back lost a miss another window had recorded meanwhile.
 - **Notifications** are kept newest first, at most 100 and none older than 30 days. One recorded
   with the key of a kept one replaces it, or leaves it as it was when it says the same. A view
   preference is shared by every KChess app on the profile; a null value forgets it.
@@ -57,3 +64,4 @@ race carries a `based_on`. Lowering the notification limits drops kept notificat
 - `crates/kchess-core-store/src/store/notifications.rs`: `MAX_ENTRIES`, `RETENTION`
 - `crates/kchess-core-store/src/tablebase/mod.rs`
 - `crates/kchess-core-voice/src/voice/recognizer.rs`
+- `crates/kchess-contracts/src/types/library.rs`: `ClearedMisses`, `MistakeGame`

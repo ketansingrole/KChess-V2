@@ -708,6 +708,12 @@ the old one's status `Superseded by NNNN`.
 | [0706](0706-local-run-scores.md) | Local run scores stay on this computer, kept as earlier builds wrote them |
 | [0707](0707-online-wire-meanings.md) | Online play's wire types say what a start began, see a game in progress from the account's side, and seat a game link's openers |
 | [0708](0708-electron-leftovers-cleaned-by-name.md) | Clean up removes only Chromium's own files, by name, from the profile the Electron app shared |
+| [0709](0709-layout-audit-checks-reachable-controls.md) | The layout audit checks every control a person can reach, at three window sizes |
+| [0710](0710-recognise-tests-encode-png-directly.md) | kchess-recognise's tests write PNG through the PNG encoder itself, not `write_to` |
+| [0711](0711-client-clock-follows-lila.md) | The online clock follows lila's clockCtrl: the server's times rule, the client counts from them, and every step takes `now` |
+| [0712](0712-endgame-drill-wire-meanings.md) | Endgame drills' wire types carry fixed meanings |
+| [0713](0713-no-slow-call-while-a-frame-draws.md) | No call that waits outside the main thread runs while a frame draws, and the end-to-end tests fail on one |
+| [0714](0714-sounds-and-voice-crate-beside-the-board.md) | Sounds and voice live in their own crate beside the board crate |
 | [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

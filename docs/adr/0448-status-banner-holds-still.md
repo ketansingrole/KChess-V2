@@ -31,6 +31,9 @@ The status banner sits above a game's move list, and the player clicks moves und
   (`turn_detail`). With nothing to say, an empty 24 px line holds its place, so an earlier
   position or a check takes it without pushing the moves under the pointer down
   (`LocalPage::render_panel`).
+- On Play on Lichess the turn line (`turn_line`) is shown only while the game is on; once it is
+  not, the end banner (`end_banner`) shows the game's end, entering once (`StatusBanner::enter`),
+  or a dropped connection, whose banner never enters and holds still.
 
 ## Consequences
 A change to the banner must keep the plain line's height independent of its text and its button,
@@ -41,3 +44,4 @@ announce, or a screen reader says the turn twice.
 - `crates/kchess-ui/src/widgets/status.rs`: `StatusBanner`, `StatusBanner::turn`,
   `StatusBanner::reviewing`, `StatusBanner::enter`, `StatusBanner::announce`, `BANNER_ENTER`
 - `crates/kchess-page-local/src/draw.rs`: `LocalPage::status_banner`, `LocalPage::render_panel`, `turn_detail`
+- `crates/kchess-page-online/src/game/panel.rs`: `turn_line`, `end_banner`, `OnlinePage::game_panel`

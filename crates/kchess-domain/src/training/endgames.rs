@@ -1,6 +1,3 @@
-//! Endgame drills: the drill positions, and where a drill stands
-//! after a line of moves.
-
 use serde::{Deserialize, Serialize};
 
 use crate::color::{self, Color};
@@ -8,7 +5,6 @@ use crate::said::{self, Said};
 use crate::{position, rules};
 
 crate::union!(
-    /// What a drill, or one of your endgames, asks of you: to win, or to hold the draw.
     EndgameGoal {
         Win = "win",
         Draw = "draw",
@@ -16,8 +12,6 @@ crate::union!(
 );
 
 crate::union!(
-    /// What one of your endgames came to after your move let its goal go: a draw (from a win)
-    /// or a loss.
     SlippedTo {
         Draw = "draw",
         Loss = "loss",
@@ -32,7 +26,6 @@ pub mod group {
     pub const DRAWS_LET_GO: &str = "draws-let-go";
 }
 
-/// One drill (`ENDGAME_DRILLS`), from `data/training.json`.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct EndgameDrill {
@@ -40,7 +33,6 @@ pub struct EndgameDrill {
     pub title: String,
     pub group: String,
     pub fen: String,
-    /// The side you play.
     #[serde(with = "color::by_name")]
     #[schemars(with = "color::ColorName")]
     pub player: Color,
@@ -49,8 +41,6 @@ pub struct EndgameDrill {
     pub idea: String,
 }
 
-/// Where a drill stands: whether it is over and won, what to tell the player, and the turn and FEN
-/// after the moves.
 #[derive(Debug, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {
@@ -64,8 +54,6 @@ pub struct Status {
     pub fen: String,
 }
 
-/// Where the drill stands after `moves` (UCI, from `fen`), judged for
-/// `player` and the drill's `goal`.
 pub fn evaluate<S: AsRef<str>>(
     fen: &str,
     moves: &[S],
@@ -147,7 +135,6 @@ pub fn evaluate<S: AsRef<str>>(
     })
 }
 
-/// SAN of a UCI move list played from `fen`; empty when the FEN is not a position.
 pub fn san_from<S: AsRef<str>>(fen: &str, moves: &[S]) -> Vec<String> {
     rules::standard_from_fen(fen)
         .map(|start| {

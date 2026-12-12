@@ -1,21 +1,8 @@
-//! Calls that wait on something outside the main thread: the system, the core, the clipboard, the
-//! disk. Each costs from a fraction of a millisecond to many, so none may run while a frame draws:
-//! a view that made one on every frame took the analysis board's frames from 1.4 to 9 ms (#211,
-//! the voice bar asking macOS about the microphone), and no test noticed for nine days.
-//!
-//! Such a call says so with `call` (`#[track_caller]`, as are the functions that make it, so the
-//! report names the view that asked). The end-to-end tests draw every frame inside `drawing`,
-//! which fails the test when a frame made one (with this crate's `test-support` feature, which the
-//! app's tests turn on): every page, panel and dialog the tests open is
-//! checked on every pull request, on each platform. Read the value once (when the page opens,
-//! the window comes back or a setting changes) and keep it for drawing.
-
 #[cfg(any(test, feature = "test-support"))]
 use std::cell::{Cell, RefCell};
 #[cfg(any(test, feature = "test-support"))]
 use std::panic::Location;
 
-/// A call that waits outside the main thread: `what` it asks, for the report.
 #[track_caller]
 pub fn call(what: &'static str) {
     #[cfg(any(test, feature = "test-support"))]
@@ -34,7 +21,6 @@ thread_local! {
         const { RefCell::new(Vec::new()) };
 }
 
-/// Draw a frame with `draw`, and fail if it made a slow call, naming each and where.
 #[cfg(any(test, feature = "test-support"))]
 pub fn drawing<R>(draw: impl FnOnce() -> R) -> R {
     let outer = DRAWING.replace(true);

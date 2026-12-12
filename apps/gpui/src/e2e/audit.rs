@@ -1,7 +1,3 @@
-//! Every page's controls at the minimum, a mid and the default window size: each has an accessible
-//! name, lies inside the window across (a page scrolls only down), and overlaps no other control.
-//! No control is under 24 px (WCAG 2.5.8). A button or select in a row with a bar of pills is the
-//! bar's height: History's Export was 24 px beside a 30 px bar.
 use gpui_kit::test::{ElementSnapshot, TestQueryExt as _};
 use gpui_kit::{Role, px, size};
 
@@ -27,18 +23,14 @@ const CONTROLS: [Role; 15] = [
     Role::ListBoxOption,
 ];
 
-/// The fields among them: text a person types.
-const FIELDS: [Role; 4] = [
+const TYPED_FIELDS: [Role; 4] = [
     Role::TextInput,
     Role::PasswordInput,
     Role::MultilineTextInput,
     Role::SearchInput,
 ];
 
-/// The controls a person can reach: while Settings' dialog is open, only its own, as the page
-/// under its overlay takes no clicks. A notice's own Close (GPUI Kit's toast, which shows it
-/// only while the pointer is over the notice, and hides the notice by itself) is not the page's.
-fn in_front(elements: Vec<ElementSnapshot>) -> Vec<ElementSnapshot> {
+fn reachable_controls(elements: Vec<ElementSnapshot>) -> Vec<ElementSnapshot> {
     let toasts = gpui_kit::ElementId::from("notification-list");
     let in_toast = |e: &ElementSnapshot| {
         e.path().iter().any(|id| match id {
@@ -80,7 +72,7 @@ fn every_page_at(app: &mut Harness, sizes: &[(f32, f32)]) -> Findings {
             let page = *page;
             app.with_window(|window, cx| crate::shell::open(page, window, cx));
             app.settle();
-            let controls = app.with_window(|window, _| in_front(window.elements()));
+            let controls = app.with_window(|window, _| reachable_controls(window.elements()));
             check(
                 &format!("{label} at {width}×{height}, zoom {zoom}"),
                 across,
@@ -267,7 +259,7 @@ fn every_page_relabels_itself_when_the_language_changes(cx: &mut gpui_kit::TestA
         let page = *page;
         app.with_window(|window, cx| crate::shell::open(page, window, cx));
         app.settle();
-        let elements = app.with_window(|window, _| in_front(window.elements()));
+        let elements = app.with_window(|window, _| reachable_controls(window.elements()));
         let name = page.info().label.text();
         left.extend(
             elements
@@ -314,7 +306,7 @@ fn every_page_in(
             let page = *page;
             app.with_window(|window, cx| crate::shell::open(page, window, cx));
             app.settle();
-            let elements = app.with_window(|window, _| in_front(window.elements()));
+            let elements = app.with_window(|window, _| reachable_controls(window.elements()));
             let place = format!("{label} at {width}×{height}");
             assert!(
                 elements
@@ -389,9 +381,7 @@ fn check(page: &str, width: f32, elements: &[ElementSnapshot], findings: &mut Fi
                 "{page}: {name} is cut off at the side ({bounds:?})"
             ));
         }
-        // A field's accessible element is its editor's text line, not the box around it (GPUI
-        // Kit 0.9 marks the frame presentational), so only its width says how big it is.
-        let reach = if control.role().is_some_and(|role| FIELDS.contains(&role)) {
+        let reach = if control.role().is_some_and(|role| TYPED_FIELDS.contains(&role)) {
             bounds.size.width
         } else {
             bounds.size.width.min(bounds.size.height)
@@ -413,12 +403,10 @@ fn check(page: &str, width: f32, elements: &[ElementSnapshot], findings: &mut Fi
             }
         }
     }
-    check_rows(page, elements, findings);
+    check_rows_beside_pill_bars(page, elements, findings);
 }
 
-/// Buttons and selects in a row with a bar of pills: centred on the bar's middle and near it.
-/// Each is the bar's height. A field is left out: its element is its text line, not its box.
-fn check_rows(page: &str, elements: &[ElementSnapshot], findings: &mut Findings) {
+fn check_rows_beside_pill_bars(page: &str, elements: &[ElementSnapshot], findings: &mut Findings) {
     let shown = |role: Role| {
         elements
             .iter()

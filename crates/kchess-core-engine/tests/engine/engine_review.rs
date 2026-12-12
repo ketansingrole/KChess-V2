@@ -1,8 +1,3 @@
-//! Game review through the scripted engine: the quick and deep passes, automatic
-//! reviews that ask Lichess first, pauses, queue order, discarding an account's reviews,
-//! cancellation keeping finished work, battery throttling, game links, and a computer move
-//! taking the engine from a running review.
-
 use crate::support;
 use kchess_core_base::time::now_ms;
 
@@ -13,12 +8,12 @@ use kchess_core_engine::engine::review::{
     Pause, ReviewRequest, ReviewRequestFields, ReviewStore, Reviews, StoredReview,
 };
 use kchess_core_engine::engine::scheduler::Scheduler;
+use kchess_core_engine::engine::status::EngineLocations;
 use support::reviews::{GameRow, ReviewDb, ScriptedHost, settings};
 use support::{Recording, context, fake_path, log_path, scheduler};
 
 const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-/// 3. Qh5 Nf6?? 4. Qxf7#: Black's third move loses (the scripted engine sees it as a blunder).
-const SCHOLARS: [&str; 7] = ["e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6", "h5f7"];
+const SCHOLARS_MATE: [&str; 7] = ["e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6", "h5f7"];
 
 struct Rig {
     reviews: Reviews,
@@ -28,16 +23,12 @@ struct Rig {
     _log: PathBuf,
 }
 
-/// Reviews with the engine `mode` on `scheduler`, storing into a fresh profile.
 fn rig_on(scheduler: Arc<Scheduler>, mode: &str, name: &str, auto: &str, on_battery: bool) -> Rig {
     let store = ReviewDb::new();
     let recording = support::host();
     let log = log_path(name);
     let mut ctx = context(&recording, scheduler, mode, &log);
-    // The scripted engine stands in for Fairy-Stockfish too (the command ignores the path).
-    let mut locations = support::locations();
-    locations.variant = PathBuf::from(fake_path());
-    ctx.locations = Arc::new(locations);
+    ctx.locations = Arc::new(locations_with_the_scripted_engine_for_variants());
     let reviews = Reviews::new(ctx, store.database.clone());
     let host = ScriptedHost::new(store.clone(), settings(auto, on_battery));
     reviews.setup_reviews(host.clone());
@@ -48,6 +39,12 @@ fn rig_on(scheduler: Arc<Scheduler>, mode: &str, name: &str, auto: &str, on_batt
         _recording: recording,
         _log: log,
     }
+}
+
+fn locations_with_the_scripted_engine_for_variants() -> EngineLocations {
+    let mut locations = support::locations();
+    locations.variant = PathBuf::from(fake_path());
+    locations
 }
 
 fn rig(mode: &str, name: &str, battery: bool, auto: &str, on_battery: bool) -> Rig {
@@ -70,7 +67,6 @@ fn asked(list: &[&str], change: impl FnOnce(&mut ReviewRequestFields)) -> Review
     ReviewRequest::new(fields).expect("a review the core takes")
 }
 
-/// The key the store and the queue give a review of these moves.
 fn key_of(fen: &str, list: &[&str]) -> String {
     kchess_domain::records::review::review_key(fen, list, None)
 }
@@ -117,9 +113,9 @@ async fn a_cached_lichess_review_is_linked_to_the_requesting_game() {
 async fn identical_queued_searches_keep_an_association_for_each_game() {
     let rig = rig("review", "associations", false, "off", true);
     *rig.host.busy.lock().expect("busy") = Some(Pause::Online);
-    let key = key_of(START, &SCHOLARS);
+    let key = key_of(START, &SCHOLARS_MATE);
     for game in ["Game0001", "Game0002"] {
-        let asking = asked(&SCHOLARS, |asking| asking.game_id = Some(game.into()));
+        let asking = asked(&SCHOLARS_MATE, |asking| asking.game_id = Some(game.into()));
         rig.reviews
             .request_review(asking)
             .await
@@ -133,7 +129,7 @@ async fn identical_queued_searches_keep_an_association_for_each_game() {
 #[tokio::test]
 async fn a_request_for_an_account_that_is_gone_stores_nothing() {
     let rig = rig("review", "gone", false, "off", true);
-    let asking = asked(&SCHOLARS, |asking| {
+    let asking = asked(&SCHOLARS_MATE, |asking| {
         asking.account = Some("gone".into());
         asking.game_id = Some("Game0009".into());
     });
@@ -144,11 +140,10 @@ async fn a_request_for_an_account_that_is_gone_stores_nothing() {
             .expect("the request")
             .is_none()
     );
-    assert!(rig.store.review(&key_of(START, &SCHOLARS)).is_none());
+    assert!(rig.store.review(&key_of(START, &SCHOLARS_MATE)).is_none());
     rig.reviews.stop_reviews().await;
 }
 
-/// A review of these moves as an earlier session stored it.
 fn stored(list: &[&str], source: kchess_contracts::types::ReviewSource) -> StoredReview {
     StoredReview {
         key: key_of(START, list),
@@ -168,7 +163,6 @@ fn stored(list: &[&str], source: kchess_contracts::types::ReviewSource) -> Store
     }
 }
 
-/// Games are marked as looked up on Lichess only while the lookup is still wanted.
 #[tokio::test]
 async fn games_are_marked_checked_only_while_wanted() {
     let store = ReviewDb::new();
@@ -200,8 +194,6 @@ async fn games_are_marked_checked_only_while_wanted() {
     assert!(checked().await);
 }
 
-/// Moves past the first that does not play are left out: the review of the moves before it is
-/// the one found.
 #[tokio::test]
 async fn the_review_of_the_moves_that_play_is_found() {
     let rig = rig("review", "get-review", false, "off", true);

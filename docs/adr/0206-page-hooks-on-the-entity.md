@@ -23,6 +23,11 @@ read the position, and for Edit this position the orientation, from the page fir
 the link outside any update of the page: leaving switches pages, which stops this page's engine,
 and that must not happen inside an update of this page.
 
+The Books page's Edit position and Analyse buttons (`leave` in `BooksPage::render_position_row`)
+take the position and orientation from the page first and follow the link outside any update of the
+page: leaving hides the page, which stops its engine, and that must not happen inside an update of
+this page.
+
 ## Consequences
 A new hook that can reach beyond the page takes the entity too. Calling one of these from inside
 the page's or the workspace's `update` brings the double borrow back.
@@ -35,3 +40,4 @@ the page's or the workspace's `update` brings the double borrow back.
 - `crates/kchess-page-watch/src/broadcasts/navigate.rs`: `WatchPage::analyse_broadcast` (opens the
   analysis board with `window.defer`, once Watch is no longer being updated, since leaving Watch
   tells it it is hidden)
+- `crates/kchess-page-books/src/panel.rs`: `BooksPage::render_position_row`

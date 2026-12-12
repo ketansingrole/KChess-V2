@@ -1,13 +1,8 @@
-//! The client clock (modelled on lila's clockCtrl): the server sends
-//! authoritative times, and the client interpolates from them. Every transition takes `now`, so
-//! the state is plain data and the rules are deterministic.
-
 use serde::{Deserialize, Serialize};
 
 use super::pad2;
 use crate::js;
 
-/// A value per side.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
 pub struct Sides<T> {
     pub white: T,
@@ -43,7 +38,6 @@ pub struct ClockState {
     pub alerted: Sides<bool>,
 }
 
-/// The server's times for both sides.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SetData {
@@ -57,7 +51,6 @@ pub struct SetData {
     pub delay_centis: Option<f64>,
 }
 
-/// lila's low-time threshold: min(60, 12.5% of initial), at least 10s (2s for short games).
 pub fn low_time_threshold(initial: f64) -> f64 {
     1000.0
         * js::min(
@@ -71,7 +64,6 @@ pub fn low_time_threshold(initial: f64) -> f64 {
 }
 
 impl ClockState {
-    /// A clock that has never been set.
     pub fn initial() -> Self {
         Self {
             times: Sides::default(),
@@ -97,7 +89,6 @@ impl ClockState {
         }
     }
 
-    /// Freezes both clocks at their remaining times.
     pub fn pause(&mut self, now: f64) {
         self.times = Sides {
             white: self.remaining("white", now),
@@ -115,7 +106,6 @@ impl ClockState {
         js::max(0.0, self.times.get(color).unwrap_or(f64::NAN) - elapsed)
     }
 
-    /// True once per player, when that clock drops below the threshold.
     pub fn low_time_alert(&mut self, color: &str, now: f64) -> bool {
         let alerted = self.alerted.get(color).unwrap_or(true);
         if alerted || self.remaining(color, now) > self.emerg_ms {
@@ -126,12 +116,9 @@ impl ClockState {
     }
 }
 
-/// Tenths under ten seconds, `m:ss` under an hour, `h:mm:ss` past an
-/// hour, and days plus hours for correspondence clocks.
 pub fn format_clock(millis: f64) -> String {
     let millis = js::max(0.0, millis);
     if millis < 10_000.0 {
-        // Sub-second time decides blitz games, so the last ten seconds show tenths.
         let tenths = (millis / 100.0).floor();
         return format!(
             "0:{}.{}",

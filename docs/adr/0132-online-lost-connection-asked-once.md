@@ -33,6 +33,9 @@ by another device takes it back here). A refused login (`Failure::Login`) is fix
 settings, and a game Lichess refused or no longer has (`Failure::Refused`, from `ErrorKind::Refused`
 or `ErrorKind::NotFound`) can only be watched.
 
+A lost connection is told in the game's panel and the players' lines, never above or below the
+board, so the board never moves for it.
+
 ## Consequences
 Only a loss the core reported is asked about. A change to the reports' order on launch must keep
 the failure standing.
@@ -44,3 +47,4 @@ the failure standing.
 - `crates/kchess-core-lichess/src/lichess/online/state.rs`: `SUPERSEDED_WITHIN`, `SUPERSEDED_TIMES`, `PLAYED_ELSEWHERE`
 - `crates/kchess-core-lichess/src/lichess/online/session.rs`: `OnlineSession::listen_loop`
 - `crates/kchess-page-online/src/lib.rs`: `PageView for OnlinePage`, `shown`
+- `crates/kchess-page-online/src/game/panel.rs`: `OnlinePage::game_view`, `end_banner`

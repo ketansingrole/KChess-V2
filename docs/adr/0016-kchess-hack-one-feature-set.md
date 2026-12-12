@@ -70,3 +70,4 @@ A new workspace package's root needs `use kchess_hack as _;`. The hack's `build.
 - `crates/kchess-core-testkit/src/lib.rs`: `use kchess_hack as _`
 - `crates/kchess-client/src/lib.rs`: `use kchess_hack as _`
 - `crates/kchess-ui-app/src/lib.rs`: `use kchess_hack as _`
+- `crates/kchess-ui-audio/src/lib.rs`: `use kchess_hack as _`

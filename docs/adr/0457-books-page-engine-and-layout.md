@@ -26,14 +26,19 @@ read the list (its scroll top, its items' bounds) to work out the page read.
 - The row of Previous and Next diagram buttons under the board keeps its height (`DIAGRAM_ROW`
   less `DIAGRAM_GAP`) even with no book open and no buttons in it, so the board does not change
   size when a book is opened or closed.
+- The panel under the board (`BooksPage::render_panel`) is drawn flat, not as a card, since the
+  dividers already frame its column and a card there was a box in a box. It lists the position row
+  first, as the position is the board's, then the engine on it.
 
 ## Consequences
 A change that turns the engine on by default shows the answer before the reader has looked. A
 change that drops `fixed` from either panel brings back a board and engine panel that resize with
-the window. Reading the list inside its own scroll handler borrows it twice.
+the window. Reading the list inside its own scroll handler borrows it twice. Wrapping the panel
+under the board in a card brings back the box in a box.
 
 ## Where
 - `crates/kchess-page-books/src/lib.rs`: `BooksPage::new`, `kept`, `keep_sizes`, `BooksPage::render`
 - `crates/kchess-page-books/src/engine.rs`: `BooksPage::engine_on`
 - `crates/kchess-page-books/src/pages.rs`: `BooksPage::scrolled`
 - `crates/kchess-page-books/src/study.rs`: `BooksPage::render_board`
+- `crates/kchess-page-books/src/panel.rs`: `BooksPage::render_panel`
