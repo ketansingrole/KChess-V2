@@ -1,12 +1,8 @@
-//! The feed: one TV channel, game or broadcast round streamed at a time, TV's channels and
-//! who is online.
-
 use super::*;
 
-/// Updates that arrive before the core says which session they belong to (kept, newest last).
-const EARLY_KEPT: usize = 8;
+const MOST_EARLY_FEED_UPDATES_KEPT: usize = 8;
+const PRESENCE_NAMES_PER_REQUEST: usize = 50;
 
-/// What is being watched: a TV channel or one game.
 #[derive(Clone, PartialEq)]
 pub(crate) enum Target {
     Channel(String),
@@ -22,7 +18,6 @@ impl Target {
     }
 }
 
-/// Which kind of answer is awaited, so its early updates are kept for it.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Pending {
     Watch,
@@ -61,7 +56,6 @@ impl WatchPage {
         self.watch(Target::Channel(channel), cx);
     }
 
-    /// `watch`: stream a channel or a game; its updates carry the session the core answers.
     pub(crate) fn watch(&mut self, target: Target, cx: &mut Context<Self>) {
         self.forget_player_lookup();
         if self.target.as_ref() != Some(&target) {
@@ -86,9 +80,6 @@ impl WatchPage {
         );
     }
 
-    /// Follow the feed `call` asks the core for, as `pending`, once the one asked for before has
-    /// started (`next_feed`): `started` keeps its session. A failure is shown, once `failed` takes
-    /// back what asking for the feed showed.
     pub(crate) fn start_feed<F>(
         &mut self,
         pending: Pending,
@@ -120,7 +111,6 @@ impl WatchPage {
             drop(answered);
             this.update(cx, |this, cx| {
                 if !this.epoch.is_current(epoch) {
-                    // The page moved on while the core started it: that feed ends now.
                     // gpui-lints: allow(dropped_failure) a superseded start's failure is nobody's
                     if let Ok(session) = answer {
                         stop_watching(Some(session), cx);
@@ -143,11 +133,6 @@ impl WatchPage {
         .detach();
     }
 
-    /// Wait for the feed asked for before to have started, then ask for the next: the core
-    /// follows one feed at a time (a channel, a game or a broadcast round), and two requests sent
-    /// together could reach it in either order. Under load the older one then started last,
-    /// replacing the feed the page waited for, and was stopped as stale, leaving none.
-    /// `started` is to be dropped once the core has answered.
     fn next_feed(&mut self) -> (Option<FeedStarted>, futures::channel::oneshot::Sender<()>) {
         use futures::FutureExt as _;
         let (started, answered) = futures::channel::oneshot::channel::<()>();
@@ -157,13 +142,10 @@ impl WatchPage {
         (before, started)
     }
 
-    /// `stop`: no feed, no frame.
     pub(crate) fn stop(&mut self, cx: &mut Context<Self>) {
         self.epoch.invalidate();
         self.early.clear();
         self.pending = None;
-        // Only the watches this page knows: a bare stop handled after a newer watch began would
-        // end that one instead. One still starting is stopped when its answer comes.
         stop_watching(self.session.take(), cx);
         stop_watching(self.round_session.take(), cx);
         self.phase = None;
@@ -181,7 +163,6 @@ impl WatchPage {
         }
     }
 
-    /// A feed's update: a frame, the connection's state, or a broadcast round's games.
     pub(crate) fn receive(&mut self, event: CoreEvent, cx: &mut Context<Self>) {
         let round = matches!(event, CoreEvent::WatchBroadcast(_));
         if self.pending
@@ -192,7 +173,7 @@ impl WatchPage {
             })
         {
             self.early.push(event);
-            if self.early.len() > EARLY_KEPT {
+            if self.early.len() > MOST_EARLY_FEED_UPDATES_KEPT {
                 self.early.remove(0);
             }
             return;
@@ -225,7 +206,6 @@ impl WatchPage {
         cx.notify();
     }
 
-    /// Who the friends tab lists: followed players' presence, fifty names a request.
     pub(crate) fn refresh_presence(&mut self, cx: &mut Context<Self>) {
         let names: Vec<String> = crate::accounts::handle(cx)
             .read(cx)
@@ -235,9 +215,8 @@ impl WatchPage {
             .collect();
         let core = cx.global::<AppCore>().clone();
         self.presence_error = None;
-        // Every chunk of one read is the same turn.
         let turn = self.presence_polls.start();
-        for chunk in names.chunks(50) {
+        for chunk in names.chunks(PRESENCE_NAMES_PER_REQUEST) {
             let presence = core.lookup(calls::build(|| {
                 Ok(calls::Presence {
                     usernames: PresenceUsers::new(chunk.to_vec())?,
@@ -269,10 +248,8 @@ impl WatchPage {
     }
 }
 
-/// Settles once the core has answered a feed's request.
 pub(crate) type FeedStarted = futures::future::Shared<futures::future::BoxFuture<'static, ()>>;
 
-/// `stopWatching` for `session` alone, if there is one.
 pub(crate) fn stop_watching(session: Option<u64>, cx: &mut App) {
     let Some(session) = session else {
         return;

@@ -1,7 +1,3 @@
-//! A dialog that asks for a name (Rename study, Add chapter, Save as study): its field, Cancel and
-//! the confirm button, which Return presses too (the dialog's OK). `done` gets the trimmed name and closes the
-//! dialog itself, or keeps it open with an error.
-
 use crate::space;
 use std::rc::Rc;
 
@@ -23,7 +19,6 @@ pub struct NameDialog {
 }
 
 impl NameDialog {
-    /// Open the dialog with `value` in its field.
     pub fn open(
         title: Message,
         value: &str,
@@ -46,19 +41,14 @@ impl NameDialog {
                 .title(title)
                 .w(crate::dialog_size::DialogSize::Small)
                 .child(view.clone())
-                // Return is the dialog's OK; the name closes it only once it is taken.
                 .on_ok(move |_, window, cx| {
                     submit.update(cx, |dialog, cx| dialog.submit(window, cx));
                     false
                 })
         });
-        // The dialog takes the focus as it opens; the field gets it once it is shown.
-        window.defer(cx, move |window, cx| {
-            input.update(cx, |input, cx| input.focus(window, cx));
-        });
+        focus_field_after_dialog(input, window, cx);
     }
 
-    /// Show why the name was not taken; the dialog stays open.
     pub fn fail(&mut self, error: impl Into<SharedString>, cx: &mut Context<Self>) {
         self.error = Some(error.into());
         cx.notify();
@@ -72,6 +62,12 @@ impl NameDialog {
         self.error = None;
         (self.done)(name, cx.entity(), window, cx);
     }
+}
+
+fn focus_field_after_dialog(input: Entity<InputState>, window: &mut Window, cx: &mut App) {
+    window.defer(cx, move |window, cx| {
+        input.update(cx, |input, cx| input.focus(window, cx));
+    });
 }
 
 impl Render for NameDialog {

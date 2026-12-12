@@ -1,5 +1,3 @@
-//! The analysis board and the board editor.
-
 use gpui_kit::test::TestWindowExt as _;
 
 use super::Harness;
@@ -11,7 +9,6 @@ fn analysis(cx: &mut gpui_kit::TestAppContext) -> Harness {
     app
 }
 
-/// Import a FEN or PGN through the analysis board's dialog, and let it close if it will.
 pub(super) fn import(app: &mut Harness, text: &str) {
     app.click("analysis-import");
     app.fill_in_dialog("FEN, PGN or Lichess link", text);
@@ -39,9 +36,6 @@ fn the_analysis_with_its_comments_is_kept_when_the_app_restarts(cx: &mut gpui_ki
     assert_eq!(selected(&mut app, "e2e4 e7e5"), Some(true));
 }
 
-/// 2026-11-20: moves put on the board while its saved session was still being read were lost
-/// when the app quit before the read answered, as the quit saved nothing until it had (four
-/// restart tests failed so with the read slowed). The quit now saves once the read is in.
 #[gpui_kit::test]
 fn moves_from_before_the_read_are_saved_when_the_app_quits_first(
     cx: &mut gpui_kit::TestAppContext,
@@ -55,7 +49,6 @@ fn moves_from_before_the_read_are_saved_when_the_app_quits_first(
     app.wait_for("the board's saved session to be read", |_, cx| {
         board.update(cx, |page, _| page.saver().loaded())
     });
-    // As on a slow profile: the read has not answered yet.
     app.cx
         .update(|cx| board.update(cx, |page, _| page.saver().forget()));
     import(&mut app, "1. e4 e5 2. Nf3 *");
@@ -70,7 +63,6 @@ fn moves_from_before_the_read_are_saved_when_the_app_quits_first(
     app.find("tree-e2e4 e7e5 g1f3");
 }
 
-/// Export `label` from the analysis board's Export menu into a file; its bytes.
 fn export(app: &mut Harness, label: &str, file: &str) -> Vec<u8> {
     app.click("analysis-export");
     app.click_label(label);
@@ -101,8 +93,6 @@ fn a_pgn_file_keeps_the_variations_comments_and_headers(cx: &mut gpui_kit::TestA
     assert!(pgn.contains("( 1... c5 )"), "{pgn}");
 }
 
-/// How the profile holds the analysis board's session: `"blob"` for the unreadable one this test
-/// writes, `"text"` once the app saves one.
 fn stored_session(app: &Harness) -> rusqlite::Connection {
     let profile = app.profile.as_ref().expect("the profile").path();
     let db = rusqlite::Connection::open(profile.join("kchess.db")).expect("the profile's database");
@@ -119,14 +109,16 @@ fn session_type(db: &rusqlite::Connection) -> String {
     .expect("the session is stored")
 }
 
-/// A session the profile holds but the core cannot read is not an empty board: the page says
-/// so, and its moves are not saved over that session, which the analysis board once did after
-/// taking the failed read for no session at all. A new board is the player's own and is saved.
+fn tick_twice_past_the_save_delay(app: &mut Harness) {
+    for _ in 0..(crate::game::session::SAVE_DELAY.as_millis() / 5 * 2) {
+        app.tick();
+    }
+}
+
 #[gpui_kit::test]
 fn a_session_that_cannot_be_read_is_not_saved_over(cx: &mut gpui_kit::TestAppContext) {
     let mut app = Harness::start(cx);
     let db = stored_session(&app);
-    // Bytes where the core keeps text: its read of the session fails.
     db.execute(
         "INSERT INTO documents (key, body, updatedAt) VALUES ('session:analysis', X'7B7D', 0)
          ON CONFLICT(key) DO UPDATE SET body = excluded.body",
@@ -143,10 +135,7 @@ fn a_session_that_cannot_be_read_is_not_saved_over(cx: &mut gpui_kit::TestAppCon
     app.click_square("e2", true);
     app.click_square("e4", true);
     assert_eq!(selected(&mut app, "e2e4"), Some(true));
-    // Past the delay a save waits for more changes, then past every write sent.
-    for _ in 0..(crate::game::session::SAVE_DELAY.as_millis() / 5 * 2) {
-        app.tick();
-    }
+    tick_twice_past_the_save_delay(&mut app);
     let flushed = std::rc::Rc::new(std::cell::Cell::new(false));
     let done = flushed.clone();
     app.cx.update(|cx| {

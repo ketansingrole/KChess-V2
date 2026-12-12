@@ -1,5 +1,3 @@
-//! The stand-in teams: finding them, their members and events, messages, join requests and writes.
-
 use std::net::TcpStream;
 
 use kchess_testkit::Request;
@@ -8,17 +6,12 @@ use serde_json::{Value, json};
 use super::tournaments::done_arena_listed;
 use super::{Handle, ndjson, ndjson_lines, reply};
 
-/// The stand-in teams: `TEAM`, which reviews who joins and which the account leads when
-/// `Session::teams` is set; `OPEN_TEAM`, which anyone may join; and `QUIET_TEAM`, which reviews
-/// who joins.
 pub const TEAM: &str = "kc-club";
 pub const OPEN_TEAM: &str = "kc-open";
 pub const QUIET_TEAM: &str = "kc-quiet";
-/// Who asks to join `TEAM`, and the member the account removes.
 pub const HOPEFUL: &str = "Hopeful";
 pub const MEMBERS: usize = 25;
 
-/// A stand-in team as Lichess sends it, as `session`'s account sees it.
 fn team(id: &str, session: Option<&Handle>) -> Value {
     let (name, open, leader, members) = match id {
         TEAM => ("KChess Club", false, "Tester", MEMBERS),
@@ -47,7 +40,6 @@ fn team(id: &str, session: Option<&Handle>) -> Value {
     team
 }
 
-/// The public team routes `serve` answers, or None for another path.
 pub(super) fn team_public(
     request: &Request,
     session: Option<&Handle>,
@@ -62,7 +54,6 @@ pub(super) fn team_public(
     if request.method != "GET" {
         return None;
     }
-    // The most popular teams, two pages; a search finds `QUIET_TEAM` by "quiet" and nothing else.
     if path == "/api/team/all" {
         let answer = if request.query("page").as_deref() == Some("2") {
             paged(vec![team(QUIET_TEAM, None)], 2, 2, 3)
@@ -88,7 +79,6 @@ pub(super) fn team_public(
     }
     Some(match part {
         "" => reply(out, &team(id, session)),
-        // `TEAM`'s members, the latest first: `MEMBERS - 1` of them, then the account.
         "users" => {
             let mut members: Vec<Value> = (1..MEMBERS)
                 .map(|n| {
@@ -108,9 +98,6 @@ pub(super) fn team_public(
     })
 }
 
-/// The signed-in team routes: the messages of the account's teams, `TEAM`'s join requests, and
-/// the writes, recorded with what they send and answered as Lichess does; None for another
-/// request.
 pub(super) fn team_signed(
     session: &Handle,
     request: &Request,
@@ -127,7 +114,6 @@ pub(super) fn team_signed(
     };
     if request.method == "GET" {
         return Some(match path {
-            // The account's teams: `TEAM` when it is in the stand-in teams.
             p if p.starts_with("/api/team/of/") => {
                 let teams = if session.lock().teams {
                     vec![team(TEAM, Some(session))]

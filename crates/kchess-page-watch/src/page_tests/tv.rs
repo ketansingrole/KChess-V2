@@ -1,5 +1,3 @@
-//! TV: the channels, the game on each, and the watched game's board, moves and buttons.
-
 use super::{from, open_with};
 use serde_json::json;
 

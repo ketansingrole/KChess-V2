@@ -1,8 +1,3 @@
-//! Teams over local fixtures: a player's teams, finding teams (a search and the most popular),
-//! one team as the account, its events and members, joining and leaving, the messages from the
-//! account's teams, the leaders' tools, and the reconnect answer of every call made as the
-//! account.
-
 use crate::fixtures;
 
 use std::sync::Arc;
@@ -36,7 +31,6 @@ fn lichess(base: &str, host: &Arc<Recording>, tokens: Arc<MemoryTokens>) -> Lich
     )
 }
 
-/// A team as Lichess sends it (`Team.yaml`).
 fn club() -> Value {
     json!({
         "id": "club",
@@ -55,8 +49,6 @@ fn club() -> Value {
     })
 }
 
-/// A player's teams are read with their own login, each with its leaders; an entry that is not a
-/// team is left out.
 #[tokio::test]
 async fn reads_a_players_teams_with_their_login() {
     let fixture = serve(|seen| match seen.path() {

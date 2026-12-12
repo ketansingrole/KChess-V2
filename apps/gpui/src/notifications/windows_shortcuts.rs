@@ -1,10 +1,3 @@
-//! KChess's shortcuts carry its AppUserModelID (`notifications::APP_ID`). KChess sets that ID on
-//! itself so its notifications are its own; a shortcut without it starts a KChess the taskbar
-//! counts as another app, so a pinned KChess would show a second button beside the running one.
-//! The installer's shortcuts (NSIS has no way to set the ID) and a pin made from one are stamped
-//! here, once each, on a background thread at startup.
-
-// The shortcut's property store is reached through COM calls, each with its SAFETY comment.
 #![allow(
     unsafe_code,
     reason = "COM's property store calls are unsafe; this module stamps KChess's shortcuts"
@@ -20,17 +13,11 @@ use windows::Win32::UI::Shell::PropertiesSystem::{
 };
 use windows::core::{BSTR, GUID, HSTRING};
 
-/// The shell's AppUserModelID property, as windows-rs's `Win32_Storage_EnhancedStorage` feature
-/// declares it. Declared here, as GPUI's jump list declares its `PKEY_TITLE`: that feature is the
-/// one the app enabled beyond GPUI's, so the workspace's other packages built the `windows` crate
-/// without it and rebuilt GPUI over it, and CI's Windows headless job rebuilt GPUI after
-/// restoring the app job's build (`hack::one_feature_set_for_the_app_and_the_rest`).
 const PKEY_APP_USER_MODEL_ID: PROPERTYKEY = PROPERTYKEY {
     fmtid: GUID::from_u128(0x9f4c2855_9f79_4b39_a8d0_e1d42de1d5f3),
     pid: 5,
 };
 
-/// The shortcuts the installer makes, and the taskbar's copy of one pinned from them.
 fn shortcuts() -> Vec<PathBuf> {
     let mut found = Vec::new();
     if let Some(roaming) = kchess_host::env::var_os("APPDATA").map(PathBuf::from) {
@@ -46,7 +33,6 @@ fn shortcuts() -> Vec<PathBuf> {
     found.into_iter().filter(|path| path.exists()).collect()
 }
 
-/// Give each KChess shortcut `id`, where it has another or none.
 pub(crate) fn stamp(id: &'static str) {
     std::thread::spawn(move || {
         // SAFETY: this thread's own apartment, left before it ends.

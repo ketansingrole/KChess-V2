@@ -1,5 +1,3 @@
-//! The component gallery (`kchess_ui::gallery`) in a window of its own, from Quick Pick in a
-//! development build.
 use kchess_ui::text;
 
 use gpui_kit::*;

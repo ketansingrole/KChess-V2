@@ -1,11 +1,3 @@
-//! View preferences: how each page was last left (tabs, filters, sort orders, toggles), one JSON
-//! value per `kchess:` name in one document. Kept here, every KChess app over the profile opens a
-//! page as it was left.
-//!
-//! The document keeps every name it was given, so a preference this release does not know (one a
-//! later release wrote) survives its writes; what it answers is the typed `ViewPreferences`, each
-//! value read on its own, so an unreadable one reads as unset.
-
 use serde_json::{Map, Value};
 
 use super::StoreContext;
@@ -16,14 +8,10 @@ use kchess_contracts::types::{ViewPreference, ViewPreferences};
 use kchess_domain::js::integral;
 use kchess_domain::js::utf16_len;
 
-/// The document holding every preference, as `{ key: value }`.
 pub(crate) const VIEW_PREFERENCES: &str = "view:preferences";
-/// One preference's largest JSON text: lists of recent items stay well below it.
 const MAX_VALUE: usize = 16 * 1024;
-/// The most keys kept; the app names fewer than a hundred.
 const MAX_KEYS: usize = 500;
 
-/// The document as stored, by name.
 fn stored(ctx: &StoreContext) -> Result<Map<String, Value>> {
     Ok(match read_document(ctx.host, ctx.db, VIEW_PREFERENCES)? {
         Some(Value::Object(preferences)) => preferences,
@@ -31,15 +19,12 @@ fn stored(ctx: &StoreContext) -> Result<Map<String, Value>> {
     })
 }
 
-/// Every preference this release reads.
 pub fn all(ctx: &StoreContext) -> Result<ViewPreferences> {
     stored(ctx).map(|stored| ViewPreferences::from_stored(&stored))
 }
 
-/// Save one preference; a forget removes it, so the page's default applies again.
 pub fn set(ctx: &StoreContext, preference: &ViewPreference) -> Result<()> {
     let (key, value) = preference.stored();
-    // As the document keeps it, whole numbers as integers, so an unchanged value is seen as one.
     let value = value.map(integral);
     if let Some(value) = &value
         && utf16_len(&js_json(value)) > MAX_VALUE
@@ -83,8 +68,6 @@ mod tests {
     use kchess_contracts::types::{ClockRotation, WatchTab};
     use serde_json::json;
 
-    /// A profile's document as today's releases leave it reads by its types: one value that
-    /// does not read is unset, and a name this release does not know is kept through its writes.
     #[test]
     fn a_kept_document_reads_by_type_and_keeps_names_it_does_not_know() {
         in_memory(|ctx| {
@@ -114,9 +97,6 @@ mod tests {
         });
     }
 
-    /// The same value sent again leaves the document alone. A whole number in a float
-    /// preference (a clock turned 180°) arrived as `180.0` while the document kept `180`, so it
-    /// was written again and every other app re-read the preferences.
     #[test]
     fn an_unchanged_value_is_not_written_again() {
         in_memory(|ctx| {

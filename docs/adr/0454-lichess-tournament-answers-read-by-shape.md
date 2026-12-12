@@ -21,6 +21,10 @@ as `Date.parse(text) || 0`.
   unknown keys pass. A listing skips the entries it cannot read.
 - An arena detail is read loosely (`Loose` on every key): a key of another shape reads as absent.
   Its entry conditions are kept only with a list, and their texts are cut, not refused.
+- Lichess answers creating or editing an arena (`POST /api/tournament`,
+  `POST /api/tournament/{id}`) with the arena either as an entry of the arena list or on its own,
+  as `GET /api/tournament/{id}` sends it; `arena_answer` reads the entry first, then the arena on
+  its own.
 - An arena's extras (featured game, duels, podium, stats) are read as one and kept only when all
   of them read.
 - A battle's teams read as any of the three named shapes or as the ids alone; a team's name is
@@ -40,5 +44,7 @@ not the epoch.
 - `crates/kchess-core-lichess/src/lichess/tournaments/mod.rs`: `RawArena`, `RawSwiss`,
   `RawArenaList`, `RawArenaDetail`, `RawArenaVerdicts`, `RawExtras`, `RawBattleTeams`,
   `RawTeamName`, `RawTeamBattle`, `first_units`, `parse_date`, `compatibility`
+- `crates/kchess-core-lichess/src/lichess/tournaments/arena.rs`: `arena_extras`, `arena_answer`,
+  `arena_detail_summary`
 - `crates/kchess-core-lichess/src/lichess/decode.rs`: `Text`, `List`, `Entries`
 - `crates/kchess-core/tests/core/simulation/tournaments.rs`

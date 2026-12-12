@@ -1,10 +1,7 @@
-//! Studies: made, annotated and kept.
-
 use gpui_kit::test::TestQueryExt as _;
 
 use super::Harness;
 
-/// Wait until the labelled input holds `expected`, or the select shows it chosen.
 fn wait_for_value(app: &mut Harness, label: &str, expected: &str) {
     app.wait_for(&format!("{label:?} to hold {expected:?}"), |window, _| {
         window
@@ -15,7 +12,6 @@ fn wait_for_value(app: &mut Harness, label: &str, expected: &str) {
 
 const TWO_CHAPTERS: &str = "[Event \"King pawn\"]\n\n1. e4 e5 *\n\n[Event \"Queen pawn\"]\n\n1. d4 {Offline notes} d5 (1... Nf6) *";
 
-/// Import a study named `name` from PGN and open it, from the Studies page.
 fn import_study(app: &mut Harness, name: &str, pgn: &str) {
     app.open("Studies");
     let empty = app.shows("empty-import");
@@ -26,9 +22,6 @@ fn import_study(app: &mut Harness, name: &str, pgn: &str) {
     app.find("open-imported");
 }
 
-/// 2026-11-15: a board whose save was refused (another window wrote the chapter) is no longer
-/// linked to its study; closing the study then saved "again" forever and froze the window. It
-/// stays open as the unsaved copy.
 #[gpui_kit::test]
 fn closing_a_study_whose_save_was_refused_keeps_the_board(cx: &mut gpui_kit::TestAppContext) {
     use crate::pages::analysis::AnalysisPage;
@@ -92,8 +85,6 @@ fn closing_a_study_whose_save_was_refused_keeps_the_board(cx: &mut gpui_kit::Tes
     app.find("tree-g1f3");
 }
 
-/// 2026-11-15: closing a study waited for one save, then emptied the board: a move made while
-/// that save was on its way was lost. It is saved before the board empties.
 #[gpui_kit::test]
 fn a_move_made_while_a_study_closes_is_saved(cx: &mut gpui_kit::TestAppContext) {
     use crate::pages::analysis::AnalysisPage;

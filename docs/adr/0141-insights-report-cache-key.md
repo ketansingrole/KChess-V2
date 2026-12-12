@@ -23,7 +23,13 @@ A kept report holds its tablebases weakly (`KeptInsights::_tablebases_address_he
 address is in `report_key`, and the weak reference keeps that allocation from being freed, so
 tables opened later cannot take the same address and pass for the ones the report was made with.
 
+A filter shown before is answered as it was until its games or reviews change; otherwise its games
+are read, then replayed for endgames and structures off the database, which meanwhile serves every
+other call. The replay runs on the core's tracker (`Core::tracker`, see
+[0175](0175-core-calls-take-turns.md)), so closing the core waits for a replay its caller left.
+
 ## Where
 - `crates/kchess-core-store/src/store/insights.rs`: `report_key`, `replay_rows`, `replay`
-- `crates/kchess-core/src/facade/games.rs`: `insights`
+- `crates/kchess-core/src/facade/games.rs`: `insights`, `Insights`, `InsightsRead` (a report kept from
+  before, or read with its games still to replay)
 - `crates/kchess-core-store/src/store/mod.rs`: `KeptInsights`, `StoreCache::remember_insights`

@@ -1,7 +1,3 @@
-//! The engine games download through the core's methods, against a local stand-in for TCEC's
-//! GitHub releases: the latest release's answer, with the zip's digest, and a tiny compact zip
-//! holding every game, the standard competitions' games and Chess960's.
-
 use std::io::Write as _;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -23,8 +19,6 @@ fn game(round: usize, white: &str, black: &str) -> String {
     )
 }
 
-/// The compact zip of a release whose competitions played `standard` games: every game in one
-/// file, then the competitions' and Chess960's files, as TCEC packs them.
 fn compact_zip(standard: usize) -> Vec<u8> {
     use zip::write::SimpleFileOptions;
     let games: Vec<String> = (1..=standard)
@@ -48,8 +42,6 @@ fn compact_zip(standard: usize) -> Vec<u8> {
     writer.finish().expect("finishes").into_inner()
 }
 
-/// The release the stand-in serves: its tag, zip, and the digest it gives (the zip's, unless a
-/// test says otherwise).
 #[derive(Clone)]
 struct Published {
     tag: String,
@@ -114,7 +106,6 @@ fn open(profile: &Path, base: &str) -> (Arc<Core>, Arc<support::Recording>) {
     )
 }
 
-/// What the databases folder holds besides the databases themselves.
 fn leftovers(profile: &Path) -> Vec<String> {
     std::fs::read_dir(profile.join("databases"))
         .map(|entries| {
@@ -143,7 +134,6 @@ async fn the_engine_games_are_the_standard_competitions_and_a_new_release_replac
         .call("gameDbTcecInstall", vec![])
         .await
         .expect("installs");
-    // The competitions' file alone: neither every game again nor Chess960's.
     assert_eq!(installed["added"], 2);
     let database = &installed["database"];
     assert_eq!(database["id"], "tcec");
@@ -158,7 +148,6 @@ async fn the_engine_games_are_the_standard_competitions_and_a_new_release_replac
     assert_eq!(last["phase"], "done");
     assert!(leftovers(profile.path()).is_empty());
 
-    // The same release again: nothing downloaded.
     let again = core
         .call("gameDbTcecInstall", vec![])
         .await
@@ -167,7 +156,6 @@ async fn the_engine_games_are_the_standard_competitions_and_a_new_release_replac
     assert_eq!(again["database"]["games"], 2);
     assert_eq!(zip_requests(&fixture, "S29-final"), 1);
 
-    // A new release holds every game so far: it replaces the old ones.
     releases.publish("S30-interim-1", 3);
     let newer = core
         .call("gameDbTcecInstall", vec![])

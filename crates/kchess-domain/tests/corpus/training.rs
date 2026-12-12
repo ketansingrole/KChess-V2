@@ -1,6 +1,3 @@
-//! Training: puzzle runs, puzzles, endgame drills and lessons, openings, the client clock,
-//! engine levels and UCI `info` lines.
-
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
@@ -17,7 +14,6 @@ use kchess_domain::variant::Variant;
 
 use super::{Out, arg};
 
-/// A puzzle's solution as sent: its moves that are strings.
 fn solution_of(puzzle: &Value) -> Vec<String> {
     puzzle
         .get("solution")
@@ -37,7 +33,6 @@ fn text_arg<'a>(args: &'a [Value], i: usize, name: &str) -> Result<&'a str, Stri
         .ok_or_else(|| format!("{name} must be a string"))
 }
 
-/// `Number(…)` of an argument: absent is NaN, and `"NaN"`, `"Infinity"` read back as numbers.
 fn number_arg(args: &[Value], i: usize) -> f64 {
     js::to_number(arg(args, i))
 }
@@ -53,7 +48,6 @@ fn to_value<T: Serialize>(value: T) -> Out {
     serde_json::to_value(value).map_err(|e| e.to_string())
 }
 
-/// A number answer: JSON has no NaN or infinity, so those go out as their text.
 fn num_out(n: f64) -> Value {
     if n.is_finite() {
         Value::from(n)
@@ -62,14 +56,12 @@ fn num_out(n: f64) -> Value {
     }
 }
 
-/// A transition's new state and its own result.
 fn stepped(state: impl Serialize, result: impl Serialize) -> Out {
     to_value(json!({ "state": state, "result": result }))
 }
 
 pub fn call(method: &str, args: &[Value]) -> Option<Out> {
     Some(match method {
-        // Puzzle runs.
         "rushConfigs" => to_value(&data().rush_configs),
         "rushChoices" => to_value(&data().rush_choices),
         "newRush" => value_arg::<RushConfig>(args, 0, "config")
@@ -103,7 +95,6 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
         "formatRunClock" => Ok(Value::String(rush::format_run_clock(number_arg(args, 0)))),
         "comboBonusMs" => to_value(num_out(rush::combo_bonus_ms(number_arg(args, 0)))),
         "comboProgress" => to_value(num_out(rush::combo_progress(number_arg(args, 0)))),
-        // Puzzles.
         "puzzleFromApi" => value_arg::<Value>(args, 0, "raw")
             .map(|raw| puzzle::from_api(&raw).unwrap_or(Value::Null)),
         "moveSquares" => value_arg::<String>(args, 0, "fen").and_then(|fen| {
@@ -141,7 +132,6 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
                 fen,
             )))
         }),
-        // Endgame drills.
         "endgameDrills" => to_value(&data().endgame_drills),
         "evaluateEndgame" => (|| {
             let fen: String = value_arg(args, 0, "fen")?;
@@ -167,7 +157,6 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
             let moves: Vec<String> = value_arg(args, 1, "moves")?;
             to_value(endgames::san_from(&fen, &moves))
         })(),
-        // Lessons.
         "lessonCourses" => to_value(&lessons::data().courses),
         "lessonProblems" => to_value(lessons::problems(lessons::data())),
         "lessonStatus" => step_args(args)
@@ -182,7 +171,6 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
         "lessonHint" => step_args(args)
             .and_then(|(fen, task, moves)| Ok(lessons::hint(&fen, &task, &moves)?))
             .and_then(to_value),
-        // Openings.
         "openingAt" => opening_at(args),
         "openingTree" => to_value(openings::opening_tree()),
         "openingReplies" => value_arg::<Vec<ExplorerMove>>(args, 0, "moves").and_then(|moves| {
@@ -192,7 +180,6 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
         "openingKey" => {
             text_arg(args, 0, "name").and_then(|name| to_value(openings::opening_key(name)))
         }
-        // The client clock.
         "clockInitial" => to_value(ClockState::initial()),
         "clockSet" => clock_arg(args).and_then(|mut state| {
             let data: SetData = value_arg(args, 1, "data")?;
@@ -213,7 +200,6 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
             stepped(state, result)
         }),
         "formatClock" => Ok(Value::String(format_clock(number_arg(args, 0)))),
-        // Engine levels.
         "engineLadder" => to_value(engine_levels::ladder()),
         "defaultEngineLevels" => to_value(engine_levels::default_levels()),
         "engineLevelInfo" => text_arg(args, 0, "id")
@@ -230,7 +216,6 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
                 .collect();
             to_value(engine_levels::normalize(&known))
         }),
-        // UCI `info` lines.
         "parseInfo" => text_arg(args, 0, "text").map(|text| {
             let white_to_move = arg(args, 1).and_then(Value::as_bool).unwrap_or(false);
             uci_info::parse_info(text, white_to_move).map_or(Value::Null, info_json)
@@ -260,7 +245,6 @@ fn opening_at(args: &[Value]) -> Out {
     let variant = setup.get("variant").and_then(Value::as_str).unwrap_or("");
     let fen = setup.get("fen").and_then(Value::as_str).unwrap_or("");
     let moves: Vec<String> = value_arg(args, 1, "moves")?;
-    // `ply` defaults to the number of moves; a non-finite one arrives as its text.
     let ply = match arg(args, 2) {
         Some(_) => number_arg(args, 2),
         None => moves.len() as f64,

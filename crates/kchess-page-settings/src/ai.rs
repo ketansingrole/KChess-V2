@@ -1,5 +1,3 @@
-//! Settings → AI: connecting a ChatGPT plan, and the model and effort every AI feature uses.
-
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::select::Select;
 use gpui_kit::component::{Disableable as _, IndexPath, Sizable as _};
@@ -15,10 +13,8 @@ use kchess_contracts::types::AiEffort;
 use kchess_ui::icon;
 use kchess_ui_board::ai::{self, SENT_TO_OPENAI, USAGE_SETTINGS};
 
-/// What the pickers show: the models, and the chosen model and effort.
 pub(super) type Shown = (Vec<(String, String)>, Option<String>, AiEffort);
 
-/// The efforts on offer, with their labels.
 pub(crate) const EFFORTS: [(AiEffort, kchess_ui::text::Message); 4] = [
     (AiEffort::Auto, text::settings::AUTO),
     (AiEffort::Low, text::settings::LOW),
@@ -35,7 +31,6 @@ fn chatgpt_hint(email: Option<String>, connected: bool) -> SharedString {
 }
 
 impl SettingsPage {
-    /// Puts the account's models and the saved choices into the pickers.
     pub(super) fn sync_ai(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let ai = ai::handle(cx);
         let (models, model, effort) = {
@@ -67,7 +62,6 @@ impl SettingsPage {
         });
     }
 
-    /// Saves what the pickers show.
     pub(super) fn save_ai(&mut self, cx: &mut Context<Self>) {
         let ai = ai::handle(cx);
         let model_row = self

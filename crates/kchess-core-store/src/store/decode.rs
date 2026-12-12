@@ -1,15 +1,9 @@
-//! The store's own serde building block for reading its JSON documents into typed records; the
-//! ones it shares with the Lichess crate (`Loose`, `Object`, `present`, …) are
-//! `kchess_core_base::decode`'s.
-
 use serde::de::{DeserializeOwned, Error as _};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 pub(crate) use kchess_core_base::decode::{Loose, Object, into_object, object, present};
 
-/// A key that is a list, or something else, which its reader refuses. Absent or null, it is
-/// neither: read it as `Option<Listed<T>>`.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Listed<T> {
     List(Vec<T>),

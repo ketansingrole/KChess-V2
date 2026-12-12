@@ -1,9 +1,5 @@
-//! No doc comment holds a doctest, which `check` would not run.
-
 use super::*;
 
-/// Each code block in a doc comment of `files`, as `path:line`: a doctest, which `check` does not
-/// run.
 fn doc_code_blocks(files: &[(String, String)]) -> Vec<String> {
     let mut found = Vec::new();
     for (path, text) in files {
@@ -20,9 +16,6 @@ fn doc_code_blocks(files: &[(String, String)]) -> Vec<String> {
     found
 }
 
-/// The workspace has no doctests, so `check` runs none: `cargo test --doc` compiled every
-/// library again under rustdoc for nothing (34 s of CI's check job, 2026-11-10). A code block in
-/// a doc comment would be a doctest nobody runs; write the example as a `#[test]` instead.
 #[test]
 fn no_doc_comment_holds_a_doctest() {
     let repo = root();

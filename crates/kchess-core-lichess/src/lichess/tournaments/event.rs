@@ -1,6 +1,3 @@
-//! One tournament as its player meets it: read with the account's place, joined, left, ended,
-//! and its games.
-
 use serde::de::IgnoredAny;
 use tokio_util::sync::CancellationToken;
 
@@ -12,8 +9,6 @@ use crate::lichess::client::Lane;
 use kchess_contracts::error::Result as CoreResult;
 use kchess_contracts::types::{TournamentDetail, TournamentSystem, UsageKind};
 
-/// One tournament with its leaderboard (`tournament`). As `account` it also says whether you are
-/// in it, when the account has a login; without one the answer is anonymous.
 pub async fn tournament(
     lichess: &Lichess,
     system: TournamentSystem,
@@ -26,8 +21,6 @@ pub async fn tournament(
         .0)
 }
 
-/// `tournament`, and whether it was asked with the account's login: only then does its missing
-/// place (`me`) say the account is not in it.
 pub async fn tournament_signed(
     lichess: &Lichess,
     system: TournamentSystem,
@@ -44,10 +37,6 @@ pub async fn tournament_signed(
     Ok((detail, auth.signed()))
 }
 
-/// Joins a tournament as `account`. An arena is joined with pairing as soon as
-/// possible; the password is sent only when given, and the team a team battle is joined with
-/// (Lichess refuses a first join of one without it: "Missing team"). `NeedsReconnect` when the
-/// login is missing or lacks the tournament permission.
 pub async fn join_tournament(
     lichess: &Lichess,
     system: TournamentSystem,
@@ -87,7 +76,6 @@ pub async fn join_tournament(
         .await
 }
 
-/// Withdraws `account` from a tournament.
 pub async fn leave_tournament(
     lichess: &Lichess,
     system: TournamentSystem,
@@ -108,7 +96,6 @@ pub async fn leave_tournament(
         .await
 }
 
-/// Ends an arena or a Swiss event `account` made.
 pub async fn terminate_tournament(
     lichess: &Lichess,
     system: TournamentSystem,
@@ -133,8 +120,6 @@ pub async fn terminate_tournament(
         .await
 }
 
-/// The games of an arena or Swiss event as PGN, handed to `on_text` as they arrive, with each
-/// move's clock, the evals of the games Lichess analysed and the openings named.
 pub async fn tournament_games(
     lichess: &Lichess,
     system: TournamentSystem,

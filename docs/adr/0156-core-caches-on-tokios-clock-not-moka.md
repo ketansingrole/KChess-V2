@@ -35,3 +35,4 @@ concurrent maps to matter.
 - `crates/kchess-core-lichess/src/lichess/lookups.rs`: `CloudCache`, `PositionLookups::lookup`
 - `crates/kchess-core-lichess/src/lichess/accounts/mod.rs`: the profiles and `cached_fetch`
 - `crates/kchess-core-chesscom/src/chesscom.rs`, `crates/kchess-core-lichess/src/lichess/accounts/sync.rs`: the syncs
+- `crates/kchess-core-base/src/time.rs`: `the_core_measures_time_on_one_clock`

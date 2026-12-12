@@ -1,5 +1,3 @@
-//! The broadcasts' directory: its sections, as cards or rows, each with its cover.
-
 use super::organise::Filter;
 use super::{
     CARD_MIN, GRID_GAP, ROW_GAP, ROW_MIN, Section, THUMB_WIDTH, organise, shows_load_error,
@@ -23,8 +21,6 @@ use kchess_ui::theme::icon_size;
 use kchess_ui_nav::play_layout::side_padding;
 
 impl WatchPage {
-    /// The directory's sections: the search's results, your broadcasts, or live, coming
-    /// and finished ones.
     fn directory_sections(&self, searching: bool) -> Vec<Section> {
         let broadcasts = &self.broadcasts;
         if searching {
@@ -71,7 +67,6 @@ impl WatchPage {
         }
     }
 
-    /// The directory's title, New broadcast, and the search.
     fn directory_head(&self, cx: &mut Context<Self>) -> Div {
         let broadcasts = &self.broadcasts;
         h_flex()
@@ -96,7 +91,6 @@ impl WatchPage {
             )
     }
 
-    /// Why the last round alert could not be set, until the next one is.
     fn alert_error(&self, palette: &Palette) -> Option<AnyElement> {
         self.broadcasts.alert_error.as_ref().map(|error| {
             div()
@@ -109,7 +103,32 @@ impl WatchPage {
         })
     }
 
-    /// The tournaments: live now, coming up and recently finished, or the search's results.
+    fn filter_progress(
+        &self,
+        searching: bool,
+        cx: &mut Context<Self>,
+        palette: &Palette,
+    ) -> Vec<AnyElement> {
+        let directory = &self.broadcasts.directory;
+        if searching || directory.filter == Filter::Top {
+            return Vec::new();
+        }
+        let filter = directory.filter;
+        let loading = directory.busy().then(|| {
+            widgets::loading(text::watch::READING_THE_BROADCASTS, palette).into_any_element()
+        });
+        let error = directory.error().map(|error| {
+            widgets::retry_line(
+                "broadcasts-filter-retry",
+                error,
+                palette.error,
+                cx.listener(move |this, _, _, cx| this.choose_filter(filter, cx)),
+            )
+            .into_any_element()
+        });
+        loading.into_iter().chain(error).collect()
+    }
+
     pub(super) fn directory(
         &mut self,
         window: &mut Window,
@@ -119,8 +138,7 @@ impl WatchPage {
         let broadcasts = &self.broadcasts;
         let searching = !broadcasts.query.read(cx).value().trim().is_empty();
         let sections = self.directory_sections(searching);
-        // The page's width inside its padding: the grids share it out.
-        let width = self.layout.width(window) - side_padding(window) * 2.;
+        let content_width = self.layout.width(window) - side_padding(window) * 2.;
         let disabled = Self::playing_own_game(cx);
         let now = kchess_games::now_ms() as f64;
         let status = status_line(
@@ -137,32 +155,7 @@ impl WatchPage {
             .when(!searching, |body| {
                 body.child(self.filter_pills(cx, palette))
             })
-            .when(
-                !searching
-                    && broadcasts.directory.filter != Filter::Top
-                    && broadcasts.directory.busy(),
-                |body| {
-                    body.child(widgets::loading(
-                        text::watch::READING_THE_BROADCASTS,
-                        palette,
-                    ))
-                },
-            )
-            .when_some(
-                broadcasts
-                    .directory
-                    .error()
-                    .filter(|_| !searching && broadcasts.directory.filter != Filter::Top),
-                |body, error| {
-                    let filter = broadcasts.directory.filter;
-                    body.child(widgets::retry_line(
-                        "broadcasts-filter-retry",
-                        error,
-                        palette.error,
-                        cx.listener(move |this, _, _, cx| this.choose_filter(filter, cx)),
-                    ))
-                },
-            )
+            .children(self.filter_progress(searching, cx, palette))
             .when(
                 !searching && broadcasts.directory.filter == Filter::Mine,
                 |body| body.children(self.mine_notice(cx, palette)),
@@ -195,13 +188,21 @@ impl WatchPage {
             .children(self.alert_error(palette))
             .when(
                 !searching && !self.broadcasts.alerts(cx).is_empty(),
-                |body| body.child(self.alert_list(width, cx, palette)),
+                |body| body.child(self.alert_list(content_width, cx, palette)),
             )
             .children(sections.into_iter().map(|(section, title, items)| {
                 let list = if section == Some(BroadcastSection::Past) {
-                    self.broadcast_rows(&items, width, &mut index, disabled, cx, palette)
+                    self.broadcast_rows(&items, content_width, &mut index, disabled, cx, palette)
                 } else {
-                    self.broadcast_cards(&items, width, &mut index, disabled, now, cx, palette)
+                    self.broadcast_cards(
+                        &items,
+                        content_width,
+                        &mut index,
+                        disabled,
+                        now,
+                        cx,
+                        palette,
+                    )
                 };
                 v_flex()
                     .gap(space::M)
@@ -218,8 +219,6 @@ impl WatchPage {
             .into_any_element()
     }
 
-    /// One broadcast's card: its cover, round, timing, alert bell, name and players; it
-    /// opens the tournament.
     fn broadcast_card(
         &self,
         item: &BroadcastSummary,
@@ -231,7 +230,6 @@ impl WatchPage {
     ) -> AnyElement {
         let tour = item.tour_id.clone();
         let live = item.ongoing;
-        // A finished broadcast has no round left to be alerted to.
         let alertable = item.section != BroadcastSection::Past && !disabled;
         let cover = self.cover(item, cx);
         v_flex()
@@ -258,8 +256,6 @@ impl WatchPage {
                 )
             })
             .child(
-                // Inside the card's border; GPUI does not clip to the card's rounded
-                // corners.
                 div()
                     .h(cover_height)
                     .flex()
@@ -331,8 +327,6 @@ impl WatchPage {
             .into_any_element()
     }
 
-    /// Live and coming broadcasts, and a search's: cards with their covers, as many to a row as
-    /// fit the page's width at `CARD_MIN` each, sharing it.
     #[allow(clippy::too_many_arguments)]
     fn broadcast_cards(
         &self,
@@ -345,7 +339,6 @@ impl WatchPage {
         palette: &Palette,
     ) -> AnyElement {
         let (count, card_width) = widgets::columns(width, CARD_MIN, GRID_GAP);
-        // Lichess's covers are twice as wide as they are tall.
         let cover_height = (card_width / 2.).floor();
         let mut cards = items
             .iter()
@@ -373,8 +366,6 @@ impl WatchPage {
         v_flex().gap(GRID_GAP).children(rows).into_any_element()
     }
 
-    /// Finished broadcasts: a row each with a small cover, as many to a line as fit at
-    /// `ROW_MIN`, so a long list takes little room.
     fn broadcast_rows(
         &self,
         items: &[BroadcastSummary],
@@ -474,7 +465,6 @@ impl WatchPage {
         v_flex().gap(ROW_GAP).children(lines).into_any_element()
     }
 
-    /// A broadcast's cover once it has arrived; the placeholder until then.
     fn cover(
         &self,
         item: &BroadcastSummary,

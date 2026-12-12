@@ -1,6 +1,3 @@
-//! `puzzle [id|link]`: solve Lichess's daily puzzle, or the one named, by typing moves, as on the
-//! Puzzles page.
-
 use kchess_contracts::calls;
 use kchess_contracts::check::PuzzleId;
 use kchess_contracts::types::Puzzle;
@@ -12,14 +9,10 @@ use tokio::sync::mpsc::UnboundedReceiver;
 use crate::core::{ClientEvent, CoreClient};
 use crate::wait::{Next, Wait};
 
-/// A puzzle being solved, on the board as the Puzzles page plays it
-/// (`kchess_games::puzzle::OnBoard`): the rules decide whether a move is the solution's (any
-/// checkmate is), and play the opponent's replies.
 pub struct Solving {
     board: OnBoard,
 }
 
-/// Each line the puzzle prints, one JSON object each.
 #[derive(serde::Serialize)]
 #[serde(untagged, rename_all_fields = "camelCase")]
 enum Shown {
@@ -53,14 +46,12 @@ enum Shown {
     },
 }
 
-/// What a typed move did.
 #[derive(Debug, PartialEq)]
 pub enum Answer {
-    /// Not a legal move here.
     Illegal,
-    /// Legal, but not the solution; the position stays as it was.
-    Wrong { san: String },
-    /// The right move, and the opponent's reply when the puzzle goes on.
+    Wrong {
+        san: String,
+    },
     Right {
         san: String,
         reply: Option<String>,
@@ -69,7 +60,6 @@ pub enum Answer {
 }
 
 impl Solving {
-    /// The puzzle, unless the rules cannot set it up or it has no solution.
     pub fn new(puzzle: Puzzle) -> Option<Solving> {
         let board = OnBoard::start(puzzle);
         (!board.fen().is_empty() && board.player_moves() > 0).then_some(Solving { board })
@@ -79,12 +69,10 @@ impl Solving {
         self.board.solved()
     }
 
-    /// The position now, as FEN.
     pub fn fen(&self) -> String {
         self.board.fen().to_string()
     }
 
-    /// The side the solver plays.
     pub fn solver(&self) -> &'static str {
         if self.board.player_color().is_white() {
             "white"
@@ -93,8 +81,6 @@ impl Solving {
         }
     }
 
-    /// Play `text` (SAN or UCI). As on Lichess, any checkmate solves the puzzle, not only the
-    /// one in its solution.
     pub fn answer(&mut self, text: &str) -> Answer {
         if !self.board.playing() {
             return Answer::Illegal;
@@ -122,7 +108,6 @@ impl Solving {
         }
     }
 
-    /// The square of the piece to move next, as the Puzzles page's hint shows it.
     pub fn hint(&self) -> Option<String> {
         if self.solved() {
             return None;
@@ -130,7 +115,6 @@ impl Solving {
         self.board.next_squares().map(|(from, _)| from.to_string())
     }
 
-    /// The moves left, in SAN; the puzzle ends shown.
     pub fn give_up(&mut self) -> Vec<String> {
         let mut shown = Vec::new();
         while let Some(reply) = self.board.reveal_next() {
@@ -144,7 +128,6 @@ impl Solving {
     }
 }
 
-/// The puzzle id in a word typed after `puzzle`: an id, or a lichess.org/training link.
 pub fn named(word: &str) -> String {
     kchess_domain::links::training_link(word).unwrap_or_else(|| word.trim().to_string())
 }
@@ -239,7 +222,6 @@ mod tests {
         }
     }
 
-    /// Lichess's daily puzzle of 4 November 2026: a discovered check wins the queen.
     fn daily() -> Solving {
         Solving::new(puzzle(
             "r1b4r/ppqpkpb1/2nNpnp1/7p/5P1P/4BNP1/PPP5/R2QKB1R w KQ - 1 1",
@@ -262,7 +244,6 @@ mod tests {
                 solved: false,
             }
         );
-        // The bishop moved and the queen answered.
         assert_eq!(
             solving.fen(),
             "r1b4r/pp1pkpb1/2nNpnp1/q1B4p/5P1P/5NP1/PPP5/R2QKB1R w KQ - 3 2"
@@ -291,7 +272,6 @@ mod tests {
 
     #[test]
     fn any_checkmate_solves_a_mate_puzzle() {
-        // Mate in one with two mating moves: Ra8 and Rb8 both mate; the solution names one.
         let mut solving = Solving::new(puzzle("6k1/5ppp/8/8/8/8/8/RR4K1 w - - 0 1", &["a1a8"]))
             .expect("the puzzle reads");
         assert!(matches!(

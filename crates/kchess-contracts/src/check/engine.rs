@@ -1,5 +1,3 @@
-//! The arguments of the engine methods: the computer's level and options, and analysis requests.
-
 use kchess_domain::replay;
 use kchess_domain::variant::Variant;
 
@@ -8,12 +6,10 @@ use crate::types::{
     AnalysisRequest, AnalysisRequestFields, BestMoveOptions, BestMoveOptionsFields,
 };
 
-/// The id of an engine registered on Lichess: `eei_` and up to 32 letters and digits.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct LichessEngineId(String);
 
-/// An engine's name on Lichess, trimmed: 3 to 200 characters.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct LichessEngineName(String);
@@ -56,13 +52,9 @@ impl TryFrom<Value> for LichessEngineName {
     }
 }
 
-/// The largest integer a JSON number holds exactly.
-const MAX_SAFE: u64 = 9_007_199_254_740_991;
 const LINES: Msg = Some(crate::said::CHECK_INVALID_NUMBER_OF_ENGINE_LINES);
 const THINK_TIME: Msg = Some(crate::said::CHECK_INVALID_THINK_TIME);
 
-/// Another variant's start must be legal by its rules; a standard one is a FEN the engine takes.
-/// Absent options are the defaults. A variant with standard rules is dropped.
 impl TryFrom<Value> for BestMoveOptions {
     type Error = Refusal;
 
@@ -109,9 +101,6 @@ impl TryFrom<Value> for BestMoveOptions {
     }
 }
 
-/// A variant game's position for analysis: its root under the variant's rules, and its moves
-/// played there to the position asked about. Its FEN may carry what the variant keeps
-/// (Crazyhouse's pockets, Three-check's checks) and Horde's 36 pawns.
 fn variant_analysis_position(
     request: &AnalysisRequestFields,
     variant: Variant,
@@ -134,7 +123,6 @@ fn variant_analysis_position(
     Ok(())
 }
 
-/// The request's shape, and a position its moves reach.
 impl TryFrom<Value> for AnalysisRequest {
     type Error = Refusal;
 
@@ -157,13 +145,12 @@ impl TryFrom<Value> for AnalysisRequest {
             Some(client) => within(
                 client,
                 1,
-                MAX_SAFE,
+                MAX_EXACT_JSON_INTEGER,
                 Some(crate::said::CHECK_INVALID_ANALYSIS_REQUEST),
                 "",
             ),
             None => Ok(()),
         };
-        // Standard chess and Chess960 are checked as they always were, below.
         if let Some(variant) = other_variant(request.variant) {
             within(request.lines, 1, 5, LINES, "")?;
             client(&request)?;
@@ -187,7 +174,6 @@ impl TryFrom<Value> for AnalysisRequest {
         client(&request)?;
         let root = request.root_fen.as_deref().unwrap_or(&request.fen);
         let moves = request.moves.as_deref().unwrap_or_default();
-        // Only the final position matters: replay without a FEN and end check for every ply.
         let last = replay::fen_after(root, moves, moves.len());
         let normalized = replay::fen_after(&request.fen, &[] as &[&str], 0);
         if normalized.is_none() || last != normalized {
@@ -216,7 +202,6 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    /// A variant's moves must reach the position asked about from its root.
     #[test]
     fn a_variant_analysis_replays_its_moves() {
         use serde_json::json;
@@ -250,7 +235,6 @@ mod tests {
 
     #[test]
     fn the_engine_is_not_given_positions_stockfish_refuses() {
-        // Black has a seventeenth piece: Stockfish quit on it ("More than 32 pieces").
         let crowded = "rnbqkbnr/pppppppp/8/8/3q3N/4K3/1PPPPPPP/RNBQ1BNR w kq - 0 1";
         let refused = crate::said::CHECK_EACH_SIDE_CAN_HAVE_AT_MOST_16_PIECES;
         let analysis = obj(vec![
@@ -260,7 +244,6 @@ mod tests {
         assert_eq!(check::<AnalysisRequest>(analysis), Err(refused.clone()));
         let search = obj(vec![("fen", Value::String(crowded.into()))]);
         assert_eq!(check::<BestMoveOptions>(search), Err(refused));
-        // Horde's thirty-six pawns are Horde's: Fairy-Stockfish plays them.
         let horde = "rnbqkbnr/pppppppp/8/1PP2PP1/PPPPPPPP/PPPPPPPP/PPPPPPPP/PPPPPPPP w kq - 0 1";
         let search = obj(vec![
             ("fen", Value::String(horde.into())),

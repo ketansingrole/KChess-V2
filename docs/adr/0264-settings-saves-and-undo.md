@@ -20,6 +20,9 @@ GPUI panics when an entity is updated again inside its own update.
   settings shown and the base they were edited from, and the core writes only what differs.
   While a save is still writing, the next is based on it (`queued`), so a change undone during an
   earlier save is written too.
+- **The core merges by key.** `save_desktop_settings`, under the settings write lock, copies each
+  setting that differs between the sent settings and `base` onto the latest stored settings, so
+  what another window changed in the meantime stays; a save without `base` writes the whole value.
 - **A failed save is not retried on its own.** Its edits stay shown (`failed`, `dirty`); the next
   save is rebased onto the failed save's own base (`rebased`), so its edits are written with it.
   Quitting sends waiting and failed edits and reports why the last save failed (`flushed`).
@@ -35,6 +38,10 @@ GPUI panics when an entity is updated again inside its own update.
   notice shows) join the last change, so Undo goes back to before the first; a burst that ends
   where it started is a change of its own. Undo restores only the settings that still show what
   the change set: one changed since, here or in another window, stays (`restored`).
+- **Taking an account's Lichess settings.** The preview lists what Lichess's preferences would
+  change, but OK maps them again onto the settings as they stand then, not as they stood when the
+  dialog opened: a setting changed while the dialog was open stays changed unless Lichess's
+  differs. The change is an ordinary settings change, so its own notice offers Undo.
 
 ## Consequences
 A change to saving must keep each save's base, or edits from other windows are overwritten. The
@@ -44,3 +51,5 @@ other. Callers that need the core to hold an edit before asking about it call `s
 ## Where
 - `crates/kchess-ui-app/src/settings.rs`: `init`, `reload`, `AppSettings`, `AppSettings::reload`, `AppSettings::record`, `AppSettings::save_now`, `AppSettings::flushed`, `Saving`, `show_saves`, `rebased`, `adopt`, `restored`, `SAVE_DELAY`, `EDIT_WINDOW`
 - `apps/gpui/src/startup.rs`: `check_later`
+- `crates/kchess-page-settings/src/accounts.rs`: `use_lichess_settings`
+- `crates/kchess-core/src/facade/settings.rs`: `save_desktop_settings`

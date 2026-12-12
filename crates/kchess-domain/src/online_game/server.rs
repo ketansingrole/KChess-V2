@@ -1,7 +1,3 @@
-//! What Lichess's board streams send about a game, as the online game reads it. A field of an
-//! unexpected type reads as absent, so one odd field never loses the rest of the event. The core
-//! reads each event once and sends it on typed (`online:event`); an absent field crosses as `null`.
-
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
@@ -12,21 +8,18 @@ use crate::named::Named;
 use crate::perf::Speed;
 use crate::records::games::GameStatus;
 
-/// A field read as `T`, absent when it is missing, null, or of another type.
 fn lenient<'de, D: Deserializer<'de>, T: serde::de::DeserializeOwned>(
     deserializer: D,
 ) -> Result<Option<T>, D::Error> {
     Ok(serde_json::from_value(Value::deserialize(deserializer)?).ok())
 }
 
-/// A side read by its name (`white`, `black`), absent when it is missing, null or anything else.
 fn lenient_color<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Color>, D::Error> {
     Ok(Value::deserialize(deserializer)?
         .as_str()
         .and_then(color::from_name))
 }
 
-/// One event of the game or event stream; a type the game has no use for is `Other`.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum ServerEvent {
@@ -48,12 +41,10 @@ pub enum ServerEvent {
 }
 
 impl ServerEvent {
-    /// The event a stream's JSON is; `Other` when it is not one the game reads.
     pub fn read(event: &Value) -> ServerEvent {
         ServerEvent::deserialize(event).unwrap_or_default()
     }
 
-    /// The event as one game's stream reports it: its `id` is that game's, whatever it said.
     pub fn for_game(mut self, game_id: &str) -> ServerEvent {
         let id = Some(game_id.to_string());
         match &mut self {
@@ -68,7 +59,6 @@ impl ServerEvent {
     }
 }
 
-/// The game a `gameStart` or `gameFinish` names.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameRef {
@@ -101,8 +91,6 @@ pub struct GameRef {
 }
 
 impl GameRef {
-    /// A game as Lichess describes it in a `gameStart` or a list of games in progress
-    /// (`nowPlaying`).
     pub fn read(game: &Value) -> GameRef {
         GameRef::deserialize(game).unwrap_or_default()
     }
@@ -113,7 +101,6 @@ impl GameRef {
             .is_some_and(|speed| *speed == Speed::Correspondence)
     }
 
-    /// Whether the Board API can play it; a game started on another device may not be.
     pub fn board_compatible(&self) -> bool {
         self.compat.as_ref().and_then(|compat| compat.board) != Some(false)
     }
@@ -164,7 +151,6 @@ pub struct ChatLine {
     pub text: Option<String>,
 }
 
-/// A `gameState`, or the `state` of a `gameFull`.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameState {
@@ -198,12 +184,10 @@ pub struct GameState {
 }
 
 impl GameState {
-    /// The side (`white` or `black`) offers a draw.
     pub(crate) fn draw(&self, white: bool) -> bool {
         if white { self.wdraw } else { self.bdraw }.unwrap_or(false)
     }
 
-    /// The side (`white` or `black`) asks to take back a move.
     pub(crate) fn takeback(&self, white: bool) -> bool {
         if white {
             self.wtakeback
@@ -213,7 +197,6 @@ impl GameState {
         .unwrap_or(false)
     }
 
-    /// The game goes on: no status yet, or `created` or `started`.
     pub(crate) fn running(&self) -> bool {
         self.status.as_ref().is_none_or(|status| {
             status.as_str().is_empty() || status.known().is_some_and(GameStatus::in_progress)
@@ -221,7 +204,6 @@ impl GameState {
     }
 }
 
-/// The first-move timer.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Expiration {
@@ -231,7 +213,6 @@ pub struct Expiration {
     pub idle_millis: Option<f64>,
 }
 
-/// The first event of a game's stream: the game and its state.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GameFull {
@@ -259,7 +240,6 @@ pub struct GameFull {
     pub state: Option<GameState>,
 }
 
-/// A real-time game's clock, in milliseconds.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[schemars(rename = "ServerClock")]
 pub struct Clock {
@@ -275,7 +255,6 @@ pub struct VariantKey {
     pub key: Option<String>,
 }
 
-/// A side of a `gameFull`: a Lichess account, or Stockfish at a level.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Player {
@@ -319,9 +298,6 @@ mod tests {
         assert!(!state.draw(true));
     }
 
-    /// A status, winner and colour cross as the words Lichess sent. A status Lichess adds later
-    /// is kept as it came, and a side that is not `white` or `black` reads as none, as it did
-    /// when `color::from_name` read it later: neither loses the event.
     #[test]
     fn a_status_and_a_side_keep_their_words() {
         let raw = json!({ "type": "gameState", "moves": "e2e4", "status": "outoftime",
@@ -393,8 +369,6 @@ mod tests {
         assert!(start(json!({ "speed": "correspondence" })).correspondence());
     }
 
-    /// A game of a list of games in progress reads as a game start names it; a game that is not
-    /// an object reads as one with nothing said, playable on the board and not correspondence.
     #[test]
     fn a_listed_game_reads_as_a_game_start() {
         let game = GameRef::read(&json!({ "gameId": "a", "speed": "rapid", "compat": {} }));

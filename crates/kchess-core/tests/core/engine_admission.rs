@@ -1,13 +1,8 @@
-//! Regression: requests waiting for settings belong to stop, recovery and shutdown.
-//! Runs on every platform, against a copy of the fake engine (`support::engine_copy`).
 use crate::support;
 use kchess_contracts::core_api::CoreApi;
 use kchess_contracts::types::Assistance;
 use kchess_core::{Config, Core};
 
-/// The engine refuses on its own, not only at the method table: a call that reaches it without
-/// the table's check (a game started while it waited, or a caller inside the core) is refused
-/// while Lichess has not confirmed that no game is in progress, and says so.
 #[tokio::test]
 async fn the_engine_refuses_until_the_check_for_a_game_answers() {
     use kchess_contracts::check::Moves;

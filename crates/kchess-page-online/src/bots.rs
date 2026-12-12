@@ -1,5 +1,3 @@
-//! The bots online on Lichess, each challenged as a player is, with the form's game.
-
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -20,19 +18,15 @@ use kchess_ui::icon;
 use kchess_ui_app::core::AppCore;
 use kchess_ui_data::player_search::player_link;
 
-/// How many bots show until the rest are asked for.
-const SHOWN: usize = 8;
+const FIRST_BOTS_SHOWN: usize = 8;
 
-/// The bots online, as last read.
 #[derive(Default)]
 pub(super) struct Bots {
     list: Vec<OnlineBot>,
     loading: Loading,
-    /// Every bot shows, not only the first few.
     all: bool,
 }
 
-/// "Blitz 1342 · Rapid 1560 · Classical 1693", the speeds the bot has a rating in.
 pub(super) fn ratings(bot: &OnlineBot) -> String {
     [
         (text::SPEED_BLITZ, bot.blitz),
@@ -46,7 +40,6 @@ pub(super) fn ratings(bot: &OnlineBot) -> String {
 }
 
 impl OnlinePage {
-    /// Read the bots online afresh.
     pub(super) fn load_bots(&mut self, cx: &mut Context<Self>) {
         let request = cx.global::<AppCore>().lookup(calls::OnlineBots {});
         self.bots.loading.load(
@@ -64,7 +57,11 @@ impl OnlinePage {
 
     pub(super) fn bot_list(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
         let bots = &self.bots;
-        let shown = if bots.all { bots.list.len() } else { SHOWN };
+        let shown = if bots.all {
+            bots.list.len()
+        } else {
+            FIRST_BOTS_SHOWN
+        };
         let mut card = widgets::card(palette)
             .gap(space::S)
             .child(widgets::heading(text::online::BOTS, palette));
@@ -127,7 +124,7 @@ impl OnlinePage {
                     ),
             );
         }
-        card.when(bots.list.len() > SHOWN, |card| {
+        card.when(bots.list.len() > FIRST_BOTS_SHOWN, |card| {
             card.child(
                 widgets::text_button("online-bots-all")
                     .label(if bots.all {

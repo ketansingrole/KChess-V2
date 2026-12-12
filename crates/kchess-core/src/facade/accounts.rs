@@ -1,5 +1,3 @@
-//! Lichess accounts.
-
 use kchess_contracts::check::Username;
 use kchess_contracts::core_api::AccountsApi;
 use kchess_contracts::types::{AppData, LichessPreferences, LichessServer, LoginCheck, Reply};
@@ -15,8 +13,6 @@ impl AccountsApi for Core {
             .await
     }
 
-    // The account as its check normalizes it (trimmed): the raw text matched no stored
-    // account, so `logout(" Alice ")` kept Alice signed in.
     async fn logout(&self, username: Username) -> Result<AppData> {
         self.sign_out(Some(username.into_string())).await
     }

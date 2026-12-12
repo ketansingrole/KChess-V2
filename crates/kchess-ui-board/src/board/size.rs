@@ -1,8 +1,3 @@
-//! The handle in the board's bottom-right corner on the board pages that sizes the board. The
-//! size chosen is kept as a view preference (`kchess_ui_app::board_size`) so every board page and
-//! every KChess app on the profile draws the board at that size; the layout reads it there
-//! (`kchess_ui_nav::play_layout`), without the board.
-
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::*;
@@ -10,28 +5,21 @@ use kchess_ui::text;
 
 use super::ChessBoard;
 
-/// The handle's drag.
 struct Resize;
 
-/// What follows the pointer while the handle is dragged: nothing, as the board itself resizes.
-struct Nothing;
+struct NoDragPreview;
 
-impl Render for Nothing {
+impl Render for NoDragPreview {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         Empty
     }
 }
 
-/// The handle's side.
-const HANDLE: Pixels = px(18.);
+const HANDLE_SIDE: Pixels = px(18.);
 
-/// The board on a board page: `cached`, with the handle in its bottom-right corner that sizes it.
-/// Dragging it sizes the board as it goes and keeps the size when it is let go; a double click
-/// makes the board as large as fits again.
 pub fn resizable(board: &Entity<ChessBoard>) -> AnyElement {
     let measured = board.downgrade();
-    // A corner bracket, as a window's size grip reads.
-    let grip = div()
+    let corner_bracket = div()
         .absolute()
         .right(px(4.))
         .bottom(px(4.))
@@ -47,9 +35,7 @@ pub fn resizable(board: &Entity<ChessBoard>) -> AnyElement {
         .absolute()
         .right_0()
         .bottom_0()
-        .size(HANDLE)
-        // The square under it takes no press from it: the piece there was picked up, and the
-        // drag played as its move.
+        .size(HANDLE_SIDE)
         .occlude()
         .cursor(CursorStyle::ResizeUpLeftDownRight)
         .opacity(kchess_ui::theme::chess::fade::RESIZE_GRIP)
@@ -57,16 +43,14 @@ pub fn resizable(board: &Entity<ChessBoard>) -> AnyElement {
         .tooltip(|window, cx| {
             Tooltip::new(text::board::DRAG_TO_RESIZE_THE_BOARD_DOUBLE.text()).build(window, cx)
         })
-        .child(grip)
-        // From where the button went down: a drag starts only once the pointer has moved a
-        // little, and measured from there the board lagged the pointer by that much.
+        .child(corner_bracket)
         .on_mouse_down(MouseButton::Left, move |event, window, cx| {
             let side = measured
                 .upgrade()
                 .map_or(px(0.), |board| board.read(cx).bounds.get().size.width);
             kchess_ui_app::board_size::start_drag(event.position, side, window, cx);
         })
-        .on_drag(Resize, |_, _, _, cx| cx.new(|_| Nothing))
+        .on_drag(Resize, |_, _, _, cx| cx.new(|_| NoDragPreview))
         .on_drag_move::<Resize>(|event, window, cx| {
             if kchess_ui_app::board_size::drag_to(event.event.position, window, cx) {
                 window.refresh();

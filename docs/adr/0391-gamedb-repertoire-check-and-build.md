@@ -29,6 +29,12 @@ player actually plays from the standard start.
   is kept when played in `BUILT_GAMES` games at least: at the player's turn their most played one;
   at the other side's, replies played in `BUILT_SHARE` percent of the position's games, at most
   `BUILT_REPLIES`, most played first. The tree stops at `BUILT_MOVES` moves.
+- `verdict` judges a repertoire's move by the games of its position. A position with fewer than
+  `ENOUGH` (20) games says nothing against it (`Played`). Otherwise a move no game played is
+  `Unplayed`; one played in under `RARE` (5%) of the position's games is `Rare`; one whose score
+  is at least `WEAKER` (8 points) below the most played other move's is `Weaker`, judged only when
+  both have `SCORED` (10) games or more. A score (`Counts::score`) is the share of the points the
+  side that played the move won in its games with a result, a draw half a point.
 
 ## Consequences
 The check against Your games is one read of the games table; a database with many more games than
@@ -41,3 +47,4 @@ repertoire ignores games from another start. The build thresholds are chosen, no
   `follow`, `counted_moves`, `positions`, `build`, `grow`, `BUILT_PLIES`, `BUILT_GAMES`,
   `BUILT_SHARE`, `BUILT_REPLIES`, `BUILT_MOVES`
 - `crates/kchess-core-gamedb/src/gamedb/explore.rs`: `moves_from`
+- `crates/kchess-domain/src/training/repertoire_check.rs`: `Counts`, `Counts::score`, `Verdict`, `verdict`, `ENOUGH`, `RARE`, `SCORED`, `WEAKER`

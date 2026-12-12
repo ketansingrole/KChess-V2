@@ -1,6 +1,3 @@
-//! Play beyond the board's seek over local fixtures: a game link made and withdrawn as the
-//! account, a challenge read by its link, and the bots online.
-
 use crate::fixtures;
 
 use std::sync::Arc;
@@ -49,8 +46,6 @@ fn options() -> OnlineOptions {
     }
 }
 
-/// A game link is made as the account, with the clock, variant and rating asked for and no
-/// colour (each colour has its own link), and is withdrawn as the account.
 #[tokio::test]
 async fn a_game_link_is_made_and_withdrawn_as_the_account() {
     let fixture = serve(|seen| match seen.path() {
@@ -88,7 +83,6 @@ async fn a_game_link_is_made_and_withdrawn_as_the_account() {
         asked[0].body,
         "clock.limit=600&clock.increment=5&rated=true&variant=chess960"
     );
-    // Correspondence: days a move instead of a clock.
     let by_post = OnlineOptions {
         days: Some(3),
         variant: None,
@@ -106,8 +100,6 @@ async fn a_game_link_is_made_and_withdrawn_as_the_account() {
     let cancel = fixture.to("/api/challenge/Bm9vM8bj/cancel");
     assert_eq!(cancel[0].method, "POST");
     assert_eq!(cancel[0].header("Authorization"), Some("Bearer lip_alice"));
-    // A link someone joined, or that expired, is gone already: nothing is left to withdraw. Its
-    // failure once kept the link on the page for good.
     let gone = lichess.cancel_game_link("Alice", "Gone0000").await.unwrap();
     assert_eq!(gone, Outcome::Done(false));
 }

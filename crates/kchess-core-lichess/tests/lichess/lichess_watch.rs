@@ -1,6 +1,3 @@
-//! Watching Lichess over local fixtures: the spectator lifecycle, broadcasts, game details, TV
-//! alignment and validation.
-
 use crate::fixtures;
 use crate::support::until;
 
@@ -68,8 +65,6 @@ fn game_description(status: &str, winner: Option<&str>) -> Value {
     description
 }
 
-/// 2026-11-15: the description Lichess sends again as a game ends has no `fen`, so the last
-/// frame went back to the starting position and lost the last move.
 #[tokio::test]
 async fn a_game_that_ends_keeps_its_final_position() {
     let fixture = serve(|seen: &Request| {
@@ -122,7 +117,6 @@ async fn a_game_that_ends_keeps_its_final_position() {
     assert_eq!(last.last_move.as_deref(), Some("e2e4"));
 }
 
-/// The position after the first `ply` moves of `line_uci`, as the TV feed sends it.
 fn fen_after(ply: usize) -> String {
     let uci: Vec<String> = line_uci()[..ply].iter().map(|m| m.to_string()).collect();
     replay::replay_setup(Variant::Standard, INITIAL, &uci)
@@ -155,8 +149,6 @@ fn validates_watch_targets_and_broadcast_queries() {
     assert!(session(json!("3")).is_err());
 }
 
-/// Lichess's listing names its covers on `image.lichess.org` (as it did on 2026-11-22); only
-/// `image.lichess1.org` was kept, so no broadcast showed its picture.
 #[test]
 fn broadcast_covers_on_either_lichess_picture_host_are_kept() {
     let cover = "https://image.lichess.org/display?fmt=webp&h=400&op=thumbnail&path=l8Q7G0nSOaPd.webp&w=800&sig=0f0e6de6ad747cabe47e48b0f18eb43b46ffdc95";
@@ -258,7 +250,6 @@ fn reads_a_broadcast_board_players_clocks_moves_and_its_chapter_id() {
     assert_eq!(game.black_clock, Some(1780.0));
     assert!(game.ongoing);
     assert_eq!(game.start_fen, INITIAL);
-    // A text without a game has no moves.
     assert!(
         broadcast_game("not a game")
             .map(|g| g.moves)
@@ -310,11 +301,8 @@ fn reads_the_start_moves_and_result_from_a_game_export() {
     );
     assert_eq!(game.winner, Some(kchess_domain::color::Color::Black));
     assert_eq!(game.details.rated, Some(true));
-    // Crazyhouse replays, pockets and all; a variant KChess cannot play gets the board without a
-    // move list.
     let house = parse_tv_game(&json!({ "variant": "crazyhouse", "moves": "e4" }));
     assert_eq!(house.setup.unwrap().variant, Variant::Crazyhouse);
-    // A game from a position is standard chess from its start, which KChess plays and analyses.
     let italian = "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 0 1";
     let from_position = parse_tv_game(&json!({
         "variant": "fromPosition",
@@ -332,7 +320,6 @@ fn reads_the_start_moves_and_result_from_a_game_export() {
     );
 }
 
-/// `e4 e5 Nf3 Nc6 Bc4 Bc5` in UCI, with the feed's view (board and side) of each position.
 fn line_uci() -> Vec<&'static str> {
     vec!["e2e4", "e7e5", "g1f3", "b8c6", "f1c4", "f8c5"]
 }
@@ -358,7 +345,6 @@ fn standard_setup() -> Setup {
 
 #[test]
 fn joins_a_lagging_export_to_the_moves_the_feed_sent_after_it() {
-    // The feed joined after Nf3 and has since seen Nc6, Bc4 and Bc5; the export stops at Nc6.
     let feed = vec![key(3), key(4), key(5), key(6)];
     let live = vec![
         Some("b8c6".to_string()),
@@ -408,7 +394,6 @@ fn refuses_a_list_with_a_gap_or_that_ends_somewhere_else_than_the_board() {
 
 #[test]
 fn every_listed_tv_channel_is_a_valid_watch_target() {
-    // Atomic, Horde and Racing Kings were listed but refused by the watch validator.
     for (channel, _) in kchess_core_lichess::lichess::watch::TV_CHANNELS {
         assert!(
             check::<WatchTarget>(json!({ "channel": channel })).is_ok(),
@@ -417,8 +402,6 @@ fn every_listed_tv_channel_is_a_valid_watch_target() {
     }
 }
 
-/// The feed's positions after each of `plies`, as `tv_moves` takes them: keys, FENs as sent, and
-/// the moves between them, unnamed where `unnamed` says.
 fn feed_of(plies: &[usize], unnamed: &[usize]) -> (Vec<String>, Vec<String>, Vec<Option<String>>) {
     let keys = plies.iter().map(|ply| key(*ply)).collect();
     let raw = plies.iter().map(|ply| fen_after(*ply)).collect();
@@ -434,19 +417,16 @@ fn feed_of(plies: &[usize], unnamed: &[usize]) -> (Vec<String>, Vec<String>, Vec
 
 #[test]
 fn the_moves_an_export_leaves_out_are_found_from_the_feeds_position() {
-    // The export stops at e5; the feed started after Nf3 and has seen Nc6 since.
     let (feed, raw, live) = feed_of(&[3, 4], &[]);
     assert_eq!(
         tv_moves(&standard_setup(), &san()[..1], &feed, &raw, &live),
         TvMoves::Lined(line_uci()[..4].iter().map(|m| m.to_string()).collect())
     );
-    // Nc6, Bc4 and Bc5 could have come Bc5 first: the exported moves show, three plies short.
     let (feed, raw, live) = feed_of(&[6], &[]);
     assert_eq!(
         tv_moves(&standard_setup(), &san()[..3], &feed, &raw, &live),
         TvMoves::Behind(line_uci()[..3].iter().map(|m| m.to_string()).collect(), 3)
     );
-    // An export that does not lead to the feed's position is another game's: nothing shows.
     let (feed, raw, live) = feed_of(&[2], &[]);
     let other: Vec<String> = ["d4", "d5"].map(String::from).to_vec();
     assert_eq!(
@@ -455,8 +435,6 @@ fn the_moves_an_export_leaves_out_are_found_from_the_feeds_position() {
     );
 }
 
-/// A line-up worked out just before the feed reconnected two plies on counted the reconnect as
-/// one ply: the list said one move was missing where two were.
 #[test]
 fn moves_brought_up_to_a_feed_that_reconnected_count_the_plies_it_missed() {
     let lined = TvMoves::Lined(line_uci()[..3].iter().map(|m| m.to_string()).collect());

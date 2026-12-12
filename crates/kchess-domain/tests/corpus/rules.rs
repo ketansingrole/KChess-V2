@@ -1,5 +1,3 @@
-//! Chess rules, PGN, the analysis tree and reviews.
-
 use serde_json::{Map, Value, json};
 use shakmaty::variant::VariantPosition;
 
@@ -23,7 +21,6 @@ fn texts<'a>(args: &'a [Value], i: usize, name: &str) -> Result<Vec<&'a str>, St
         .ok_or_else(|| format!("{name} must be a list of strings"))
 }
 
-/// `{ variant, fen }`
 fn setup(args: &[Value], i: usize) -> Result<(Variant, &str), String> {
     let setup = arg(args, i)
         .and_then(Value::as_object)
@@ -35,7 +32,6 @@ fn setup(args: &[Value], i: usize) -> Result<(Variant, &str), String> {
     ))
 }
 
-/// The legal position a `{ variant, fen }` setup describes; an error when it is not one.
 fn setup_position(args: &[Value]) -> Result<VariantPosition, String> {
     let (variant, fen) = setup(args, 0)?;
     rules::setup_start(variant, fen).ok_or_else(|| "setup is not a legal position".to_string())
@@ -45,8 +41,6 @@ fn to_value<T: serde::Serialize>(value: T) -> Out {
     serde_json::to_value(value).map_err(|e| format!("serialization: {e}"))
 }
 
-/// The review the TypeScript suites passed, the fields they left out read as a review's
-/// defaults; None for one no review could be.
 fn stored_review(args: &[Value]) -> Result<Option<StoredReview>, String> {
     let mut fields = arg(args, 0).ok_or_else(|| "review".to_string())?.clone();
     if let Some(map) = fields.as_object_mut() {
@@ -175,7 +169,6 @@ fn answer(method: &str, args: &[Value]) -> Result<Option<Value>, String> {
         }
         "dests" => {
             let pos = setup_position(args)?;
-            // "board960" lists castling as the rules do.
             let mode = match arg(args, 1).and_then(Value::as_str) {
                 Some("board") => DestMode::Board,
                 _ => DestMode::Rules,
@@ -247,8 +240,6 @@ fn answer(method: &str, args: &[Value]) -> Result<Option<Value>, String> {
     }))
 }
 
-/// An analysis tree as the suites passed it (`fen`, `children` of `san`, `comments`,
-/// `startingComments`, `nags`), checked in the order the JSON writer read it.
 fn json_tree(root: &Value) -> Result<tree::TreeNode, String> {
     fn strings(value: Option<&Value>) -> Result<Option<Vec<String>>, String> {
         match value {
@@ -285,7 +276,6 @@ fn json_tree(root: &Value) -> Result<tree::TreeNode, String> {
         .get("fen")
         .and_then(Value::as_str)
         .ok_or_else(|| "root.fen".to_string())?;
-    // Every node checked depth first, as written, before any is built.
     let mut stack = vec![root];
     while let Some(node) = stack.pop() {
         let children = node

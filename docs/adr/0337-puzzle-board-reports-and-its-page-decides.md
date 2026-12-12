@@ -23,6 +23,13 @@ on its timer.
   page's button skips.
 - `PuzzleBoard::show_solution` waits a step while an opponent reply is still pending, and goes on
   from the position that reply leads to.
+- The repertoire trainer offers voice only its Show move ("show move", "hint") and Restart line
+  ("restart line", "retry", "try again") buttons. It offers no "next", since a finished line goes
+  on to the next by itself; Forget mistakes and Save as study stay buttons.
+- A rated attempt offers no coach (nudge, why a wrong move fails, why the solution works) until it
+  is over (`coach_allowed`): outside help on a puzzle that counts for a rating is cheating. While
+  solving, the coach is asked from the position on the board and the solution moves still to
+  play, since a long puzzle may be several moves in.
 
 A coach's nudge is counted (`PuzzleBoard::nudged`) only when its answer is shown: the explainer
 runs its `OnAnswer` on a told answer alone, so a refused or failed request costs the player
@@ -37,3 +44,5 @@ skip a puzzle.
 - `crates/kchess-ui-board/src/puzzle_board.rs`: `PuzzleBoard`, `PuzzleBoardEvent`, `counts_as_solved`, `PuzzleBoard::voice_offers`, `PuzzleBoard::show_solution`
 - `crates/kchess-ui-board/src/ai.rs`: `OnAnswer`, `Explainer::ask`
 - `crates/kchess-page-puzzles/src/panel.rs`
+- `crates/kchess-page-practice/src/repertoire/drill.rs`: `Repertoire::voice_offers`
+- `crates/kchess-page-puzzles/src/panel.rs`: `coach_allowed`, `coach_block`

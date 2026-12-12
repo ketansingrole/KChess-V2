@@ -1,6 +1,3 @@
-//! The session kept: a change saved after a pause, a game followed, a session reopened, and the
-//! mistakes read back.
-
 use super::{AnalysisPage, CONFLICT, edits};
 use crate::core::AppCore;
 use crate::game::session::{SAVE_DELAY, SessionSaver};
@@ -17,7 +14,6 @@ impl AnalysisPage {
         self.search.update = None;
     }
 
-    /// The board, the engine and the saved session follow a change.
     pub(super) fn changed(&mut self, cx: &mut Context<Self>) {
         let typing = self.typing_comment.take();
         self.edits.track(&self.root, &self.path, typing);
@@ -26,10 +22,6 @@ impl AnalysisPage {
         self.schedule_save(cx);
     }
 
-    /// Everything shown of the game follows the one on the board: its review, the practice of
-    /// it, the board, the engine and the cloud's evaluation. A change and a reopened session both
-    /// come here; the reopened one once listed its own steps and left out the review, which then
-    /// showed only once the review queue's first report, 10 s after launch, looked it up.
     pub(super) fn follow_game(&mut self, cx: &mut Context<Self>) {
         self.follow_review(cx);
         self.check_practice(cx);
@@ -40,7 +32,6 @@ impl AnalysisPage {
         self.find_novelty(cx);
     }
 
-    /// Save the session, and the open study's chapter, shortly after the last change.
     pub(super) fn schedule_save(&mut self, cx: &mut Context<Self>) {
         if !self.study.is_empty() {
             self.study_save.restart(SAVE_DELAY, cx, |this, cx| {
@@ -50,14 +41,11 @@ impl AnalysisPage {
         SessionSaver::changed(self, cx);
     }
 
-    /// The board as the profile keeps it, to open as it was left.
     pub(super) fn reopen(&mut self, session: &AnalysisSession, cx: &mut Context<Self>) {
         let root = TreeNode::from_pgn(&session.pgn).unwrap_or_else(|| TreeNode::new(None));
         self.path = root.existing_path(&session.path);
         self.root = root;
         self.orientation = session.orientation;
-        // A recovered session that differs from its study stays an unsaved copy; it never
-        // overwrites the library.
         let library = cx.global::<StudyHandle>().0.clone();
         let saved_study = session.study.as_str();
         let linked = library.read(cx).study(saved_study).cloned();
@@ -96,14 +84,12 @@ impl AnalysisPage {
         self.clear_evaluations();
     }
 
-    /// The positions kept for practice, which the review counts its own among.
     pub(super) fn read_mistakes(&mut self, cx: &mut Context<Self>) {
         let turn = self.review.mistake_answers.start();
         let read = cx.global::<AppCore>().lookup(calls::Mistakes {});
         let task = cx.spawn(async move |this, cx| {
             let read = read.await;
             this.update(cx, |this, cx| match read {
-                // A review that saved mistakes meanwhile holds the newer list.
                 Ok(mistakes) if this.review.mistake_answers.is_current(turn) => {
                     this.review.mistakes = mistakes;
                     cx.notify();

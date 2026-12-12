@@ -1,5 +1,3 @@
-//! Rows of a settings section: a label, its hint and its control.
-
 use super::*;
 use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
@@ -7,8 +5,6 @@ use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::font::TextRole as _;
 
-/// A switch with its label beside it: the switch is a 24 px target (WCAG 2.5.8) named by the
-/// label, which takes the row's text size and toggles it too.
 pub fn labelled_switch(
     id: impl Into<SharedString>,
     label: impl Into<SharedString>,
@@ -24,8 +20,6 @@ pub fn labelled_switch(
         .child(label)
 }
 
-/// A panel's yes/no option on a row of its own: its label, then the switch at the row's end, as
-/// Settings lays its switches out. The label toggles it too.
 pub fn switch_row(
     id: impl Into<SharedString>,
     label: impl Into<SharedString>,
@@ -43,7 +37,6 @@ pub fn switch_row(
         .child(div().flex_none().child(switch))
 }
 
-/// A switch named by `label`, and its label, which toggles it.
 fn switch_parts(
     id: impl Into<SharedString>,
     label: impl Into<SharedString>,
@@ -73,7 +66,6 @@ fn switch_parts(
     (switch, label)
 }
 
-/// Blindfold and zen mode, as a board page offers them; zen mode's tooltip names its key.
 pub fn view_toggles(cx: &App) -> impl IntoElement {
     let frontend = crate::settings::frontend(cx);
     let (blindfold, zen) = (frontend.blindfold, frontend.zen_mode);
@@ -110,7 +102,6 @@ pub fn view_toggles(cx: &App) -> impl IntoElement {
         )
 }
 
-/// A setting's title and its optional hint, the left of a setting row.
 pub fn setting_info(
     title: impl Into<SharedString>,
     hint: Option<SharedString>,
@@ -140,8 +131,6 @@ pub fn setting_info(
         }))
 }
 
-/// A setting row: its title (and hint) on the left, taking what the control leaves, and the
-/// control at the right edge, at its own width.
 pub fn setting_row(info: Div, control: impl IntoElement) -> Div {
     h_flex()
         .w_full()
@@ -153,7 +142,6 @@ pub fn setting_row(info: Div, control: impl IntoElement) -> Div {
         .child(h_flex().flex_none().justify_row_end().child(control))
 }
 
-/// A setting row that ends in its reset slot (`setting_reset`), as Settings' rows do.
 pub fn resettable_row(info: Div, control: impl IntoElement, reset: Option<AnyElement>) -> Div {
     setting_row(
         info,
@@ -164,9 +152,6 @@ pub fn resettable_row(info: Div, control: impl IntoElement, reset: Option<AnyEle
     )
 }
 
-/// The end of a setting row, where its reset button (`setting_reset_button`) shows while the
-/// setting differs from its default: kept empty otherwise, so the control does not move when the
-/// button appears under the pointer that changed it.
 pub fn setting_reset(reset: Option<AnyElement>) -> Div {
     h_flex()
         .flex_none()
@@ -175,8 +160,6 @@ pub fn setting_reset(reset: Option<AnyElement>) -> Div {
         .children(reset)
 }
 
-/// A setting's reset button: a small icon whose tooltip names the default, `label` naming the
-/// setting too for a screen reader.
 pub fn setting_reset_button(
     id: impl Into<ElementId>,
     tooltip: SharedString,
@@ -193,14 +176,12 @@ pub fn setting_reset_button(
         .on_click(on_click)
 }
 
-/// The width of a setting's field (a list, a slider), so the fields of a list line up.
 pub(crate) const SETTING_FIELD: Pixels = px(240.);
 
-/// A setting's field at `SETTING_FIELD`.
 pub fn setting_field(control: impl IntoElement) -> Div {
     div().w(SETTING_FIELD).child(control)
 }
-/// Setting rows one under another, with dividers between them.
+
 pub fn setting_list(rows: impl IntoIterator<Item = Div>, palette: &Palette) -> Div {
     v_flex().children(rows.into_iter().enumerate().map(|(index, row)| {
         row.py(space::M).when(index > 0, |row| {
@@ -209,7 +190,6 @@ pub fn setting_list(rows: impl IntoIterator<Item = Div>, palette: &Palette) -> D
     }))
 }
 
-/// A form field: its label above, and a problem below when there is one.
 pub fn field(
     label: &'static str,
     control: impl IntoElement,

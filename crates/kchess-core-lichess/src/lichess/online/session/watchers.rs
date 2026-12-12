@@ -1,12 +1,3 @@
-//! One event stream per connected account, owned by one task: the board's game (`controller`)
-//! covers its own account, and every other account's stream serves either the idle lobby or a
-//! watcher, switching between them without reopening (Lichess keeps one event stream per account
-//! and replays its ongoing games and challenges each time one opens). A game started on any
-//! account, on the website or another device, locks assistance as soon as Lichess says so.
-//! Help is locked while Lichess refuses a stream for good (a login revoked), or one ended without
-//! ever opening: then nothing follows that account. A stream that drops after it opened keeps it
-//! known; `ongoing` and `watch` start one that gave up.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 

@@ -28,7 +28,8 @@ facts.
   their games, `syncChesscomGames` without a username syncs every player, and `chesscomPlayer`
   answers the public profile with rating, best rating and record in each speed.
 - **Synced games.** `gamePage` answers bounded, filtered rows without PGN, which `gamePgn`
-  fetches one game at a time to keep the page small; `syncedGame` finds a game by id across every
+  fetches one game at a time to keep the page small: a full `gamePage` of 100 rows stays within
+  64 KiB as JSON, a budget the store's test holds; `syncedGame` finds a game by id across every
   account, for a pasted link. `insights` is worked out on this computer. `cachedProfile` reads no
   network and has null fields for what was never fetched. `stayConnected` keeps a connected
   account's event stream open while no game is played, so challenges and tournament pairings
@@ -41,15 +42,18 @@ facts.
   `importedGames` and `playerNotes` are newest first; `bookmarkedGames` is from the account's
   side; `topPlayers` is every category's top ten; `importGame` uploads anonymously when the
   account is empty.
-- **Tournaments.** `tournaments` lists current arenas and the Swiss events of the account's
-  teams. `tournament`'s `page` is an arena leaderboard page of 10 players. A team battle is
-  joined with one of its teams the account is in, unless it joined before. `tournamentResults`
-  answers the first 100 players when `nb` is absent. `createdTournaments` and
-  `playedTournaments` list at most 30, the last first. `scheduleSwissRound` starts the next
-  round at `date` (milliseconds), after which later rounds wait to be started too. `swissTrf` is
-  FIDE's Tournament Report File. `createBulkPairing` sends every player's own login with it, and
-  Lichess takes all of its games or none; `cancelBulkPairing` works only before its games are
-  created; `startGameClocks` needs both players' logins, so both are connected accounts.
+- **Tournaments.** `tournaments` lists current arenas and the Swiss events of the account's teams.
+  `tournament`'s `page` is an arena leaderboard page of 10 players. A team battle is joined with
+  one of its teams the account is in, unless it joined before. `tournamentResults` answers the
+  first 100 players when `nb` is absent. `createdTournaments` and `playedTournaments` list at most
+  30, the last first. `scheduleSwissRound` starts the next round at `date` (milliseconds), after
+  which later rounds wait to be started too; Lichess answers it with 204 and no body, so the
+  request is sent and its body not read. `swissTrf` is FIDE's Tournament Report File, read under
+  `TRF_LIMIT`, 4 Mi UTF-16 units, since the format is a few lines a player and round; a larger
+  report is refused with `THE_TOURNAMENT_REPORT_IS_TOO_LARGE`. `createBulkPairing` sends every
+  player's own login with it, and Lichess takes all of its games or none; `cancelBulkPairing` works
+  only before its games are created; `startGameClocks` needs both players' logins, so both are
+  connected accounts.
 - **Teams.** `searchTeams` lists the most popular teams when the text is empty or absent; its
   pages, and `teamUpdates`', count from 1. `team` as an account with a login says whether it is
   a member or asked to join. `teamTournaments` merges the team's latest ten arenas and latest ten
@@ -76,3 +80,8 @@ limit changes the constant in the Lichess client and this record together.
 - `crates/kchess-core/src/facade/tournaments.rs`: `tournament_results`
 - `crates/kchess-core/src/facade/games.rs`: `stay_connected`
 - `crates/kchess-core-lichess/src/lichess/studies.rs`: `lichess_studies`
+- `crates/kchess-page-tournaments/src/pairings.rs`: `BulkPairings::players`
+- `crates/kchess-core-store/tests/store/store_games.rs`: `PAGE_TRANSFER_BUDGET`, test
+  `bounded_pages_transfer_with_combined_filters_and_pgn_is_read_on_demand`
+- `crates/kchess-core-lichess/src/lichess/tournaments/swiss.rs`: `schedule_swiss_round`,
+  `TRF_LIMIT`, `swiss_trf`

@@ -1,7 +1,3 @@
-//! Engines registered on Lichess: listing an account's, registering this computer's engine and
-//! serving it, renaming and unregistering one, and analysing with one. The provider secret that
-//! serves them and the client secrets that ask them stay in the core.
-
 use std::sync::Arc;
 
 use kchess_contracts::done_or_reconnect;
@@ -15,7 +11,6 @@ use crate::host::Level;
 use crate::lichess::external_engine::{Registered, Registration};
 use crate::store::engine_provider::{self as stored, ProviderState};
 
-/// What `providerData` says of an engine registered from KChess.
 const PROVIDER_DATA: &str = "kchess";
 const UNREADABLE: kchess_contracts::said::Said =
     kchess_contracts::said::THE_ENGINES_REGISTRATION_SAVED_IN_THIS_PROFILE;
@@ -31,7 +26,6 @@ impl Core {
             .await
     }
 
-    /// The provider secret, made and sealed the first time.
     async fn provider_secret(&self, state: &mut ProviderState) -> Result<String> {
         if let Some(sealed) = &state.sealed {
             return self
@@ -46,8 +40,6 @@ impl Core {
         })?;
         let secret = kchess_delta::hex(&bytes);
         state.sealed = Some(self.capabilities.encrypt(&secret).await?);
-        // Kept before Lichess hears of it: a registration cancelled after Lichess made it, its
-        // answer lost, is still this profile's to serve. A new secret was once made next time.
         self.save_provider_state(state.clone()).await?;
         Ok(secret)
     }
@@ -71,7 +63,6 @@ impl Core {
         }
     }
 
-    /// Serves again what was served when the profile was last open.
     pub(crate) fn resume_serving(&self) {
         let Ok(runtime) = tokio::runtime::Handle::try_current() else {
             return;
@@ -86,16 +77,12 @@ impl Core {
         let closed = Arc::clone(&self.closed);
         crate::tasks::spawn_on(&runtime, async move {
             let resumed = async {
-                // One change at a time with the person's: serving turned off while this read
-                // the saved state was once turned on again from what it had read.
                 let _editing = edits.lock().await;
                 let state = database.read_async(stored::provider).await?;
                 let (true, Some(sealed)) = (state.serving, state.sealed) else {
                     return Ok(());
                 };
                 let secret = capabilities.decrypt(&sealed).await?;
-                // The core closing meanwhile stopped a provider that was not yet serving: it
-                // stays stopped (closing takes the same lock to stop it).
                 if closed.load(std::sync::atomic::Ordering::SeqCst) {
                     return Ok(());
                 }
@@ -149,7 +136,6 @@ impl Core {
         Ok(found.map(|registered| Self::mark_here(&state, registered)))
     }
 
-    /// Registers this computer's engine and serves it from here.
     pub(crate) async fn register_this_engine(&self, account: &str) -> Result<Reply<LichessEngine>> {
         let _editing = self.provider_edits.lock().await;
         let mut state = self.provider_state().await?;
@@ -174,8 +160,6 @@ impl Core {
         Ok(Reply::Done(Self::mark_here(&state, registered)))
     }
 
-    /// Renames an engine. Lichess takes a registration whole, with a provider secret: this
-    /// profile's, so the engine is served from here afterwards.
     pub(crate) async fn rename_engine(
         &self,
         account: &str,
@@ -211,7 +195,6 @@ impl Core {
         Ok(Reply::Done(Self::mark_here(&state, updated)))
     }
 
-    /// Unregisters an engine; with none left to serve, serving stops.
     pub(crate) async fn unregister_engine(&self, account: &str, id: &str) -> Result<Reply<bool>> {
         let _editing = self.provider_edits.lock().await;
         let reply = self
@@ -244,7 +227,6 @@ impl Core {
         Ok(self.provider.serving())
     }
 
-    /// The registered engine an analysis request names, with the secret that asks it.
     pub(crate) async fn remote_engine(&self, account: &str, id: &str) -> Result<Remote> {
         let Reply::Done(registered) = self.services.lichess().external_engine(account, id).await?
         else {

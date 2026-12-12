@@ -14,6 +14,9 @@ still open elsewhere cannot be removed.
 The whole broadcast archive was some 770 MB to download (measured 2026-11); the Database page asks
 for that much room before installing it and names the size on its action.
 
+Lichess's `list.txt` lists the months newest first; `archive_months` orders months by name
+whatever the list's order.
+
 ## Decision
 - **Months by name.** Only a file's name is taken from `list.txt` (`archive_months`): every
   month is fetched from the archive's own address, never from a link the list gives. A month
@@ -49,3 +52,6 @@ archive's files would bring every month again.
 - `crates/kchess-core-gamedb/src/gamedb/lichess.rs`
 - `crates/kchess-core-gamedb/src/gamedb/mod.rs`: `Inner::sweep`
 - `crates/kchess-page-database/src/lib.rs`: `MASTERS_BYTES`, `MASTERS_LABEL`, `install_masters`
+- `crates/kchess-core/tests/core/gamedb_master.rs`: `Archive::publish` (publishes `list.txt` newest
+  first with full links, as Lichess does, so the test holds that only file names are taken from
+  it)

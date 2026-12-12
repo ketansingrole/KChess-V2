@@ -1,10 +1,6 @@
-//! A live Lichess game, against the stand-in (`fake_lichess`): moves go out once and answers come
-//! back, the game's offers and endings show, and no help appears until it is over.
-
 use super::Harness;
 use super::fake_lichess::Handle;
 
-/// Signed in by an earlier launch with a game under way, on its page.
 pub(super) fn in_a_game(cx: &mut gpui_kit::TestAppContext) -> (Harness, Handle) {
     let (app, lichess) = Harness::signed_in(cx, true);
     let mut app = app.restart();
@@ -13,7 +9,6 @@ pub(super) fn in_a_game(cx: &mut gpui_kit::TestAppContext) -> (Harness, Handle) 
     (app, lichess)
 }
 
-/// In the game with a move each played: from here it can be resigned rather than aborted.
 pub(super) fn past_the_opening(cx: &mut gpui_kit::TestAppContext) -> (Harness, Handle) {
     let (mut app, lichess) = in_a_game(cx);
     app.click_square("e2", true);
@@ -47,8 +42,6 @@ fn a_game_under_way_comes_to_the_board_when_signing_in(cx: &mut gpui_kit::TestAp
     app.find("online-abort");
 }
 
-/// Quick Pick offers the game's own actions: a draw offer goes to Lichess as the button sends
-/// it, and resigning asks first there too.
 #[gpui_kit::test]
 fn quick_pick_offers_a_draw_and_resigns_after_asking(cx: &mut gpui_kit::TestAppContext) {
     let (mut app, lichess) = past_the_opening(cx);
@@ -80,12 +73,10 @@ fn quick_pick_offers_a_draw_and_resigns_after_asking(cx: &mut gpui_kit::TestAppC
     );
     assert!(app.shows("online-resign"));
 
-    // The board turns round from there as its button turns it.
     run(&mut app, "Flip board");
     app.wait_for("the board to turn round", |_, cx| {
         crate::online::handle(cx).read(cx).flipped
     });
-    // F turns it back, as on every board.
     app.click(("move", 0usize));
     app.press("f");
     app.wait_for("the board to turn back", |_, cx| {

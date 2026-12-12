@@ -10,12 +10,19 @@ writing holds that descriptor until it execs, and starting the program meanwhile
 `ETXTBSY` ("Text file busy"). `kchess_core_base::process::spawn` used to sleep on the thread and try
 again for up to a second, which hid the race and blocked an async worker.
 
+Child processes the core starts (the engine, its probe, the voice helper) are console programs. On
+Windows one started by a process with no console of its own, such as the detached service, gets a
+new console window.
+
 ## Decision
 One process-wide `RwLock` (`kchess_host::executables`). Whoever writes a file that will be run holds
 its write side from opening the file to closing it (`copy_executable`, or `writing_executable`
 around a write of its own); every child the core or the client starts is spawned under its read
 side (`spawn_child`), which `Command::spawn` holds only until the child has exec'd. So no child is
 ever forked while a program is open for writing, and a spawn waits only while one is being copied.
+
+`spawn` in `crates/kchess-core-base/src/process.rs` sets `CREATE_NO_WINDOW` on Windows before
+starting the child, so that window stays hidden.
 
 ## Consequences
 A new place that writes a file to run it, or starts a child, goes through `kchess_host::executables`;

@@ -15,7 +15,10 @@ library's choice for the whole process, so the real answer is only available bef
 
 On Windows a notification belongs to the AppUserModelID it is sent under; a click returns to the
 app holding it, and the taskbar groups windows and shortcuts by it. NSIS cannot set that ID on the
-installer's shortcuts. Windows also shows GPUI's notifications silently.
+installer's shortcuts. Windows also shows GPUI's notifications silently. A shortcut without
+KChess's AppUserModelID starts a KChess the taskbar counts as another app, so a pinned KChess shows
+a second button beside the running one. The taskbar's copy of a pin made from an installer
+shortcut lacks the ID too.
 
 Tests that reached the desktop left "Game started" banners from a Terminal icon.
 
@@ -27,7 +30,10 @@ Tests that reached the desktop left "Game started" banners from a Terminal icon.
   before the library can change `bundleIdentifier`.
 - On Windows, KChess stamps `APP_ID` onto its shortcuts (`windows_shortcuts::stamp`), so the
   taskbar keeps one KChess button; never from a test run, which would change the shortcuts of
-  whoever runs it.
+  whoever runs it. The shortcuts stamped are the installer's (Start Menu, desktop) and the
+  taskbar's pinned copy (`shortcuts`); each is stamped once, skipped when it already carries
+  `APP_ID`, on a background thread of its own at startup that joins and leaves its own COM
+  apartment.
 - Tests always go through GPUI's test platform, which keeps notifications and shows none.
 - When the setting asks for sound, KChess plays its own (`Sound::GenericNotify`) beside a GPUI
   notification.
@@ -45,4 +51,4 @@ no tag and no buttons, so clicking them does not open a game.
 ## Where
 - `apps/gpui/src/notifications/mod.rs`: `through_gpui`, `bundled`, `APP_ID`, `identify`, `init`,
   `sender`, `DEV_SENDER`, `post_tagged`, `post_library`, `MOVE_INPUT`
-- `apps/gpui/src/notifications/windows_shortcuts.rs`: `stamp`
+- `apps/gpui/src/notifications/windows_shortcuts.rs`: `stamp`, `shortcuts`, `stamp_one`

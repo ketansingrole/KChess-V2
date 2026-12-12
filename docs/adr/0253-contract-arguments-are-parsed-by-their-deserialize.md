@@ -28,6 +28,10 @@ and the rules corpus (`crates/kchess-domain/tests/rules_corpus.rs`) pins the ans
   reported at the object that lacks or has it, not at the property. `refusal`'s `messages` are
   keyed by that path.
 
+Before `as_contract` read the session's values through the contract's check, the whole floats the
+puzzle session writes (`1500.0`) were refused by the contract's integer fields, so a ladder never
+reached the core.
+
 ## Decision
 An argument type's `Deserialize` is its check. There is no `Validate` trait.
 
@@ -95,3 +99,5 @@ error, changes recorded answers in the rules corpus.
 - `crates/kchess-contracts/src/check/decoder.rs`: `Sent` (`deserialize_any`, `deserialize_option`,
   `deserialize_struct`, `deserialize_map`, `unexpected`), `MAX_SAFE_INTEGER`, `decode_property`,
   `Error`
+- `crates/kchess-page-puzzles/src/tests/mod.rs`:
+  `the_sessions_whole_floats_reach_the_core_as_integers`

@@ -1,7 +1,3 @@
-//! `bestMove` and `humanMove` through the scripted engine: level options, the random-move path,
-//! the lines a human move draws from, invalid input, superseded
-//! searches reaching the engine, the warm process, and the computer-playing bookkeeping.
-
 use crate::support;
 
 use std::path::Path;
@@ -22,7 +18,6 @@ fn search_with(mode: &str, battery: bool, log: &Path) -> (Search, Arc<support::R
 async fn best_move_sends_the_level_options_and_the_position() {
     let log = log_path("best-move");
     let (search, _) = search_with("search", false, &log);
-    // Beginner plays random moves some of the time, so its move is not the engine's.
     for level in [EngineLevel::Casual, EngineLevel::Max] {
         let mv = search
             .best_move(
@@ -33,7 +28,6 @@ async fn best_move_sends_the_level_options_and_the_position() {
             )
             .await
             .expect("a move");
-        // The scripted engine answers with the first move of its principal variation.
         assert_eq!(mv, "e2e4", "{level:?}");
     }
     let lines = received(&log);
@@ -58,7 +52,6 @@ async fn best_move_sends_the_level_options_and_the_position() {
             .iter()
             .any(|line| line == "setoption name UCI_Chess960 value false")
     );
-    // Casual is rated (UCI_Elo), so strength is limited; full-strength levels are not.
     assert!(
         lines
             .iter()

@@ -1,6 +1,3 @@
-//! The analysis board as the shell drives it: its name, its life as it is shown and left, and
-//! its actions with the study bar's.
-
 use gpui_kit::*;
 use kchess_ui::text;
 
@@ -8,7 +5,6 @@ use super::AnalysisPage;
 use crate::study_bar::StudyAction;
 use kchess_ui_nav::page::{ActionInfo, ActionRole, Page, PageAction, PageView};
 
-/// The board's own actions, as its menu and keys offer them, and the study bar's.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Action {
     Flip,
@@ -16,7 +12,6 @@ pub enum Action {
     CopyPgn,
     CopyLine,
     Import,
-    /// The study bar's, and whether the study is a Lichess study's offline copy.
     Study(StudyAction, bool),
 }
 
@@ -161,7 +156,6 @@ impl PageView for AnalysisPage {
         AnalysisPage::new(window, cx)
     }
 
-    /// The board's engine follows the board only while it is shown.
     fn shown(this: &Entity<Self>, _again: bool, _window: &mut Window, cx: &mut App) {
         this.update(cx, |analysis, cx| analysis.attach(cx));
     }
@@ -206,8 +200,6 @@ impl PageView for AnalysisPage {
         });
     }
 
-    /// New on the analysis board is a fresh board, asking first when that would lose
-    /// unsaved analysis.
     fn new_here(_this: &Entity<Self>, window: &mut Window, cx: &mut App) {
         super::new_board(window, cx);
     }

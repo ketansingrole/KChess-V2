@@ -12,6 +12,10 @@ written by recursing once a ply, and a dropped PGN overflowed Windows' 1 MiB mai
 tree was dropped. Opening the Studies page built every study's tree only to show its card, and
 writing SAN, UCI and a FEN for every move was most of that page's opening time.
 
+A 100-move game could not be opened from Game history while the tree was refused past depth 128.
+The deepest legal tree (1024 plies) must read and drop on a 1 MiB thread, as on Windows' main
+thread, where reading the answer back overflowed the stack and aborted the app on a dropped PGN.
+
 ## Decision
 - A node is addressed by its path of UCI moves; the first child continues the line (the main
   line); the root's `uci` is empty, a node's `ply` counts half-moves since the game's start (0 is
@@ -49,3 +53,4 @@ child's `uci` must be written by `rules::make_uci`, or one move gets two paths.
 - `crates/kchess-domain/src/trainer/analysis_tree.rs`: `path_of`, `moves_of`, `on_mainline`,
   `add_move_plan`, `MoveInput`, `AddedMove`, `DeletePlan`, `delete_at_plan`, `promote_plan`
 - `crates/kchess-domain/src/records/studies.rs`
+- `crates/kchess-ui-board/src/game/tree.rs`: `the_deepest_tree_reads_on_a_small_stack`

@@ -1,6 +1,3 @@
-//! Stockfish under the board: off until asked for, held back during a live Lichess game, and
-//! following the study's position while on.
-
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{Disableable as _, Sizable as _};
 use gpui_kit::*;
@@ -12,14 +9,12 @@ use crate::position_engine::PositionEngine;
 use crate::prefs::ViewPreference;
 use crate::theme::Palette;
 
-/// The engine lines searched and shown.
 pub(crate) const LINES: u32 = 3;
 
 pub(crate) fn engine_of(page: &mut BooksPage) -> &mut PositionEngine {
     &mut page.engine
 }
 
-/// Engine help may show: no live Lichess game, and none being looked for.
 fn assistance(cx: &App) -> bool {
     kchess_ui_board::live_game::handle(cx)
         .read(cx)
@@ -37,7 +32,6 @@ impl BooksPage {
         self.engine_changed(cx);
     }
 
-    /// Whether Stockfish follows the board now.
     pub(crate) fn engine_active(&self, cx: &App) -> bool {
         self.shown
             && self.engine_ready
@@ -46,7 +40,6 @@ impl BooksPage {
             && assistance(cx)
     }
 
-    /// Search the board's position, or nothing, after anything that may change which.
     pub(crate) fn engine_changed(&mut self, cx: &mut Context<Self>) {
         let request = self
             .study
@@ -74,7 +67,6 @@ impl BooksPage {
         }
     }
 
-    /// What the engine head says about the engine now.
     pub(crate) fn engine_status(
         &self,
         on: bool,
@@ -101,7 +93,6 @@ impl BooksPage {
         }
     }
 
-    /// The engine's switch, score and state.
     pub(crate) fn render_engine_head(
         &self,
         active: bool,

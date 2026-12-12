@@ -1,7 +1,3 @@
-//! Stockfish at full strength for practice positions: its replies and hints
-//! from a start FEN and the moves played since. `cancel` (a restart, a takeback, another position)
-//! stops the search this helper started and drops its move.
-
 use crate::loading::Epoch;
 use gpui_kit::*;
 use kchess_contracts::Level;
@@ -13,25 +9,19 @@ use crate::core::AppCore;
 
 #[derive(Default)]
 pub(crate) struct EngineMove {
-    /// A reply is being searched (hints search quietly).
     pub thinking: bool,
     pub error: Option<kchess_contracts::said::Said>,
-    /// Whether Stockfish is installed: unknown until asked.
     pub ready: Option<bool>,
-    /// Bumped by each search and by `cancel`, so a late answer from an old search is dropped.
     generation: Epoch,
-    /// This helper's search is still running in the core.
     running: bool,
     search: Option<Task<()>>,
 }
 
-/// The page that owns an `EngineMove`, so a finished search can find it again.
 pub(crate) trait HasEngine: 'static + Sized {
     fn engine(&mut self) -> &mut EngineMove;
 }
 
 impl EngineMove {
-    /// Ask whether Stockfish is installed.
     pub(crate) fn check<V: HasEngine>(cx: &mut Context<V>) {
         let status = cx
             .global::<AppCore>()
@@ -48,7 +38,6 @@ impl EngineMove {
         .detach();
     }
 
-    /// The best move after `moves` from `fen`, handed to `done` unless cancelled or failed.
     pub(crate) fn ask<V: HasEngine>(
         view: &mut V,
         fen: &str,
@@ -61,8 +50,6 @@ impl EngineMove {
         let engine = view.engine();
         let mine = engine.generation.start();
         engine.running = true;
-        // This search replaces any before it: whether one is thinking, and an earlier failure,
-        // are its own. A quiet search after a busy one left `thinking` on for good.
         engine.thinking = busy;
         engine.error = None;
         let search = cx.global::<AppCore>().request(calls::build(|| {
@@ -107,7 +94,6 @@ impl EngineMove {
         view.engine().search = Some(task);
     }
 
-    /// Stop this helper's search, if it is still running, and forget its answer.
     pub(crate) fn cancel(&mut self, cx: &mut App) {
         self.generation.invalidate();
         self.search = None;
@@ -131,12 +117,10 @@ impl EngineMove {
     }
 }
 
-/// The engine as the other trainers' tests script it.
 #[cfg(test)]
 pub(crate) mod testing {
     use kchess_contracts::calls;
 
-    /// Its reply is the first legal move after the moves asked about; its stops are answered.
     pub(crate) fn script_first_legal_moves(script: &kchess_ui_app::scripted::Script) {
         use shakmaty::fen::Fen;
         use shakmaty::uci::UciMove;
@@ -187,8 +171,6 @@ mod tests {
 
     fn played(_: &mut Page, _: String, _: &mut Context<Page>) {}
 
-    /// A quiet search (a hint) asked for while a reply was searched replaced it, and nothing
-    /// was left to turn `thinking` off: the page waited on the engine for good.
     #[gpui_kit::test]
     fn a_quiet_search_after_a_busy_one_is_not_thinking(cx: &mut gpui_kit::TestAppContext) {
         let mut app = kchess_ui_board::testing::Started::new(cx);

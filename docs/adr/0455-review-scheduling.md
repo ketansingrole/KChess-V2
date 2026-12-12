@@ -56,6 +56,44 @@ Lichess, which is cheaper to ask for than to compute.
   `GameToReview`, whose `created_at` is an `i64`. The store must answer `createdAt` as an
   integer: a floating-point value fails the whole pass ("expected i64") and automatic reviews
   stop for every game, not just that one.
+- A Chess.com game (id starting `cc-`) has no Lichess analysis to look up, so
+  `reviews::games_to_review` answers it as already checked and the queue reviews it locally.
+- A review saved while a live game is in progress (`ReviewHost::busy` answering `Pause::Online`)
+  is written to the store but sent to no window (`publish`): the pages read the review again once
+  the game is over.
+- A pass of the review pump that fails or panics still ends as a pass (`pump` catches
+  `pump_loop`): `pumping` and `idle_tx` are reset, or no review runs again and quitting waits on
+  `idle_tx` forever. It schedules a recheck after `RECHECK_MS`, since the timer that started it
+  has fired and nothing else may.
+- Every pass ends with `State::running` cleared: only a pass runs reviews, and a pass that failed
+  mid-review once left its job named as running, so every later request for that game joined the
+  dead job.
+- A review asked for while a pass was deciding it had nothing to do found the pump still running
+  and left the work to it, so a pass that ends idle (`pump_loop` answering true) starts another
+  at once when reviews are asked for (`after_pass`). A pass that ends paused does not, or it
+  would start again at once, forever: it waits for its recheck.
+- The host hears the status (`send_status`) outside the state lock.
+- Stopping reviews (`Reviews::stop_reviews`) and discarding an account's
+  (`Reviews::discard_account_reviews`) move `State::review_epoch`, and stopping clears the host
+  with it. `next_background_job` reads the epoch when it starts a round and checks it after every
+  await, writing only through `write_review_if` and `mark_checked_if` guarded by it: an unchanged
+  epoch is what says the pass is still wanted, so a pass begun before a stop writes nothing.
+- A synced game whose review is already stored complete (a review opened from the analysis board)
+  is not reviewed again: `next_background_job` links that review to the game (`game_id`) and moves
+  on.
+- A synced game is reviewed automatically only in a variant an engine can review
+  (`synced_variant`): standard chess for the standard speeds `is_reviewable_perf` allows, Chess960
+  by Stockfish, and the variants with a `fairy_name` by Fairy-Stockfish; any other is left out of
+  `reviewable_games`.
+- A review's search threads follow its job, read before each position: one thread while the job
+  runs in the background (`Job::background`), the engine budget (`Scheduler::search_threads`) once
+  someone asks for it, so a job promoted mid-review speeds up from its next position. Unlike the
+  computer's warm engine ([0249](0249-computer-search-warm-engine.md)), the review engine sets its
+  options through `ensure_options`, which sends only those that changed, so a review pays no
+  round-trip per position.
+- The rules option is the one analysis uses (`job::rules_option`): `UCI_Chess960` for standard
+  chess and Chess960, because a standard-mode engine never answers `go` after a king-takes-rook
+  castling, and `UCI_Variant` for a game Fairy-Stockfish reviews.
 
 ## Consequences
 A change to the scheduling must keep requested reviews ahead of automatic ones, keep automatic
@@ -69,10 +107,16 @@ field's type; `games_to_review_rows_parse_as_the_queue_expects` holds this.
 ## Where
 - `crates/kchess-core-engine/src/engine/review/mod.rs`: `ReviewHost`, `Job`, `State`, `Shared`,
   `PendingReview`, `QUICK_DEPTH`, `FULL_DEPTH`, `RECHECK_MS`, `RECENT_MS`
-- `crates/kchess-core-engine/src/engine/review/run.rs`: `should_yield`, `run`
-- `crates/kchess-core-engine/src/engine/review/background.rs`
-- `crates/kchess-core-engine/src/engine/review/pump.rs`
+- `crates/kchess-core-engine/src/engine/review/run.rs`: `should_yield`, `run`, `publish`
+- `crates/kchess-core-engine/src/engine/review/background.rs`: `synced_variant`,
+  `next_background_job`, `reviewable_games`
+- `crates/kchess-core-engine/src/engine/review/pump.rs`: `pump`, `pump_loop`, `after_pass`,
+  `send_status`
 - `crates/kchess-core-engine/src/engine/bridge.rs`: `ReviewBridge`, `FetchLichess`,
   `COMPUTER_GAME_GOES_ON_MS`
-- `crates/kchess-core-engine/src/engine/review/service.rs`: `Reviews::request_review`
+- `crates/kchess-core-engine/src/engine/review/service.rs`: `Reviews::request_review`,
+  `Reviews::stop_reviews`, `Reviews::discard_account_reviews`
 - `crates/kchess-core/tests/core/store_reviews.rs`: `games_to_review_rows_parse_as_the_queue_expects`
+- `crates/kchess-core-store/src/store/reviews.rs`: `games_to_review` (answers `createdAt` as an
+  integer, as `GameToReview::created_at` needs; counts a `cc-` game as checked)
+- `crates/kchess-core-engine/src/engine/review/search.rs`: `open_engine`, `search`, `search_once`

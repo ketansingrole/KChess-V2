@@ -1,5 +1,3 @@
-//! Private notes about a player: the account's own, which only it sees on Lichess.
-
 use super::*;
 use kchess_contracts::check::NoteText;
 use kchess_contracts::types::PlayerNote;
@@ -10,7 +8,6 @@ use kchess_ui::text;
 use kchess_ui::theme::font;
 
 impl PlayersPage {
-    /// The active account's notes about the open player.
     pub(super) fn load_notes(&mut self, account: String, username: &str, cx: &mut Context<Self>) {
         self.notes = None;
         let notes = cx.global::<AppCore>().lookup(calls::build(|| {
@@ -50,11 +47,9 @@ impl PlayersPage {
         });
     }
 
-    /// Notes, for a connected account looking at someone else.
     pub(super) fn notes_card(&self, palette: &Palette, cx: &mut Context<Self>) -> Option<Div> {
         let account = self.extras_account.clone()?;
         let username = self.username()?;
-        // Kid mode on Lichess keeps no notes.
         if account.eq_ignore_ascii_case(&username)
             || kchess_ui_app::accounts::handle(cx).read(cx).kid_mode(cx)
         {
@@ -119,13 +114,11 @@ impl PlayersPage {
         })))
     }
 
-    /// Whether the open player's notes were read, for tests.
     #[cfg(any(test, feature = "test-support"))]
     pub fn notes_read(&self) -> bool {
         self.notes.is_some()
     }
 
-    /// A note added: shown first, as Lichess lists them.
     fn note_added(&mut self, text: String) {
         if let Some(notes) = &mut self.notes {
             notes.insert(
@@ -139,7 +132,6 @@ impl PlayersPage {
     }
 }
 
-/// The dialog that writes a note.
 pub(crate) struct NoteDialog {
     page: WeakEntity<PlayersPage>,
     account: String,

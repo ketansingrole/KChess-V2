@@ -1,6 +1,3 @@
-//! What the core answers for online play, watching and presence, byte for byte as recorded
-//! (`support::wire`): the games the account is playing, who is online, the TV channels and the
-//! broadcasts, over a local Lichess with `Alice` signed in.
 use crate::fixtures;
 use crate::signed_in;
 use crate::support::wire::assert_wire;
@@ -79,11 +76,9 @@ async fn online_play_and_watching_answer_as_recorded() {
     let games = core.call("ongoingGames", vec![]).await.unwrap();
     assert_eq!(games.as_array().map(Vec::len), Some(2));
     assert_wire("ongoingGames.correspondence", &games);
-    // Only correspondence games: nothing goes on the board.
     let resumed = core.call("resumeOnline", vec![]).await.unwrap();
     assert_wire("resumeOnline.none", &resumed);
 
-    // The round trip is the clock's: a whole number of milliseconds, recorded as 0.
     let mut presence = core
         .call("presence", vec![json!(["Bob", "carol"])])
         .await
@@ -112,7 +107,6 @@ async fn online_play_and_watching_answer_as_recorded() {
         .unwrap();
     assert_wire("broadcastRound.found", &round);
 
-    // A watch answers its session, which stops it.
     let session = core
         .call("watch", vec![json!({ "gameId": "Game1234" })])
         .await

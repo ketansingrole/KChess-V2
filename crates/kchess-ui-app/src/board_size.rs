@@ -1,9 +1,3 @@
-//! The board's size the player chose: dragged from the handle in the board's bottom-right corner
-//! on the board pages (`kchess_ui_board::board::size`), kept as a view preference
-//! (`kchess:board-size`) so every board page and every KChess app on the profile draws the board
-//! at that size. Nothing chosen, or the largest that fits, is the board as large as the page
-//! allows; a smaller window still makes it smaller.
-
 use std::cell::RefCell;
 use std::collections::HashMap;
 
@@ -57,8 +51,6 @@ pub fn chosen(window: &Window, cx: &App) -> Option<Pixels> {
         .or(crate::prefs::get(cx).board_size.map(px))
 }
 
-/// The board on a page whose layout had room for a board `fit` wide: the chosen side, at most
-/// `fit`, or `fit` when nothing is chosen.
 pub fn fitted(fit: Pixels, window: &Window, cx: &App) -> Pixels {
     let id = window.window_handle().window_id();
     if let Some(windows) = cx.try_global::<Windows>()
@@ -78,8 +70,6 @@ pub fn start_drag(at: Point<Pixels>, side: Pixels, window: &Window, cx: &mut App
     });
 }
 
-/// The handle dragged to `to`: the board follows it along the diagonal, as the corner moves.
-/// Whether a drag is under way, so the window draws the new size.
 pub fn drag_to(to: Point<Pixels>, window: &Window, cx: &mut App) -> bool {
     let Some((start, side)) = sizing(window, cx).from else {
         return false;
@@ -92,7 +82,6 @@ pub fn drag_to(to: Point<Pixels>, window: &Window, cx: &mut App) -> bool {
     true
 }
 
-/// End a drag: keep the size, or nothing when it is as large as fits.
 pub fn finish(window: &Window, cx: &mut App) {
     let Sizing { dragged, fit, .. } = sizing(window, cx);
     let Some(side) = dragged else {
@@ -109,7 +98,6 @@ pub fn finish(window: &Window, cx: &mut App) {
     crate::prefs::set(cx, ViewPreference::BoardSize(kept.map(f32::from)));
 }
 
-/// The board as large as fits again (the handle double-clicked).
 pub fn fit_again(window: &Window, cx: &mut App) {
     change(window, cx, |sizing| sizing.dragged = None);
     crate::prefs::set(cx, ViewPreference::BoardSize(None));

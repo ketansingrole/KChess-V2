@@ -1,9 +1,6 @@
-//! What each piece is called and worth, and the material each side has.
-
 use serde::{Serialize, Serializer};
 use shakmaty::{Board, Color, Role};
 
-/// The piece's name, as a player says it: `knight`.
 pub fn name(role: Role) -> &'static str {
     match role {
         Role::Pawn => "pawn",
@@ -15,12 +12,10 @@ pub fn name(role: Role) -> &'static str {
     }
 }
 
-/// The piece a name stands for.
 pub(crate) fn from_name(name: &str) -> Option<Role> {
     Role::ALL.into_iter().find(|&role| self::name(role) == name)
 }
 
-/// The piece's worth in pawns; the king has none, as it is never traded.
 pub(crate) fn value(role: Role) -> i32 {
     match role {
         Role::Pawn => 1,
@@ -31,7 +26,6 @@ pub(crate) fn value(role: Role) -> i32 {
     }
 }
 
-/// `color`'s material on the board, in pawns.
 pub(crate) fn of(board: &Board, color: Color) -> i32 {
     Role::ALL
         .iter()
@@ -39,8 +33,6 @@ pub(crate) fn of(board: &Board, color: Color) -> i32 {
         .sum()
 }
 
-/// The pieces each side has beyond the other's, most valuable first, and `score`, the balance
-/// in pawns (positive when White is ahead), as Lichess shows them beside the players.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Diff {
     #[serde(serialize_with = "names")]
@@ -56,7 +48,6 @@ fn names<S: Serializer>(roles: &[Role], serializer: S) -> Result<S::Ok, S::Error
     serializer.collect_seq(roles.iter().map(|&role| name(role)))
 }
 
-/// The material difference of a FEN: every piece letter of its first field counts.
 pub fn diff(fen: &str) -> Diff {
     let mut counts = [[0i64; 6]; 2];
     for c in fen.split(' ').next().unwrap_or("").chars() {

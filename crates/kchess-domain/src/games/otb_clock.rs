@@ -1,10 +1,5 @@
-//! The stand-alone chess clock for a real board: two faces, top (the player across the table) and
-//! bottom, each with its own minutes and a shared increment. Times are milliseconds; `at` is the
-//! host's monotonic clock.
-
 use serde::{Deserialize, Serialize};
 
-/// A face of the clock.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Side {
@@ -27,7 +22,6 @@ pub(crate) const ENDINGS: [crate::said::Said; 3] = [
     crate::said::CLOCK_SESSION,
 ];
 
-/// A value for each face.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Faces<T> {
     pub top: T,
@@ -50,7 +44,6 @@ impl<T: Copy> Faces<T> {
     }
 }
 
-/// The times set before a session: the top player's minutes, the bottom's, and the increment.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Config {
@@ -63,16 +56,12 @@ pub struct Config {
 #[serde(rename_all = "camelCase")]
 pub struct OtbClock {
     pub config: Config,
-    /// Each face's time when it last stopped.
     left: Faces<f64>,
     pub running: Option<Side>,
     pub flagged: Option<Side>,
     pub moves: Faces<u32>,
-    /// When the running face started.
     started: f64,
-    /// Whose clock a pause stopped: resuming restarts that side.
     paused: Option<Side>,
-    /// The times shown before anyone pressed: they follow the minutes as they are typed.
     shown_start: Faces<f64>,
 }
 
@@ -104,7 +93,6 @@ impl OtbClock {
         }
     }
 
-    /// A face's time at `at`.
     pub fn left(&self, side: Side, at: f64) -> f64 {
         if self.running != Some(side) {
             return self.left.get(side);
@@ -112,7 +100,6 @@ impl OtbClock {
         (self.left.get(side) - (at - self.started)).max(0.)
     }
 
-    /// Let the running face's flag fall when its time is up; true when it did.
     pub fn expire(&mut self, at: f64) -> bool {
         let Some(side) = self.running else {
             return false;
@@ -126,8 +113,6 @@ impl OtbClock {
         true
     }
 
-    /// A player pressed their face: theirs stops (plus the increment), the other side's starts.
-    /// True when a flag fell instead.
     pub fn press(&mut self, side: Side, at: f64) -> bool {
         if self.flagged.is_some() {
             return false;
@@ -149,7 +134,6 @@ impl OtbClock {
         false
     }
 
-    /// Stop the running face. True when a flag fell instead.
     pub fn pause(&mut self, at: f64) -> bool {
         if self.expire(at) {
             return true;
@@ -163,7 +147,6 @@ impl OtbClock {
         false
     }
 
-    /// Back to the set times, nobody running.
     pub fn reset(&mut self) {
         self.paused = None;
         self.running = None;
@@ -176,7 +159,6 @@ impl OtbClock {
         self.shown_start = self.left;
     }
 
-    /// Start (or resume) the clock; after a flag it begins a fresh session at the set times.
     pub fn start(&mut self, at: f64) -> bool {
         if self.flagged.is_some() {
             self.reset();
@@ -192,7 +174,6 @@ impl OtbClock {
         self.press(Side::Top, at)
     }
 
-    /// New set times. A clock nobody has started shows them at once; a started one keeps its time.
     pub fn configure(&mut self, config: Config) {
         self.config = config;
         if self.running.is_some() || self.flagged.is_some() {
@@ -211,7 +192,6 @@ impl OtbClock {
         }
     }
 
-    /// Something has happened worth keeping in Game history.
     pub fn has_play(&self) -> bool {
         self.moves.top + self.moves.bottom > 0 || self.flagged.is_some()
     }
@@ -224,7 +204,6 @@ impl OtbClock {
         }
     }
 
-    /// The time control as Game history shows it, bottom first.
     pub fn time_control(&self) -> String {
         format!(
             "{}+{} / {}+{}",
@@ -235,7 +214,6 @@ impl OtbClock {
         )
     }
 
-    /// The moves and time left on each face, for Game history.
     pub fn summary(&self) -> String {
         format!(
             "Bottom: {} moves · {}s left; Top: {} moves · {}s left",
@@ -265,7 +243,6 @@ mod tests {
         assert!(!clock.start(0.));
         assert_eq!(clock.running, Some(Side::Bottom));
         assert_eq!(clock.left(Side::Bottom, 10_000.), 290_000.);
-        // Only the running side's press counts.
         assert!(!clock.press(Side::Top, 10_000.));
         assert_eq!(clock.running, Some(Side::Bottom));
         clock.press(Side::Bottom, 10_000.);

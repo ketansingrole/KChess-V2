@@ -1,6 +1,3 @@
-//! The arguments of organising Lichess tournaments: teams, a team battle's teams, a Swiss event's
-//! settings and how many results to read. (Joining and an arena's settings are in `online`.)
-
 use serde::{Deserialize, Serialize};
 
 use kchess_domain::misc::patterns;
@@ -9,29 +6,22 @@ use kchess_domain::variant::{VARIANTS, Variant};
 use super::*;
 use crate::types::{NewSwiss, NewSwissFields};
 
-/// The clocks a Swiss event may have, in seconds (`clock.limit`).
 pub const SWISS_CLOCK_SECONDS: [u32; 31] = [
     0, 15, 30, 45, 60, 90, 120, 180, 240, 300, 360, 420, 480, 600, 900, 1200, 1500, 1800, 2400,
     3000, 3600, 4200, 4800, 5400, 6000, 6600, 7200, 7800, 8400, 9000, 9600,
 ];
 
-/// The waits between a Swiss event's rounds, in seconds (`roundInterval`): -1 for Lichess's
-/// choice, 99999999 for rounds started by hand.
 pub(crate) const SWISS_ROUND_INTERVALS: [i64; 20] = [
     -1, 5, 10, 20, 30, 45, 60, 120, 180, 300, 600, 900, 1200, 1800, 2700, 3600, 86400, 172800,
     604800, 99999999,
 ];
 
-/// How many of an arena's results to read: 1 to 1,000.
 pub type ResultCount = Bounded<1, 1000>;
 
-/// How many leaders of each team score in a team battle: 1 to 100.
 pub type LeaderCount = Bounded<1, 100>;
 
-/// When a Swiss event's next round starts, in milliseconds since the Unix epoch.
-pub type RoundDate = Bounded<1, 9_007_199_254_740_991>;
+pub type RoundDate = Bounded<1, MAX_EXACT_JSON_INTEGER>;
 
-/// A Lichess team's id: letters, digits, `-` and `_`, at most 60 characters.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct TeamId(String);
@@ -54,7 +44,6 @@ impl TryFrom<Value> for TeamId {
     }
 }
 
-/// The teams of a team battle: 2 to 200 team ids, each once.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct TeamIds(Vec<String>);
@@ -88,7 +77,6 @@ impl TryFrom<Value> for TeamIds {
     }
 }
 
-/// The Swiss event as sent, and no other keys.
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -187,7 +175,6 @@ impl TryFrom<Value> for NewSwiss {
             clock_limit: sent.clock_limit,
             clock_increment: sent.clock_increment,
             nb_rounds: sent.nb_rounds,
-            // A whole number of milliseconds, as checked.
             starts_at: sent.starts_at.map(|start| start as i64),
             round_interval: sent.round_interval,
             variant,

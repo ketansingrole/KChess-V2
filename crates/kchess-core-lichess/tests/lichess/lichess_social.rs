@@ -1,7 +1,3 @@
-//! Lichess's player and game endpoints over local fixtures: every leaderboard's top ten at once,
-//! private notes on a player, a game's bookmark set either way, and the games an account
-//! imported. The exact request each sends, and the reconnect rule of those made as an account.
-
 use crate::fixtures;
 
 use std::sync::Arc;
@@ -18,8 +14,6 @@ fn service(base: &str) -> Arc<Lichess> {
     )
 }
 
-/// The imported games as Lichess's example sends them, as PGN with the account's login: each
-/// game's players, result and date, and its PGN to open.
 #[tokio::test]
 async fn imported_games_read_from_their_pgn() {
     const IMPORTS: &str = "[Event \"Casual game\"]\n[Site \"https://lichess.org\"]\n\
@@ -34,7 +28,6 @@ async fn imported_games_read_from_their_pgn() {
     let Outcome::Done(games) = lichess.imported_games("Alice").await.unwrap() else {
         panic!("the login is connected");
     };
-    // White, Black, the result, the event and the date.
     type Read<'a> = (&'a str, &'a str, &'a str, Option<&'a str>, Option<&'a str>);
     let read: Vec<Read> = games
         .iter()
@@ -59,8 +52,6 @@ async fn imported_games_read_from_their_pgn() {
                 Some("1858.11.02")
             ),
             ("A", "B", "*", None, None),
-            // A position set up with no moves is a game to open; an empty FEN tag with no moves
-            // is nothing (2026-12-02: it was kept as an empty game).
             ("E", "F", "*", None, None),
         ]
     );

@@ -23,3 +23,8 @@ A cue changed here should match what lichess.org does.
 - `apps/gpui/src/menu.rs`: `unless_leaving_a_game` (asks before quitting or closing a window
   while `live_game_on`: the clock keeps running on Lichess once KChess is gone, and the game is
   lost on time)
+- `crates/kchess-page-online/src/chat.rs`: `OnlinePage::chat_dock` (shows no chat when
+  `lichess_forbids_chat`, the account's kid mode), `LICHESS_QUICK_MESSAGES` (the quick messages
+  lichess.org offers)
+- `apps/gpui/src/e2e/shell.rs`: `quitting_during_a_live_game_asks_first` (the quit key asks while a
+  game is live, and answering Cancel leaves the app open)

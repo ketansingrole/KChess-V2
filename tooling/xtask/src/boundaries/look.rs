@@ -1,8 +1,5 @@
-//! The app's look: rules that hold across every page, which no test of one page can see.
-
 use super::*;
 
-/// The app's shipped sources, as (path from the repository root, text before its test module).
 fn app_sources() -> Vec<(String, String)> {
     let mut files = Vec::new();
     for dir in APP_SOURCES {
@@ -18,8 +15,6 @@ fn app_sources() -> Vec<(String, String)> {
         .collect()
 }
 
-/// Each file with a still loader: the loader icon outside `spinner`, or a "Loading…" written as
-/// a plain hint, which has no spinner (`loading` has one).
 fn still_loaders(files: &[(String, String)]) -> Vec<String> {
     files
         .iter()
@@ -32,8 +27,6 @@ fn still_loaders(files: &[(String, String)]) -> Vec<String> {
         .collect()
 }
 
-/// Each `Select` built without an accessible name in the builder chain that follows it, as
-/// `path:line`.
 fn unnamed_selects(files: &[(String, String)]) -> Vec<String> {
     let mut found = Vec::new();
     for (path, text) in files {
@@ -51,8 +44,6 @@ fn unnamed_selects(files: &[(String, String)]) -> Vec<String> {
     found
 }
 
-/// Each corner rounded by a literal size rather than the `radii` scale, as `path:line`; only
-/// Settings' theme preview, a scale model of a page, rounds its own.
 fn stray_corners(files: &[(String, String)]) -> Vec<String> {
     let mut found = Vec::new();
     for (path, text) in files {
@@ -73,10 +64,6 @@ fn stray_corners(files: &[(String, String)]) -> Vec<String> {
     found
 }
 
-/// Each file drawing a large ticking time without tabular figures, whose digits then shift
-/// sideways on every tick. The clocks of Puzzle Rush, timed practice runs and Over the board's
-/// chess clock draw through `widgets::timer`; the title bar's "Updating N%" is anchored on the
-/// right, so a proportional figure moved the button's left edge with every percent.
 fn proportional_timers(files: &[(String, String)]) -> Vec<String> {
     let text_of = |wanted: &str| {
         files
@@ -105,16 +92,12 @@ fn proportional_timers(files: &[(String, String)]) -> Vec<String> {
     found
 }
 
-/// Every wait turns: the Lichess seek card once showed a loader that never moved.
 #[test]
 fn every_loader_in_the_app_is_the_turning_spinner() {
     let found = still_loaders(&app_sources());
     assert!(found.is_empty(), "a still loader in {found:?}");
 }
 
-/// A select's placeholder and value are never its accessible name (GPUI Kit 0.9), so each one
-/// is named where it is built. Most of the unnamed ones sat behind a connected account, where
-/// the end-to-end audit cannot reach.
 #[test]
 fn every_select_in_the_app_is_named() {
     let found = unnamed_selects(&app_sources());
@@ -133,9 +116,6 @@ fn ticking_times_in_the_app_hold_still() {
     assert!(found.is_empty(), "proportional figures in {found:?}");
 }
 
-/// Each place reading the player's look and feel through the Settings model by hand, as
-/// `path:line`: `settings::frontend(cx)` reads it in one call, and 37 hand-written five-line
-/// chains of `global::<SettingsHandle>().0.read(cx).settings.frontend` had grown beside it.
 fn frontend_read_by_hand(files: &[(String, String)]) -> Vec<String> {
     let mut found = Vec::new();
     for (path, text) in files {

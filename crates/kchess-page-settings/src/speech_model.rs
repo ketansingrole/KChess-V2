@@ -1,6 +1,3 @@
-//! The speech model offline voice input listens with, as Settings → Storage lists it: its
-//! size, or its download's progress, with Download and Delete.
-
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, Sizable as _};
 use gpui_kit::*;
@@ -11,11 +8,11 @@ use super::{Section, SettingsPage};
 use crate::widgets::{self, DownloadRow};
 use kchess_ui::icon;
 
-/// What the model takes: a 50 MB download unpacked to at most 200 MB.
-const MODEL_TAKES: u64 = 250 * 1024 * 1024;
+const MODEL_DOWNLOAD: u64 = 50 * 1024 * 1024;
+const MODEL_UNPACKED_AT_MOST: u64 = 200 * 1024 * 1024;
+const MODEL_TAKES: u64 = MODEL_DOWNLOAD + MODEL_UNPACKED_AT_MOST;
 
 impl SettingsPage {
-    /// Whether the speech model is installed (`voiceModelStatus`).
     pub(super) fn refresh_voice_model(&mut self, cx: &mut Context<Self>) {
         let status = cx
             .global::<crate::core::AppCore>()
@@ -55,7 +52,6 @@ impl SettingsPage {
         }
     }
 
-    /// Download and prepare the model, once the disk has room for it.
     fn download_voice_model_with_room(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let this = cx.entity().downgrade();
         crate::room::with_room(
@@ -70,7 +66,6 @@ impl SettingsPage {
         );
     }
 
-    /// Download and prepare the model now.
     fn download_voice_model(&mut self, cx: &mut Context<Self>) {
         if self.voice_downloading || self.voice_model.as_ref().is_some_and(|status| status.busy) {
             return;
@@ -133,7 +128,6 @@ impl SettingsPage {
         .detach();
     }
 
-    /// The speech model's row: its size, or how far its download has come.
     pub(super) fn voice_model_row(&self, cx: &mut Context<Self>) -> DownloadRow {
         let status = self.voice_model.as_ref();
         let busy = self.voice_downloading || status.is_some_and(|status| status.busy);

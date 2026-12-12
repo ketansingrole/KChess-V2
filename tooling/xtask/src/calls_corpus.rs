@@ -1,9 +1,3 @@
-//! `cargo xtask calls-corpus`: writes again the sample of each core method that
-//! `kchess-contracts/tests/calls_corpus.rs` reads back from its JSON. It runs the workspace's
-//! tests and the app's with the core recording every call that answered (`KCHESS_RECORD_CALLS`,
-//! `kchess_core::record`), then has that test keep the smallest sample of each method
-//! (`KCHESS_WRITE_CORPUS=1`) and list the methods no suite called.
-
 use std::process::Command;
 
 use crate::util;
@@ -14,7 +8,6 @@ pub fn write() -> util::Result {
         std::fs::remove_dir_all(&folder)
             .map_err(|cause| format!("{}: {cause}", folder.display()))?;
     }
-    // A test that fails still recorded its calls: the corpus is written from what ran.
     let recorded = |args: &[&str]| {
         let mut command = Command::new("cargo");
         command.args(args).env("KCHESS_RECORD_CALLS", &folder);

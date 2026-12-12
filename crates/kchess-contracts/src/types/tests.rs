@@ -1,6 +1,5 @@
 use super::*;
 
-/// A joined tournament keeps the bytes the core wrote by hand: its end a whole number.
 #[test]
 fn a_joined_tournament_keeps_its_bytes() {
     for text in [
@@ -12,7 +11,6 @@ fn a_joined_tournament_keeps_its_bytes() {
     }
 }
 
-/// A game saved before `playable` existed is one the Board API can play.
 #[test]
 fn an_ongoing_game_without_playable_is_playable() {
     let game: OngoingGame = serde_json::from_value(serde_json::json!({
@@ -30,8 +28,6 @@ fn an_ongoing_game_without_playable_is_playable() {
     assert!(game.playable);
 }
 
-/// A Lichess variant key reads as the variant KChess knows and writes back as it came: a known
-/// key as before, and one KChess does not play (or `fromPosition`) kept as Lichess sent it.
 #[test]
 fn a_lichess_variant_key_keeps_its_bytes() {
     for (key, known) in [

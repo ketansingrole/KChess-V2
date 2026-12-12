@@ -1,9 +1,6 @@
-//! Arrows and circles the player draws with the right button (or Shift), and where they snap.
-
 use super::*;
 use kchess_domain::trainer::analysis_tree::Shape;
 
-/// A shape the player drew with the right button: an arrow, or a circle where `from == to`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Drawn {
     pub from: Square,
@@ -37,9 +34,6 @@ impl Drawn {
     }
 }
 
-/// A drawing under way: where it started, its brush, the square it ends on so far, and whether
-/// that square snaps to the nearest one on a queen or knight line from the start, as Lichess's
-/// does until the pointer leaves the board.
 #[derive(Clone, Copy, Debug)]
 pub(in crate::board) struct Drawing {
     pub(in crate::board) from: Square,
@@ -48,8 +42,6 @@ pub(in crate::board) struct Drawing {
     snap: bool,
 }
 
-/// The square on a queen or knight line from `from` (or `from` itself) whose centre is nearest
-/// `point`, in board cells from the top left (Chessground's `getSnappedKeyAtDomPos`).
 fn snapped(from: (f32, f32), point: (f32, f32)) -> (i32, i32) {
     let (fx, fy) = (from.0 as i32, from.1 as i32);
     let mut best = ((fx, fy), f32::MAX);
@@ -71,17 +63,12 @@ fn snapped(from: (f32, f32), point: (f32, f32)) -> (i32, i32) {
     best.0
 }
 
-/// Chessground's brush for a drawing (`eventBrush`): with the right button Shift or Ctrl red, Alt
-/// or ⌘ blue, both yellow, else green; a Shift-drag of the left button draws green, or blue with
-/// Alt or ⌘.
 fn drawing_brush(modifiers: &Modifiers, right: bool) -> &'static str {
-    let a = (modifiers.shift || modifiers.control) && right;
-    let b = modifiers.alt || modifiers.platform;
-    ["green", "red", "blue", "yellow"][usize::from(a) + 2 * usize::from(b)]
+    let red = (modifiers.shift || modifiers.control) && right;
+    let blue = modifiers.alt || modifiers.platform;
+    ["green", "red", "blue", "yellow"][usize::from(red) + 2 * usize::from(blue)]
 }
 
-/// Draw `shape`: the same shape again takes it off, the same squares in another brush recolour
-/// it.
 fn toggle_shape(shapes: &mut Vec<Drawn>, shape: Drawn) {
     match shapes
         .iter()
@@ -102,7 +89,6 @@ impl ChessBoard {
         }
     }
 
-    /// A right press: it ends a drag or a drawing under way, or starts a drawing.
     pub(in crate::board) fn right_press(&mut self, event: &MouseDownEvent, cx: &mut Context<Self>) {
         if self.state.preview || self.cancel_gesture(cx) {
             return;
@@ -110,9 +96,6 @@ impl ChessBoard {
         self.start_drawing(event, true, cx);
     }
 
-    /// Start a drawing on a square (the right button, or Shift with the left). As on Lichess it
-    /// takes back a queued premove and lets go of the piece picked (`cancelMove`); with Ctrl it
-    /// only lets go of the piece.
     pub(super) fn start_drawing(
         &mut self,
         event: &MouseDownEvent,
@@ -170,8 +153,6 @@ impl ChessBoard {
         }
     }
 
-    /// Letting go draws the arrow (or the circle, on the same square) to the square it reached,
-    /// or takes it off.
     pub(in crate::board) fn finish_drawing(
         &mut self,
         position: Point<Pixels>,

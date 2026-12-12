@@ -1,6 +1,3 @@
-//! The moves you missed: read from the profile, recorded as you drill, and cleared with a
-//! chance to undo.
-
 use super::Repertoire;
 use crate::core::AppCore;
 use crate::widgets;
@@ -13,7 +10,6 @@ use kchess_ui::notice::PushNotice as _;
 use kchess_ui::text;
 
 impl Repertoire {
-    /// The missed moves, as the core keeps them.
     pub(super) fn load_misses(&mut self, cx: &mut Context<Self>) {
         let turn = self.misses_read.start();
         let library = cx.global::<AppCore>().lookup(calls::PracticeLibrary {});
@@ -31,7 +27,6 @@ impl Repertoire {
         self.misses_read.hold(task);
     }
 
-    /// The misses and schedule `turn` read, if it is the latest read.
     fn adopt_misses(
         &mut self,
         turn: crate::loading::Turn,
@@ -43,28 +38,14 @@ impl Repertoire {
         }
         self.misses = library.repertoire_misses;
         self.schedule = library.repertoire_schedule;
-        // A due line comes first, also when the schedule arrived after the first line.
-        if self.target.is_none() && self.correct + self.wrong == 0 && self.due_line(cx).is_some() {
-            self.start_line(cx);
-        }
+        self.start_due_line_if_nothing_drilled(cx);
         cx.notify();
     }
 
-    /// Starts a read of the misses whose answer the test gives (`answer_misses_read`).
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn start_misses_read(&mut self) -> crate::loading::Turn {
-        self.misses_read.start()
-    }
-
-    /// Answers a read of the misses `start_misses_read` started.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn answer_misses_read(
-        &mut self,
-        turn: crate::loading::Turn,
-        library: Library,
-        cx: &mut Context<Self>,
-    ) {
-        self.adopt_misses(turn, library, cx);
+    fn start_due_line_if_nothing_drilled(&mut self, cx: &mut Context<Self>) {
+        if self.target.is_none() && self.correct + self.wrong == 0 && self.due_line(cx).is_some() {
+            self.start_line(cx);
+        }
     }
 
     pub(super) fn record_miss(&mut self, fen: String, cx: &mut Context<Self>) {
@@ -85,15 +66,12 @@ impl Repertoire {
         self.keep_misses(saved, text::practice::SAVING_A_REPERTOIRE_MISS.as_str(), cx);
     }
 
-    /// Whether this repertoire and side has misses to forget.
     pub(super) fn has_misses(&self, cx: &App) -> bool {
         self.misses
             .get(&self.miss_key(cx))
             .is_some_and(|table| !table.is_empty())
     }
 
-    /// Forget this repertoire's misses at once; once forgotten, Undo puts back what the core
-    /// removed (with any miss another window had recorded), and only then.
     pub(super) fn clear_misses(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let key = self.miss_key(cx);
         self.misses.0.retain(|(table, _)| *table != key);
@@ -143,7 +121,6 @@ impl Repertoire {
         .detach();
     }
 
-    /// The notification whose Undo puts `forgotten` back as `key`'s misses.
     fn offer_undo(
         &mut self,
         key: String,
@@ -186,7 +163,6 @@ impl Repertoire {
         what: &'static str,
         cx: &mut Context<Self>,
     ) {
-        // A read or write sent before this one answers with the misses from before it.
         let turn = self.misses_read.start();
         cx.spawn(async move |this, cx| match saved.await {
             Ok(misses) => {

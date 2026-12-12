@@ -1,6 +1,3 @@
-//! The search: the filters as the core reads them, the typed fields read back, and the games
-//! loaded a page at a time.
-
 use super::{DatabasePage, MOST_MOVES};
 use crate::core::AppCore;
 use crate::widgets::Choice;
@@ -58,7 +55,6 @@ pub(super) fn structure_of(key: &str) -> Option<GameDbStructure> {
     })
 }
 
-/// A number of moves typed in a moves field; anything else is none.
 fn moves(text: &str) -> Option<u32> {
     text.trim()
         .parse::<u32>()
@@ -66,19 +62,14 @@ fn moves(text: &str) -> Option<u32> {
         .filter(|moves| *moves <= MOST_MOVES)
 }
 
-/// Material typed in its field, once it reads as each side's pieces ("R vs B"): until then, as a
-/// year half typed, it filters nothing.
 fn material(text: &str) -> Option<String> {
     Material::parse(text).map(|_| text.trim().to_string())
 }
 
-/// Pieces typed in their field, once they read as each side's ("Nd5 vs e6"): until then, as
-/// material half typed, they filter nothing.
 fn pieces(text: &str) -> Option<String> {
     Placement::parse(text).map(|_| text.trim().to_string())
 }
 
-/// A year typed in a year field; anything else is no year.
 fn year(text: &str) -> Option<i32> {
     let text = text.trim();
     (text.len() == 4)
@@ -86,13 +77,11 @@ fn year(text: &str) -> Option<i32> {
         .flatten()
 }
 
-/// A field's text, trimmed; none when it is blank.
 pub(super) fn typed(text: &str) -> Option<String> {
     let text = text.trim();
     (!text.is_empty()).then(|| text.to_string())
 }
 
-/// The offset and the number of the games on page `page` (from 0) of `page_size` games.
 fn page_window(page: usize, page_size: usize) -> (u32, u32) {
     (
         u32::try_from(page.saturating_mul(page_size)).unwrap_or(u32::MAX),
@@ -100,7 +89,6 @@ fn page_window(page: usize, page_size: usize) -> (u32, u32) {
     )
 }
 
-/// What the filters' fields hold, as typed.
 #[derive(Default)]
 struct TypedFilters {
     player: String,
@@ -114,8 +102,6 @@ struct TypedFilters {
 }
 
 impl TypedFilters {
-    /// `query` narrowed by what is typed, a player's games on `side`; a field that does not yet
-    /// read as its filter (a year half typed) narrows nothing.
     fn applied(&self, side: GameDbSide, query: GameDbQueryFields) -> GameDbQueryFields {
         let player = typed(&self.player);
         GameDbQueryFields {
@@ -132,7 +118,6 @@ impl TypedFilters {
         }
     }
 
-    /// Whether anything is typed in a field.
     fn any(&self) -> bool {
         [&self.player, &self.event, &self.from, &self.to]
             .iter()
@@ -140,7 +125,6 @@ impl TypedFilters {
             || self.more()
     }
 
-    /// Whether anything is typed in a field under More filters.
     fn more(&self) -> bool {
         [
             &self.min_moves,
@@ -154,7 +138,6 @@ impl TypedFilters {
 }
 
 impl DatabasePage {
-    /// What the filters' fields hold now.
     fn typed_filters(&self, cx: &App) -> TypedFilters {
         let read = |input: &Entity<InputState>| input.read(cx).value().to_string();
         TypedFilters {
@@ -245,7 +228,6 @@ impl DatabasePage {
         self.more = self.more_filtered(cx);
     }
 
-    /// The search the filters make of database `database`, for the page shown.
     pub(super) fn query(&self, database: String, cx: &App) -> GameDbQueryFields {
         let (offset, limit) = page_window(self.page, self.page_size);
         let query = GameDbQueryFields {
@@ -271,13 +253,10 @@ impl DatabasePage {
             || self.more_filtered(cx)
     }
 
-    /// Whether a filter under More filters is set.
     pub(super) fn more_filtered(&self, cx: &App) -> bool {
         self.typed_filters(cx).more() || self.speed.is_some() || self.structure.is_some()
     }
 
-    /// The first page of what the filters now match. The last search's games go at once: kept
-    /// until the answer came, they and the pager under them jumped to the new search's size.
     pub(super) fn reload(&mut self, cx: &mut Context<Self>) {
         self.page = 0;
         self.games.clear();
@@ -285,18 +264,13 @@ impl DatabasePage {
         self.load(cx);
     }
 
-    /// The shown database's games count and last change.
     pub(super) fn edited(&self, cx: &App) -> Option<(u64, i64)> {
         self.shown_database(cx)
             .map(|info| (info.games, info.updated_at))
     }
 
-    /// A filter was typed in: once typing settles, the first page of what the filters match, if
-    /// that is not the search already sent.
     pub(super) fn typed(&mut self, cx: &mut Context<Self>) {
         self.typing = Some(cx.spawn(async move |this, cx| {
-            // As names are searched: in a database of millions of games, a letter's search may
-            // take seconds.
             cx.background_executor()
                 .timer(kchess_ui_data::player_search::SEARCH_WAIT)
                 .await;
@@ -315,7 +289,6 @@ impl DatabasePage {
     }
 
     pub(super) fn load(&mut self, cx: &mut Context<Self>) {
-        // A search sent now replaces the one typing waited to send.
         self.typing = None;
         let filters = self.kept_filters(cx);
         super::store(cx, |kept| kept.filters = filters);
@@ -331,8 +304,6 @@ impl DatabasePage {
         };
         let query = self.query(database, cx);
         self.asked = Some(query.clone());
-        // Replaced by a newer search before its answer, it is dropped (`Loading::load`), which
-        // stops it in the core rather than counting a million games for nobody.
         let request = cx.global::<AppCore>().lookup(calls::build(|| {
             Ok(calls::GameDbGames {
                 query: GameDbQuery::new(query)?,

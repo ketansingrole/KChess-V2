@@ -1,6 +1,3 @@
-//! The Lichess services' storage and credentials, over the core's one database
-//! (`store::Database`) and the host's secret store (`Capabilities`).
-
 use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
@@ -16,7 +13,6 @@ use crate::store::{Database, games, lookups, reviews};
 use kchess_contracts::error::{CoreError, Result as CoreResult};
 use kchess_contracts::types::{LichessGame, StoredReview};
 
-/// `LichessStore` over `kchess.db`.
 #[doc(hidden)]
 pub struct DbLichessStore {
     database: Arc<Database>,
@@ -28,8 +24,6 @@ impl DbLichessStore {
     }
 }
 
-/// A row of the API cache as the store answers it, `{ value, fetchedAt }` (null when there is
-/// none). The value is the cached document, of any shape.
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 struct CachedRow {
@@ -45,7 +39,6 @@ fn cached_value(row: &Value) -> Option<CachedValue> {
     })
 }
 
-/// A sync's write, unless a logout ended the sync while it waited its turn.
 fn unless_cancelled(current: &(dyn Fn() -> bool + Sync)) -> CoreResult<()> {
     if current() {
         Ok(())
@@ -103,8 +96,6 @@ impl LichessStore for DbLichessStore {
         current: &'a (dyn Fn() -> bool + Sync),
     ) -> futures_util::future::BoxFuture<'a, CoreResult<()>> {
         Box::pin(async move {
-            // The games and their reviews go in one transaction, once the database admits the
-            // write and `current` still holds.
             let account = account.to_string();
             let games = games_json(games)?;
             let reviews = reviews.to_vec();
@@ -179,7 +170,6 @@ impl LichessStore for DbLichessStore {
         current: &'a (dyn Fn() -> bool + Sync),
     ) -> futures_util::future::BoxFuture<'a, CoreResult<()>> {
         Box::pin(async move {
-            // A write a logout overtook is skipped: the account's cache is gone with it.
             let (key, value) = (key.to_string(), value.clone());
             self.database
                 .write_admitted(|| {
@@ -228,7 +218,6 @@ impl LichessStore for DbLichessStore {
             if !current() {
                 return Err(CoreError::new(kchess_contracts::said::SYNC_WAS_CANCELLED));
             }
-            // One transaction: a cancelled or failed batch keeps the previous reviews.
             let reviews = reviews.to_vec();
             self.database
                 .write_admitted(|| {
@@ -275,7 +264,6 @@ impl LichessStore for DbLichessStore {
     }
 }
 
-/// Games as the rows the store writes.
 fn games_json(games: &[LichessGame]) -> CoreResult<Vec<Value>> {
     games
         .iter()
@@ -287,7 +275,6 @@ fn games_json(games: &[LichessGame]) -> CoreResult<Vec<Value>> {
         .collect()
 }
 
-/// `TokenSource` over the encrypted tokens of `kchess.db`, decrypted by the host's secret store.
 pub(crate) struct DbTokens {
     database: Arc<Database>,
     capabilities: Arc<Capabilities>,
@@ -318,7 +305,6 @@ impl TokenSource for DbTokens {
     }
 }
 
-/// The explorer's login: the account the position lookups are set to use, and its token.
 pub(crate) struct DbExplorerLogin {
     database: Arc<Database>,
     tokens: Arc<dyn TokenSource>,
@@ -345,7 +331,6 @@ impl ExplorerLogin for DbExplorerLogin {
     }
 }
 
-/// `LookupCache` over the saved position lookups.
 pub(crate) struct DbLookups {
     database: Arc<Database>,
 }
@@ -362,8 +347,6 @@ impl LookupCache for DbLookups {
         key: &'a str,
     ) -> futures_util::future::BoxFuture<'a, CoreResult<Option<Value>>> {
         Box::pin(async move {
-            // The store answers the saved text, or null when it is missing or too large to read; text
-            // that is not JSON is an unreadable entry, which the explorer treats as missing.
             let key = key.to_string();
             let text = self
                 .database
@@ -398,8 +381,6 @@ mod tests {
     use crate::test_host::TestHost;
     use serde_json::json;
 
-    /// A sync's writes check that the sync still runs once the database admits them, so a logout
-    /// while they waited their turn leaves nothing behind.
     #[tokio::test]
     async fn a_sync_write_admitted_after_its_sync_was_cancelled_is_refused() {
         let dir = tempfile::tempdir().expect("temp dir");
@@ -427,7 +408,6 @@ mod tests {
         database.close_async().await;
     }
 
-    /// Moved from the store's tests: it is Lichess's cache that a logout must leave empty.
     #[tokio::test]
     async fn a_cache_write_queued_before_logout_does_not_restore_the_account_cache() {
         use crate::lichess::accounts::LichessStore;

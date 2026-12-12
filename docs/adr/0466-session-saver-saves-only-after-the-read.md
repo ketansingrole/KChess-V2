@@ -16,6 +16,10 @@ elsewhere since.
 ## Decision
 - `SessionSaver` saves nothing while `Resume::Reading`. Work that needs the saved session waits
   for the read (`SessionSaver::when_read`).
+- Play with computer searches for the computer's move only once its saved game is read
+  (`ComputerPage::computer_turn` returns until `SessionSaver::loaded`): resuming the saved game
+  (`ComputerPage::resume`) takes the computer's turn itself, so a search before it would answer a
+  position the read is about to replace.
 - `resumed` turns any failed read into the reason the page shows; a failed read is never an empty
   `Sessions`. `Resumes::resume` gets `None` then, the saver shows the reason (`problems`), and
   nothing is saved over the profile's session (`Resume::Failed`) until the player starts a game
@@ -45,6 +49,17 @@ a game continued elsewhere.
 - `crates/kchess-ui-app/src/played.rs`: `read_session`, `save_session`, `flushed`,
   `Saving::send` (a failed read, `Write::Read` with `None`, drops the session's base)
 - `crates/kchess-ui-app/src/quit.rs`
+- `crates/kchess-page-computer/src/search.rs`: `ComputerPage::computer_turn`
+- `crates/kchess-page-computer/src/record.rs`: `ComputerPage::resume`
 - `apps/gpui/src/bench.rs`: `set_up` (`local-move` and `local-clock` set up their game through
   `SessionSaver::when_read`; before the read, the first move was not taken and the clock never
   started, so `local-clock` drew nothing for its clock)
+- `crates/kchess-page-computer/src/state.rs`: `ComputerPage::play` (puts the player's move back
+  until the saved game is restored, which would replace it), `ComputerPage::interactive` (the
+  player may not move before then, and nothing is saved before then),
+  `ComputerPage::reset_archive` (a new game after a saved game that could not be read calls
+  `SessionSaver::open`, making that game the player's to keep)
+- `apps/gpui/src/e2e/analysis.rs`: `moves_from_before_the_read_are_saved_when_the_app_quits_first`
+  (the 2026-11-20 loss: four restart tests failed with the read slowed),
+  `a_session_that_cannot_be_read_is_not_saved_over` (the analysis board once took a failed read
+  for no session and saved over it)

@@ -1,13 +1,9 @@
-//! What Settings asks the system's file dialogs for: the diagnostics and voice history saved
-//! where the player chooses, and an engine file chosen.
-
 use std::path::PathBuf;
 
 use kchess_contracts::calls;
 
 use super::{Section, Settings, open};
 
-/// A folder of the test's own, removed when it ends.
 struct Folder(PathBuf);
 
 impl Folder {
@@ -34,8 +30,6 @@ fn diagnostics_note(settings: &mut Settings) -> Option<String> {
         .map(|note| kchess_ui::text::said(&note))
 }
 
-/// Export diagnostics asks where to save them and saves this build's facts there; cancelled, it
-/// says nothing.
 #[gpui_kit::test]
 fn diagnostics_are_saved_where_chosen(cx: &mut gpui_kit::TestAppContext) {
     let folder = Folder::new("diagnostics");

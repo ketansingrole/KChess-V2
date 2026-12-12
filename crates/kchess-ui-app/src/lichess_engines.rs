@@ -1,6 +1,3 @@
-//! The engines registered on the connected accounts' Lichess: Settings → Engine lists them and
-//! registers, renames, deletes and serves them; the analysis board can analyse with one.
-
 use gpui_kit::{App, AppContext as _, Context, Entity, Global, SharedString, Window};
 use kchess_contracts::calls;
 use kchess_contracts::check::{LichessEngineId, LichessEngineName, Username};
@@ -10,7 +7,6 @@ use kchess_ui::text;
 
 use crate::loading::Epoch;
 
-/// An engine and the account it is registered on.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Registered {
     pub account: String,
@@ -28,15 +24,10 @@ impl Registered {
 
 #[derive(Default)]
 pub struct LichessEngines {
-    /// Every connected account's engines, by account in the accounts' order; `None` until read.
     pub engines: Option<Vec<Registered>>,
-    /// The connected accounts whose login lacks the engine permissions.
     pub reconnect: Vec<String>,
-    /// This computer answers its engines' analysis requests.
     pub serving: bool,
-    /// An action runs.
     pub busy: bool,
-    /// Why the list could not be read.
     pub error: Option<kchess_contracts::said::Said>,
     reads: Epoch,
 }
@@ -49,7 +40,6 @@ impl Global for LichessEnginesHandle {}
 pub fn init(cx: &mut App) {
     let engines = cx.new(|_| LichessEngines::default());
     cx.set_global(LichessEnginesHandle(engines.clone()));
-    // Another window registered or deleted one, or an account came or went.
     crate::core::on_profile_change(cx, &[ProfileArea::Engine, ProfileArea::Accounts], {
         let engines = engines.downgrade();
         move |cx| {
@@ -77,7 +67,6 @@ fn reconnect_message(account: &str) -> String {
 }
 
 impl LichessEngines {
-    /// The engine `choice` names, when it is still registered.
     pub fn find(&self, choice: &LichessEngineChoice) -> Option<&Registered> {
         self.engines.as_ref()?.iter().find(|registered| {
             registered.engine.id == choice.id
@@ -85,7 +74,6 @@ impl LichessEngines {
         })
     }
 
-    /// Reads every connected account's engines and whether this computer serves them.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
         let accounts = crate::accounts::handle(cx).read(cx).connected();
         let core = cx.global::<crate::core::AppCore>().clone();
@@ -141,8 +129,6 @@ impl LichessEngines {
         self.reads.hold(task);
     }
 
-    /// Runs an action that answers `Reply<T>`, then reads the list again; `done` takes its
-    /// answer.
     fn act<T: Send + 'static>(
         &mut self,
         account: String,
@@ -177,7 +163,6 @@ impl LichessEngines {
         .detach();
     }
 
-    /// Registers this computer's engine on `account`'s Lichess; it is served from here.
     pub fn register(&mut self, account: String, window: &mut Window, cx: &mut Context<Self>) {
         let request = cx
             .global::<crate::core::AppCore>()
@@ -232,7 +217,6 @@ impl LichessEngines {
         );
     }
 
-    /// Starts or stops answering the analysis requests of the engines served here.
     pub fn serve(&mut self, on: bool, window: &mut Window, cx: &mut Context<Self>) {
         let request = cx
             .global::<crate::core::AppCore>()

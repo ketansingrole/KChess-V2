@@ -1,7 +1,3 @@
-//! `db`: the game databases on this computer — list them, import a PGN file, download the broadcast
-//! games, TCEC's engine games, a player's games or a month of strong Lichess games, search one's
-//! games, print a game, rename and delete.
-
 use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseId, DatabaseName, GameDbGameId, MasterMonths, PgnFilePath};
 use kchess_contracts::types::{
@@ -16,7 +12,6 @@ use crate::{print, print_json};
 
 type ClientEvents = tokio::sync::mpsc::UnboundedReceiver<ClientEvent>;
 
-/// A `db` command, as its words ask.
 #[derive(Debug, PartialEq)]
 pub enum Db {
     List,
@@ -25,18 +20,12 @@ pub enum Db {
         into: Option<String>,
         name: Option<String>,
     },
-    /// Download the broadcast games' missing months (the newest `months` of them, if given).
     Broadcasts {
         months: Option<u32>,
     },
-    /// Download TCEC's latest engine games, unless they are in.
     Tcec,
-    /// Download a player's games into their database, replacing those an earlier download
-    /// brought.
     Player(PlayerGamesFields),
-    /// Download a month of Lichess's rated games, keeping the strong ones.
     Lichess(LichessGamesFields),
-    /// List Lichess's months of rated games, and those each database of them holds.
     LichessMonths,
     Games(GameDbQueryFields),
     Game {
@@ -52,7 +41,6 @@ pub enum Db {
     },
 }
 
-/// The value after flag `flag`, or a message saying it is missing.
 fn value<'a>(words: &mut impl Iterator<Item = &'a String>, flag: &str) -> Result<String, String> {
     words
         .next()
@@ -65,7 +53,6 @@ fn number<T: std::str::FromStr>(text: &str, flag: &str) -> Result<T, String> {
         .map_err(|_| format!("{flag} takes a number, not {text}."))
 }
 
-/// What `db` and its words ask for.
 pub fn parse(words: &[String]) -> Result<Db, String> {
     let (first, rest) = match words.split_first() {
         None => return Ok(Db::List),
@@ -127,7 +114,6 @@ pub fn parse(words: &[String]) -> Result<Db, String> {
     }
 }
 
-/// `db import <file> [--into <id>] [--name <name>]`.
 fn parse_import(rest: &[String]) -> Result<Db, String> {
     let mut words = rest.iter();
     let (mut path, mut into, mut name) = (None, None, None);
@@ -146,7 +132,6 @@ fn parse_import(rest: &[String]) -> Result<Db, String> {
     Ok(Db::Import { path, into, name })
 }
 
-/// `db player lichess|chesscom <username> [--months <n>] [--speed <speeds>] [--rated]`.
 fn parse_player(rest: &[String]) -> Result<Db, String> {
     let mut words = rest.iter();
     let site = match words.next().map(String::as_str) {
@@ -191,7 +176,6 @@ fn parse_player(rest: &[String]) -> Result<Db, String> {
     Ok(Db::Player(request))
 }
 
-/// `db lichess [--month <YYYY-MM>] [--rating <n>]`, or `db lichess months`.
 fn parse_lichess(rest: &[String]) -> Result<Db, String> {
     if rest.first().map(String::as_str) == Some("months") {
         return match rest.get(1) {
@@ -202,7 +186,7 @@ fn parse_lichess(rest: &[String]) -> Result<Db, String> {
     let mut words = rest.iter();
     let mut request = LichessGamesFields {
         month: None,
-        min_rating: DEFAULT_RATING,
+        min_rating: DEFAULT_MIN_RATING,
     };
     while let Some(word) = words.next() {
         let flag = word.as_str();
@@ -215,7 +199,6 @@ fn parse_lichess(rest: &[String]) -> Result<Db, String> {
     Ok(Db::Lichess(request))
 }
 
-/// `db games <id>` and its filters, its order and its page.
 fn parse_games(database: String, rest: &[String]) -> Result<Db, String> {
     let mut query = GameDbQueryFields {
         database,
@@ -270,10 +253,8 @@ fn parse_games(database: String, rest: &[String]) -> Result<Db, String> {
     Ok(Db::Games(query))
 }
 
-/// The rating both players of a strong Lichess game had at least, unless `--rating` says.
-const DEFAULT_RATING: u32 = 2400;
+const DEFAULT_MIN_RATING: u32 = 2400;
 
-/// An import's progress, as one line.
 fn progress_line(progress: &GameDbProgress) -> String {
     let mut line = format!("{:?}", progress.phase);
     if progress.phase == GameDbPhase::Downloading
@@ -294,8 +275,6 @@ fn progress_line(progress: &GameDbProgress) -> String {
     line
 }
 
-/// Waits for an import (or the broadcast games' download) to end, printing its progress on stderr;
-/// Ctrl-C cancels it.
 async fn follow(
     core: &CoreClient,
     events: &mut ClientEvents,
@@ -325,7 +304,6 @@ async fn follow(
     }
 }
 
-/// Runs `db`, printing what it answers: JSON, or a game's PGN.
 pub async fn run(core: &CoreClient, events: &mut ClientEvents, db: Db) -> Result<(), String> {
     match db {
         Db::List => print_json(&core.request(calls::GameDbStatus {}).await?),
@@ -369,7 +347,6 @@ pub async fn run(core: &CoreClient, events: &mut ClientEvents, db: Db) -> Result
         }
         Db::LichessMonths => print_json(&core.request(calls::GameDbLichessMonths {}).await?),
         Db::Games(query) => {
-            // Games are withheld during a live game: the core checks there is none first.
             core.request(calls::ResumeOnline {}).await?;
             let games = core.request(calls::build(|| {
                 Ok(calls::GameDbGames {

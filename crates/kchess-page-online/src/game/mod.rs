@@ -1,7 +1,3 @@
-//! The live game: players with clocks and how their
-//! connections look, the board, offers and the opponent leaving, the moves, and the actions for a
-//! game on and over.
-
 mod actions;
 mod connection;
 mod notices;
@@ -32,7 +28,6 @@ use kchess_ui_board::game::surface::{self, Steps};
 use kchess_ui_board::game::view;
 use kchess_ui_nav::link::{Link, follow};
 
-/// The player may touch pieces: the game is on, at its last move.
 pub(crate) fn can_play(online: &OnlineState) -> bool {
     online.phase == Phase::Playing && online.view_ply.is_none()
 }

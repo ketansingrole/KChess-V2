@@ -1,12 +1,7 @@
-//! Compact JSON text, UTF-16 lengths and slicing, and study-name cleanup. The storage modules
-//! share this codec so stored documents keep the bytes earlier releases wrote.
-
 use serde_json::Value;
 
 use kchess_domain::js;
 
-/// Compact JSON text for the values the core stores (keys in order, whole
-/// numbers without `.0`, no spaces).
 pub(crate) fn js_json(value: &Value) -> String {
     let mut out = String::new();
     write_js_json(value, &mut out);
@@ -31,7 +26,6 @@ fn write_js_json(value: &Value, out: &mut String) {
                 if i > 0 {
                     out.push(',');
                 }
-                // Serializing a string or a scalar cannot fail; `Display` is the infallible path.
                 out.push_str(&Value::from(key.as_str()).to_string());
                 out.push(':');
                 write_js_json(item, out);
@@ -48,7 +42,6 @@ fn write_js_json(value: &Value, out: &mut String) {
     }
 }
 
-/// At most 120 UTF-16 units of the trimmed name.
 pub(crate) fn clean_name(name: &str) -> String {
     js::slice_utf16(js::trim(name), 120).to_string()
 }
@@ -58,8 +51,6 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    /// Stored documents keep the bytes earlier releases wrote: keys in order, whole numbers
-    /// without `.0`, no spaces.
     #[test]
     fn stored_text_keeps_the_bytes_earlier_releases_wrote() {
         let value = json!({ "b": 1.0, "a": [0.5, null, true, "é\n"], "n": -2 });

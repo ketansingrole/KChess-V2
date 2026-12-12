@@ -1,10 +1,7 @@
-//! The `cargo xtask` binary itself: its help, its refusal of an unknown command, `sweep` on a
-//! scratch build folder and `ci-times`' refusal of a bad argument.
-
 use std::process::Command;
 
-/// A library built twice into `profile`: the fingerprint of each build (Cargo's layout, its
-/// fingerprint as little-endian hexadecimal) and its `.rlib`, the older build's 1.5 MB.
+const PLENTY_OF_FREE_SPACE: &str = "1000000000000";
+
 fn replaced_build(profile: &std::path::Path) -> std::path::PathBuf {
     let deps = profile.join("deps");
     std::fs::create_dir_all(&deps).unwrap();
@@ -29,9 +26,6 @@ fn replaced_build(profile: &std::path::Path) -> std::path::PathBuf {
     old
 }
 
-/// The same as Cargo 1.100 builds it: no `deps`, each build in a folder of its own beside its
-/// fingerprint, and the profile folder known by Cargo's lock (2026-11-20). The older build's folder
-/// and an object in the newer's that no program uses, 1.5 MB each.
 fn replaced_nested_build(profile: &std::path::Path) -> (std::path::PathBuf, std::path::PathBuf) {
     std::fs::create_dir_all(profile).unwrap();
     std::fs::write(profile.join(".cargo-lock"), b"").unwrap();
@@ -64,7 +58,6 @@ fn replaced_nested_build(profile: &std::path::Path) -> (std::path::PathBuf, std:
 #[test]
 fn sweep_deletes_replaced_builds_and_on_macos_the_objects_no_program_uses() {
     let target = tempfile::tempdir().unwrap();
-    // One in each profile's folder, and big enough to count in megabytes.
     let objects = ["debug", "llvm-cov-target/debug"].map(|profile| {
         let deps = target.path().join(profile).join("deps");
         std::fs::create_dir_all(&deps).unwrap();
@@ -77,12 +70,10 @@ fn sweep_deletes_replaced_builds_and_on_macos_the_objects_no_program_uses() {
     let objects = [objects[0].clone(), objects[1].clone(), nested_object];
     let sweep = |dry_run: bool| {
         let mut command = Command::new(env!("CARGO_BIN_EXE_xtask"));
-        // Space to spare, whatever this disk has: a sweep refuses a build on a full disk, and
-        // with little free it takes the other worktrees' build folders.
         command
             .arg("sweep")
             .env("CARGO_TARGET_DIR", target.path())
-            .env("KCHESS_FREE_SPACE", "1000000000000");
+            .env("KCHESS_FREE_SPACE", PLENTY_OF_FREE_SPACE);
         if dry_run {
             command.arg("--dry-run");
         }

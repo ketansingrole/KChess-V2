@@ -1,7 +1,3 @@
-//! Accounts, tokens, played games, settings and the API cache in `kchess.db` (`store/games.rs`).
-//! The token encryption is the fake
-//! secret store of `support/store.rs`.
-
 use crate::support;
 
 use kchess_core_store::store::games;

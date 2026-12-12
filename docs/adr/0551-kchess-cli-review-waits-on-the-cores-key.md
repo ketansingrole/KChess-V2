@@ -23,6 +23,13 @@ failed (`failure`), or when the person interrupts, in which case it cancels the 
   review someone asked for (not a background one) is named in `ReviewStatus.cancelled`, since
   `kchess-cli review` waits for it and would otherwise wait forever; a background review stops
   silently and keeps its work.
+- Every way a requested (not background) review can end without completing reports its failure
+  in the status (`State::failed`), since `kchess-cli review` waits for it and a failure dropped
+  unsaid left the wait unending: a stored review that cannot be read (`run`), an engine that is
+  missing or fails (`run`), and an engine that leaves some positions without a score
+  (`left_incomplete`, which keeps the partial review and skips the game from then on).
+- The status holds one failure, so an engine failure is sent at once (`send_status`), before the
+  next job can fail and replace it unsaid.
 
 ## Consequences
 A change to how the core keys a review must change `Line::key` with it; the test
@@ -33,3 +40,7 @@ anything but the end would leave the command waiting forever.
 - `apps/cli/src/review.rs`: `Line::key`, `failure`, `run`, `a_line_is_keyed_as_the_core_keys_its_review`
 - `crates/kchess-core-engine/src/engine/review/request.rs`: `job_for`, `review_key`
 - `crates/kchess-core-engine/src/engine/review/service.rs`: `Reviews::restart_review_engine`
+- `crates/kchess-core-engine/src/engine/review/run.rs`: `run`, `left_incomplete`
+- `crates/kchess-contracts/src/types/review.rs`: `ReviewStatus` (its `cancelled` names the key of
+  the last review stopped before it was done, by whichever client stopped it, so another client
+  waiting for the same review learns it will not come)

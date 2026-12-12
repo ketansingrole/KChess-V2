@@ -21,8 +21,15 @@ A test that needs a real engine is gated on the cfg and finds its engine through
 returning early. Changing the variable reruns the build script, so the set of ignored tests follows
 the environment the tests were built in, not the one they run in.
 
+CI sets `KCHESS_ENGINE_PATH` (and may set `KCHESS_VARIANT_ENGINE_PATH`) in the job's environment,
+and the engine it names would be used in place of a test's `--engine`, so the command line's tests
+remove both from the program they run. Those tests also set `KCHESS_USER_DATA_DIR` to their
+scratch profile and remove `KCHESS_SERVICE_BINARY`, so they never open the person's own profile or
+the shared service.
+
 ## Where
 - `crates/kchess-core-engine/build.rs`: `main`
 - `crates/kchess-core-testkit/src/engines.rs`: `engine`
 - `crates/kchess-core/examples/fetch_stockfish.rs`
 - `.github/actions/engines/action.yml`
+- `apps/cli/tests/cli.rs`: `kchess_cli_without_environment_engines`, `confined_to_profile`

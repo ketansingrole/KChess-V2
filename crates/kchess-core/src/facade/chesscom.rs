@@ -1,5 +1,3 @@
-//! Chess.com players: their games sync like Lichess games (`crate::chesscom`).
-
 use kchess_contracts::check::ChesscomUsername;
 use kchess_contracts::core_api::ChesscomApi;
 use kchess_contracts::types::{ChesscomAccount, ChesscomPlayer};
@@ -26,8 +24,6 @@ impl ChesscomApi for Core {
         &self,
         username: ChesscomUsername,
     ) -> Result<Vec<ChesscomAccount>> {
-        // A review running or queued for the player's games would write them back after the
-        // removal deleted them.
         self.reviews
             .discard_account_reviews(&[kchess_domain::chesscom::account_of(username.as_str())]);
         self.chesscom.remove(username.as_str()).await

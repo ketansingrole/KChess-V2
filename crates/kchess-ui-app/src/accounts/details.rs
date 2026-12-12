@@ -1,5 +1,3 @@
-//! The login checks, and what Lichess says of each connected account: its kid mode.
-
 use gpui_kit::{App, Context, Window};
 use kchess_contracts::calls;
 use kchess_contracts::check::Username;
@@ -11,21 +9,17 @@ use crate::core::AppCore;
 use crate::loading::{Epoch, Turn};
 use crate::log::ResultExt as _;
 
-/// A read's answer when Lichess gave one; a failure is logged.
 fn done<T>(answer: Result<Reply<T>, kchess_contracts::CoreError>) -> Option<T> {
     answer.warn_on_err()?.done()
 }
 
 impl Accounts {
-    /// Whether `username`'s login lacks a permission KChess asks for now.
     pub fn needs_reconnect(&self, username: &str) -> bool {
         self.login_checks
             .iter()
             .any(|check| check.username.eq_ignore_ascii_case(username))
     }
 
-    /// Asks Lichess which connected logins lack a permission (`loginChecks`). A failure keeps
-    /// what was known and is logged: each feature still asks to reconnect when refused.
     #[doc(hidden)]
     pub fn check_logins(&mut self, cx: &mut Context<Self>) {
         let turn = self.login_reads.start();
@@ -47,7 +41,6 @@ impl Accounts {
         self.login_reads.hold(task);
     }
 
-    /// What Lichess last said of `username` itself.
     pub fn details(&self, username: &str) -> AccountDetails {
         self.details
             .iter()
@@ -56,32 +49,23 @@ impl Accounts {
             .unwrap_or_default()
     }
 
-    /// Whether the account that plays online is in kid mode on Lichess: KChess then hides chat,
-    /// messages and notes, as Lichess does.
     pub fn kid_mode(&self, cx: &App) -> bool {
         self.active(cx)
             .is_some_and(|account| self.details(&account).kid == Some(true))
     }
 
-    /// The latest kid mode write sent for `username`: a later one makes answers about the mode
-    /// asked before it out of date.
     fn kid_write(&self, username: &str) -> Turn {
         self.kid_writes
             .get(&username.to_lowercase())
             .map_or_else(|| Epoch::default().current(), Epoch::current)
     }
 
-    /// Reads each connected account's kid mode. A failure or a login without
-    /// the permission leaves it unknown and is logged. Only while `turn` is the latest check; the
-    /// kid mode only while no write to it was sent since, which says what it is.
     fn read_details(&mut self, turn: Turn, cx: &mut Context<Self>) {
         self.details_asked.clear();
         let connected = self.connected();
         self.read_details_of(connected, turn, cx);
     }
 
-    /// Reads the details of the connected accounts not asked about since the last login check,
-    /// as part of that check.
     pub(super) fn read_new_details(&mut self, cx: &mut Context<Self>) {
         let new: Vec<String> = self
             .connected()
@@ -94,7 +78,6 @@ impl Accounts {
         }
     }
 
-    /// `read_details` for `usernames`.
     fn read_details_of(&mut self, usernames: Vec<String>, turn: Turn, cx: &mut Context<Self>) {
         for username in usernames {
             self.details_asked.insert(username.to_lowercase());
@@ -123,8 +106,6 @@ impl Accounts {
         }
     }
 
-    /// Reads `username`'s Lichess preferences and hands them to `read`; asks to reconnect when
-    /// the login lacks the permission.
     pub fn read_lichess_settings(
         &mut self,
         username: String,
@@ -162,7 +143,6 @@ impl Accounts {
         .detach();
     }
 
-    /// Turns `username`'s kid mode on Lichess on or off.
     pub fn set_kid(
         &mut self,
         username: String,
@@ -182,7 +162,6 @@ impl Accounts {
             let answer = set.await;
             this.update_in(cx, |this, window, cx| {
                 match answer {
-                    // A later write's answer says what the mode is now.
                     Ok(Reply::Done(_)) if this.kid_write(&key) != write => {}
                     Ok(Reply::Done(_)) => {
                         this.details.entry(username).or_default().kid = Some(on);
@@ -207,8 +186,6 @@ mod tests {
     use super::*;
     use crate::accounts::testing::*;
 
-    /// Kid mode turned on while the details read at start is still out: that read, asked
-    /// before the write and answered after it, does not put the mode back off.
     #[gpui_kit::test]
     fn a_details_read_from_before_a_kid_write_keeps_the_write(cx: &mut gpui_kit::TestAppContext) {
         let script = cx.update(|cx| {

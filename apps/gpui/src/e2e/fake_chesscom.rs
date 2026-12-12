@@ -1,18 +1,11 @@
-//! A stand-in Chess.com public API for the end-to-end tests: one HTTP/1.1 server on 127.0.0.1 for
-//! the whole test process, which the core reaches through its test origin
-//! (`KCHESS_TEST_CHESSCOM_BASE`). Players whose names start with `e2e` exist, have played two
-//! games in January 2020 and have the ratings of `stats`; every other player is unknown.
-
 use std::sync::OnceLock;
 
 use kchess_testkit::Server;
 
 use serde_json::{Value, json};
 
-/// The month every stand-in player's games are in.
 const MONTH: &str = "2020/01";
 
-/// The origin the core is pointed at.
 pub(crate) fn base() -> String {
     static SERVER: OnceLock<Server> = OnceLock::new();
     SERVER
@@ -27,7 +20,6 @@ pub(crate) fn base() -> String {
         .to_string()
 }
 
-/// The games `name` played, rated 1500 in both: a win as White and a loss as Black.
 fn games(name: &str) -> Value {
     let rating = |player: &str| if player == name { 1500 } else { 1450 };
     let game = |number: u64, white: &str, black: &str, results: (&str, &str), moves: &str| {
@@ -64,7 +56,6 @@ fn games(name: &str) -> Value {
     ]})
 }
 
-/// Every stand-in player's stats: rapid played most, blitz less, and a rating in daily too.
 fn stats() -> Value {
     let speed = |rating: i64, best: i64, (win, draw, loss): (i64, i64, i64)| {
         json!({

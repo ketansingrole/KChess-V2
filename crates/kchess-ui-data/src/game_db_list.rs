@@ -1,7 +1,3 @@
-//! A list of a game database's games, as the Database page shows them and Guess the move picks
-//! from: White, Black and the result, then the event, date, opening and length where there is
-//! room, each row a button with a slot at its end for what the page puts there.
-
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -15,14 +11,12 @@ use kchess_ui::theme::font;
 use crate::theme::{Palette, radii};
 use crate::widgets::{KeyboardFocus as _, Pressable as _};
 
-/// The width of the slot at a row's end.
-const END: f32 = 24.;
+const END_SLOT_WIDTH: f32 = 24.;
 
 fn column(width: f32) -> Div {
     div().w(px(width)).flex_none().truncate()
 }
 
-/// The list's column names. `narrow` keeps White, Black and the result.
 pub fn head(narrow: bool, palette: &Palette) -> Div {
     h_flex()
         .px(space::M)
@@ -40,11 +34,9 @@ pub fn head(narrow: bool, palette: &Palette) -> Div {
                 .child(column(44.).child("ECO"))
                 .child(column(52.).text_align_end().child("MOVES"))
         })
-        .child(div().w(px(END)).flex_none())
+        .child(div().w(px(END_SLOT_WIDTH)).flex_none())
 }
 
-/// Game `game`'s row, named "White against Black, result" for a screen reader; `end` goes in the
-/// slot at its end (an actions menu, a spinner while it opens).
 pub fn row(
     id: impl Into<ElementId>,
     game: &GameDbRow,
@@ -118,7 +110,7 @@ pub fn row(
         })
         .child(
             h_flex()
-                .w(px(END))
+                .w(px(END_SLOT_WIDTH))
                 .flex_none()
                 .justify_center()
                 .children(end),
@@ -126,7 +118,6 @@ pub fn row(
         .into_any_element()
 }
 
-/// What a screen reader calls game `game`: "White against Black, result".
 pub fn label(game: &GameDbRow) -> String {
     text::data::against(&game.white, &game.black, &game.result)
 }

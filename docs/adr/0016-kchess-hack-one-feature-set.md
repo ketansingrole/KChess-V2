@@ -64,3 +64,20 @@ A new workspace package's root needs `use kchess_hack as _;`. The hack's `build.
 - `crates/kchess-page-practice/src/lib.rs`: crate root, `use kchess_hack as _`
 - `crates/kchess-page-database/src/lib.rs`: `use kchess_hack`
 - `apps/gpui/src/main.rs`: `use kchess_hack as _`
+- `crates/kchess-ui/src/lib.rs`: `use kchess_hack as _`
+- `crates/kchess-ui-board/src/lib.rs`: `use kchess_hack as _`
+- `tooling/xtask/src/main.rs`: `use kchess_hack as _`
+- `crates/kchess-core-testkit/src/lib.rs`: `use kchess_hack as _`
+- `crates/kchess-client/src/lib.rs`: `use kchess_hack as _`
+- `crates/kchess-ui-app/src/lib.rs`: `use kchess_hack as _`
+- `crates/kchess-ui-audio/src/lib.rs`: `use kchess_hack as _`
+- `crates/kchess-service/src/lib.rs`: `use kchess_hack as _`
+- `crates/kchess-ui-data/src/lib.rs`: `use kchess_hack as _`
+- `crates/kchess-ui-nav/src/lib.rs`: `use kchess_hack as _`
+- `crates/kchess-core-base/src/lib.rs`: `use kchess_hack as _`
+- `crates/kchess-core-engine/src/lib.rs`: `use kchess_hack as _`
+- `crates/kchess-standin/src/lib.rs`: `use kchess_hack as _`
+- `crates/kchess-core/src/lib.rs`: `use kchess_hack as _`
+- `crates/kchess-core-lichess/src/lib.rs`: `use kchess_hack as _`
+- `crates/kchess-core-gamedb/src/lib.rs`: `use kchess_hack as _`
+- `crates/kchess-domain/src/lib.rs`: `use kchess_hack as _`

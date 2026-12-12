@@ -1,7 +1,3 @@
-//! Your mistakes: the overview with nothing saved, then with positions due and the games they
-//! come from; a due position solved on the board, with a hint, scheduled again by the core; a
-//! wrong answer; and a load that fails.
-
 use kchess_contracts::calls;
 use kchess_contracts::types::{Account, AppData, Drill, MistakeGame};
 use kchess_ui_nav::page::PageView as _;
@@ -13,7 +9,6 @@ use crate::mistakes::MistakeAction;
 
 const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
-/// A position of game `game`, due at `due` (0: long ago), whose answer is e4.
 fn drill(game: &str, index: u32, due: i64) -> Drill {
     serde_json::from_value(json!({
         "id": format!("{game}:{index}"), "fen": START, "solution": ["e2e4"],
@@ -44,11 +39,8 @@ fn app_data() -> AppData {
     }
 }
 
-/// Far in the future: not due.
 const LATER: i64 = 4_000_000_000_000;
 
-/// Your mistakes over a core that keeps `drills` from `games`, answering each one by putting it
-/// off.
 fn mistakes(
     cx: &mut gpui_kit::TestAppContext,
     drills: Vec<Drill>,
@@ -80,8 +72,6 @@ impl Practice {
     }
 }
 
-/// A due position goes on the board; a hint shows which piece moves; the right move solves it and
-/// the core schedules it again, leaving nothing due. Review early brings back one not due.
 #[gpui_kit::test]
 fn a_due_position_is_solved_and_scheduled_again(cx: &mut gpui_kit::TestAppContext) {
     let mut page = mistakes(

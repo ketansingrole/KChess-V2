@@ -1,6 +1,3 @@
-//! What the page follows: the filters, order and fields it is shown with, and the databases on
-//! this computer, with the one shown.
-
 use super::search::{sort_key, sort_of, speed_of, structure_of};
 use super::{DatabasePage, store};
 use crate::game_db::{GameDbEvent, GameDbHandle};
@@ -15,7 +12,6 @@ use kchess_ui::notice::PushNotice as _;
 use kchess_ui::text;
 
 impl DatabasePage {
-    /// What the page follows: its filters, its order, its text filters and the databases.
     pub(super) fn subscribe(
         &self,
         window: &mut Window,
@@ -51,7 +47,6 @@ impl DatabasePage {
         subscriptions
     }
 
-    /// The filters' choices: the database, the side, the rating, the speed and the structure.
     fn subscribe_filters(
         database: &Entity<SelectState<Vec<Choice>>>,
         side: &Entity<SelectState<Vec<Choice>>>,
@@ -100,7 +95,6 @@ impl DatabasePage {
         ]
     }
 
-    /// The order and the page's size, kept for the next time the page opens.
     fn subscribe_order(
         sort: &Entity<SelectState<Vec<Choice>>>,
         size: &Entity<SelectState<Vec<Choice>>>,
@@ -127,7 +121,6 @@ impl DatabasePage {
         ]
     }
 
-    /// The text filters: typing keeps the last answer's games until the next one comes.
     fn subscribe_inputs(
         inputs: [&Entity<InputState>; 8],
         cx: &mut Context<Self>,
@@ -136,8 +129,6 @@ impl DatabasePage {
             .into_iter()
             .map(|input| {
                 cx.subscribe(input, |this, _, event: &InputEvent, cx| {
-                    // Typing keeps the last answer's games until the next one comes, where a choice
-                    // clears them (`reload`): cleared, they flashed the loading line at each key.
                     if let InputEvent::Change = event {
                         this.typed(cx);
                     }
@@ -146,17 +137,11 @@ impl DatabasePage {
             .collect()
     }
 
-    /// Help lent again, and the databases: their list, their imports' progress and what each
-    /// import, copy or tidy did.
     fn follow_databases(window: &mut Window, cx: &mut Context<Self>) -> Vec<Subscription> {
-        // Opened as the app starts, the page asks before Lichess has answered whether a game is
-        // in progress: refused, its games are listed once help is lent.
         let mut subscriptions = vec![Refused::watch(cx, |this| &mut this.refused, Self::load)];
         let databases = cx.global::<GameDbHandle>().0.clone();
         subscriptions.push(cx.observe_in(&databases, window, |this, _, window, cx| {
             this.sync_databases(window, cx);
-            // The page draws the databases' import progress too, and a page is a cached view:
-            // GPUI draws it again only when it is notified, whatever it read while drawing.
             cx.notify();
         }));
         subscriptions.push(cx.subscribe_in(
@@ -176,7 +161,6 @@ impl DatabasePage {
                     )),
                     cx,
                 ),
-                // The page that asked (Tournaments, Watch) says so.
                 GameDbEvent::TournamentDownloaded { .. }
                 | GameDbEvent::BroadcastDownloaded { .. } => {}
                 GameDbEvent::GamesDeleted { database, removed } if *removed > 0 => {
@@ -223,8 +207,6 @@ impl DatabasePage {
         self.databases(cx).iter().find(|info| info.id == id)
     }
 
-    /// The picker follows the databases listed: one imported, renamed or deleted elsewhere
-    /// joins, changes or leaves it, and a database gone is replaced by the first one left.
     pub(super) fn sync_databases(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let listed: Vec<(String, String)> = self
             .databases(cx)
@@ -232,7 +214,6 @@ impl DatabasePage {
             .map(|info| (info.id.clone(), info.name.clone()))
             .collect();
         if listed == self.listed {
-            // Its games changed: the same page is read again, the last one if it went.
             if self.edited(cx) != self.read_from {
                 self.load(cx);
             }
@@ -254,7 +235,6 @@ impl DatabasePage {
                 state.set_selected_value(&SharedString::from(id.clone()), window, cx);
             }
         });
-        // A database's count changed (an import added to it): its pages are read again too.
         self.database = chosen;
         self.reload(cx);
     }

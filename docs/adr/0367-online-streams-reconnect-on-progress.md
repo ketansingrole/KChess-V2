@@ -38,3 +38,6 @@ that only replays a refused line from reconnecting forever.
 - `crates/kchess-core-lichess/src/lichess/client.rs`: `Request::heartbeats`
 - `crates/kchess-core-lichess/src/lichess/online/state.rs`: `MAX_RECONNECTS`
 - `crates/kchess-core/src/facade/tournaments.rs`
+- `crates/kchess-core-lichess/src/lichess/stream.rs`: `LineOptions::heartbeats` (passes
+  keep-alive blank lines on as empty lines, for a reader that counts them as signs the
+  connection is alive)

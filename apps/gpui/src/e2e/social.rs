@@ -1,12 +1,7 @@
-//! Lichess beyond playing, on the pages that show it: the puzzles failed on Lichess played
-//! again, a puzzle race's results, private notes about a player, bookmarks added and removed,
-//! and the games the account imported. Each test reads what the app asked `fake_lichess`.
-
 use super::Harness;
 use super::fake_lichess::{self, RIVAL};
 use gpui_kit::test::TestWindowExt as _;
 
-/// Waits until a write starting with `start` and holding each of `parts` reached Lichess.
 fn wait_for_write(app: &mut Harness, lichess: &fake_lichess::Handle, start: &str, parts: &[&str]) {
     app.wait_for(&format!("{start} to reach Lichess"), |_, _| {
         lichess
@@ -17,7 +12,6 @@ fn wait_for_write(app: &mut Harness, lichess: &fake_lichess::Handle, start: &str
     });
 }
 
-/// Waits until the element `id` reads `label`.
 fn wait_for_label(app: &mut Harness, id: impl Into<gpui_kit::ElementId>, label: &str) {
     let id = id.into();
     app.wait_for(&format!("{id:?} to read {label:?}"), |window, _| {
@@ -27,14 +21,11 @@ fn wait_for_label(app: &mut Harness, id: impl Into<gpui_kit::ElementId>, label: 
     });
 }
 
-/// Signing in leaves notifications in the window's corner, which go after a while; the test's
-/// clock stands still, so they are closed before a click near them.
 fn clear_notifications(app: &mut Harness) {
     use gpui_kit::component::WindowExt as _;
     app.with_window(|window, cx| window.clear_notifications(cx));
 }
 
-/// A note about a player is written to Lichess and listed first.
 #[gpui_kit::test]
 fn a_note_about_a_player_is_saved_on_lichess(cx: &mut gpui_kit::TestAppContext) {
     let (mut app, lichess) = Harness::signed_in(cx, false);

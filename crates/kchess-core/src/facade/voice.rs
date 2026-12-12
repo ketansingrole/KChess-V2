@@ -1,8 +1,3 @@
-//! The facade's offline speech recognition (`voiceStart`, `voiceAccept`, `voiceFinish`,
-//! `voiceStop`), answered by the `kchess-voice` helper (`crate::voice::recognizer`), and the
-//! speech model it loads (`voiceModelStatus`, `voiceModelInstall`, reporting
-//! `voicemodel:progress`, and `voiceModelDelete`).
-
 use kchess_contracts::check::{SampleRate, VoiceAudio, VoiceGrammar};
 use kchess_contracts::core_api::VoiceApi;
 use kchess_contracts::voice::{Heard, Status};
@@ -10,23 +5,17 @@ use kchess_contracts::voice::{Heard, Status};
 use crate::core::Core;
 use kchess_contracts::error::{CoreError, Result};
 
-/// Another client's audio while one has voice input: one microphone at a time.
 const ELSEWHERE: kchess_contracts::said::Said =
     kchess_contracts::said::VOICE_INPUT_IS_IN_USE_IN_ANOTHER;
-/// The model in use cannot be deleted.
-const LISTENING: kchess_contracts::said::Said =
+const MODEL_IN_USE: kchess_contracts::said::Said =
     kchess_contracts::said::TURN_VOICE_INPUT_OFF_TO_DELETE_ITS;
 
-/// Whether `caller` has voice input, or nobody does yet.
-fn is_mine(owner: Option<u64>, caller: u64) -> bool {
+fn is_mine_or_free(owner: Option<u64>, caller: u64) -> bool {
     owner.is_none_or(|owner| owner == caller)
 }
 
 impl Core {
-    /// A client went away: if it still has voice input, its session is stopped. The check waits
-    /// for the owner, so a client that started listening meanwhile keeps its session.
     pub(crate) fn release_voice(&self, connection: u64) {
-        // Most clients never listen: no task is needed when it plainly is not theirs.
         if self
             .voice_owner
             .try_lock()
@@ -48,7 +37,6 @@ impl Core {
 
 impl VoiceApi for Core {
     async fn voice_start(&self, grammar: VoiceGrammar, sample_rate: SampleRate) -> Result<()> {
-        // The window that starts listening last has the microphone.
         let mut owner = self.voice_owner.lock().await;
         *owner = Some(crate::connection::current_or_app());
         self.voice
@@ -58,7 +46,7 @@ impl VoiceApi for Core {
 
     async fn voice_accept(&self, audio: VoiceAudio) -> Result<Heard> {
         let owner = self.voice_owner.lock().await;
-        if !is_mine(*owner, crate::connection::current_or_app()) {
+        if !is_mine_or_free(*owner, crate::connection::current_or_app()) {
             return Err(CoreError::new(ELSEWHERE));
         }
         self.voice.accept(audio.as_str()).await
@@ -66,16 +54,15 @@ impl VoiceApi for Core {
 
     async fn voice_finish(&self) -> Result<Heard> {
         let owner = self.voice_owner.lock().await;
-        if !is_mine(*owner, crate::connection::current_or_app()) {
+        if !is_mine_or_free(*owner, crate::connection::current_or_app()) {
             return Err(CoreError::new(ELSEWHERE));
         }
         self.voice.finish().await
     }
 
     async fn voice_stop(&self) -> Result<()> {
-        // Another window's stop leaves the owner listening.
         let mut owner = self.voice_owner.lock().await;
-        if is_mine(*owner, crate::connection::current_or_app()) {
+        if is_mine_or_free(*owner, crate::connection::current_or_app()) {
             *owner = None;
             self.voice.stop().await;
         }
@@ -92,10 +79,9 @@ impl VoiceApi for Core {
     }
 
     async fn voice_model_delete(&self) -> Result<()> {
-        // Held until the model is gone, so no window starts listening on a model being removed.
         let owner = self.voice_owner.lock().await;
         if owner.is_some() {
-            return Err(CoreError::new(LISTENING));
+            return Err(CoreError::new(MODEL_IN_USE));
         }
         self.voice_model.delete().await
     }

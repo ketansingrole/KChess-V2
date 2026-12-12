@@ -1,6 +1,3 @@
-//! Drawing the study bar: the open study's name, chapter and save state, or a way to keep the
-//! board as one, and the study's and chapter's menus.
-
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
@@ -52,8 +49,6 @@ impl Render for StudyBar {
 }
 
 impl StudyBar {
-    /// The bar's one row: the study or a way to keep the board as one, All studies and the
-    /// study's menu.
     fn render_row(
         &self,
         open: Option<&Study>,
@@ -68,7 +63,7 @@ impl StudyBar {
         let menu = study_menu(bar, changes, has_study, cloud);
         let left = match open {
             Some(study) => self.render_study(study, error, palette, cx),
-            None => unsaved(palette, cx),
+            None => unsaved_analysis(palette, cx),
         };
         h_flex()
             .min_h(px(36.))
@@ -97,7 +92,6 @@ impl StudyBar {
             .child(menu)
     }
 
-    /// The open study's name, chapter and save state.
     fn render_study(
         &self,
         study: &Study,
@@ -164,7 +158,6 @@ impl StudyBar {
     }
 }
 
-/// A line saying what went wrong, in the error colour.
 fn error_line(error: String, palette: &Palette) -> Div {
     div()
         .text_size(font::SMALL)
@@ -172,7 +165,6 @@ fn error_line(error: String, palette: &Palette) -> Div {
         .child(error)
 }
 
-/// The study's menu: details, saving, and closing or deleting it.
 fn study_menu(
     bar: WeakEntity<StudyBar>,
     changes: Option<String>,
@@ -232,7 +224,6 @@ fn study_menu(
         })
 }
 
-/// The chapter's menu: adding, renaming, moving and deleting chapters.
 fn chapter_menu(
     bar: WeakEntity<StudyBar>,
     count: usize,
@@ -288,7 +279,6 @@ fn chapter_menu(
         })
 }
 
-/// A menu item's handler that runs `run` on the study bar.
 fn menu_action(
     bar: &WeakEntity<StudyBar>,
     run: fn(&mut StudyBar, &mut Window, &mut Context<StudyBar>),
@@ -299,8 +289,7 @@ fn menu_action(
     }
 }
 
-/// No study yet: the analysis is unsaved, and can become one.
-fn unsaved(palette: &Palette, cx: &Context<StudyBar>) -> AnyElement {
+fn unsaved_analysis(palette: &Palette, cx: &Context<StudyBar>) -> AnyElement {
     h_flex()
         .gap(space::S)
         .child(

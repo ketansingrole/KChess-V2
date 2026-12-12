@@ -1,7 +1,3 @@
-//! A player's report from the database shown (a game's menu → About): their games and years, their
-//! rating by month, their results and openings as White and as Black, and their best wins, each
-//! opened on the analysis board. Show games lists all their games on the page.
-
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{Sizable as _, WindowExt as _, v_flex};
@@ -25,7 +21,6 @@ use crate::loading::Loading;
 use crate::theme::{Palette, radii};
 use crate::widgets::{self, KeyboardFocus as _, Pressable as _};
 
-/// What a record reads as: "Won 12 · Drawn 5 · Lost 3 · 72%".
 pub(crate) fn record_text(record: &GameDbRecord) -> String {
     let parts = [
         (text::database::WON, record.wins),
@@ -40,7 +35,6 @@ pub(crate) fn record_text(record: &GameDbRecord) -> String {
     }
 }
 
-/// The share of the points won in the games with a result, as a whole percent.
 pub(crate) fn score(record: &GameDbRecord) -> Option<u32> {
     let decided = record.wins + record.draws + record.losses;
     (decided > 0).then(|| {
@@ -48,7 +42,6 @@ pub(crate) fn score(record: &GameDbRecord) -> Option<u32> {
     })
 }
 
-/// "2014–2024", or one year.
 fn years(report: &GameDbPlayerReport) -> Option<String> {
     match (report.first_year, report.last_year) {
         (Some(first), Some(last)) if first != last => Some(format!("{first}–{last}")),
@@ -57,7 +50,6 @@ fn years(report: &GameDbPlayerReport) -> Option<String> {
     }
 }
 
-/// Opens the report on `name` from database `database` of `page`.
 pub(crate) fn open(
     page: WeakEntity<DatabasePage>,
     database: String,

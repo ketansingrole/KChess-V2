@@ -16,9 +16,16 @@ way. When a connection ends, `serve_client` does not flush a cut-off client's qu
 writer already failed; otherwise it gives the queue `FLUSH_DEADLINE` to flush and then aborts the
 writer, so what the client started still ends.
 
+An event is terminal (`CoreEvent::is_terminal`) when no later update follows to carry its state:
+an analysis update marked `done`, and a puzzle database, game database or tablebase progress in a
+terminal phase. A terminal update is never coalesced. The voice model's download
+(`voiceModelInstall`) has no terminal progress event: every `voicemodel:progress` may be dropped,
+because the method's answer ends the download.
+
 ## Consequences
 Only events that a later one supersedes may be dropped. A cut-off is immediate, not after a
 deadline, so a client must handle reconnecting at any time.
 
 ## Where
 - `crates/kchess-service/src/server.rs`: `ServiceHost`, `serve_client`
+- `crates/kchess-contracts/src/events.rs`: `CoreEvent::coalesced`, `CoreEvent::is_terminal`

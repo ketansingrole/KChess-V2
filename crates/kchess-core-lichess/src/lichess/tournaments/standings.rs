@@ -1,6 +1,3 @@
-//! Leaderboards: a row of an arena's or a Swiss event's standings, and a finished arena's
-//! results.
-
 use super::RawStanding;
 use crate::lichess::accounts::{Lichess, path_segment};
 use crate::lichess::client::Lane;
@@ -8,7 +5,6 @@ use crate::lichess::decode::Loose;
 use kchess_contracts::error::Result as CoreResult;
 use kchess_contracts::types::{TournamentStanding, UsageKind};
 
-/// A leaderboard row.
 pub(super) fn standing_of(row: &RawStanding) -> TournamentStanding {
     let (scores, fire) = row.sheet.as_ref().map_or((None, None), |sheet| {
         (
@@ -33,7 +29,6 @@ pub(super) fn standing_of(row: &RawStanding) -> TournamentStanding {
     }
 }
 
-/// A finished arena's results, best first: the first `nb` players, with each one's performance.
 pub async fn tournament_results(
     lichess: &Lichess,
     id: &str,

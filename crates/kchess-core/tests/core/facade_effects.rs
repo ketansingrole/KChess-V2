@@ -1,7 +1,3 @@
-//! What the facade's plain calls change or bring back: clearing runs and removing a played game
-//! leave them gone, the explorer's pages come from Lichess and Wikibooks, a reset forgets the
-//! network usage, and the puzzle database download fails, or stops when cancelled.
-
 use std::sync::Arc;
 
 use kchess_core::{Config, Core, TestSwitches};

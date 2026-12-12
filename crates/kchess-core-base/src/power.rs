@@ -1,9 +1,3 @@
-//! Whether the computer runs on battery power, read from the OS: background engine work yields
-//! on battery (`engine::scheduler`, `engine::review`). A computer that cannot tell, such as a
-//! desktop with no battery or a sandbox that hides the power supplies, reads as plugged in.
-
-/// Whether the computer runs on battery power now. Cheap, but it reads the OS: call it off the
-/// async workers.
 pub fn on_battery() -> bool {
     os::on_battery()
 }
@@ -35,7 +29,6 @@ mod os {
         fn CFRelease(object: CFTypeRef);
     }
 
-    /// IOKit names the source the computer draws from: "AC Power", "Battery Power" or "UPS Power".
     pub(crate) fn on_battery() -> bool {
         // SAFETY: the snapshot is an owned CF object (the Copy rule), checked for null and
         // released once, after its last use.
@@ -64,7 +57,6 @@ mod os {
 mod os {
     use windows_sys::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
 
-    /// `ACLineStatus` is 0 off the mains, 1 on it and 255 when Windows cannot tell.
     pub(crate) fn on_battery() -> bool {
         // SAFETY: SYSTEM_POWER_STATUS is plain data, so all zeros is a valid value.
         let mut status: SYSTEM_POWER_STATUS = unsafe { std::mem::zeroed() };
@@ -88,8 +80,6 @@ mod os {
     }
 }
 
-/// Linux's power supplies (`/sys/class/power_supply`, one folder each): on battery when no
-/// charger (a supply that is not a battery) is online and a battery is discharging.
 #[cfg(target_os = "linux")]
 fn supplies_on_battery(dir: &std::path::Path) -> bool {
     let Ok(entries) = std::fs::read_dir(dir) else {

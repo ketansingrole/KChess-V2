@@ -5,8 +5,6 @@ use shakmaty::Color;
 
 use serde_json::json;
 
-/// A view preference holds no nulls: either side, stored as one, made every save of the
-/// explorer's settings fail, which then kept an update from installing.
 #[test]
 fn every_side_saves_as_a_view_preference() {
     for side in [None, Some(Color::White), Some(Color::Black)] {
@@ -28,8 +26,6 @@ fn every_side_saves_as_a_view_preference() {
     }
 }
 
-/// The preference an earlier version stored reads as it did when its values are all known,
-/// and saves back the same; a value this app does not know reads as the default.
 #[test]
 fn stored_preferences_still_load() {
     let stored = json!({
@@ -45,7 +41,6 @@ fn stored_preferences_still_load() {
     assert_eq!(prefs.kind, PositionLookupKind::Player);
     assert_eq!(prefs.speeds, [Speed::Bullet, Speed::Correspondence]);
     assert_eq!(prefs.color, Color::Black);
-    // Saved back with the settings added since, at their defaults.
     let mut saved = stored.clone();
     for (key, value) in [
         ("database", json!("")),
@@ -70,6 +65,3 @@ fn stored_preferences_still_load() {
     assert_eq!(speed_label(Speed::Correspondence), "Corr");
     assert_eq!(speed_label(Speed::UltraBullet), "UltraBullet");
 }
-
-// The explorer in a window of its own over a scripted core, driven as a person would: the
-// databases chosen, the filters set, a move chosen, a game opened, and what each looked up.

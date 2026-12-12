@@ -1,6 +1,3 @@
-//! One stable identity per game session, and how the session's game is saved to Game history
-//! while it is played, when it is reset, and when it is stopped.
-
 use serde::{Deserialize, Serialize};
 
 use crate::library::PlayedGame;
@@ -8,7 +5,6 @@ use crate::misc::constants::HistoryKind;
 use crate::result::GameResult;
 use crate::variant::Setup;
 
-/// The archive entry an unfinished session keeps updating.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Identity {
@@ -16,7 +12,6 @@ pub struct Identity {
     pub started_at: f64,
 }
 
-/// The identity and whether the session has had any play.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct State {
@@ -24,7 +19,6 @@ pub struct State {
     pub had_play: bool,
 }
 
-/// A session's game as Game history describes it, before it has an entry of its own.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
@@ -40,28 +34,20 @@ pub struct Snapshot {
     pub clock_summary: Option<String>,
 }
 
-/// What the frontend tells the archive.
 pub struct Host<'a> {
-    /// The game has moves.
     pub has_play: bool,
-    /// The game as it stands; none before the frontend can describe it.
     pub source: Option<&'a Snapshot>,
-    /// The games already in history.
     pub games: &'a [PlayedGame],
-    /// Milliseconds since the epoch.
     pub now: f64,
-    /// A new unique id, for the entry a new game gets.
     pub new_id: String,
 }
 
 impl Host<'_> {
-    /// The game already in history with this id, if any.
     pub(crate) fn stored(&self, id: &str) -> Option<&PlayedGame> {
         self.games.iter().find(|game| game.id == id)
     }
 }
 
-/// What the archive asks its caller to write to history.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Effect {
     Save(Box<PlayedGame>),
@@ -74,7 +60,6 @@ fn stopped() -> String {
     crate::said::STOPPED_BEFORE_THE_GAME_ENDED.english()
 }
 
-/// A new identity, with the host's id and clock.
 fn new_identity(host: &Host) -> Identity {
     Identity {
         id: host.new_id.clone(),
@@ -83,7 +68,6 @@ fn new_identity(host: &Host) -> Identity {
 }
 
 impl State {
-    /// The identity kept, or a new one made by the host.
     pub fn new(identity: Option<Identity>, host: &Host) -> State {
         State {
             identity: identity.unwrap_or_else(|| new_identity(host)),
@@ -91,7 +75,6 @@ impl State {
         }
     }
 
-    /// Store the game as it stands, or remove it when there is nothing to keep.
     pub fn save(&mut self, finished: bool, host: &Host) -> Vec<Effect> {
         let mut fx = Vec::new();
         self.save_into(host, finished, &mut fx);
@@ -109,8 +92,6 @@ impl State {
         let Some(snapshot) = host.source else {
             return;
         };
-        // The entry starts with its first move, not when the previous game was replaced: a
-        // session can wait days for that move, and History orders games by `startedAt`.
         if !self.had_play && host.stored(&self.identity.id).is_none() {
             self.identity.started_at = host.now;
         }
@@ -138,7 +119,6 @@ impl State {
         })));
     }
 
-    /// Keep the game as far as it went, then start a new entry.
     pub fn reset(&mut self, host: &Host) -> Vec<Effect> {
         let mut fx = Vec::new();
         let previous = host.stored(&self.identity.id);
@@ -167,11 +147,9 @@ impl State {
         fx
     }
 
-    /// Close the entry being replaced and start afresh, unless the game is `resume`d.
     pub fn init(&mut self, resume: bool, host: &Host) -> Vec<Effect> {
         let mut fx = Vec::new();
         if resume {
-            // A resumed game was saved before, so taking back its only move removes that entry.
             if host.stored(&self.identity.id).is_some() {
                 self.had_play = true;
             }
@@ -209,7 +187,6 @@ mod tests {
         }
     }
 
-    /// The entry history holds for `latest`'s game, saved earlier under another name.
     fn stored(latest: &Snapshot, moves: &[&str], result: &str, reason: &str) -> PlayedGame {
         PlayedGame {
             id: "game".into(),
@@ -228,7 +205,6 @@ mod tests {
         }
     }
 
-    /// What a reset saves of the game `latest` when history holds `previous`.
     fn reset(previous: PlayedGame, latest: &Snapshot) -> PlayedGame {
         let games = [previous];
         let host = Host {
@@ -253,15 +229,11 @@ mod tests {
         }
     }
 
-    /// A reset closes the entry of the game as it stands: an entry with the same moves keeps its
-    /// own details and takes the result the game reached since, or keeps the result it had; an
-    /// unfinished game is "stopped" except on the clock, which has no result of its own.
     #[test]
     fn a_reset_closes_the_entry_with_the_games_result() {
         let moves = ["e2e4", "e7e5"];
         let stopped = stopped();
         let cases = [
-            // (source, stored result and reason, the game's, what is saved)
             (
                 HistoryKind::Computer,
                 ("*", "In progress"),
@@ -300,7 +272,6 @@ mod tests {
         }
     }
 
-    /// An entry whose moves differ from the game's is saved afresh from the game.
     #[test]
     fn a_reset_saves_a_changed_game_from_the_game() {
         let latest = snapshot(HistoryKind::Computer, &["d2d4"], "*", "In progress");

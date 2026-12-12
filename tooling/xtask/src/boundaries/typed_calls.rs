@@ -1,17 +1,9 @@
-//! The frontends call the core with typed calls, never by a method's name.
-
 use super::*;
 
-/// The files that call the core by a method's name as text: its plumbing, which sends what a
-/// typed call (`kchess_contracts::calls`) names.
 const NAMED_CALLS: [&str; 2] = ["apps/gpui/src/core.rs", "apps/cli/src/core.rs"];
 
-/// The files that may also send a method whose name is only known as the program runs: the
-/// command line's `call` command sends the method the person names.
 const NAMED_AT_RUN_TIME: [&str; 1] = ["apps/cli/src/main.rs"];
 
-/// Each shipped frontend call of a core method by its name (`.call("library", …)`, or a name in
-/// a variable, `.call(method, …)`), whatever its line breaks, as `path: what`.
 fn named_calls(files: &[(String, String)]) -> Vec<String> {
     let mut found = Vec::new();
     for (path, text) in files {

@@ -23,9 +23,6 @@ const DOCUMENTS: &[&str] = &[
     "assertWatchTarget",
 ];
 
-/// An argument's check that is its contract type (its `Deserialize`): the value
-/// it normalized, as JSON. It reads the argument as JSON carries it: `undefined` properties left
-/// out, NaN, the infinities and binary data as `null`.
 fn typed<T: serde::de::DeserializeOwned + serde::Serialize>(value: Option<Value>) -> Out {
     let checked =
         check::check::<T>(value.unwrap_or(Value::Null)).map_err(|cause| cause.english())?;
@@ -34,7 +31,6 @@ fn typed<T: serde::de::DeserializeOwned + serde::Serialize>(value: Option<Value>
         .map_err(|error| error.to_string())
 }
 
-/// An optional argument's check as the suites called it: absent passes, null does not.
 fn optional<T: serde::de::DeserializeOwned + serde::Serialize>(value: Option<Value>) -> Out {
     match value {
         None => Ok(Value::Null),
@@ -46,13 +42,11 @@ fn broadcast_query(value: Option<Value>) -> Out {
     optional::<check::BroadcastQuery>(value)
 }
 
-/// An entry code: an empty one is none.
 fn tournament_password(value: Option<Value>) -> Out {
     optional::<check::TournamentPassword>(value)
         .map(|code| if code == "" { Value::Null } else { code })
 }
 
-/// A validator of one argument, by the name the recorded suites called it.
 fn validator(method: &str) -> Option<fn(Option<Value>) -> Out> {
     Some(match method {
         "assertAction" => typed::<types::OnlineAction>,
@@ -112,7 +106,6 @@ fn validator(method: &str) -> Option<fn(Option<Value>) -> Out> {
     })
 }
 
-/// Each method's first argument is the sidecar of the values JSON cannot carry.
 pub fn call(method: &str, args: &[Value]) -> Option<Out> {
     if !DOCUMENTS.contains(&method) && validator(method).is_none() {
         return None;

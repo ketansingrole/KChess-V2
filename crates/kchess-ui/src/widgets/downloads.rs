@@ -1,7 +1,3 @@
-//! One thing KChess downloads, as Settings → Storage lists it: its icon, its name and what it
-//! holds (or how far its download has come), and its buttons at the row's end. Every download
-//! reads the same way there, whichever page also offers it.
-
 use super::*;
 use crate::space;
 use crate::theme::font;
@@ -12,18 +8,15 @@ use crate::theme::icon_size;
 pub struct DownloadRow {
     id: ElementId,
     glyph: Icon,
-    /// Its colour where a chart draws it too: the icon's, on a wash of it.
     tint: Option<Hsla>,
     title: SharedString,
     detail: SharedString,
-    /// Under way: how far (0 to 1), when that is known.
     progress: Option<Option<f32>>,
     error: Option<(&'static str, SharedString)>,
     actions: Vec<AnyElement>,
 }
 
 impl DownloadRow {
-    /// `detail` is what it holds and its size, or what a download would take.
     pub fn new(
         id: impl Into<ElementId>,
         glyph: Icon,
@@ -42,19 +35,16 @@ impl DownloadRow {
         }
     }
 
-    /// The colour a chart of the rows draws this one in, so the row is that chart's legend.
     pub fn tint(mut self, color: Hsla) -> Self {
         self.tint = Some(color);
         self
     }
 
-    /// A download runs: a bar shows `share` of it, and the detail says how far in words.
     pub fn progress(mut self, share: Option<f32>) -> Self {
         self.progress = Some(share);
         self
     }
 
-    /// What went wrong the last time, as `id`, announced to a screen reader.
     pub fn error(mut self, id: &'static str, error: Option<SharedString>) -> Self {
         self.error = error.map(|error| (id, error));
         self

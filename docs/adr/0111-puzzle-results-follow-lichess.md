@@ -20,6 +20,9 @@ is not a real puzzle.
   the results reach Lichess (`effective`); any other selection ends the replay.
 - Only a rated result's reply is shown as `last_report`: a practice one has no rating change.
 - At most `MAX_TRIES` player moves are scored per attempt.
+- A rated result is sent as the attempt ends and Lichess answers a moment later; the Train tab
+  shows the answer's line from the end, as sending (`PuzzlesPage::rating_text`), so the answer
+  does not arrive under the puzzle and push the session's tally and Reset down.
 
 ## Consequences
 A change to when or how a result is sent must keep Lichess's counting of played puzzles: dropping
@@ -28,3 +31,4 @@ are logged locally but never reach Lichess.
 
 ## Where
 - `crates/kchess-domain/src/trainer/puzzle_session.rs`: `counts_for_rating`, `syncs_to_lichess`, `effective`, `MAX_TRIES`, `Session::report_begin`, `Session::report_settled`, `Session::load_settled`
+- `crates/kchess-page-puzzles/src/train_view.rs`: `PuzzlesPage::rating_text`

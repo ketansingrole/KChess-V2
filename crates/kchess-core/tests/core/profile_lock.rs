@@ -1,7 +1,3 @@
-//! Cross-process single-instance protection (`ProfileClaim`): a second core over the
-//! same profile is refused even when the first core lives in another process (a second
-//! app launch, the CLI on the same data dir), where the in-process map cannot see it.
-
 use std::fs::File;
 use std::sync::Arc;
 
@@ -9,14 +5,10 @@ use kchess_core::profile_lock::{ProfileClaim, is_profile_in_use};
 use kchess_core::{Config, Core};
 use kchess_core_base::test_host::TestHost;
 
-/// The lock file the claim holds (`PROFILE_LOCK`, `src/profile_lock.rs`).
 const LOCK: &str = "profile.lock";
-/// The refusal a second core sees while the profile is claimed.
 const RUNNING: &str = "A KChess core is already running for this profile.";
 
-/// Holds the OS lock from a separately opened handle: `flock`/`LockFileEx` conflict
-/// across open file descriptions, which is exactly how a second process opens the file.
-fn hold(lock: &std::path::Path) -> File {
+fn hold_as_another_process(lock: &std::path::Path) -> File {
     let file = File::create(lock).expect("lock file");
     file.try_lock().expect("holder locks");
     file
@@ -25,12 +17,11 @@ fn hold(lock: &std::path::Path) -> File {
 #[test]
 fn a_lock_held_elsewhere_refuses_the_claim() {
     let dir = tempfile::tempdir().expect("profile");
-    let _holder = hold(&dir.path().join(LOCK));
+    let _holder = hold_as_another_process(&dir.path().join(LOCK));
     let refused = ProfileClaim::claim(dir.path());
     let err = refused.err().expect("held profile is refused");
     assert_eq!(err.to_string(), RUNNING);
     assert!(is_profile_in_use(&err));
-    // Releasing the holder frees the profile without any core involved.
     drop(_holder);
     let claim = ProfileClaim::claim(dir.path()).expect("released profile claims");
     drop(claim);
@@ -40,7 +31,7 @@ fn a_lock_held_elsewhere_refuses_the_claim() {
 async fn a_second_process_lock_refuses_core_open() {
     let dir = tempfile::tempdir().expect("profile");
     let host = TestHost::quiet();
-    let holder = hold(&dir.path().join(LOCK));
+    let holder = hold_as_another_process(&dir.path().join(LOCK));
     let refused = Core::open(Config::new(dir.path().to_path_buf()), host.clone());
     let err = refused.err().expect("held profile refuses the core");
     assert_eq!(err.to_string(), RUNNING);
@@ -48,7 +39,6 @@ async fn a_second_process_lock_refuses_core_open() {
     let core = Arc::new(
         Core::open(Config::new(dir.path().to_path_buf()), host.clone()).expect("profile opens"),
     );
-    // The open core holds the lock against any later process for its lifetime.
     let lock = dir.path().join(LOCK);
     {
         let probe = File::open(&lock).expect("lock file");
@@ -56,7 +46,6 @@ async fn a_second_process_lock_refuses_core_open() {
     }
     core.close().await;
     {
-        // Scoped: a successful probe holds the lock until its handle drops.
         let probe = File::open(&lock).expect("lock file");
         probe.try_lock().expect("a closed core releases the lock");
     }
@@ -69,9 +58,6 @@ async fn a_second_process_lock_refuses_core_open() {
     reopened.expect("reopened").close().await;
 }
 
-/// What the service removes as it closes (its socket and discovery files) goes while the core
-/// still holds the lock: a successor that claimed the profile first could already have written
-/// its own, which a removal after the release took away (2026-11-23).
 #[tokio::test]
 async fn cleanup_before_release_runs_while_the_profile_is_still_held() {
     let dir = tempfile::tempdir().expect("profile");
@@ -88,7 +74,6 @@ async fn cleanup_before_release_runs_while_the_profile_is_still_held() {
     }
     core.close().await;
     assert_eq!(*held.lock().unwrap(), Some(true), "ran, with the lock held");
-    // Released after it.
     let probe = File::open(dir.path().join(LOCK)).expect("lock file");
     probe.try_lock().expect("a closed core releases the lock");
 }

@@ -1,5 +1,3 @@
-//! The computer's engine, analysis and game review.
-
 use kchess_contracts::CoreEvent;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -20,10 +18,8 @@ use crate::engine::status::{engine_identity, engine_status, variant_engine_statu
 use kchess_contracts::error::{CoreError, Result};
 
 impl Core {
-    /// The engine path the settings name.
     async fn configured_engine(&self, gate: Assist) -> Result<String> {
         let settings = self.get_settings().await?;
-        // A game can start while the settings were read.
         self.assistance_allowed(gate)?;
         Ok(settings.into_inner().core.engine_path)
     }
@@ -64,7 +60,6 @@ impl EngineApi for Core {
             .map(drop)
     }
 
-    // A window stops its own computer search, not another window's game.
     async fn stop_engine(&self) -> Result<()> {
         self.search
             .stop_connection(crate::connection::current_or_app());
@@ -121,7 +116,6 @@ impl EngineApi for Core {
 
     async fn start_analysis(&self, request: AnalysisRequest) -> Result<u64> {
         let remote = match &request.lichess_engine {
-            // Refused during a live game before Lichess is asked anything.
             Some(choice) => {
                 self.assistance_allowed(Assist::Analysis)?;
                 Some(self.remote_engine(&choice.account, &choice.id).await?)
@@ -130,7 +124,6 @@ impl EngineApi for Core {
         };
         let configured = self.configured_engine(Assist::Analysis);
         let host = Arc::clone(&self.host);
-        // Its updates go to the window that asked, not to every window.
         let connection = crate::connection::current_or_app();
         self.analysis
             .start_analysis_with_settings(
@@ -158,7 +151,6 @@ impl EngineApi for Core {
         moves: Moves,
         variant: Option<Variant>,
     ) -> Result<Option<StoredReview>> {
-        // Standard chess and Chess960 have no variant to review by.
         let variant = variant.filter(|variant| !variant.standard_rules());
         self.reviews.get_review(&fen, &moves, variant).await
     }

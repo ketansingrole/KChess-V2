@@ -1,6 +1,3 @@
-//! One tournament: joining, its details and tools, the standings (a finished arena's results),
-//! a team battle's teams, the top game, the games in progress and the totals.
-
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -27,12 +24,10 @@ use kchess_ui_board::widgets::Pressable as _;
 use kchess_ui_board::widgets::{self, KeyboardFocus as _, Look};
 use kchess_ui_data::player_search::player_link;
 
-/// A number Lichess may leave out.
 fn number(value: Option<&Number>) -> Option<f64> {
     value.and_then(Number::as_f64)
 }
 
-/// "Starts in 5 min", "12 min left", "Next round in 2 min", "Finished".
 pub(crate) fn status_line(detail: &TournamentDetail) -> String {
     let minutes = |seconds: &Option<Number>| {
         number(seconds.as_ref())
@@ -52,7 +47,6 @@ pub(crate) fn status_line(detail: &TournamentDetail) -> String {
     }
 }
 
-/// "3+2 · Rated · 60 min · Berserk allowed".
 pub(crate) fn facts(detail: &TournamentDetail) -> Vec<String> {
     let summary = &detail.summary;
     let mut facts = vec![control(&summary.clock)];
@@ -140,7 +134,6 @@ impl TournamentsPage {
             .into_any_element()
     }
 
-    /// Joining, with the team and entry code it needs; once in, the rank, the game and leaving.
     fn head_actions(
         &self,
         detail: &TournamentDetail,
@@ -376,8 +369,6 @@ impl TournamentsPage {
             .children(widgets::standings_rows("standing", &rows, palette))
     }
 
-    /// Before joining a team battle: the team to play for, when the account is in several of its
-    /// teams, or why it cannot join when in none.
     fn battle_teams(
         &self,
         detail: &TournamentDetail,
@@ -432,7 +423,6 @@ impl TournamentsPage {
         )
     }
 
-    /// A team battle's teams, best first, each with its top players.
     fn teams(&self, detail: &TournamentDetail, palette: &Palette) -> Option<Div> {
         let battle = detail.team_battle.as_ref()?;
         let teams = self.open.as_ref()?.teams.as_ref()?;
@@ -474,7 +464,6 @@ impl TournamentsPage {
         )
     }
 
-    /// The top game's board follows the event's details as they come.
     pub(super) fn show_featured(&mut self, cx: &mut Context<Self>) {
         let Some(featured) = self
             .open
@@ -499,7 +488,6 @@ impl TournamentsPage {
         }
     }
 
-    /// The top game, watched with a click.
     fn featured(&self, detail: &TournamentDetail, palette: &Palette) -> Option<Div> {
         let featured = detail.extras.featured.clone()?;
         let orientation = featured.orientation;
@@ -577,15 +565,12 @@ fn player(featured: &TournamentFeatured, color: Color) -> &TournamentPlayer {
     }
 }
 
-/// The side whose clock runs in the top game: the side to move, once the game has a move.
 pub(super) fn featured_running(featured: &TournamentFeatured) -> Option<Color> {
     featured.last_move.as_ref()?;
     featured.clocks.as_ref()?;
     Some(kchess_domain::rules::fen_turn(&featured.fen))
 }
 
-/// One side's clock in the top game, `elapsed` seconds after Lichess reported it, and whether it
-/// is the one running.
 fn featured_clock(
     featured: &TournamentFeatured,
     color: Color,
@@ -606,7 +591,6 @@ fn featured_clock(
     Some((format_clock(left.max(0.) * 1000.), running))
 }
 
-/// The games being played now: a row each, watched with a click anywhere on it.
 fn duels(detail: &TournamentDetail, palette: &Palette) -> Option<Div> {
     let duels = detail
         .extras
@@ -624,7 +608,6 @@ fn duels(detail: &TournamentDetail, palette: &Palette) -> Option<Div> {
                     h_flex()
                         .gap(space::S)
                         .min_w_0()
-                        // Ranks in a column of their own, so the names line up.
                         .child(
                             div()
                                 .w(px(40.))
@@ -711,7 +694,6 @@ fn totals(detail: &TournamentDetail, palette: &Palette) -> Option<Div> {
     )
 }
 
-/// Whether the account meets each of the tournament's conditions.
 fn verdicts(detail: &TournamentDetail, palette: &Palette) -> Option<Div> {
     detail
         .verdicts
@@ -751,7 +733,6 @@ fn verdicts(detail: &TournamentDetail, palette: &Palette) -> Option<Div> {
         })
 }
 
-/// The standings as the table shows them, yours marked.
 fn standing_rows(
     shown: &[kchess_contracts::types::TournamentStanding],
     me: &str,
@@ -776,7 +757,6 @@ fn standing_rows(
         .collect()
 }
 
-/// A place on the podium: its trophy, the player, their score and performance.
 fn podium_place(
     index: usize,
     entry: &kchess_contracts::types::TournamentPodium,

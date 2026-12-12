@@ -1,17 +1,8 @@
-//! The Stockfish release KChess ships, pinned by tag and by each platform's SHA-256. Plain data:
-//! `cargo xtask pins --check` reads it too, to tell when a newer release is out.
-
-/// A release fixed in this source, for what KChess ships: the tag and each platform's asset with
-/// its SHA-256, so a release changed upstream after it was checked is refused instead of being
-/// signed into a KChess package (`fetch_stockfish`, `cargo xtask package`).
 pub struct PinnedRelease {
     pub tag: &'static str,
-    /// `(platform, arch, asset name, SHA-256)`, as `Target` names them.
     pub assets: &'static [(&'static str, &'static str, &'static str, &'static str)],
 }
 
-/// The Stockfish KChess packages, checked 2026-11-06 against the files GitHub served. Move it to
-/// a newer release by updating the tag and every digest together.
 pub const SHIPPED: PinnedRelease = PinnedRelease {
     tag: "sf_19",
     assets: &[

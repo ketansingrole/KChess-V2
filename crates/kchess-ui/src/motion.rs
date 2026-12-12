@@ -1,8 +1,3 @@
-//! The system's reduced-motion setting, carried into GPUI's `reduce_motion`: the components read
-//! it (the spinner stands still, dialogs, popovers and tooltips appear at rest) and so does the
-//! app's own motion (the board's slides, the sidebar's easing). Read at start and again whenever
-//! a window becomes active, since changing it means leaving KChess for the system's settings.
-
 use std::time::Duration;
 
 use gpui_kit::component::animation::cubic_bezier;
@@ -24,8 +19,6 @@ pub fn ease_in_out(t: f32) -> f32 {
     cubic_bezier(0.77, 0., 0.175, 1.)(t)
 }
 
-/// Set by the app itself: the end-to-end harness fixes `reduce_motion` and must not have the
-/// test machine's setting replace it.
 struct FollowSystem;
 
 impl Global for FollowSystem {}
@@ -34,7 +27,6 @@ struct Chosen;
 
 impl Global for Chosen {}
 
-/// Follow the system's setting from now on.
 pub fn init(cx: &mut App) {
     cx.set_global(FollowSystem);
     refresh(cx);
@@ -52,7 +44,6 @@ pub fn choose(on: bool, cx: &mut App) {
     refresh(cx);
 }
 
-/// Read the system's setting again (a window became active).
 pub fn refresh(cx: &mut App) {
     if !cx.has_global::<FollowSystem>() {
         return;
@@ -61,7 +52,6 @@ pub fn refresh(cx: &mut App) {
         apply(true, cx);
         return;
     }
-    // Linux asks another process; the others answer at once.
     #[cfg(target_os = "linux")]
     cx.spawn(async move |cx| {
         let reduce = cx
@@ -87,13 +77,11 @@ fn apply(reduce: bool, cx: &mut App) {
     }
 }
 
-/// System Settings › Accessibility › Display › Reduce motion.
 #[cfg(target_os = "macos")]
 fn system_reduces_motion() -> bool {
     objc2_app_kit::NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion()
 }
 
-/// Settings › Accessibility › Visual effects › Animation effects, off.
 #[cfg(windows)]
 #[allow(
     unsafe_code,
@@ -112,7 +100,6 @@ fn system_reduces_motion() -> bool {
     read != 0 && animate == 0
 }
 
-/// GNOME's (and its derivatives') Animations switch, else KDE's animation speed at "Instant".
 #[cfg(target_os = "linux")]
 #[expect(
     clippy::disallowed_methods,
@@ -138,7 +125,6 @@ fn system_reduces_motion() -> bool {
     false
 }
 
-/// `gsettings get … enable-animations` printed `false`; `None` when it printed neither.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 fn gnome_reduces(printed: &str) -> Option<bool> {
     match printed.trim() {
@@ -148,7 +134,6 @@ fn gnome_reduces(printed: &str) -> Option<bool> {
     }
 }
 
-/// `kdeglobals` sets `AnimationDurationFactor=0` under `[KDE]`.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 fn kde_reduces(globals: &str) -> bool {
     let mut in_kde = false;

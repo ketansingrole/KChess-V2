@@ -1,6 +1,3 @@
-//! The position shown: its rules, whether the game is over, the threat, and the position and
-//! context the engine is given.
-
 use super::AnalysisPage;
 use crate::game::tree::{analysis_context, moves_of};
 use gpui_kit::*;
@@ -14,13 +11,10 @@ pub(super) fn now_square(uci: &str, range: std::ops::Range<usize>) -> Option<Squ
     uci.get(range)?.parse().ok()
 }
 
-/// A position of the tree, read by its variant's rules.
 pub(super) fn position_of(variant: Variant, fen: &str) -> Option<VariantPosition> {
     kchess_domain::rules::setup_start(variant, fen)
 }
 
-/// The position with the other side to move (a null move), whose best line is the threat; `None`
-/// in check, where the side to move cannot pass.
 fn threat_fen(variant: Variant, fen: &str) -> Option<String> {
     let position = position_of(variant, fen)?;
     if position.is_check() {
@@ -30,8 +24,6 @@ fn threat_fen(variant: Variant, fen: &str) -> Option<String> {
     Some(kchess_domain::rules::make_fen(&passed))
 }
 
-/// Checkmate, stalemate, bare kings or a variant's own ending (an exploded king, a king on the
-/// hill…) end the analysis: there is nothing to search.
 pub(super) fn game_over(position: Option<&VariantPosition>) -> Option<&'static str> {
     let position = position?;
     let info = kchess_domain::position::info(position);
@@ -56,7 +48,6 @@ pub(super) fn game_over(position: Option<&VariantPosition>) -> Option<&'static s
     }
 }
 
-/// The result of a position that ends the game: a win, or a draw.
 pub(super) fn result_of(position: &VariantPosition) -> GameResult {
     let info = kchess_domain::position::info(position);
     let winner = info.outcome.and_then(|outcome| outcome.winner);
@@ -68,14 +59,10 @@ impl AnalysisPage {
         position_of(self.root.variant(), &self.node().fen)
     }
 
-    /// Whether the game on the board is played by standard rules (standard chess or Chess960):
-    /// cloud evaluation and the editor are theirs.
     pub(super) fn standard_rules(&self) -> bool {
         self.root.variant().standard_rules()
     }
 
-    /// The position shown, as a game to play from: in the game's variant, or (standard chess)
-    /// castling as Chess960 when its rooks need it.
     pub(super) fn play_setup(&self) -> Setup {
         let fen = self.node().fen.clone();
         match self.fairy_variant() {
@@ -84,7 +71,6 @@ impl AnalysisPage {
         }
     }
 
-    /// The game's variant when Fairy-Stockfish analyses and reviews it.
     pub(crate) fn fairy_variant(&self) -> Option<Variant> {
         (!self.standard_rules()).then(|| self.root.variant())
     }
@@ -93,21 +79,17 @@ impl AnalysisPage {
         analysis_context(&self.root.fen, &moves_of(&self.path))
     }
 
-    /// The position the threat is searched from, while the threat is shown and the side to move
-    /// could pass.
     pub(super) fn threat_position(&self) -> Option<String> {
         self.threat
             .then(|| threat_fen(self.root.variant(), &self.node().fen))
             .flatten()
     }
 
-    /// The position the engine searches: the one shown, or its threat's.
     pub(super) fn engine_fen(&self) -> String {
         self.threat_position()
             .unwrap_or_else(|| self.node().fen.clone())
     }
 
-    /// The engine's search and its cache entry: the threat's position stands on its own.
     pub(super) fn engine_context(&self) -> String {
         match self.threat_position() {
             Some(fen) => analysis_context::<&str>(&fen, &[]),
@@ -115,7 +97,6 @@ impl AnalysisPage {
         }
     }
 
-    /// Show or hide the opponent's threat (X, as on Lichess).
     pub(crate) fn toggle_threat(&mut self, cx: &mut Context<Self>) {
         if self.hides_engine() {
             return;

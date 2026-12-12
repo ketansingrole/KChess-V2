@@ -1,5 +1,3 @@
-//! One game's review: its passes, saving as it goes, and how it ends.
-
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
@@ -18,7 +16,6 @@ use crate::host::Level;
 use crate::tasks::lock;
 use kchess_contracts::error::Result;
 
-/// Saves what a job produced, unless it was discarded (`publish`).
 pub(super) async fn publish(s: &Shared, job: &Job, review: StoredReview) -> Result<()> {
     if job.discarded.load(Ordering::SeqCst) {
         return Ok(());
@@ -30,8 +27,6 @@ pub(super) async fn publish(s: &Shared, job: &Job, review: StoredReview) -> Resu
     let Some(update) = s.storage.write_review_if(review, &current).await? else {
         return Ok(());
     };
-    // A live game began meanwhile: keep what was done, but tell no window until it is over
-    // (the pages read it again then).
     if host.busy() == Some(Pause::Online) {
         return Ok(());
     }
@@ -39,7 +34,6 @@ pub(super) async fn publish(s: &Shared, job: &Job, review: StoredReview) -> Resu
     Ok(())
 }
 
-/// Should the job in progress give way (to a game someone asked for, or to the foreground)?
 pub(super) async fn should_yield(s: &Arc<Shared>, job: &Job) -> Result<bool> {
     let host = host_of(s);
     if job.cancelled.load(Ordering::SeqCst)
@@ -49,9 +43,6 @@ pub(super) async fn should_yield(s: &Arc<Shared>, job: &Job) -> Result<bool> {
     {
         return Ok(true);
     }
-    // A game asked for more recently goes first; this one carries on after it. Only a newer
-    // request counts: a review that gave way to an older one would otherwise yield back and forth
-    // with it, and neither would search.
     if lock(&s.state)
         .asked
         .iter()
@@ -65,7 +56,6 @@ pub(super) async fn should_yield(s: &Arc<Shared>, job: &Job) -> Result<bool> {
     Ok(background_block(s).await?.is_some())
 }
 
-/// `run(job)`: reviews one game, keeping what is done if it is interrupted.
 pub(super) async fn run(s: &Arc<Shared>, job: Arc<Job>) {
     if host_of(s).is_none() {
         return;
@@ -82,8 +72,6 @@ pub(super) async fn run(s: &Arc<Shared>, job: Arc<Job>) {
             );
             let mut state = lock(&s.state);
             state.running = None;
-            // Someone waits for this review (`kchess-cli review`): it ends with the failure,
-            // as an engine's does. Dropped unsaid, the wait never ended.
             if !job.background.load(Ordering::SeqCst) {
                 state.failed = Some(ReviewFailure {
                     key: job.key.clone(),
@@ -137,7 +125,6 @@ pub(super) async fn run(s: &Arc<Shared>, job: Arc<Job>) {
                     job.game_id.clone().unwrap_or_default()
                 ),
             );
-            // The engine is missing or failed: try other games, and this one again next session.
             lock(&s.state)
                 .skipped
                 .insert(job.game_id.clone().unwrap_or_else(|| job.key.clone()));
@@ -150,8 +137,6 @@ pub(super) async fn run(s: &Arc<Shared>, job: Arc<Job>) {
                         cause.said.clone()
                     },
                 });
-                // Said now, before the next job can fail in its place: the status holds one
-                // failure, and the one replaced unsaid left `kchess-cli review` waiting.
                 send_status(s);
             }
             close_engine(s);
@@ -169,7 +154,6 @@ pub(super) async fn run(s: &Arc<Shared>, job: Arc<Job>) {
     lock(&s.state).running = None;
 }
 
-/// The passes over one game: quick then deep when someone asked, deep only in the background.
 pub(super) async fn run_job(
     s: &Arc<Shared>,
     job: &Arc<Job>,
@@ -234,13 +218,11 @@ pub(super) async fn run_job(
             lock(&s.state).progress = Some(ReviewProgress {
                 key: job.key.clone(),
                 game_id: job.game_id.clone(),
-                // Positions finished so far: every position counts, searched or already known.
                 done: index + 1,
                 total,
                 background: job.background.load(Ordering::SeqCst),
             });
             send_status(s);
-            // The quick pass shows as it goes; the deep one replaces it a few positions at a time.
             if depth == QUICK_DEPTH || since_save >= SAVE_EVERY {
                 publish(s, job, review.clone()).await?;
                 since_save = 0;
@@ -258,8 +240,6 @@ pub(super) async fn run_job(
     Ok(())
 }
 
-/// Lichess's own analysis of a Lichess game someone opened, when it has one: then nothing is
-/// searched.
 pub(super) async fn lichess_analysis(s: &Shared, job: &Job) -> Option<StoredReview> {
     if job.background.load(Ordering::SeqCst) {
         return None;
@@ -286,16 +266,11 @@ pub(super) async fn lichess_analysis(s: &Shared, job: &Job) -> Option<StoredRevi
     found.into_iter().find(|found| found.key == job.key)
 }
 
-/// A review the engine left without a score for some positions: skipped from then on, and said
-/// failed to whoever asked for it.
 pub(super) fn left_incomplete(s: &Shared, job: &Job) {
     let mut state = lock(&s.state);
     state
         .skipped
         .insert(job.game_id.clone().unwrap_or_else(|| job.key.clone()));
-    // Someone waits for this review (`kchess-cli review`): the engine left positions
-    // without a score, so it never completes. Kept partial, it is said failed; unsaid,
-    // the wait never ended.
     if !job.background.load(Ordering::SeqCst) {
         state.failed = Some(ReviewFailure {
             key: job.key.clone(),

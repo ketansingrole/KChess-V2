@@ -1,17 +1,7 @@
-//! The tests that read the core's own sources for a call it must not make: a raw spawn outside
-//! its scope (`tasks`), a clock other than the one tests can stop (`time`), a network that is not
-//! its host's or a body read without a limit (`net`). They read every crate of the core: this
-//! one, `kchess-core` and the services between them (`kchess-core-*`), found by name so a crate
-//! split off later is read too. Not the core's tests' helpers (`kchess-core-testkit`): test code,
-//! which only tests link, as the crates' own `tests` folders are.
-
 use std::path::Path;
 
-/// The crate the core's crates' tests share helpers through: a test helper serves loopback
-/// fixtures with `tokio::spawn`, waits on std's clock and locks by hand, as the tests do.
 const TESTS_HELPERS: &str = "kchess-core-testkit";
 
-/// A source's lines up to its test module, whichever line endings its checkout has.
 pub(crate) fn before_tests(text: &str) -> Vec<&str> {
     let lines: Vec<&str> = text.lines().collect();
     let tests = lines
@@ -20,8 +10,6 @@ pub(crate) fn before_tests(text: &str) -> Vec<&str> {
     lines[..tests.unwrap_or(lines.len())].to_vec()
 }
 
-/// The source folders of the core's crates: every `kchess-core` and `kchess-core-*` beside this
-/// one, but the tests' helpers (`TESTS_HELPERS`).
 pub(crate) fn core_sources() -> Vec<std::path::PathBuf> {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
@@ -41,16 +29,10 @@ pub(crate) fn core_sources() -> Vec<std::path::PathBuf> {
     folders
 }
 
-/// Where a line of the core's sources (`core_sources`), outside their tests, comments and the
-/// files named in `skip`, is `found`: as `path:line`.
 pub(crate) fn lines_matching(skip: &[&str], found: impl Fn(&str) -> bool) -> Vec<String> {
     matching(skip, false, found)
 }
 
-/// Where a method chain of the core's sources is `found`, as `lines_matching` finds a line: the
-/// lines that go on with `.` or `?` (rustfmt puts a long chain's calls one to a line) are read
-/// with the line they continue, so `lock()` and the `.await` below it read as one. The chain is
-/// found at its first line.
 pub(crate) fn chains_matching(skip: &[&str], found: impl Fn(&str) -> bool) -> Vec<String> {
     matching(skip, true, found)
 }
@@ -86,8 +68,6 @@ fn matching(skip: &[&str], chains: bool, found: impl Fn(&str) -> bool) -> Vec<St
     hits
 }
 
-/// The lines that are not comments, each with its number; with `chains`, a line that goes on
-/// with `.` or `?` is joined to the one before it.
 fn statements(lines: &[&str], chains: bool) -> Vec<(usize, String)> {
     let mut statements: Vec<(usize, String)> = Vec::new();
     for (index, line) in lines.iter().enumerate() {

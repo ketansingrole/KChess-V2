@@ -1,7 +1,3 @@
-//! An event's table from a game database through the core: the edition of the chosen game's event
-//! name, its standings by points and Sonneborn–Berger, each player's results by round and their
-//! performance; withheld during a live game.
-
 use kchess_core::{Config, Core};
 use serde_json::{Value, json};
 
@@ -33,7 +29,6 @@ fn game(
     )
 }
 
-/// The id of the game between `white` and `black` on `date`.
 fn id_of(page: &Value, white: &str, black: &str, date: &str) -> u64 {
     page["games"]
         .as_array()
@@ -54,14 +49,12 @@ async fn an_event_s_edition_reads_as_a_table() {
         Core::open(Config::new(profile.path().to_path_buf()), support::host()).expect("opens");
     let hastings = Some("Hastings");
     let pgn = [
-        // The 2023/24 edition, across the new year, its last round still being played.
         game(hastings, "A", "B", "2023.12.28", "1", "1-0"),
         game(hastings, "C", "D", "2023.12.28", "1", "1/2-1/2"),
         game(hastings, "A", "C", "2023.12.29", "2", "1/2-1/2"),
         game(hastings, "B", "D", "2023.12.29", "2", "1-0"),
         game(hastings, "D", "A", "2024.01.03", "3", "0-1"),
         game(hastings, "B", "C", "2024.01.03", "3", "*"),
-        // The next edition, under the same name.
         game(hastings, "E", "F", "2024.12.29", "1", "1-0"),
         game(None, "A", "F", "2024.02.01", "?", "1-0"),
     ]
@@ -123,7 +116,6 @@ async fn an_event_s_edition_reads_as_a_table() {
             )
         })
         .collect();
-    // B and C have a point each; C drew A and D, B beat only D, so C is ahead.
     assert_eq!(
         standings,
         [("A", 5, 8), ("C", 2, 6), ("B", 2, 2), ("D", 1, 2)]
@@ -134,7 +126,6 @@ async fn an_event_s_edition_reads_as_a_table() {
         (&json!(2), &json!(1), &json!(0))
     );
     assert_eq!(first["rating"], 2500);
-    // 2½ of 3 (83%) against an average of 2300.
     assert_eq!(first["performance"], 2573);
     assert_eq!(
         first["results"],
@@ -144,7 +135,6 @@ async fn an_event_s_edition_reads_as_a_table() {
             { "game": id_of(&page, "D", "A", "2024.01.03"), "opponent": 3, "white": false, "halfPoints": 2, "round": "3" },
         ])
     );
-    // The unfinished game is in the count but in no one's results.
     assert_eq!(players[2]["results"].as_array().expect("results").len(), 2);
 
     let next = core

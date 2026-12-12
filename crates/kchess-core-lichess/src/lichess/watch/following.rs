@@ -1,10 +1,3 @@
-//! Following alerts: the players on the Following list (the accounts added without a login) are
-//! looked up on Lichess every `EVERY` while `notifyFollowing` and notifications are on, and a game
-//! one of them starts is told once (`following:game-started`). Lichess streams the games between
-//! a list of players, not each one's games, so their status (`/api/users/status`, the presence
-//! the Following page shows) is read instead. A game already under way when a player is first
-//! looked at (KChess started, the player just added, the alert just turned on) is not told.
-
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -20,17 +13,11 @@ use crate::host::{Host, Level};
 use crate::lichess::online::OnlineSession;
 use crate::store::{Database, games};
 
-/// How often the Following list is looked up.
 pub(crate) const EVERY: Duration = Duration::from_secs(60);
-/// The most players Lichess answers the status of in one request.
 pub(crate) const PER_REQUEST: usize = 100;
 
-/// The game each player on the list was last seen playing, by lower-cased name; `None` for one
-/// seen playing nothing yet.
 pub(crate) type Seen = HashMap<String, Option<String>>;
 
-/// The games `report` shows the list's `players` started since `seen`, which it brings up to date.
-/// A player seen for the first time is only noted; one Lichess left out keeps what was seen.
 pub(crate) fn look(
     seen: &mut Seen,
     players: &[String],
@@ -64,14 +51,12 @@ pub(crate) fn look(
     started
 }
 
-/// The watch over the Following list: one task for the core's life.
 #[derive(Default)]
 pub struct FollowingWatch {
     wake: Arc<Notify>,
     started: AtomicBool,
 }
 
-/// What the watch reads and tells.
 pub struct Watching {
     pub database: Arc<Database>,
     pub online: OnlineSession,
@@ -80,7 +65,6 @@ pub struct Watching {
 }
 
 impl FollowingWatch {
-    /// Starts the watch once, on `tracker` so the core's close waits for it.
     pub fn start(&self, tracker: &TaskTracker, watching: Watching) {
         if self.started.swap(true, Ordering::SeqCst) {
             return;
@@ -90,7 +74,6 @@ impl FollowingWatch {
     }
 }
 
-/// The players to look up: none while the alert or notifications are off.
 async fn players(database: &Arc<Database>) -> kchess_contracts::error::Result<Vec<String>> {
     database
         .read_async(|ctx| {
@@ -127,7 +110,6 @@ async fn run(watching: Watching, wake: Arc<Notify>) {
             Vec::new()
         });
         if players.is_empty() {
-            // Off, or nobody to follow: a game under way when it comes back is not news.
             seen.clear();
         }
         let mut wait = EVERY;

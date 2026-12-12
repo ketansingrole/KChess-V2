@@ -46,6 +46,9 @@ it stops.
   played in Stockfish's `UCI_Chess960` mode with king-takes-rook castling. Every other variant
   goes to Fairy-Stockfish under its `UCI_Variant` name, `Variant::fairy_name` (`3check`,
   `kingofthehill`, `racingkings` and so on), which is none for the two standard-rules variants.
+  On the analysis board, only games under standard rules get Lichess cloud evaluation and the
+  editor; every other variant is analysed and reviewed by Fairy-Stockfish
+  (`AnalysisPage::fairy_variant`).
 
 ## Consequences
 A change to which engine plays a variant, or to how a stop matches a search, changes these
@@ -60,3 +63,7 @@ answers for every frontend and must keep a late stop from ending a newer search.
 - `crates/kchess-core-engine/src/engine/search.rs`: `Search`, `Found`
 - `apps/cli/src/main.rs`: `with_core`
 - `crates/kchess-domain/src/variant.rs`: `Variant::standard_rules`, `Variant::fairy_name`
+- `crates/kchess-core-engine/src/engine/status.rs`: `EngineLocations::variant` (the bundled
+  Fairy-Stockfish, for the variants other than Chess960 that Stockfish cannot play)
+- `crates/kchess-page-analysis/src/position.rs`: `AnalysisPage::standard_rules`,
+  `AnalysisPage::fairy_variant`

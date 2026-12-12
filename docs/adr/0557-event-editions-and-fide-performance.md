@@ -24,6 +24,13 @@ the differences from 50% to 100% in steps of 1%; below 50% they are the same, ne
   difference `FIDE_RATING_DIFFERENCES` gives for the score, rounded to a whole percent (negated
   below 50%). Only games against a rated opponent count towards it; a player with none has no
   performance.
+- At most `MOST_SCANNED` (100,000) games of one event name are read to find an edition: a name that
+  common ("Rated Blitz game", "Casual game") names no tournament, and the report refuses it. An
+  edition of more than `MOST_GAMES` (5,000) games is refused too.
+- An edition's games are ordered by date, then by round, compared as dot-separated numbers ("2.10"
+  after "2.9", a round that is no number last), then by id. Its players are numbered by first
+  appearance, each with the first rating a game gives them, then placed as the standings rank them.
+  Its first and last dates are those of games whose year is known.
 
 ## Consequences
 A change of `EDITION_GAP` must still sit above the longest pause within one edition and below
@@ -34,4 +41,4 @@ change to FIDE's regulations is a change to that table.
 ## Where
 - `crates/kchess-domain/src/gamedb/standings.rs`: `EDITION_GAP`, `day`, `edition`,
   `FIDE_RATING_DIFFERENCES`, `performance`, `standings`
-- `crates/kchess-core-gamedb/src/gamedb/event.rs`
+- `crates/kchess-core-gamedb/src/gamedb/event.rs`: `MOST_SCANNED`, `MOST_GAMES`, `round_key`, `report`

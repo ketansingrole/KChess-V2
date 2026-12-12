@@ -1,5 +1,3 @@
-//! Lichess: accounts, online play, challenges, tournaments, studies, spectating and lookups.
-
 pub(crate) mod account;
 pub mod accounts;
 #[doc(hidden)]
@@ -28,8 +26,6 @@ pub mod teams;
 pub mod tournaments;
 pub mod watch;
 
-/// Whether `text` is a Lichess id of a game, study, chapter or puzzle: eight ASCII letters or
-/// digits.
 pub(crate) fn is_lichess_id(text: &str) -> bool {
     text.len() == 8 && text.bytes().all(|byte| byte.is_ascii_alphanumeric())
 }

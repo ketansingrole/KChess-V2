@@ -1,7 +1,3 @@
-//! A FIDE player on Players: the search of FIDE's rating lists (the FIDE pill), and the card a
-//! result, a broadcast's player or a lichess.org/fide link opens, with their federation, birth
-//! year, ratings and rating history.
-
 use super::*;
 use kchess_contracts::check::FideId;
 use kchess_contracts::types::{FidePlayer, FideRatingHistory, FideRatingPoint, RatingSeries};
@@ -9,8 +5,6 @@ use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font::TextRole as _;
 
-/// FIDE's ratings as the chart draws a rating history: a line per time control, each rating from
-/// the first of its month.
 pub(super) fn fide_series(history: &FideRatingHistory) -> Vec<RatingSeries> {
     let series = |name: &str, points: &[FideRatingPoint]| RatingSeries {
         name: name.into(),
@@ -34,7 +28,6 @@ pub(super) fn fide_series(history: &FideRatingHistory) -> Vec<RatingSeries> {
 }
 
 impl PlayersPage {
-    /// What the search field says, and is called, for where it searches.
     pub(super) fn field_name(&self) -> &'static str {
         if self.fide_search {
             text::players::FIDE_PLAYER.as_str()
@@ -43,8 +36,6 @@ impl PlayersPage {
         }
     }
 
-    /// Search FIDE's rating lists (`fide`) or the site chosen, as the pills chose; the next
-    /// visit searches the same.
     pub(crate) fn choose_fide(&mut self, fide: bool, window: &mut Window, cx: &mut Context<Self>) {
         if fide != self.fide_search {
             kchess_ui_app::prefs::set(cx, ViewPreference::PlayersFide(Some(fide)));
@@ -52,15 +43,12 @@ impl PlayersPage {
         self.set_site(fide, window, cx);
     }
 
-    /// The search looks in FIDE's lists (`fide`) or among Lichess's players: what was typed for
-    /// the other, and what it found, goes.
     pub(super) fn set_site(&mut self, fide: bool, window: &mut Window, cx: &mut Context<Self>) {
         if fide == self.fide_search {
             return;
         }
         self.redo = None;
         self.fide_search = fide;
-        // A Chess.com player open goes with its search.
         self.chesscom = None;
         self.names.clear();
         self.profile_loading.clear_error();
@@ -73,14 +61,12 @@ impl PlayersPage {
         cx.notify();
     }
 
-    /// FIDE's players the typed name matches, once typing settles.
     pub(super) fn search_fide(&mut self, cx: &mut Context<Self>) {
         let typed = self.input.read(cx).value().to_string();
         self.names
             .search_fide(&typed, |page: &mut Self| &mut page.names, cx);
     }
 
-    /// Enter in the FIDE search: the row chosen, an id typed, or else the first player found.
     pub(super) fn enter_fide(
         &mut self,
         entered: Option<String>,
@@ -96,8 +82,6 @@ impl PlayersPage {
         }
     }
 
-    /// A row of the list under the field was picked: a FIDE id in the FIDE search, a name on
-    /// the site chosen otherwise.
     pub(super) fn pick(&mut self, pick: String, window: &mut Window, cx: &mut Context<Self>) {
         if !self.fide_search {
             self.pick_name(pick, window, cx);
@@ -106,13 +90,11 @@ impl PlayersPage {
         }
     }
 
-    /// The FIDE card of the player with FIDE id `id`, unless it is open.
     pub(crate) fn show_fide(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
         self.set_site(true, window, cx);
         if self.fide.as_ref().is_some_and(|player| player.id == id) {
             return;
         }
-        // A FIDE player replaces a Lichess one, and any look-up of one on its way.
         self.redo = None;
         self.profile_loading.stop();
         self.profile = None;
@@ -149,7 +131,6 @@ impl PlayersPage {
         self.load_fide_history(id, cx);
     }
 
-    /// The open FIDE player's rating history.
     fn load_fide_history(&mut self, id: u64, cx: &mut Context<Self>) {
         let turn = self.fide_loading.current();
         self.fide_history
@@ -190,8 +171,6 @@ impl PlayersPage {
         self.fide_loading.hold(task);
     }
 
-    /// The open FIDE player's card: their title and name, federation, birth year and FIDE id,
-    /// whether FIDE lists them as inactive, their ratings now and their rating history.
     pub(super) fn fide_card(
         &self,
         player: &FidePlayer,

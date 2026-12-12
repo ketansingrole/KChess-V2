@@ -1,6 +1,3 @@
-//! One real Stockfish move through the search service, with a native Stockfish as the bundled
-//! engine (`support::stockfish`).
-
 use crate::support;
 
 use std::sync::Arc;
@@ -34,7 +31,6 @@ async fn bundled_stockfish_answers_a_move_for_the_position() {
         locations,
     );
     let search = Search::new(ctx);
-    // After 1. e4 it is Black's move: Stockfish answers with a Black move, never White's e2e4.
     let mv = search
         .best_move(
             json!(["e2e4"]),

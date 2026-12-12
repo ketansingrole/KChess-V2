@@ -22,6 +22,12 @@ show:
 - `EventDialog::new` chooses "Everyone" only for a new broadcast; an edit leaves who can see it
   unchosen, so the form cannot be saved until the organiser says again, rather than make a
   private broadcast public.
+- Lichess takes a tournament and a round in the field names of its web form. Because an edit of
+  a tournament empties what it leaves out, `tour_fields` sends every field the form has, for a
+  new tournament and an edit alike (`update` posts the whole tournament); an empty `info.*` field
+  is left out, because Lichess refuses an empty address (the website and standings links). A
+  round is changed with `patch` (`update_round`), so `round_fields` sends only the fields the
+  form names and Lichess keeps the rest as it is.
 
 ## Consequences
 A change to Mine's reads must keep the turn check on every answer that follows from the first,
@@ -33,3 +39,4 @@ Lichess reports a broadcast's visibility.
 - `crates/kchess-page-watch/src/broadcasts/organise.rs`: `WatchPage::adopt_my_rounds`,
   `EventDialog`, `EventDialog::new`, `EventDialog::form`
 - `crates/kchess-contracts/src/types/broadcasts.rs`: `BroadcastFormFields`
+- `crates/kchess-core-lichess/src/lichess/watch/organise.rs`: `tour_fields`, `round_fields`, `update`, `update_round`

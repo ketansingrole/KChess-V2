@@ -1,5 +1,3 @@
-//! Scores known without a search: the end of a game and the endgame tablebases.
-
 use std::sync::Arc;
 
 use kchess_domain::records::review::Score;
@@ -7,15 +5,10 @@ use kchess_domain::records::review::Score;
 use super::{Job, ReviewEval, Shared};
 use crate::host::Level;
 
-/// Whether the evaluation carries a score.
 pub(super) fn has_score(score: Option<&ReviewEval>) -> bool {
     score.is_some_and(|score| score.cp.is_some() || score.mate.is_some())
 }
 
-/// The positions of `job` the endgame tablebases decide, judged by them: a win 1000 and a loss
-/// -1000 from White's side, a draw 0, with the tables' best move. None for each other position,
-/// and for all of them in a variant or without the tables. A probe that fails leaves its position
-/// to the engine.
 pub(super) async fn tablebase_evals(s: &Shared, job: &Job) -> Vec<Option<ReviewEval>> {
     let Some(tablebases) = s
         .tablebases
@@ -77,7 +70,6 @@ pub(super) async fn tablebase_evals(s: &Shared, job: &Job) -> Vec<Option<ReviewE
     .unwrap_or_default()
 }
 
-/// The score of a finished game's last position.
 pub(super) fn end_eval(end: &str, turn: &str) -> ReviewEval {
     let (cp, mate) = match kchess_domain::records::review::end_eval(end, turn) {
         Score::Cp(cp) => (Some(cp), None),
@@ -90,8 +82,6 @@ pub(super) fn end_eval(end: &str, turn: &str) -> ReviewEval {
     }
 }
 
-/// The score of position `index` known without a search: the game's end, or the tablebases'
-/// verdict (`judged`).
 pub(super) fn settled(
     job: &Job,
     judged: &[Option<ReviewEval>],
@@ -108,7 +98,6 @@ pub(super) fn settled(
 mod tests {
     use super::*;
 
-    /// A game's end needs no engine: a draw is level, a mate is mate.
     #[test]
     fn the_end_of_a_game_is_scored_without_the_engine() {
         assert_eq!(end_eval("stalemate", "white").cp, Some(0.0));

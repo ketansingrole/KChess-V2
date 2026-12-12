@@ -1,6 +1,3 @@
-//! Opening the profile's core (`kchess_ui_app::core` holds it, `docs/shared-core.md`) and answering
-//! its host requests on the UI thread, which owns the window and the browser (`answer_host`).
-
 use kchess_ui::text;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -12,7 +9,6 @@ use kchess_host::config::{Config, TestSwitches};
 
 pub(crate) use kchess_ui_app::core::*;
 
-/// The test switches the app was started with (`Config::test`), when it was.
 pub(crate) struct TestSwitchesGlobal(pub Arc<TestSwitches>);
 
 impl Global for TestSwitchesGlobal {}
@@ -25,13 +21,10 @@ pub(crate) fn layout(cx: &App) -> Arc<Layout> {
     Arc::clone(&cx.global::<AppLayout>().0)
 }
 
-/// The test switches the app was started with, when it was.
 pub(crate) fn test_switches(cx: &App) -> Option<&TestSwitches> {
     cx.try_global::<TestSwitchesGlobal>().map(|test| &*test.0)
 }
 
-/// What the person reads when another KChess release has this profile open
-/// (`docs/shared-core.md`, "Version check").
 fn refusal(error: &ConnectError) -> String {
     let ConnectError::Refused {
         clients, message, ..
@@ -64,28 +57,18 @@ fn in_words(error: &ConnectError) -> String {
     }
 }
 
-/// The core in this process (`KCHESS_CORE_MODE=embedded`): the end-to-end tests, and with
-/// `embedded-core` the frame benchmark, which runs a copy of the binary with no service beside it.
 #[cfg(any(test, feature = "embedded-core"))]
 fn embed() -> Embed {
     kchess_service::embed()
 }
 
-/// A shipped app links none of the core: it runs in the `kchess-service` beside the app
-/// (docs/shared-core.md, "Size"). `mode` never chooses a core in this process for it.
 #[cfg(not(any(test, feature = "embedded-core")))]
 fn embed() -> Embed {
     Arc::new(|_| Err(no_service()))
 }
 
-/// Whether this build can serve the core in its own process (`embed`).
 const EMBEDS: bool = cfg!(any(test, feature = "embedded-core"));
 
-/// Where the core runs, as `layout` chooses it, for a build that can (`embeds`) or cannot serve
-/// one in its own process. One that cannot says the service is missing, rather than run a core of
-/// its own that the command line and other windows cannot share; or, when a service is beside it
-/// (`service_beside`) and a development run asked for a core in this process
-/// (`KCHESS_CORE_MODE=embedded`), that this build has none.
 fn mode(layout: Result<Mode, String>, service_beside: bool, embeds: bool) -> Result<Mode, String> {
     match layout? {
         Mode::Embedded if !embeds && service_beside => Err(NOT_EMBEDDED.into()),
@@ -94,10 +77,8 @@ fn mode(layout: Result<Mode, String>, service_beside: bool, embeds: bool) -> Res
     }
 }
 
-/// What a development run that asked for a core in this process reads from a build without one.
 const NOT_EMBEDDED: kchess_ui::text::Message = text::app::KCHESS_CORE_MODE_EMBEDDED_NEEDS_A;
 
-/// What the person reads when the core service is missing beside the app.
 fn no_service() -> String {
     if kchess_host::dev_overrides() {
         text::app::THE_KCHESS_CORE_SERVICE_IS_MISSING.into()
@@ -106,8 +87,6 @@ fn no_service() -> String {
     }
 }
 
-/// Opens the profile's core in `mode`; a shared one that stops is started again, and its
-/// users start again what they had started there on `ClientEvent::Reconnected`.
 fn open(
     config: Config,
     mode: Mode,
@@ -203,11 +182,8 @@ pub(crate) fn install(opened: Opened, cx: &mut App) {
     .detach();
 }
 
-/// The answer to a host request, given on the UI thread.
 fn answer_host(ask: HostAsk, cx: &mut App) {
     let reply = match ask.request {
-        // With a local stand-in for Lichess (the test switches), the page a sign-in opens is
-        // written to the profile for the test to follow, instead of the person's browser.
         HostRequest::OpenExternal(url)
             if test_switches(cx).is_some_and(|test| test.lichess_origin.is_some()) =>
         {
@@ -253,8 +229,6 @@ fn answer_host(ask: HostAsk, cx: &mut App) {
 mod tests {
     use super::*;
 
-    /// 2026-12-03: with no service beside it the app ran a core of its own, so it linked the whole
-    /// core to do so. A build without `embedded-core` says the service is missing instead.
     #[test]
     fn a_build_that_embeds_no_core_says_the_service_is_missing() {
         let service = || {

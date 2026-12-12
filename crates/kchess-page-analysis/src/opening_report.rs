@@ -1,7 +1,3 @@
-//! The opening report on the board's position (More → Opening report): through every game
-//! database but Your games, how its games ended, its main lines, each played onto the board
-//! when chosen, and its strongest games, each opened.
-
 use super::*;
 use gpui_kit::component::WindowExt as _;
 use kchess_contracts::check::Fen;
@@ -16,7 +12,6 @@ use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
 
-/// What the report's result bar is given: a move's counts as the explorer draws them.
 fn results(white: u64, draws: u64, black: u64) -> LookupMove {
     let count = |n: u64| Some(i64::try_from(n).unwrap_or(i64::MAX));
     LookupMove {
@@ -27,7 +22,6 @@ fn results(white: u64, draws: u64, black: u64) -> LookupMove {
     }
 }
 
-/// A main line with its move numbers, from the position `fen`: "12. Nf3 Nc6 13. Bb5".
 pub(super) fn line_text(fen: &str, line: &GameDbOpeningLine) -> String {
     let ucis: Vec<&str> = line.moves.iter().map(|m| m.uci.as_str()).collect();
     pv_san(fen, &ucis, ucis.len(), Variant::Standard)
@@ -38,7 +32,6 @@ pub(super) fn line_text(fen: &str, line: &GameDbOpeningLine) -> String {
 }
 
 impl AnalysisPage {
-    /// The report on the position shown.
     pub(super) fn open_opening_report(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let fen = self.node().fen.clone();
         let page = cx.entity().downgrade();

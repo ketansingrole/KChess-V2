@@ -26,13 +26,25 @@ of opening, with the game still on, `SUPERSEDED_TIMES` (two) times in a row, is 
 played on another device: it is not reopened, and the loss is reported as `PLAYED_ELSEWHERE`.
 Play on Lichess asks about a loss that came before the page once the shell has shown the page (`window.defer(cx, game::connection_lost)` in its `PageView::shown`).
 
+Under the lost connection's notice in the game's panel (`OnlinePage::connection_actions`), and in
+the dialog (`connection_lost`), Reconnect is offered only for a connection that may come back:
+`Failure::Interrupted`, `Failure::Checking` and `Failure::Elsewhere` (reconnecting a game taken
+by another device takes it back here). A refused login (`Failure::Login`) is fixed in Account
+settings, and a game Lichess refused or no longer has (`Failure::Refused`, from `ErrorKind::Refused`
+or `ErrorKind::NotFound`) can only be watched.
+
+A lost connection is told in the game's panel and the players' lines, never above or below the
+board, so the board never moves for it.
+
 ## Consequences
 Only a loss the core reported is asked about. A change to the reports' order on launch must keep
 the failure standing.
 
 ## Where
 - `crates/kchess-page-online/src/state/mod.rs`: `OnlineState::alert_if_lost`, `OnlineState::mark_alerted`, `OnlineState::receive`
-- `crates/kchess-page-online/src/game/connection.rs`: `connection_lost`
+- `crates/kchess-page-online/src/game/connection.rs`: `connection_lost`,
+  `OnlinePage::connection_actions`, `Failure`, `connection_failure`
 - `crates/kchess-core-lichess/src/lichess/online/state.rs`: `SUPERSEDED_WITHIN`, `SUPERSEDED_TIMES`, `PLAYED_ELSEWHERE`
 - `crates/kchess-core-lichess/src/lichess/online/session.rs`: `OnlineSession::listen_loop`
 - `crates/kchess-page-online/src/lib.rs`: `PageView for OnlinePage`, `shown`
+- `crates/kchess-page-online/src/game/panel.rs`: `OnlinePage::game_view`, `end_banner`

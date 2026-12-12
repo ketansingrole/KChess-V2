@@ -1,20 +1,13 @@
-//! The names in a database that are one player's: "Carlsen, Magnus", "Carlsen,M." and "Magnus
-//! Carlsen" as different sources write them. A database merges them on request (the core's
-//! `gamedb::names`); this finds the likely ones and leaves out any it cannot be sure of.
-
 use std::collections::BTreeMap;
 
 use super::fold_name;
 
-/// A name read as a surname and given names, each folded as a search folds it.
 #[derive(Debug, PartialEq)]
 struct Parsed {
     surname: String,
     given: Vec<String>,
 }
 
-/// "Surname, Given" by its comma, else "Given Surname" by its last word; one word is a surname
-/// alone (an account's name).
 fn parse(name: &str) -> Option<Parsed> {
     let words = |text: &str| -> Vec<String> {
         fold_name(text)
@@ -34,20 +27,15 @@ fn parse(name: &str) -> Option<Parsed> {
     (!surname.is_empty()).then_some(Parsed { surname, given })
 }
 
-/// The groups of names in `names` (each with its games) that are likely one player's, each with
-/// the most played name first and the groups with the most games first. Names group when their
-/// surnames match and their first given names agree, an initial matching a whole name ("M" and
-/// "Magnus"); an initial that two whole names share ("M" with "Magnus" and "Mads") joins neither.
 pub fn same_players(names: &[(String, u64)]) -> Vec<Vec<(String, u64)>> {
-    // Each surname with a first initial: whole first names, and the names with an initial.
-    type Bucket<'a> = (BTreeMap<&'a str, Vec<usize>>, Vec<usize>);
+    type WholeFirstNamesAndInitials<'a> = (BTreeMap<&'a str, Vec<usize>>, Vec<usize>);
     let parsed: Vec<Option<Parsed>> = names.iter().map(|(name, _)| parse(name)).collect();
-    let mut buckets: BTreeMap<(&str, char), Bucket> = BTreeMap::new();
+    let mut by_initial: BTreeMap<(&str, char), WholeFirstNamesAndInitials> = BTreeMap::new();
     for (index, found) in parsed.iter().enumerate() {
         let Some(found) = found else { continue };
         let first = found.given.first().map(String::as_str).unwrap_or("");
         let initial = first.chars().next().unwrap_or(' ');
-        let (whole, initials) = buckets.entry((&found.surname, initial)).or_default();
+        let (whole, initials) = by_initial.entry((&found.surname, initial)).or_default();
         if first.chars().count() > 1 {
             whole.entry(first).or_default().push(index);
         } else {
@@ -55,7 +43,7 @@ pub fn same_players(names: &[(String, u64)]) -> Vec<Vec<(String, u64)>> {
         }
     }
     let mut groups: Vec<Vec<(String, u64)>> = Vec::new();
-    for (whole, initials) in buckets.into_values() {
+    for (whole, initials) in by_initial.into_values() {
         let mut found: Vec<Vec<usize>> = whole.into_values().collect();
         match found.len() {
             0 => found.push(initials),

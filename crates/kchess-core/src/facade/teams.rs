@@ -1,5 +1,3 @@
-//! Lichess teams.
-
 use kchess_contracts::check::{
     MessageText, OptionalAccount, TeamId, TeamJoinMessage, TeamListPage, TeamPassword, TeamQuery,
     Username,
@@ -14,7 +12,6 @@ use crate::lichess::teams;
 use kchess_contracts::error::Result;
 use kchess_contracts::types::UsageKind;
 
-/// A page argument as a number from 1.
 fn page_of(page: Option<TeamListPage>) -> u32 {
     page.map_or(1, |page| page.get() as u32)
 }

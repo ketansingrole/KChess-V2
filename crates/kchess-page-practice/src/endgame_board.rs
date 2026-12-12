@@ -1,7 +1,3 @@
-//! What an endgame drill and a lesson's step share as you play them out against Stockfish: the
-//! board, the move box and voice under it (`Play`), taking back to your previous turn, the board
-//! they draw, and their Hint, Take back and Flip board.
-
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{Disableable as _, Icon, v_flex};
@@ -21,20 +17,14 @@ use crate::widgets::{self, Tone};
 use kchess_ui::icon;
 use kchess_ui_nav::play_layout::{PlayLayout, tab_bar_height};
 
-/// A page where you play a position out on a board: an endgame drill, or a lesson's step.
 pub(crate) trait PlaysOut: HasEngine {
     fn voice_moves(&mut self) -> &mut VoiceMoves;
-    /// A move made on the board, typed or said.
     fn on_move(&mut self, uci: &str, cx: &mut Context<Self>);
-    /// Return pressed in the move box.
     fn typed_move(&mut self, window: &mut Window, cx: &mut Context<Self>);
-    /// The board drawn again, as the position or the settings change.
     fn redraw(&mut self, cx: &mut Context<Self>);
     fn voice_heard(&mut self, event: &VoiceEvent, cx: &mut Context<Self>);
 }
 
-/// What a page that plays a position out is built of: its board, the move box and voice under
-/// it, its layout, and what it follows (the board's moves, the move box, Settings and voice).
 pub(crate) struct Play {
     pub board: Entity<ChessBoard>,
     pub move_box: MoveBox,
@@ -74,8 +64,6 @@ impl Play {
     }
 }
 
-/// The voice button beside the move box, and the line of what it heard: `id`, saying `hint`,
-/// listening while `listening`.
 pub(crate) fn voice_bar<V: PlaysOut>(
     voice: &VoiceMoves,
     (id, hint): (&'static str, &'static str),
@@ -101,8 +89,6 @@ pub(crate) fn voice_bar<V: PlaysOut>(
     )
 }
 
-/// The board's column, `id`: the board, the move box (taking moves on `your_turn`) with `voice`
-/// beside it, what voice heard, and what is wrong with a move typed.
 pub(crate) fn board_column(
     id: &'static str,
     board_size: Pixels,
@@ -124,7 +110,6 @@ pub(crate) fn board_column(
         .children(play.move_box.message(palette))
 }
 
-/// Why Stockfish could not answer, if it could not.
 pub(crate) fn engine_error(engine: &EngineMove, palette: &Palette) -> Option<Div> {
     engine.error.as_ref().map(|error| {
         div()
@@ -134,7 +119,6 @@ pub(crate) fn engine_error(engine: &EngineMove, palette: &Palette) -> Option<Div
     })
 }
 
-/// The banner's tone, icon, title and detail without Stockfish: install one `to` do what.
 pub(crate) fn engine_missing(to: &str) -> (Tone, Icon, String, Option<String>) {
     (
         Tone::Alert,
@@ -144,7 +128,6 @@ pub(crate) fn engine_missing(to: &str) -> (Tone, Icon, String, Option<String>) {
     )
 }
 
-/// Hint, `id`, while `enabled`.
 pub(crate) fn hint_button(id: &'static str, enabled: bool) -> Button {
     Button::new(id)
         .outline()
@@ -153,7 +136,6 @@ pub(crate) fn hint_button(id: &'static str, enabled: bool) -> Button {
         .disabled(!enabled)
 }
 
-/// Take back, `id`, while `enabled`.
 pub(crate) fn takeback_button(id: &'static str, enabled: bool) -> Button {
     Button::new(id)
         .outline()
@@ -162,7 +144,6 @@ pub(crate) fn takeback_button(id: &'static str, enabled: bool) -> Button {
         .disabled(!enabled)
 }
 
-/// Flip board, `id`, its key in its tooltip.
 pub(crate) fn flip_button(id: &'static str) -> Button {
     Button::new(id)
         .outline()
@@ -171,7 +152,6 @@ pub(crate) fn flip_button(id: &'static str) -> Button {
         .accessibility_label(text::FLIP_BOARD)
 }
 
-/// The last of `moves` and the position before it, as `fen_after` reads the moves before it.
 pub(crate) fn last_move(
     moves: &[String],
     fen_after: impl FnOnce(&[String]) -> String,
@@ -181,7 +161,6 @@ pub(crate) fn last_move(
         .map(|(last, earlier)| (fen_after(earlier), last.as_str()))
 }
 
-/// A move's squares as the board marks them (castling king to its square).
 pub(crate) fn move_squares(fen: &str, uci: &str) -> Option<(shakmaty::Square, shakmaty::Square)> {
     let squares = kchess_domain::training::puzzle::move_squares(fen, uci)?;
     Some((
@@ -190,8 +169,6 @@ pub(crate) fn move_squares(fen: &str, uci: &str) -> Option<(shakmaty::Square, sh
     ))
 }
 
-/// The moves left once taken back to your previous turn: the last move, then each reply before it
-/// until `yours` says you are to move after what is left.
 pub(crate) fn taken_back(moves: &[String], yours: impl Fn(&[String]) -> bool) -> Vec<String> {
     let mut kept = moves.to_vec();
     kept.pop();
@@ -201,23 +178,17 @@ pub(crate) fn taken_back(moves: &[String], yours: impl Fn(&[String]) -> bool) ->
     kept
 }
 
-/// The board as you play a position out.
 pub(crate) struct Shown<'a> {
     pub fen: &'a str,
-    /// The position before the last move, and that move.
     pub last: Option<(&'a str, &'a str)>,
-    /// Your side: at the bottom unless `flipped`, and movable on your turn.
     pub player: Color,
     pub flipped: bool,
     pub your_turn: bool,
     pub hint: Option<&'a str>,
-    /// The pieces show in blindfold play too.
     pub reveal: bool,
 }
 
 impl Shown<'_> {
-    /// The board's state, with `marks` drawn under the hint's arrow; none for a position that
-    /// cannot be read.
     pub(crate) fn state(
         &self,
         marks: impl FnOnce(&mut BoardState),

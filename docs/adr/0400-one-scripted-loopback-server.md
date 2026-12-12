@@ -31,6 +31,10 @@ server at all, because `kchess-core-testkit` builds on `kchess-core-base`.
 - `serve` hands its handler to a function that is not generic, so the server's tasks are
   compiled once rather than once per test's handler (297 copies were most of the core tests'
   build).
+- The Lichess fixtures' HTTP client (`http_client`) is built with no proxy, so a proxy set in
+  the test machine's environment never carries requests meant for the loopback fixtures.
+  `kchess_core_testkit::lichess_http` re-exports the shared loopback server for the Lichess and
+  core tests.
 
 ## Consequences
 A new socket fault is a new `Step`, not a new server. Three servers stay apart, because they are
@@ -45,3 +49,4 @@ writes them.
 - `crates/kchess-testkit/src/lib.rs`: `Server`
 - `crates/kchess-core-lichess/tests/lichess/lichess_bad_networks.rs`
 - `crates/kchess-core/examples/http_compression.rs`
+- `crates/kchess-core-testkit/src/lichess_http.rs`: `http_client`

@@ -1,15 +1,11 @@
-//! The new-game form (`New game over the board`): the variant, its start, the clock and odds.
-
 use super::*;
 use crate::game::new_game::{self, Choices, number960};
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
 
-/// Starts the game the form chose, from its setup and clock.
 type StartGame = Box<dyn Fn(Setup, Option<LocalClock>, &mut Window, &mut App)>;
 
-/// The new-game form (`New game over the board`): the variant, its start, the clock and odds.
 pub(super) struct NewGame {
     variant: Choices,
     number: Entity<InputState>,
@@ -27,8 +23,6 @@ impl NewGame {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> NewGame {
-        // The form opens on the game being played: its variant, its Chess960 number, or the
-        // position it started from.
         let current_variant = current.variant;
         let row = Variant::ALL
             .iter()
@@ -63,7 +57,6 @@ impl NewGame {
             cx.subscribe(&number, refresh),
             cx.subscribe(&fen, refresh),
             cx.subscribe(&odds, refresh),
-            // The FEN's placeholder names the start it replaces: "Crazyhouse start".
             cx.subscribe_in(
                 &variant,
                 window,
@@ -105,7 +98,6 @@ impl NewGame {
             .map(SharedString::from)
     }
 
-    /// The chosen start, or `None` while the form has a problem.
     fn setup(&self, cx: &App) -> Option<Setup> {
         chosen_setup(
             self.chosen_variant(cx),
@@ -114,7 +106,6 @@ impl NewGame {
         )
     }
 
-    /// The chosen clock: equal times unless Black's minutes give odds.
     fn clock(&self, cx: &App) -> Option<LocalClock> {
         chosen_clock(
             new_game::row(&self.clock, cx),
@@ -123,15 +114,12 @@ impl NewGame {
     }
 }
 
-/// The Chess960 start a game from `current` was numbered, when it is one.
 fn chess960_number(current: &Setup) -> Option<i64> {
     (current.variant == Variant::Chess960)
         .then(|| new_game::chess960_number(&current.fen))
         .flatten()
 }
 
-/// The FEN the form opens with: the position the game being played started from, when it is not
-/// its variant's usual start (Chess960 has its number instead).
 fn own_start(current: &Setup) -> Option<String> {
     let usual = match current.variant {
         Variant::Chess960 => return None,
@@ -140,8 +128,6 @@ fn own_start(current: &Setup) -> Option<String> {
     (usual != current.fen).then(|| current.fen.clone())
 }
 
-/// Why the FEN typed cannot start a game of `variant`; nothing for Chess960 (a number chooses
-/// its start) or an empty field (the usual start).
 fn fen_problem(variant: Variant, fen: &str) -> Option<String> {
     let text = fen.trim();
     if variant == Variant::Chess960 || text.is_empty() {
@@ -150,8 +136,6 @@ fn fen_problem(variant: Variant, fen: &str) -> Option<String> {
     crate::game::setup_problem(variant, text).map(|problem| kchess_ui::text::said(&problem))
 }
 
-/// The start the form has chosen from its variant, Chess960 number and FEN as typed, or `None`
-/// while it has a problem. A standard FEN that castles from Chess960 squares is a Chess960 game.
 fn chosen_setup(variant: Variant, number: &str, fen: &str) -> Option<Setup> {
     if variant == Variant::Chess960 {
         return number960(number).map(|n| Setup {
@@ -176,8 +160,6 @@ fn chosen_setup(variant: Variant, number: &str, fen: &str) -> Option<Setup> {
     })
 }
 
-/// The clock at `row` of `CLOCKS`, none for "∞": equal times unless Black's minutes as typed
-/// (`odds`, at least one, and no more than a game may start with) give odds.
 fn chosen_clock(row: usize, odds: &str) -> Option<LocalClock> {
     let (minutes, increment) = new_game::clock_at(row)?;
     let odds = odds.trim().parse::<f64>().ok().filter(|m| {
@@ -198,7 +180,6 @@ fn chosen_clock(row: usize, odds: &str) -> Option<LocalClock> {
 }
 
 impl NewGame {
-    /// Chess960's position number, with a random one.
     fn render_chess960(&self, cx: &Context<Self>, palette: &Palette) -> Div {
         new_game::chess960_field(
             &self.number,
@@ -214,7 +195,6 @@ impl NewGame {
         )
     }
 
-    /// The clock, and Black's minutes for odds (none without a clock).
     fn render_clock_fields(&self, no_clock: bool, palette: &Palette) -> Div {
         h_flex()
             .gap(space::M)
@@ -304,15 +284,15 @@ mod tests {
 
     #[test]
     fn a_position_the_variants_rules_refuse_cannot_start() {
-        // Racing Kings has no pawns.
-        let standard = Variant::Standard.default_fen();
-        assert!(fen_problem(Variant::RacingKings, &standard).is_some());
-        assert_eq!(chosen_setup(Variant::RacingKings, "", &standard), None);
+        let start_with_pawns = Variant::Standard.default_fen();
+        assert!(fen_problem(Variant::RacingKings, &start_with_pawns).is_some());
+        assert_eq!(
+            chosen_setup(Variant::RacingKings, "", &start_with_pawns),
+            None
+        );
         assert!(fen_problem(Variant::Crazyhouse, "not-a-fen").is_some());
     }
 
-    /// Odds a game cannot start with ("200", or "inf", which reads as a number in Rust) closed
-    /// the form and started nothing: the game refused the clock and only logged why.
     #[test]
     fn odds_no_game_could_start_with_give_equal_time() {
         for even in ["181", "1e306", "inf", "infinity", "NaN"] {

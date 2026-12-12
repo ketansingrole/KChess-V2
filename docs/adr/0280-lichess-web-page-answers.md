@@ -12,6 +12,9 @@ and would otherwise reach the caller as if it were the data asked for.
 ## Decision
 - Every Lichess HTTP client is built by `http_client_builder`, which sets
   `kchess_contracts::USER_AGENT`.
+- `USER_AGENT` is KChess's name, its version and the project's address, as Lichess's API asks, so
+  Lichess can tell the project of a problem or a breaking change; GitHub also asks every API caller
+  for one. It holds no contact email, because every install sends it with every request.
 - `Request::form` and `Request::json` ask for `application/json` unless the caller already chose
   another `Accept`.
 - `Request::text_with` treats a successful answer whose final URL path differs from the one asked

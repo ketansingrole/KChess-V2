@@ -1,7 +1,3 @@
-//! A list's pages: previous, the first page, the pages around the current one, the last page,
-//! next, with "…" where pages are left out, so a list of thousands of pages keeps one short row.
-//! It may also say which items show ("21–40 of 4,512 games") and offer the page size.
-
 use crate::space;
 use std::rc::Rc;
 
@@ -10,18 +6,12 @@ use gpui_kit::component::select::{Select, SelectDelegate, SelectState};
 
 use super::*;
 
-/// One place in the row of page buttons.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PagerSlot {
-    /// A page by its index from 0.
     Page(usize),
-    /// Pages left out between two shown ones.
     Gap,
 }
 
-/// The pages shown out of `pages` with `current` chosen: the first, the last and the ones beside
-/// the current one, with a gap wherever pages are left out. It takes the same few steps for any
-/// number of pages.
 pub(crate) fn pager_slots(current: usize, pages: usize) -> Vec<PagerSlot> {
     if pages == 0 {
         return Vec::new();
@@ -50,7 +40,6 @@ pub(crate) fn pager_slots(current: usize, pages: usize) -> Vec<PagerSlot> {
     slots
 }
 
-/// Which items a page shows: "21–40 of 4,512 games", or "0 games".
 pub(crate) fn page_range(page: usize, page_size: usize, total: usize) -> String {
     if total == 0 || page_size == 0 {
         return text::games_count(total.into());
@@ -60,10 +49,8 @@ pub(crate) fn page_range(page: usize, page_size: usize, total: usize) -> String 
     text::page_range(from, to, total)
 }
 
-/// What choosing a page runs, with the page's index from 0.
 type PageHandler = Rc<dyn Fn(&usize, &mut Window, &mut App)>;
 
-/// A list's pager (`pager`).
 #[derive(IntoElement)]
 pub struct Pager {
     id: SharedString,
@@ -74,8 +61,6 @@ pub struct Pager {
     page_size: Option<AnyElement>,
 }
 
-/// The page buttons of a list of `pages` pages with `current` shown; `id` tells this pager's
-/// buttons from another's. `on_page` takes the page chosen, as `cx.listener` gives it.
 pub fn pager(
     id: impl Into<SharedString>,
     current: usize,
@@ -93,13 +78,11 @@ pub fn pager(
 }
 
 impl Pager {
-    /// Also says which games the page shows (`page_range`), at the row's start.
     pub fn range(mut self, page_size: usize, total: usize) -> Pager {
         self.range = Some(page_range(self.current, page_size, total).into());
         self
     }
 
-    /// Also offers how many games a page shows, before the page buttons.
     pub fn page_size<D: SelectDelegate + 'static>(
         mut self,
         sizes: &Entity<SelectState<D>>,

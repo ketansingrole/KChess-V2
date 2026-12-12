@@ -1,6 +1,3 @@
-//! An event's tools: its games into a database, a Swiss event's TRF, and for the account that made
-//! it, editing it, a team battle's teams, a Swiss round's start and ending it.
-
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
 use gpui_kit::component::select::{Select, SelectState};
@@ -24,11 +21,9 @@ use kchess_ui_app::core::AppCore;
 use kchess_ui_board::widgets::{self, Choice};
 use kchess_ui_data::game_db::GameDbHandle;
 
-/// How many leaders of each team may score in a team battle, as Lichess offers them.
-const LEADERS: [u64; 12] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20];
+const LICHESS_LEADER_CHOICES: [u64; 12] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20];
 
 impl TournamentsPage {
-    /// Whether the active account made the event.
     pub(super) fn made_here(detail: &TournamentDetail, cx: &App) -> bool {
         match (&detail.created_by, Self::account(cx)) {
             (Some(maker), Some(account)) => maker.eq_ignore_ascii_case(&account),
@@ -36,16 +31,12 @@ impl TournamentsPage {
         }
     }
 
-    /// Whether the account leads a team it may create Swiss events for.
     pub(super) fn leads_teams(&self) -> bool {
         self.list
             .as_ref()
             .is_some_and(|list| !list.led_teams.is_empty())
     }
 
-    /// The open event's tools: its games once it has begun, a Swiss event's TRF, and for the
-    /// account that made it while it runs, Edit, a team battle's Teams, a Swiss event's Next
-    /// round, and Cancel event.
     pub(super) fn tool_actions(&self, detail: Option<&TournamentDetail>, cx: &App) -> Vec<Action> {
         let Some(detail) = detail else {
             return Vec::new();
@@ -72,7 +63,6 @@ impl TournamentsPage {
         actions
     }
 
-    /// A row of the open event's tools, when it has any.
     pub(super) fn tools(&self, detail: &TournamentDetail, cx: &mut Context<Self>) -> Option<Div> {
         let actions = self.tool_actions(Some(detail), cx);
         if actions.is_empty() {
@@ -134,7 +124,6 @@ impl TournamentsPage {
         self.open.as_ref().and_then(|open| open.detail.clone())
     }
 
-    /// Asks which database, then downloads the event's games into it.
     pub(super) fn download_games(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(detail) = self.open_detail() else {
             return;
@@ -152,7 +141,6 @@ impl TournamentsPage {
             confirm: text::tournaments::DOWNLOAD.to_string(),
             glyph: "download",
         };
-        // The picker closes itself before handing over the choice.
         kchess_ui_data::database_target::open(ask, window, cx, move |into, name, _, cx| {
             let db = cx.global::<GameDbHandle>().0.clone();
             db.update(cx, |db, cx| {
@@ -161,7 +149,6 @@ impl TournamentsPage {
         });
     }
 
-    /// Saves the open Swiss event's Tournament Report File where the person picks.
     pub(super) fn save_trf(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(detail) = self.open_detail() else {
             return;
@@ -215,7 +202,6 @@ impl TournamentsPage {
         .detach();
     }
 
-    /// The form the event was made with, filled in with its settings.
     pub(super) fn edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (Some(detail), Some(account)) = (self.open_detail(), Self::account(cx)) else {
             return;
@@ -245,7 +231,6 @@ impl TournamentsPage {
         super::swiss::SwissForm::create(account, teams, page, window, cx);
     }
 
-    /// Which teams play the open team battle, and how many leaders of each score.
     pub(super) fn edit_team_battle(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (Some(detail), Some(account)) = (self.open_detail(), Self::account(cx)) else {
             return;
@@ -264,7 +249,6 @@ impl TournamentsPage {
         });
     }
 
-    /// When the open Swiss event's next round starts.
     pub(super) fn schedule_round(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (Some(detail), Some(account)) = (self.open_detail(), Self::account(cx)) else {
             return;
@@ -280,7 +264,6 @@ impl TournamentsPage {
         });
     }
 
-    /// Ends the open event, once the person confirms.
     pub(super) fn end(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (Some(detail), Some(account)) = (self.open_detail(), Self::account(cx)) else {
             return;
@@ -319,7 +302,6 @@ impl TournamentsPage {
     }
 }
 
-/// A team battle's teams, one id a line, and how many leaders of each score.
 pub(crate) struct TeamBattleForm {
     account: String,
     id: String,
@@ -346,7 +328,7 @@ impl TeamBattleForm {
         });
         let leaders = cx.new(|cx| {
             SelectState::new(
-                LEADERS
+                LICHESS_LEADER_CHOICES
                     .iter()
                     .map(|n| Choice::new(n.to_string(), n.to_string()))
                     .collect::<Vec<_>>(),
@@ -373,7 +355,6 @@ impl TeamBattleForm {
         }
     }
 
-    /// The team ids typed, one a line or separated by commas.
     fn team_ids(&self, cx: &App) -> Vec<String> {
         self.teams
             .read(cx)
@@ -469,7 +450,6 @@ impl Render for TeamBattleForm {
     }
 }
 
-/// Cancel and the confirm button (its icon `glyph`), with the failure beside them.
 pub(super) fn dialog_buttons(
     id: &'static str,
     (confirm, glyph): (&'static str, &'static str),
@@ -501,7 +481,6 @@ pub(super) fn dialog_buttons(
     )
 }
 
-/// When a Swiss event's next round starts.
 pub(crate) struct NextRound {
     account: String,
     id: String,
@@ -536,7 +515,6 @@ impl NextRound {
         }
     }
 
-    /// The time typed, when it is in the future.
     fn date(&self, cx: &App) -> Option<f64> {
         let soon = kchess_games::now_ms() as f64 + 60_000.;
         kchess_ui::dates::parse_start(&self.at.read(cx).value()).filter(|at| *at >= soon)

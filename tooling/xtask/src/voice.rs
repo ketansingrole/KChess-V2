@@ -1,10 +1,3 @@
-//! The voice runtime the core runs for speech recognition (`crates/kchess-voice`): the helper,
-//! the official prebuilt libvosk beside it and their notices, staged in `target/voice-runtime`
-//! for development and packaging (the app looks there in a build of this repository).
-//!
-//! libvosk comes from the Vosk project's own release archives, pinned by SHA-256 (`pinned.rs`)
-//! and cached in `target/vosk`. A digest mismatch stops the build.
-
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -13,10 +6,8 @@ use crate::util::{Result, download, pinned, root, run, say};
 
 use crate::pinned::{self, VOSK_LINUX_X64, VOSK_MACOS, VOSK_WINDOWS_X64};
 
-/// This machine's libvosk archive.
 struct Pin {
     archive: pinned::Pin,
-    /// Archive member → staged name.
     files: &'static [(&'static str, &'static str)],
 }
 
@@ -31,7 +22,6 @@ fn pin() -> Result<Pin> {
             archive: VOSK_LINUX_X64,
             files: &[("vosk-linux-x86_64-0.3.45/libvosk.so", LIBRARY)],
         },
-        // libvosk is built with MinGW and needs its C++ runtime beside it.
         ("windows", "x86_64") => Pin {
             archive: VOSK_WINDOWS_X64,
             files: &[
@@ -54,8 +44,6 @@ pub fn staged() -> PathBuf {
         .join(kchess_delta::installed::BUILT_VOICE)
 }
 
-/// Stage the helper built for `profile` unless what is staged is already as new. Staging replaces
-/// the folder, so a running helper is left alone when nothing changed.
 pub fn stage_if_outdated(profile: &str) -> Result<()> {
     use crate::util::modified;
     let executable = kchess_delta::installed::program(kchess_delta::installed::VOICE_HELPER);
@@ -66,13 +54,10 @@ pub fn stage_if_outdated(profile: &str) -> Result<()> {
     Ok(())
 }
 
-/// Whether the helper staged at time `staged` is older than the one built at `built`, or none
-/// is staged.
 fn outdated(staged: Option<SystemTime>, built: Option<SystemTime>) -> bool {
     staged.is_none_or(|current| Some(current) < built)
 }
 
-/// Stage the helper built for `profile` (`release` or `debug`) with libvosk and the notices.
 pub fn stage(profile: &str) -> Result<PathBuf> {
     stage_with(
         &Runtime {
@@ -87,9 +72,6 @@ pub fn stage(profile: &str) -> Result<PathBuf> {
     )
 }
 
-/// What staging reads and writes: the pinned libvosk archive, the folder it is cached in, the
-/// folder Cargo built the helper in, the notices, the staging folder, and how the archive is
-/// fetched.
 struct Runtime<F> {
     pin: Pin,
     cache: PathBuf,
@@ -140,7 +122,6 @@ fn stage_with(runtime: &Runtime<impl Fn(&str, &Path) -> Result>, profile: &str) 
             .map_err(|cause| cause.to_string())?;
         let path = target.join(staged_name);
         std::fs::write(&path, bytes).map_err(|cause| cause.to_string())?;
-        // The macOS library is universal; KChess ships only Apple Silicon.
         if cfg!(target_os = "macos") {
             let path = path.to_string_lossy().to_string();
             run("lipo", &[&path, "-thin", "arm64", "-output", &path])?;

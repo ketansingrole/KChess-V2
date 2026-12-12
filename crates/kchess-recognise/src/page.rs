@@ -1,16 +1,9 @@
-//! Every diagram on a page of a book: the ink that joins each board's squares, frame and pieces
-//! into one roughly square patch, then the board found in it as in a single picture (`locate`),
-//! which gives its squares' edges. Text and coordinates are many small patches; a photograph or
-//! a figure is not checkered.
-
 use image::DynamicImage;
 use image::imageops::FilterType;
 
 use crate::grid::MIN_SQUARE;
 use crate::picture::Picture;
 
-/// Where a board lies on a page, in the page picture's pixels: its squares, without the frame,
-/// coordinates or caption around them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Area {
     pub x: u32,
@@ -20,8 +13,6 @@ pub struct Area {
 }
 
 impl Area {
-    /// This area grown by `part` of its size on every side, kept within a `width` by `height`
-    /// picture: the board with its coordinates, which say which way up it is.
     pub fn grown(&self, part: f32, width: u32, height: u32) -> Area {
         let dx = (self.width as f32 * part) as u32;
         let dy = (self.height as f32 * part) as u32;
@@ -43,25 +34,18 @@ impl Area {
     }
 }
 
-/// Pages larger than this on their longer side are searched scaled down: a board on it is still
-/// a hundred pixels or more.
-const MAX_SIDE: u32 = 1600;
-/// The least a board's side is of the page's shorter side.
-const LEAST_PART: f32 = 0.06;
-/// How much longer one side of a board's patch may be than the other.
-const SQUARENESS: f32 = 1.25;
-/// How much darker than the paper ink is.
-const INK: u8 = 35;
-/// What of its size the picture checked for a board takes around a patch.
-const MARGIN: f32 = 0.08;
+const LONGEST_SEARCHED_SIDE: u32 = 1600;
+const LEAST_BOARD_PART_OF_SHORTER_SIDE: f32 = 0.06;
+const MOST_PATCH_SIDES_RATIO: f32 = 1.25;
+const INK_BELOW_PAPER: u8 = 35;
+const MARGIN_CHECKED_AROUND_PATCH: f32 = 0.08;
 
-/// Every board on `page`, in reading order: row by row from the top, each row from the left.
 pub fn find_boards(page: &DynamicImage) -> Vec<Area> {
     let (width, height) = (page.width(), page.height());
     if width == 0 || height == 0 {
         return Vec::new();
     }
-    let scale = (MAX_SIDE as f32 / width.max(height) as f32).min(1.);
+    let scale = (LONGEST_SEARCHED_SIDE as f32 / width.max(height) as f32).min(1.);
     let scaled;
     let searched = if scale < 1. {
         scaled = page.resize(
@@ -75,29 +59,24 @@ pub fn find_boards(page: &DynamicImage) -> Vec<Area> {
     };
     let grey = searched.to_luma8();
     let (w, h) = (grey.width() as usize, grey.height() as usize);
-    let paper = paper(grey.as_raw());
+    let paper = paper_brightness(grey.as_raw());
     let ink: Vec<bool> = grey
         .as_raw()
         .iter()
-        .map(|&v| v < paper.saturating_sub(INK))
+        .map(|&v| v < paper.saturating_sub(INK_BELOW_PAPER))
         .collect();
-    let least = (LEAST_PART * w.min(h) as f32).max(8. * MIN_SQUARE) as u32;
-    let mut patches: Vec<Area> = patches(&ink, w, h)
+    let least = (LEAST_BOARD_PART_OF_SHORTER_SIDE * w.min(h) as f32).max(8. * MIN_SQUARE) as u32;
+    let patches: Vec<Area> = ink_patch_bounds(&ink, w, h)
         .into_iter()
         .filter(|patch| {
             let (long, short) = (
                 patch.width.max(patch.height) as f32,
                 patch.width.min(patch.height) as f32,
             );
-            short >= least as f32 && long <= SQUARENESS * short
+            short >= least as f32 && long <= MOST_PATCH_SIDES_RATIO * short
         })
         .collect();
-    // A board drawn inside another's patch (a picture within a picture) is the outer one's.
-    let all = patches.clone();
-    patches.retain(|patch| {
-        !all.iter()
-            .any(|other| other != patch && other.contains(patch))
-    });
+    let patches = outermost(patches);
     let back = 1. / scale;
     let mut boards: Vec<Area> = patches
         .into_iter()
@@ -107,29 +86,36 @@ pub fn find_boards(page: &DynamicImage) -> Vec<Area> {
             width: ((patch.width as f32 * back) as u32).min(width),
             height: ((patch.height as f32 * back) as u32).min(height),
         })
-        .filter_map(|patch| {
-            // The board's own edges, found as in a picture of it alone: a patch may take in a
-            // coordinate or a number printed against the frame.
-            let checked = patch.grown(MARGIN, width, height);
-            let picture =
-                Picture::of(&page.crop_imm(checked.x, checked.y, checked.width, checked.height));
-            let grid = crate::locate(&picture)?.grid;
-            let scale = checked.width as f32 / picture.width as f32;
-            let at = |start: f32, origin: u32| origin + (start.max(0.) * scale).round() as u32;
-            Some(Area {
-                x: at(grid.x, checked.x),
-                y: at(grid.y, checked.y),
-                width: (8. * grid.width * scale).round() as u32,
-                height: (8. * grid.height * scale).round() as u32,
-            })
-        })
+        .filter_map(|patch| squares_located_alone(page, patch))
         .collect();
     reading_order(&mut boards);
     boards
 }
 
-/// The paper's brightness: what nine pixels in ten are no brighter than.
-fn paper(grey: &[u8]) -> u8 {
+fn squares_located_alone(page: &DynamicImage, patch: Area) -> Option<Area> {
+    let checked = patch.grown(MARGIN_CHECKED_AROUND_PATCH, page.width(), page.height());
+    let picture = Picture::of(&page.crop_imm(checked.x, checked.y, checked.width, checked.height));
+    let grid = crate::locate(&picture)?.grid;
+    let scale = checked.width as f32 / picture.width as f32;
+    let at = |start: f32, origin: u32| origin + (start.max(0.) * scale).round() as u32;
+    Some(Area {
+        x: at(grid.x, checked.x),
+        y: at(grid.y, checked.y),
+        width: (8. * grid.width * scale).round() as u32,
+        height: (8. * grid.height * scale).round() as u32,
+    })
+}
+
+fn outermost(mut patches: Vec<Area>) -> Vec<Area> {
+    let all = patches.clone();
+    patches.retain(|patch| {
+        !all.iter()
+            .any(|other| other != patch && other.contains(patch))
+    });
+    patches
+}
+
+fn paper_brightness(grey: &[u8]) -> u8 {
     let mut counts = [0usize; 256];
     for &v in grey {
         counts[usize::from(v)] += 1;
@@ -145,8 +131,7 @@ fn paper(grey: &[u8]) -> u8 {
     255
 }
 
-/// The bounds of each patch of ink, its pixels touching at sides or corners.
-fn patches(ink: &[bool], width: usize, height: usize) -> Vec<Area> {
+fn ink_patch_bounds(ink: &[bool], width: usize, height: usize) -> Vec<Area> {
     let mut seen = vec![false; ink.len()];
     let mut stack = Vec::new();
     let mut found = Vec::new();
@@ -183,8 +168,6 @@ fn patches(ink: &[bool], width: usize, height: usize) -> Vec<Area> {
     found
 }
 
-/// Sorts `boards` row by row from the top, each row from the left: a board whose middle is above
-/// the bottom of a row's first board is in that row.
 fn reading_order(boards: &mut Vec<Area>) {
     boards.sort_by_key(|board| board.y);
     let mut rows: Vec<Vec<Area>> = Vec::new();

@@ -1,7 +1,3 @@
-//! The engine services' integration tests as one test binary, built against this crate alone:
-//! they ran in `kchess-core`'s, so an edit here rebuilt the whole core before they could run.
-//! What starts a `Core` stays in `kchess-core`'s tests.
-
 #![allow(
     clippy::disallowed_types,
     reason = "the engine services answer JSON; their tests write it so"

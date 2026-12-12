@@ -1,18 +1,11 @@
-//! The documents describe the repository as it is.
-
 use super::*;
 
-/// The folders a document may name a path under, from the repository root.
 const DOCUMENTED: [&str; 6] = [
     "crates/", "apps/", "tooling/", "docs/", ".github/", ".config/",
 ];
 
-/// Build output a document names that is never checked in (`apps/gpui/dist/` is written by
-/// `cargo xtask package`).
 const GENERATED: [&str; 1] = ["apps/gpui/dist/"];
 
-/// Every path a document names in backticks under `DOCUMENTED` (a `:line` or `::item` after it
-/// read off), as `document:line: path`, where `exists` says it is not there.
 fn missing_paths(documents: &[(String, String)], exists: impl Fn(&str) -> bool) -> Vec<String> {
     let mut found = Vec::new();
     for (document, text) in documents {
@@ -53,8 +46,6 @@ fn documents() -> Vec<(String, String)> {
     documents
 }
 
-/// A path the documents name still exists: 2026-12-03 found two pointing at files that had moved
-/// (`apps/gpui/src/online.rs`, `apps/gpui/src/studies.rs`), which sent a reader looking in vain.
 #[test]
 fn the_documents_name_paths_that_exist() {
     let root = root();
@@ -66,8 +57,6 @@ fn the_documents_name_paths_that_exist() {
     );
 }
 
-/// ARCHITECTURE.md's map lists every crate under `crates/` (as `  name/`): 2026-12-03 it was
-/// missing the three the app gained in November.
 #[test]
 fn the_architecture_map_lists_every_crate() {
     let root = root();

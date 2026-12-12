@@ -93,7 +93,7 @@
           "name": "username",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/ChesscomUsername"
+            "type": "string"
           }
         }
       ],
@@ -110,7 +110,10 @@
           "name": "usernames",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/FriendList"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       ],
@@ -166,7 +169,7 @@
           "name": "text",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/NoteText"
+            "type": "string"
           }
         }
       ],
@@ -196,7 +199,10 @@
           "name": "ids",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameIds"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       ],
@@ -242,13 +248,9 @@
           "name": "model",
           "optional": false,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/AiModelName"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         },
@@ -307,7 +309,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TeamId"
+            "type": "string"
           }
         },
         {
@@ -348,7 +350,10 @@
           "name": "moves",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Moves"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         {
@@ -376,7 +381,10 @@
           "name": "moves",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Moves"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         {
@@ -451,7 +459,7 @@
           "name": "player",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/BroadcastPlayerId"
+            "type": "string"
           }
         }
       ],
@@ -527,13 +535,9 @@
           "name": "query",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/BroadcastQuery"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         }
@@ -746,7 +750,7 @@
           "name": "username",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/ChesscomUsername"
+            "type": "string"
           }
         }
       ],
@@ -774,13 +778,9 @@
           "name": "id",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/NotificationId"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         }
@@ -889,7 +889,7 @@
           "name": "fen",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/FullFen"
+            "type": "string"
           }
         }
       ],
@@ -1024,7 +1024,7 @@
           "name": "team",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TeamId"
+            "type": "string"
           }
         },
         {
@@ -1215,7 +1215,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LichessEngineId"
+            "type": "string"
           }
         }
       ],
@@ -1284,14 +1284,14 @@
           "name": "study_id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/StudyId"
+            "type": "string"
           }
         },
         {
           "name": "name",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/ChapterName"
+            "type": "string"
           }
         },
         {
@@ -1319,7 +1319,9 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/FideId"
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0
           }
         }
       ],
@@ -1333,7 +1335,9 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/FideId"
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0
           }
         }
       ],
@@ -1945,7 +1949,10 @@
           "name": "moves",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Moves"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         {
@@ -2246,7 +2253,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TournamentId"
+            "type": "string"
           }
         },
         {
@@ -2306,7 +2313,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameAccount"
+            "type": "string"
           }
         },
         {
@@ -2330,7 +2337,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameAccount"
+            "type": "string"
           }
         }
       ],
@@ -2347,7 +2354,10 @@
           "name": "moves",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Moves"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         {
@@ -2456,20 +2466,16 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TeamId"
+            "type": "string"
           }
         },
         {
           "name": "message",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/TeamJoinMessage"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         },
@@ -2477,13 +2483,9 @@
           "name": "password",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/TeamPassword"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         }
@@ -2512,7 +2514,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TournamentId"
+            "type": "string"
           }
         },
         {
@@ -2526,13 +2528,9 @@
           "name": "password",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/TournamentPassword"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         },
@@ -2540,13 +2538,9 @@
           "name": "team",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/TeamId"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         }
@@ -2584,7 +2578,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TeamId"
+            "type": "string"
           }
         },
         {
@@ -2636,7 +2630,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TeamId"
+            "type": "string"
           }
         }
       ],
@@ -2664,7 +2658,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TournamentId"
+            "type": "string"
           }
         },
         {
@@ -2713,7 +2707,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LichessEngineId"
+            "type": "string"
           }
         }
       ],
@@ -2839,7 +2833,7 @@
           "name": "chapter",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/StudyId"
+            "type": "string"
           }
         }
       ],
@@ -2991,13 +2985,9 @@
           "name": "id",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/NotificationId"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         }
@@ -3036,14 +3026,14 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TeamId"
+            "type": "string"
           }
         },
         {
           "name": "text",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/MessageText"
+            "type": "string"
           }
         }
       ],
@@ -3207,7 +3197,10 @@
           "name": "moves",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Moves"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       ],
@@ -3228,7 +3221,10 @@
           "name": "moves",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Moves"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       ],
@@ -3259,7 +3255,7 @@
           "name": "fen",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/FullFen"
+            "type": "string"
           }
         },
         {
@@ -3450,7 +3446,10 @@
           "name": "usernames",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/PresenceUsers"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       ],
@@ -3486,7 +3485,10 @@
           "name": "usernames",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/FriendList"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       ],
@@ -3545,7 +3547,9 @@
           "name": "max",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/ActivityMax"
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
           }
         }
       ],
@@ -3569,7 +3573,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/PuzzleId"
+            "type": "string"
           }
         }
       ],
@@ -3596,7 +3600,9 @@
           "name": "days",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Days"
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
           }
         }
       ],
@@ -3676,7 +3682,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/RacerId"
+            "type": "string"
           }
         }
       ],
@@ -3697,14 +3703,16 @@
           "name": "days",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Days"
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
           }
         },
         {
           "name": "theme",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/PuzzleAngle"
+            "type": "string"
           }
         }
       ],
@@ -3934,7 +3942,7 @@
           "name": "username",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/ChesscomUsername"
+            "type": "string"
           }
         }
       ],
@@ -3964,14 +3972,14 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LichessEngineId"
+            "type": "string"
           }
         },
         {
           "name": "name",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LichessEngineName"
+            "type": "string"
           }
         }
       ],
@@ -4091,7 +4099,10 @@
           "name": "moves",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Moves"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         {
@@ -4187,7 +4198,10 @@
           "name": "ids",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameIds"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       ],
@@ -4360,7 +4374,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TournamentId"
+            "type": "string"
           }
         },
         {
@@ -4390,7 +4404,7 @@
           "name": "query",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/FideQuery"
+            "type": "string"
           }
         }
       ],
@@ -4424,13 +4438,9 @@
           "name": "text",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/TeamQuery"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         },
@@ -4471,7 +4481,7 @@
           "name": "text",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/ChatText"
+            "type": "string"
           }
         }
       ],
@@ -4499,7 +4509,7 @@
           "name": "text",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/MessageText"
+            "type": "string"
           }
         }
       ],
@@ -4968,7 +4978,9 @@
           "name": "days",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Days"
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
           }
         }
       ],
@@ -5025,7 +5037,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TournamentId"
+            "type": "string"
           }
         }
       ],
@@ -5039,13 +5051,9 @@
           "name": "username",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/ChesscomUsername"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         }
@@ -5149,7 +5157,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TeamId"
+            "type": "string"
           }
         },
         {
@@ -5170,7 +5178,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TeamId"
+            "type": "string"
           }
         },
         {
@@ -5201,7 +5209,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TeamId"
+            "type": "string"
           }
         }
       ],
@@ -5225,7 +5233,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TeamId"
+            "type": "string"
           }
         }
       ],
@@ -5249,13 +5257,9 @@
           "name": "team",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/TeamId"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         },
@@ -5313,7 +5317,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TournamentId"
+            "type": "string"
           }
         },
         {
@@ -5366,7 +5370,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TournamentId"
+            "type": "string"
           }
         },
         {
@@ -5399,7 +5403,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TournamentId"
+            "type": "string"
           }
         },
         {
@@ -5428,7 +5432,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TournamentId"
+            "type": "string"
           }
         }
       ],
@@ -5473,7 +5477,7 @@
           "name": "channel",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TvChannelKey"
+            "type": "string"
           }
         }
       ],
@@ -5576,7 +5580,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TournamentId"
+            "type": "string"
           }
         },
         {
@@ -5611,14 +5615,17 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TournamentId"
+            "type": "string"
           }
         },
         {
           "name": "teams",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TeamIds"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         {
@@ -5655,7 +5662,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TournamentId"
+            "type": "string"
           }
         },
         {
@@ -5683,7 +5690,8 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/VoiceId"
+            "type": "integer",
+            "format": "int64"
           }
         },
         {
@@ -5742,7 +5750,7 @@
           "name": "audio",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/VoiceAudio"
+            "type": "string"
           }
         }
       ],
@@ -5762,7 +5770,9 @@
           "name": "limit",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/VoiceLimit"
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
           }
         }
       ],
@@ -5803,14 +5813,18 @@
           "name": "grammar",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/VoiceGrammar"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         {
           "name": "sample_rate",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/SampleRate"
+            "type": "number",
+            "format": "double"
           }
         }
       ],
@@ -5888,7 +5902,10 @@
           "name": "ids",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameIds"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       ],
@@ -5904,7 +5921,10 @@
           "name": "usernames",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/StreamUsers"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       ],
@@ -6183,11 +6203,6 @@
         "correspondence"
       ]
     },
-    "ActivityMax": {
-      "type": "integer",
-      "format": "uint32",
-      "minimum": 0
-    },
     "AiConnection": {
       "type": "object",
       "properties": {
@@ -6310,9 +6325,6 @@
           ]
         }
       ]
-    },
-    "AiModelName": {
-      "type": "string"
     },
     "AiProblem": {
       "type": "string",
@@ -6663,25 +6675,12 @@
       ]
     },
     "Assistance": {
-      "oneOf": [
-        {
-          "type": "string",
-          "enum": [
-            "allowed"
-          ]
-        },
-        {
-          "type": "string",
-          "const": "liveGame"
-        },
-        {
-          "type": "string",
-          "const": "unverified"
-        },
-        {
-          "type": "string",
-          "const": "arena"
-        }
+      "type": "string",
+      "enum": [
+        "allowed",
+        "liveGame",
+        "unverified",
+        "arena"
       ]
     },
     "BandRecord": {
@@ -7157,9 +7156,6 @@
         "ongoing"
       ]
     },
-    "BroadcastPlayerId": {
-      "type": "string"
-    },
     "BroadcastPushed": {
       "type": "object",
       "properties": {
@@ -7178,9 +7174,6 @@
       "required": [
         "games"
       ]
-    },
-    "BroadcastQuery": {
-      "type": "string"
     },
     "BroadcastRoundForm": {
       "type": "object",
@@ -7828,9 +7821,6 @@
         "pgn"
       ]
     },
-    "ChapterName": {
-      "type": "string"
-    },
     "ChatLine": {
       "type": "object",
       "properties": {
@@ -7856,9 +7846,6 @@
         "player",
         "spectator"
       ]
-    },
-    "ChatText": {
-      "type": "string"
     },
     "ChesscomAccount": {
       "type": "object",
@@ -7995,9 +7982,6 @@
         "daily",
         "daily960"
       ]
-    },
-    "ChesscomUsername": {
-      "type": "string"
     },
     "ClearedMisses": {
       "type": "object",
@@ -8522,11 +8506,6 @@
         "tcec"
       ]
     },
-    "Days": {
-      "type": "integer",
-      "format": "uint32",
-      "minimum": 0
-    },
     "DeclineReason": {
       "type": "string",
       "enum": [
@@ -9007,11 +8986,6 @@
         }
       }
     },
-    "FideId": {
-      "type": "integer",
-      "format": "uint64",
-      "minimum": 0
-    },
     "FidePlayer": {
       "type": "object",
       "properties": {
@@ -9077,9 +9051,6 @@
         "name",
         "federation"
       ]
-    },
-    "FideQuery": {
-      "type": "string"
     },
     "FideRatingHistory": {
       "type": "object",
@@ -9260,18 +9231,6 @@
         "users",
         "problems"
       ]
-    },
-    "FriendList": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
-    "FullFen": {
-      "type": "string"
-    },
-    "GameAccount": {
-      "type": "string"
     },
     "GameDbEventPlayer": {
       "type": "object",
@@ -10469,12 +10428,6 @@
         }
       }
     },
-    "GameIds": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
     "GameLibraryOverview": {
       "type": "object",
       "properties": {
@@ -11414,12 +11367,6 @@
         "id"
       ]
     },
-    "LichessEngineId": {
-      "type": "string"
-    },
-    "LichessEngineName": {
-      "type": "string"
-    },
     "LichessGame": {
       "type": "object",
       "properties": {
@@ -12290,9 +12237,6 @@
         "sent"
       ]
     },
-    "MessageText": {
-      "type": "string"
-    },
     "MissedTactic": {
       "type": "string",
       "enum": [
@@ -12408,12 +12352,6 @@
         "added",
         "items"
       ]
-    },
-    "Moves": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
     },
     "MyBroadcastRound": {
       "type": "object",
@@ -12728,9 +12666,6 @@
         "rated"
       ]
     },
-    "NoteText": {
-      "type": "string"
-    },
     "NotificationEntry": {
       "type": "object",
       "properties": {
@@ -12765,9 +12700,6 @@
         "at",
         "title"
       ]
-    },
-    "NotificationId": {
-      "type": "string"
     },
     "NotificationInput": {
       "type": "object",
@@ -14123,12 +14055,6 @@
         "latencyMs"
       ]
     },
-    "PresenceUsers": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
     "ProfileArea": {
       "type": "string",
       "enum": [
@@ -14283,9 +14209,6 @@
         "win",
         "puzzle"
       ]
-    },
-    "PuzzleAngle": {
-      "type": "string"
     },
     "PuzzleAttempt": {
       "type": "object",
@@ -14626,9 +14549,6 @@
         "rated",
         "lichess"
       ]
-    },
-    "PuzzleId": {
-      "type": "string"
     },
     "PuzzleOpening": {
       "type": "object",
@@ -14972,9 +14892,6 @@
         "score",
         "user"
       ]
-    },
-    "RacerId": {
-      "type": "string"
     },
     "RatingChange": {
       "type": "object",
@@ -15572,10 +15489,6 @@
       "required": [
         "id"
       ]
-    },
-    "SampleRate": {
-      "type": "number",
-      "format": "double"
     },
     "ServerChatLine": {
       "type": "object",
@@ -16464,12 +16377,6 @@
         "current"
       ]
     },
-    "StreamUsers": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
     "StructureRecord": {
       "type": "object",
       "properties": {
@@ -17013,9 +16920,6 @@
         "id"
       ]
     },
-    "StudyId": {
-      "type": "string"
-    },
     "StudySyncRequest": {
       "type": "object",
       "properties": {
@@ -17206,18 +17110,6 @@
         "teams"
       ]
     },
-    "TeamId": {
-      "type": "string"
-    },
-    "TeamIds": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
-    "TeamJoinMessage": {
-      "type": "string"
-    },
     "TeamJoinRequest": {
       "type": "object",
       "properties": {
@@ -17296,9 +17188,6 @@
         "name"
       ]
     },
-    "TeamPassword": {
-      "type": "string"
-    },
     "TeamPlayer": {
       "type": "object",
       "properties": {
@@ -17321,9 +17210,6 @@
       "required": [
         "name"
       ]
-    },
-    "TeamQuery": {
-      "type": "string"
     },
     "TeamStanding": {
       "type": "object",
@@ -17982,9 +17868,6 @@
         "black"
       ]
     },
-    "TournamentId": {
-      "type": "string"
-    },
     "TournamentList": {
       "type": "object",
       "properties": {
@@ -18041,9 +17924,6 @@
       "required": [
         "withdraw"
       ]
-    },
-    "TournamentPassword": {
-      "type": "string"
     },
     "TournamentPlayer": {
       "type": "object",
@@ -18386,9 +18266,6 @@
         "key",
         "label"
       ]
-    },
-    "TvChannelKey": {
-      "type": "string"
     },
     "TvPastGame": {
       "type": "object",
@@ -21125,24 +21002,6 @@
         "words",
         "outcome"
       ]
-    },
-    "VoiceAudio": {
-      "type": "string"
-    },
-    "VoiceGrammar": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
-    "VoiceId": {
-      "type": "integer",
-      "format": "int64"
-    },
-    "VoiceLimit": {
-      "type": "integer",
-      "format": "uint32",
-      "minimum": 0
     },
     "VoiceModelPhase": {
       "type": "string",

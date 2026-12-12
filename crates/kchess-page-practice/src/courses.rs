@@ -1,6 +1,3 @@
-//! What Practice's Lessons and Endgames tabs share: the courses (`data/lessons.json`), which of
-//! their chapters are finished, and the cards and grid the tabs list them in.
-
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::{Icon, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -22,16 +19,13 @@ use kchess_ui::icon;
 
 pub(crate) use kchess_domain::training::lessons::{Chapter, Course, Step};
 
-/// The cards' columns.
 const CARD_MIN: Pixels = px(300.);
 const CARD_GAP: Pixels = kchess_ui::space::CARD_GAP;
 
-/// Every course, in the order the data lists them.
 pub(crate) fn courses() -> &'static [Course] {
     &kchess_domain::training::lessons::data().courses
 }
 
-/// The courses of `groups`, group by group.
 pub(crate) fn in_groups(groups: &[&str]) -> Vec<&'static Course> {
     groups
         .iter()
@@ -43,19 +37,15 @@ pub(crate) fn in_groups(groups: &[&str]) -> Vec<&'static Course> {
         .collect()
 }
 
-/// A drill or chapter finished at least once.
 pub(crate) fn finished(summary: Option<&RunSummary>, id: &str) -> bool {
     super::run::best(summary, id).unwrap_or(0.) > 0.
 }
 
-/// What a lesson or the drills tell the tab they were opened from.
 pub(crate) enum TrainerEvent {
     Back,
-    /// A chapter was finished: the lessons' summary as the core now keeps it.
     Saved(RunSummary),
 }
 
-/// Each course's card icon.
 fn course_icon(id: &str) -> Icon {
     match id {
         "the-pieces" => icon("chess-knight"),
@@ -82,15 +72,12 @@ fn course_icon(id: &str) -> Icon {
     }
 }
 
-/// How many cards a row holds, and how wide each is.
 #[derive(Clone, Copy)]
 pub(crate) struct Columns {
     count: usize,
     pub(crate) card_width: Pixels,
 }
 
-/// A course, or a set of drills, with how much of it is done when that counts; it opens `view`
-/// through `open`, the tab's own view preference.
 #[allow(clippy::too_many_arguments, reason = "a card's parts, each drawn")]
 pub(crate) fn card(
     view: &str,
@@ -167,7 +154,6 @@ pub(crate) fn card(
         }))
 }
 
-/// A heading and its cards, row by row.
 pub(crate) fn group(
     title: impl Into<SharedString>,
     cards: Vec<AnyElement>,
@@ -191,7 +177,6 @@ pub(crate) fn group(
         .into_any_element()
 }
 
-/// The groups of courses in `groups`, each course's card with its chapters finished.
 pub(crate) fn course_groups(
     groups: &[&'static str],
     summary: Option<&RunSummary>,
@@ -234,8 +219,6 @@ pub(crate) fn course_groups(
         .collect()
 }
 
-/// A tab's scrolling list of groups, `id` for its tests: the columns are worked out from the
-/// window's width as the list opens, rather than settling into them a frame later.
 pub(crate) fn page<V: 'static>(
     id: &'static str,
     area: &Measured,

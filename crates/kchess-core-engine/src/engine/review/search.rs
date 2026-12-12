@@ -1,5 +1,3 @@
-//! The review engine and its search of one position.
-
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -17,8 +15,6 @@ use crate::engine::uci::search_cancelled;
 use crate::tasks::{aborted as signal_aborted, lock};
 use kchess_contracts::error::Result;
 
-/// The review engine for `configured`, started or reused. A variant game (`variant`) gets the bundled Fairy-Stockfish. Refused once `cancelled` (`EngineSlot::open`): a
-/// review stopped while the engine was being found closes it, and must not find it open again.
 pub(super) async fn open_engine(
     s: &Arc<Shared>,
     configured: &str,
@@ -34,7 +30,6 @@ pub(super) async fn open_engine(
     Ok(engine)
 }
 
-/// One position's score at `depth` within `ms` (`search`). Cancelling it reaches the engine.
 pub(super) async fn search(
     s: &Arc<Shared>,
     target: &OpenEngine,
@@ -88,18 +83,12 @@ pub(super) async fn search_once(
             {
                 return Err(search_cancelled());
             }
-            // Threads follows the job: 1 in the background, the budget once someone asks for it
-            // (a promoted job speeds up mid-review). `ensure_options` sends it only when it
-            // changes, so there is no round-trip per position. The rules are as for analysis
-            // (`job::rules_option`): a standard-mode engine never answers `go` after a
-            // king-takes-rook castling.
             let threads = if job.background.load(Ordering::SeqCst) {
                 1
             } else {
                 s.ctx.scheduler.search_threads()
             };
             let threads_text = threads.to_string();
-            // A variant game tells Fairy-Stockfish its variant instead.
             let rules = job::rules_option(job.variant.and_then(Variant::fairy_name));
             target
                 .uci

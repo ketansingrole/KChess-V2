@@ -1,6 +1,3 @@
-//! The page's life: making it, following the level and assistance settings, and checking the
-//! engine.
-
 use super::*;
 
 impl Focusable for ComputerPage {
@@ -10,7 +7,6 @@ impl Focusable for ComputerPage {
 }
 
 impl ComputerPage {
-    /// The level picked is the game's.
     fn follow_level(
         level: &Entity<SelectState<Vec<SharedString>>>,
         window: &mut Window,
@@ -34,7 +30,12 @@ impl ComputerPage {
         )
     }
 
-    /// Assistance allowed or paused by a Lichess game: the engine follows.
+    fn show_save_failures_until_one_succeeds(cx: &mut Context<Self>) -> Subscription {
+        cx.observe(&cx.global::<PlayedHandle>().0.clone(), |_, _, cx| {
+            cx.notify()
+        })
+    }
+
     fn follow_assistance(cx: &mut Context<Self>) -> Subscription {
         cx.observe(&kchess_ui_board::live_game::handle(cx), |this, live, cx| {
             let allowed = live.read(cx).assistance_allowed();
@@ -84,10 +85,7 @@ impl ComputerPage {
                 },
             ),
             cx.observe(&voice, |_, _, cx| cx.notify()),
-            // A save that failed is said on the page until one succeeds.
-            cx.observe(&cx.global::<PlayedHandle>().0.clone(), |_, _, cx| {
-                cx.notify()
-            }),
+            Self::show_save_failures_until_one_succeeds(cx),
             Self::follow_level(&level, window, cx),
             Self::follow_assistance(cx),
             cx.subscribe_in(
@@ -150,7 +148,6 @@ impl ComputerPage {
         }
     }
 
-    /// Engine help became allowed or forbidden (a live Lichess game started or ended).
     fn availability(&mut self, cx: &mut Context<Self>) {
         let host = self.host();
         let effects = self.game.availability_changed(&host);
@@ -159,8 +156,6 @@ impl ComputerPage {
         self.after_change(cx);
     }
 
-    /// Look for the engine that plays this game's variant again: Stockfish, or Fairy-Stockfish
-    /// for the variants it cannot play. The game resumes once it is there.
     pub(crate) fn check_engine(&mut self, cx: &mut Context<Self>) {
         self.engine = Engine::Checking;
         cx.notify();
@@ -176,7 +171,6 @@ impl ComputerPage {
         .detach();
     }
 
-    /// The answer to the engine check `check`: shown only while it is the latest.
     pub(crate) fn engine_checked(
         &mut self,
         check: crate::loading::Turn,
@@ -189,15 +183,17 @@ impl ComputerPage {
         self.engine = if ready {
             Engine::Ready
         } else {
-            // The missing engine explains the failures: once found, the game goes on.
-            self.retried = false;
-            self.stalled = false;
+            self.blame_search_failures_on_the_missing_engine();
             Engine::Missing
         };
         self.availability(cx);
     }
 
-    /// Search again after searches kept failing.
+    fn blame_search_failures_on_the_missing_engine(&mut self) {
+        self.retried = false;
+        self.stalled = false;
+    }
+
     pub(crate) fn try_again(&mut self, cx: &mut Context<Self>) {
         self.stalled = false;
         self.error = None;
@@ -205,7 +201,6 @@ impl ComputerPage {
         self.changed(cx);
     }
 
-    /// The player may move now: the saved game is restored and the engine ready.
     #[cfg(any(test, feature = "test-support"))]
     pub fn takes_moves(&self) -> bool {
         self.interactive()
@@ -216,7 +211,6 @@ impl ComputerPage {
     }
 }
 
-/// The levels the player keeps in Settings → Gameplay, with their labels.
 pub(crate) fn level_choices(cx: &App) -> (Vec<EngineLevel>, Vec<SharedString>) {
     let ids = cx
         .global::<SettingsHandle>()
@@ -243,7 +237,6 @@ impl PageView for ComputerPage {
     }
 
     fn follow(&mut self, link: Link, window: &mut Window, cx: &mut Context<Self>) {
-        // A position that cannot be played only opens the page.
         if let Link::PlayComputerFrom(setup) = link
             && setup.startable()
         {

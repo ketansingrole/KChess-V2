@@ -21,7 +21,10 @@ test module whatever its line endings: a Windows checkout ends lines with `\r\n`
 for a `\n`-joined `#[cfg(test)]` header once missed it there, counting tests' spawns as the
 core's (`a_sources_tests_are_found_whatever_its_line_endings`).
 
+The scans that hold this read every crate of the core by name (ADR 0661).
+
 ## Where
 - `crates/kchess-core-base/src/tasks.rs`: `Scope`, `spawn`, `spawn_on`,
   `the_core_spawns_only_in_its_scope`, `a_sources_tests_are_found_whatever_its_line_endings`
-- `crates/kchess-core-base/src/source_scan.rs`: `before_tests`
+- `crates/kchess-core-base/src/source_scan.rs`: `before_tests`, `core_sources`, `lines_matching`,
+  `chains_matching`

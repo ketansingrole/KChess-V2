@@ -24,6 +24,10 @@ lost against the track.
   what the disk has left for what can still be downloaded.
 - A download in progress stays in the Downloads card until it is done, so a row never moves
   between the two lists while it runs.
+- The accounts table (Settings → Storage) has one row per account with anything to report, the most
+  data (downloaded plus stored) first. An account the player removed stays listed, badged Removed,
+  while it still has stored or downloaded data or requests, so its past downloads are not hidden;
+  requests tied to no account (signing in and the like) have their own row.
 
 ## Consequences
 A new kind of stored file needs a `Kind` with its own colour and a field in `Measured::named`,
@@ -34,4 +38,6 @@ make it jump while the player watches it.
 ## Where
 - `crates/kchess-page-settings/src/storage.rs`: `Measured`, `Kind::color`, `kept_list`,
   `usage_bar`, `largest_first`, `SettingsPage::storage_lists`, `SettingsPage::downloads_card`
-- `apps/gpui/src/e2e/settings.rs`
+- `apps/gpui/src/e2e/settings.rs`: test `storage_cleans_up_what_earlier_versions_left` (the bar's
+  segments follow the list's order, largest first)
+- `crates/kchess-page-settings/src/data.rs`: `data_rows`, `usage_table`, `SettingsPage::accounts_card`

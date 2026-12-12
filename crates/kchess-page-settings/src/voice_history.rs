@@ -1,7 +1,3 @@
-//! Settings → Voice input → Voice history: what voice input heard, how it
-//! was read and what the player meant. The point is to find what gets misheard: the weakest
-//! words, and the phrases that stood for another move.
-
 use kchess_contracts::calls;
 use kchess_ui::space;
 use kchess_ui::text;
@@ -24,10 +20,9 @@ use crate::widgets::{self, Look};
 use kchess_ui::icon;
 use kchess_ui::theme::font::TextRole as _;
 
-/// Entries read, and shown at first and per Show more.
-const LIMIT: usize = 2000;
-const SHOWN: usize = 40;
-const MORE: usize = 80;
+const ENTRIES_READ: usize = 2000;
+const SHOWN_AT_FIRST: usize = 40;
+const SHOWN_PER_MORE: usize = 80;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Word {
@@ -35,7 +30,6 @@ pub(crate) struct Word {
     pub conf: f64,
 }
 
-/// One logged phrase (`VoiceAttempt`).
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Entry {
     pub id: f64,
@@ -73,14 +67,11 @@ impl From<VoiceAttempt> for Entry {
     }
 }
 
-/// A phrase that did what was meant.
 fn succeeded(outcome: VoiceOutcome) -> bool {
     use VoiceOutcome::*;
     matches!(outcome, Played | Confirmed | Picked | Correct)
 }
 
-/// A phrase that missed what was meant. Pending, abandoned and command phrases neither
-/// succeeded nor missed.
 fn missed(outcome: VoiceOutcome) -> bool {
     use VoiceOutcome::*;
     matches!(outcome, Invalid | Unclear | Wrong | Cancelled | Replaced)
@@ -118,7 +109,6 @@ fn outcome_look(outcome: VoiceOutcome) -> Look {
     }
 }
 
-/// Advice for words that keep scoring low.
 fn tip_for(word: &str) -> Option<&'static str> {
     match word {
         "pawn" | "pond" => Some(text::settings::FOR_PAWN_MOVES_YOU_CAN_SKIP.as_str()),
@@ -128,12 +118,10 @@ fn tip_for(word: &str) -> Option<&'static str> {
     }
 }
 
-/// The headline counts.
 #[derive(Debug, PartialEq)]
 pub(crate) struct Stats {
     pub phrases: usize,
-    /// Understood, of the phrases that either succeeded or missed (percent).
-    pub rate: u32,
+    pub understood_percent: u32,
     pub repeats: usize,
     pub unclear: usize,
     pub noise: usize,
@@ -150,7 +138,7 @@ pub(crate) fn stats(entries: &[Entry]) -> Stats {
         .count();
     Stats {
         phrases: entries.len(),
-        rate: if counted.is_empty() {
+        understood_percent: if counted.is_empty() {
             0
         } else {
             (success as f64 / counted.len() as f64 * 100.).round() as u32
@@ -170,7 +158,6 @@ pub(crate) fn stats(entries: &[Entry]) -> Stats {
     }
 }
 
-/// Words by average confidence, weakest first; only words heard a few times say anything.
 pub(crate) fn weak_words(entries: &[Entry]) -> Vec<(String, usize, f64)> {
     let mut by_word: HashMap<&str, (f64, usize)> = HashMap::new();
     for word in entries.iter().flat_map(|entry| &entry.words) {
@@ -188,7 +175,6 @@ pub(crate) fn weak_words(entries: &[Entry]) -> Vec<(String, usize, f64)> {
     words
 }
 
-/// Phrases that missed, paired with what the player meant, most frequent first.
 pub(crate) fn mishearings(entries: &[Entry]) -> Vec<(String, String, usize)> {
     let mut groups: Vec<(String, String, usize)> = Vec::new();
     for entry in entries {
@@ -206,14 +192,12 @@ pub(crate) fn mishearings(entries: &[Entry]) -> Vec<(String, String, usize)> {
             None => groups.push((entry.heard.clone(), meant.clone(), 1)),
         }
     }
-    // Stable: equal counts keep the newest first, as the entries come.
     groups.sort_by_key(|group| std::cmp::Reverse(group.2));
     groups.truncate(10);
     groups
 }
 
-/// A confidence, 0 to 1, in percent.
-fn percent(confidence: f64) -> String {
+fn confidence_percent(confidence: f64) -> String {
     widgets::format_percent(confidence * 100.)
 }
 
@@ -232,18 +216,16 @@ impl VoiceHistory {
         let mut history = VoiceHistory {
             entries: Vec::new(),
             loading: Default::default(),
-            shown: SHOWN,
+            shown: SHOWN_AT_FIRST,
         };
         history.load(cx);
         history
     }
 
-    /// The history as stored: a reload (after clearing it, or Refresh) replaces an earlier read
-    /// still on its way, which would bring back what was cleared.
     pub(crate) fn load(&mut self, cx: &mut Context<Self>) {
         let read = cx.global::<AppCore>().lookup(calls::build(|| {
             Ok(calls::VoiceHistory {
-                limit: VoiceLimit::new(LIMIT as u32)?,
+                limit: VoiceLimit::new(ENTRIES_READ as u32)?,
             })
         }));
         self.loading.load(
@@ -336,7 +318,6 @@ fn subtitle(text: &'static str, palette: &Palette) -> Div {
 }
 
 impl VoiceHistory {
-    /// The history's heading, with Refresh, Export JSON and Clear.
     fn history_header(&self, empty: bool, palette: &Palette, cx: &Context<Self>) -> Div {
         h_flex()
             .justify_between()
@@ -376,7 +357,6 @@ impl VoiceHistory {
     }
 }
 
-/// A figure of the history, with what it counts.
 fn stat_tile(value: String, label: &'static str, palette: &Palette) -> Div {
     v_flex()
         .flex_1()
@@ -389,14 +369,17 @@ fn stat_tile(value: String, label: &'static str, palette: &Palette) -> Div {
         .child(widgets::caption(label, palette))
 }
 
-/// How many phrases were said, understood, repeated, unclear or noisy.
 fn stat_tiles(entries: &[Entry], palette: &Palette) -> Div {
     let stats = stats(entries);
     h_flex()
         .flex_wrap()
         .gap(space::S)
         .child(stat_tile(stats.phrases.to_string(), "phrases", palette))
-        .child(stat_tile(format!("{}%", stats.rate), "understood", palette))
+        .child(stat_tile(
+            format!("{}%", stats.understood_percent),
+            "understood",
+            palette,
+        ))
         .child(stat_tile(
             stats.repeats.to_string(),
             text::settings::HAD_TO_REPEAT.as_str(),
@@ -414,7 +397,6 @@ fn stat_tiles(entries: &[Entry], palette: &Palette) -> Div {
         ))
 }
 
-/// The words least certainly heard, each with a tip where there is one.
 fn weak_words_column(entries: &[Entry], palette: &Palette) -> Div {
     let weak = weak_words(entries);
     v_flex()
@@ -463,7 +445,7 @@ fn weak_words_column(entries: &[Entry], palette: &Palette) -> Div {
                                 ),
                         )
                         .child(widgets::caption(
-                            format!("{} · {count}×", percent(conf)),
+                            format!("{} · {count}×", confidence_percent(conf)),
                             palette,
                         )),
                 )
@@ -471,7 +453,6 @@ fn weak_words_column(entries: &[Entry], palette: &Palette) -> Div {
         }))
 }
 
-/// What was heard, and the move meant instead.
 fn heard_meant_column(entries: &[Entry], palette: &Palette) -> Div {
     let pairs = mishearings(entries);
     v_flex()
@@ -506,17 +487,14 @@ fn heard_meant_column(entries: &[Entry], palette: &Palette) -> Div {
         }))
 }
 
-/// A heading of the recent phrases' table.
 fn head(text: &'static str, palette: &Palette) -> AnyElement {
     widgets::caption(text, palette).into_any_element()
 }
 
-/// A column of the recent phrases' table.
 fn column(width: f32) -> Div {
     div().w(px(width)).flex_shrink_0().min_w_0()
 }
 
-/// A row of the recent phrases' table: when, heard, read as, meant and the result.
 fn history_row(cells: [AnyElement; 5], palette: &Palette) -> Div {
     let [at, heard, parsed, meant, result] = cells;
     h_flex()
@@ -532,7 +510,6 @@ fn history_row(cells: [AnyElement; 5], palette: &Palette) -> Div {
         .child(column(110.).child(result))
 }
 
-/// A phrase said lately, its uncertain words marked.
 fn entry_row(entry: &Entry, palette: &Palette) -> Div {
     let words: Vec<AnyElement> = if entry.words.is_empty() {
         vec![div().child(entry.heard.clone()).into_any_element()]
@@ -564,7 +541,10 @@ fn entry_row(entry: &Entry, palette: &Palette) -> Div {
                     )
                 })
                 .children(words)
-                .child(widgets::caption(percent(entry.confidence), palette))
+                .child(widgets::caption(
+                    confidence_percent(entry.confidence),
+                    palette,
+                ))
                 .into_any_element(),
             div()
                 .child(
@@ -650,7 +630,7 @@ impl Render for VoiceHistory {
                         widgets::text_button("voice-history-more")
                             .label(text::settings::SHOW_MORE)
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.shown += MORE;
+                                this.shown += SHOWN_PER_MORE;
                                 cx.notify();
                             })),
                     ),

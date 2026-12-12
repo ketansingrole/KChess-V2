@@ -1,6 +1,3 @@
-//! The user's own app themes: `*.json` files in the profile's `themes` folder, each checked as
-//! an `AppTheme`. Every KChess app on the profile reads the same files.
-
 use kchess_contracts::check::{ThemeFile, check};
 use kchess_contracts::said;
 use kchess_contracts::types::{AppTheme, CustomThemeReport};
@@ -14,7 +11,6 @@ use kchess_contracts::error::{CoreError, Result};
 const MAX_FILES: usize = 100;
 const MAX_BYTES: u64 = 64 * 1024;
 
-/// Written once so there is something to copy. Files starting with `_` are never loaded.
 const TEMPLATE: &str = r##"{
   "id": "my-theme",
   "name": "My theme",
@@ -40,12 +36,10 @@ const TEMPLATE: &str = r##"{
 }
 "##;
 
-/// The folder custom theme files are read from.
 pub(crate) fn dir(data_dir: &Path) -> PathBuf {
     data_dir.join("themes")
 }
 
-/// Every valid theme file; a bad file is reported, never fatal.
 pub(crate) fn custom_themes(host: &dyn Host, data_dir: &Path) -> Result<CustomThemeReport> {
     let dir = dir(data_dir);
     std::fs::create_dir_all(&dir).map_err(|e| {
@@ -149,7 +143,6 @@ mod tests {
                 kchess_contracts::said::THE_FILE_IS_NOT_VALID_JSON
             )]
         );
-        // The template is written once and never loaded.
         assert!(folder.join("_template.json").exists());
         let template: Value = serde_json::from_str(TEMPLATE).unwrap();
         assert!(check::<ThemeFile>(template).is_ok());

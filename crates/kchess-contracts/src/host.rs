@@ -1,42 +1,26 @@
-//! What the core asks of the frontend it runs for, and the answer (`docs/shared-core.md`): the
-//! core emits `host:request` as a [`HostAsk`], and the frontend answers with `host.reply(id,
-//! reply)`, a [`HostReply`]. Each request needs one [`Capability`] of the client it goes to.
-
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
-/// The method a reply crosses the service socket as: `host.reply(id, reply)`.
 pub const REPLY_METHOD: &str = "host.reply";
 
-/// Something a client can do for the core when it asks, as it says when it connects.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum Capability {
-    /// Open a web page in the browser.
     Browser,
-    /// Bring its window to the front, and say whether the computer runs on battery.
     Focus,
-    /// Seal and open logins itself, for a core without the profile's credentials.
     Secrets,
 }
 
-/// One thing the core asks its frontend for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HostRequest {
-    /// Open this web page in the browser; answered with `null`.
     OpenExternal(String),
-    /// Bring the window to the front; answered with `null`.
     Focus,
-    /// Whether the frontend can seal logins; answered with a boolean.
     SecretsAvailable,
-    /// Seal this login; answered with the sealed text.
     SecretsEncrypt(String),
-    /// Open this sealed login; answered with the plain text.
     SecretsDecrypt(String),
 }
 
 impl HostRequest {
-    /// The kind it crosses as.
     pub fn kind(&self) -> &'static str {
         match self {
             HostRequest::OpenExternal(_) => "openExternal",
@@ -47,7 +31,6 @@ impl HostRequest {
         }
     }
 
-    /// What a client must be able to do to answer it.
     pub fn needs(&self) -> Capability {
         match self {
             HostRequest::OpenExternal(_) => Capability::Browser,
@@ -80,10 +63,8 @@ impl HostRequest {
     }
 }
 
-/// A request as the `host:request` event carries it: `{ id, kind, payload }`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HostAsk {
-    /// What the reply names.
     pub id: u64,
     pub request: HostRequest,
 }
@@ -96,7 +77,6 @@ struct WireAsk {
     payload: Value,
 }
 
-/// Its schema: `{ id, kind, payload }`.
 impl schemars::JsonSchema for HostAsk {
     fn schema_name() -> std::borrow::Cow<'static, str> {
         "HostAsk".into()
@@ -127,7 +107,6 @@ impl<'de> Deserialize<'de> for HostAsk {
 }
 
 impl HostAsk {
-    /// The event payload it crosses as.
     pub(crate) fn to_value(&self) -> Value {
         serde_json::json!({
             "id": self.id,
@@ -137,7 +116,6 @@ impl HostAsk {
     }
 }
 
-/// A frontend's answer to a [`HostRequest`]: `{ "value": … }` or `{ "error": "…" }`.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum HostReply {
@@ -146,7 +124,6 @@ pub enum HostReply {
 }
 
 impl HostReply {
-    /// The answer to a request that answers nothing.
     pub fn done() -> HostReply {
         HostReply::Value(Value::Null)
     }

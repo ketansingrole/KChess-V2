@@ -1,8 +1,3 @@
-//! Zstandard decoding for the puzzle download and game database imports, over `ruzstd` (pure
-//! Rust, no C library). `ruzstd`'s streaming decoder reads one frame and leaves checksums to the
-//! caller; this module decodes every frame of the stream, skips skippable frames and verifies
-//! content checksums, as the reference decoder does.
-
 use std::io::{self, BufRead, BufReader, Read};
 
 use ruzstd::decoding::StreamingDecoder;
@@ -14,7 +9,6 @@ fn invalid(message: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> io::
     io::Error::new(io::ErrorKind::InvalidData, message)
 }
 
-/// Decode all frames from `source`, handing the decompressed bytes to `sink` in chunks.
 pub fn decode(source: impl Read, mut sink: impl FnMut(&[u8]) -> io::Result<()>) -> io::Result<()> {
     let mut source = BufReader::new(source);
     let mut buf = vec![0u8; CHUNK];
@@ -53,7 +47,6 @@ pub fn decode(source: impl Read, mut sink: impl FnMut(&[u8]) -> io::Result<()>) 
     Ok(())
 }
 
-/// A `Read` over chunks arriving on a channel; the end of the channel is the end of input.
 pub struct ChannelReader {
     receive: tokio::sync::mpsc::Receiver<Vec<u8>>,
     chunk: Vec<u8>,
@@ -112,7 +105,6 @@ mod tests {
             .flat_map(|i| (i % 251).to_le_bytes())
             .collect();
         let mut input = frame(b"PuzzleId,FEN\n");
-        // A skippable frame: magic 0x184D2A50, 4-byte little-endian length, payload.
         input.extend_from_slice(&0x184D_2A50u32.to_le_bytes());
         input.extend_from_slice(&3u32.to_le_bytes());
         input.extend_from_slice(b"xyz");

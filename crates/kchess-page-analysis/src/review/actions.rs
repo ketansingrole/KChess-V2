@@ -1,6 +1,3 @@
-//! Asking for a review and stopping it, saving its mistakes and practising them, and stepping
-//! through its labelled moves.
-
 use crate::prefs::ViewPreference;
 use kchess_contracts::calls;
 use kchess_contracts::check::{ReviewKey, Side};
@@ -17,7 +14,6 @@ use crate::core::AppCore;
 use crate::reviews::ReviewHandle;
 
 impl AnalysisPage {
-    /// Review the main line now; the engine makes way for it.
     pub(crate) fn request_review(&mut self, cx: &mut Context<Self>) {
         crate::prefs::set(
             cx,
@@ -35,7 +31,6 @@ impl AnalysisPage {
         let request = ReviewRequestFields {
             fen: self.root.fen.clone(),
             moves,
-            // Fairy-Stockfish reviews the other variants.
             variant: self.fairy_variant(),
             account: origin.game_id.as_ref().and(origin.account.clone()),
             game_id: origin.game_id,
@@ -105,7 +100,6 @@ impl AnalysisPage {
         cx.notify();
     }
 
-    /// Your mistakes in a reviewed game you played are saved for practice once its review is done.
     pub(super) fn save_player_mistakes(&mut self, cx: &mut Context<Self>) {
         let Some(review) = self.review(cx) else {
             return;
@@ -155,7 +149,6 @@ impl AnalysisPage {
         .detach();
     }
 
-    /// Save whichever of those sides is not in practice yet, then practise them on the board.
     pub(super) fn practice_mistakes(&mut self, cx: &mut Context<Self>) {
         let (Some(review), Some(analysed)) = (self.review(cx), self.game_analysis(cx)) else {
             return;
@@ -218,7 +211,6 @@ impl AnalysisPage {
                         Some(text::analysis::NO_VERIFIED_MISTAKES_TO_PRACTICE.into());
                 } else {
                     this.start_practice(&key, cx);
-                    // The move list beside the practice card shows the moves around each position.
                     crate::prefs::set(
                         cx,
                         ViewPreference::AnalysisTool(Some(
@@ -233,7 +225,6 @@ impl AnalysisPage {
         .detach();
     }
 
-    /// Jump to the next move of `color` with this label, after the one on the board (wrapping).
     pub(super) fn next_labelled(
         &mut self,
         color: Color,

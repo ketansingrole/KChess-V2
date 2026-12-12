@@ -1,7 +1,3 @@
-//! Settings → Storage: the endgame tablebases' and the speech model's downloads with their
-//! progress, cancelling and failing, a disk short of room, and the destructive actions, each
-//! asking first.
-
 use std::sync::atomic::Ordering;
 
 use kchess_contracts::calls;
@@ -9,7 +5,6 @@ use kchess_contracts::calls;
 use super::{Section, engine_status, open, open_with, voice_model};
 use kchess_contracts::types::EngineStatus;
 
-/// Clear local scores asks first, then says they were cleared; a failure says why.
 #[gpui_kit::test]
 fn clearing_local_scores_asks_first(cx: &mut gpui_kit::TestAppContext) {
     let mut settings = open_with(cx, |script| {

@@ -1,32 +1,23 @@
-//! The yes/no settings, each described once: its Settings row, its Quick Pick entry and the
-//! words that find its category.
-
 use kchess_contracts::types::SettingsFields;
 
 use super::Section;
 use kchess_ui::text;
 
 pub struct Toggle {
-    /// The switch's element id.
     pub id: &'static str,
     pub title: text::Message,
     pub hint: Option<text::Message>,
     pub section: Section,
     pub on: fn(&SettingsFields) -> bool,
     pub set: fn(&mut SettingsFields, bool),
-    /// Offered in Quick Pick as well.
     pub quick: Option<Quick>,
 }
 
-/// How Quick Pick lists a toggle: its id (kept in recent entries), a shorter name where Quick
-/// Pick has one, its icon and other words for it.
 pub struct Quick {
     pub id: &'static str,
     pub label: Option<text::Message>,
     pub icon: &'static str,
     pub keywords: &'static str,
-    /// A setting of the page in view (Zen mode), offered among its commands too where it applies,
-    /// with the key that runs it.
     pub page_key: Option<fn(&gpui_kit::App) -> Option<String>>,
 }
 
@@ -39,7 +30,6 @@ impl Toggle {
     }
 }
 
-/// The toggle with this switch id.
 pub(crate) fn toggle(id: &str) -> &'static Toggle {
     TOGGLES
         .iter()
@@ -47,7 +37,6 @@ pub(crate) fn toggle(id: &str) -> &'static Toggle {
         .unwrap_or_else(|| panic!("no setting toggle {id:?}"))
 }
 
-/// The titles of a category's toggles, which find it in Quick Pick.
 pub(crate) fn titles(section: Section) -> impl Iterator<Item = text::Message> {
     TOGGLES
         .iter()
@@ -253,7 +242,6 @@ pub static TOGGLES: [Toggle; 37] = [
         } else {
             text::settings::SHOW_IN_SYSTEM_TRAY
         },
-        // Windows and Linux have nothing else to show KChess runs without its window.
         hint: if cfg!(target_os = "macos") {
             None
         } else {

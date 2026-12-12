@@ -39,6 +39,10 @@ The core fills, and sends, the types with these meanings, and frontends rely on 
   round and the source unchanged for an edit; `starts_at` is milliseconds since 1970; `delay` is
   how long moves wait before they show, in seconds.
 - `BroadcastPushed` says how many pushed games Lichess took and why it refused any.
+- The argument checks hold a broadcast's arguments to Lichess's own limits, so a refusal is said by
+  KChess rather than by Lichess: a round's `starts_at` may not be before Lichess's earliest start
+  (2013-01-01, `LICHESS_EARLIEST_START_MS`, 1_356_998_400_070 ms), and a round reads at most 100
+  game ids or players (`MAX_SYNCED`).
 
 ## Consequences
 A change to the core that fills or sends these fields, or to a frontend that reads them, must keep
@@ -49,3 +53,4 @@ the wire.
 - `crates/kchess-contracts/src/types/broadcasts.rs`: `BroadcastPage`, `MyBroadcastRound`, `BroadcastPlayer`, `BroadcastPlayerGame`, `BroadcastTeam`, `BroadcastInfo`, `BroadcastInfo::is_empty`, `BroadcastFormFields`, `BroadcastSource`, `BroadcastRoundFormFields`, `BroadcastPushed`
 - `crates/kchess-core-lichess/src/lichess/watch/organise.rs`: `round_fields`, `tour_fields`
 - `crates/kchess-core-lichess/src/lichess/watch/listings.rs`
+- `crates/kchess-contracts/src/check/broadcasts.rs`: `LICHESS_EARLIEST_START_MS`, `MAX_SYNCED`

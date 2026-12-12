@@ -1,8 +1,3 @@
-//! Settings in the whole app: changes saved to the profile and kept across launches, the dialog
-//! Settings opens in, ⌘K's rows, Undo's notice, the updater and what reaches other pages. The
-//! page's own behaviour runs over a scripted core in its crate
-//! (`crates/kchess-page-settings/src/tests.rs`).
-
 use super::Harness;
 use crate::prefs::ViewPreference;
 use serde_json::json;
@@ -13,15 +8,11 @@ fn settings_are_kept_when_the_app_restarts(cx: &mut gpui_kit::TestAppContext) {
     app.open_settings("Sound");
     app.click("sound");
     assert_eq!(app.find("sound").checked(), Some(false));
-    // Quit before the 400 ms save: quitting flushes it.
     let mut app = app.restart();
     app.open_settings("Sound");
     assert_eq!(app.find("sound").checked(), Some(false));
 }
 
-/// The window's place and the interface size were files each app wrote itself under one
-/// temporary name: two apps on a profile saving at once lost a save ("No such file or
-/// directory"). The core keeps both now, and takes an earlier release's files once.
 #[gpui_kit::test]
 fn an_earlier_releases_window_and_interface_size_move_into_the_core(
     cx: &mut gpui_kit::TestAppContext,
@@ -54,16 +45,11 @@ fn an_earlier_releases_window_and_interface_size_move_into_the_core(
         .expect("the profile")
         .path()
         .to_path_buf();
-    // Each file is removed once the core has saved its value, off the main thread: after the
-    // value reads back, not with it. Looked at straight away, a busy macOS runner still had
-    // `window-state.json` (2026-11-27).
     app.wait_for_app("the earlier release's files to be removed", |_| {
         !profile.join("window-state.json").exists() && !profile.join("interface-zoom.json").exists()
     });
 }
 
-/// What the Electron app left in the profile is listed with its size, and Clean up, once
-/// confirmed, removes it and nothing of KChess's own.
 #[gpui_kit::test]
 fn storage_cleans_up_what_earlier_versions_left(cx: &mut gpui_kit::TestAppContext) {
     let mut profile = std::path::PathBuf::new();
@@ -86,7 +72,6 @@ fn storage_cleans_up_what_earlier_versions_left(cx: &mut gpui_kit::TestAppContex
         .unwrap_or_default()
         .to_string();
     assert_eq!(row, "Files from earlier versions, 3.0 MB");
-    // The bar draws the rows in the list's order, the largest first: the list is its legend.
     let mut rows: Vec<(gpui_kit::Pixels, String)> =
         ["storage-leftovers", "storage-own", "storage-other"]
             .into_iter()

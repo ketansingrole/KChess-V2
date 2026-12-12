@@ -1,7 +1,3 @@
-//! A stand-in for the app's analysis board (`crate::analysis::AnalysisBoard`), for the tests of
-//! the pages that send it games: it keeps what it was asked to open, in order, and answers what it
-//! shows and whether it saves as the test sets.
-
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -12,8 +8,6 @@ use shakmaty::Color;
 
 use crate::analysis::{Analysis, AnalysisBoard, Open, Saving, Shown};
 
-/// What the board was asked to open: `Open` as a test compares it. A PGN keeps how it opens and
-/// its Lichess id; a game played here, a puzzle and a game to practise keep what names them.
 #[derive(Debug, PartialEq)]
 pub enum Opened {
     Pgn {
@@ -21,7 +15,6 @@ pub enum Opened {
         ply: usize,
         orientation: Option<Color>,
         review: bool,
-        /// The Lichess game it came from, when it did.
         lichess_id: Option<String>,
         unreadable: bool,
     },
@@ -55,12 +48,10 @@ pub enum Opened {
         black: String,
         orientation: Color,
     },
-    /// A puzzle by its id, with how many wrong moves were tried.
     Puzzle {
         id: String,
         wrong_moves: usize,
     },
-    /// A reviewed game by its key, with how many of its positions.
     Practise {
         game: String,
         items: usize,
@@ -68,8 +59,6 @@ pub enum Opened {
 }
 
 impl Opened {
-    /// A readable PGN opened at its start, facing as the board did, not reviewed, from no
-    /// Lichess game.
     pub fn pgn(pgn: impl Into<String>) -> Opened {
         Opened::Pgn {
             pgn: pgn.into(),
@@ -153,37 +142,28 @@ struct Kept {
     saves: Cell<usize>,
 }
 
-/// The analysis board as a page's tests stand it in: it keeps what it was asked to open
-/// (`opened`), shows what the test says (`show`, nothing at first) and, once it has something to
-/// save (`save_with`), answers each save so and counts it (`saves`). Clones share it.
 #[derive(Clone, Default)]
 pub struct RecordingBoard(Rc<Kept>);
 
 impl RecordingBoard {
-    /// A new board, made the app's (`Analysis`).
     pub fn install(cx: &mut App) -> RecordingBoard {
         let board = RecordingBoard::default();
         cx.set_global(Analysis(Rc::new(board.clone())));
         board
     }
 
-    /// What it was asked to open, in order.
     pub fn opened(&self) -> std::cell::Ref<'_, Vec<Opened>> {
         self.0.opened.borrow()
     }
 
-    /// What it shows from now on; `None` for nothing.
     pub fn show(&self, shown: Option<Shown>) {
         *self.0.shown.borrow_mut() = shown;
     }
 
-    /// Saving from now on answers `answer`; `None` when the board has not been made, so has
-    /// nothing to save.
     pub fn save_with(&self, answer: Option<Result<(), kchess_contracts::said::Said>>) {
         *self.0.saving.borrow_mut() = answer;
     }
 
-    /// How many saves it made.
     pub fn saves(&self) -> usize {
         self.0.saves.get()
     }

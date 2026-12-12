@@ -1,14 +1,9 @@
-//! The game's connection: its quality, the panels a hover shows, and what helps when it is lost.
-
 use super::*;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::font::TextRole as _;
 
-/// The game's connection is gone for good: what happened, and the one action that helps. Asked
-/// over the game's page only, once per loss: when the loss arrives while the page is shown, or
-/// when the page is opened on a loss not yet asked about (a game resumed on launch).
 pub(crate) fn connection_lost(window: &mut Window, cx: &mut App) {
     if kchess_ui_nav::shell::current_page(cx) != Some(kchess_ui_nav::page::Page::Online) {
         return;
@@ -59,8 +54,7 @@ pub(crate) fn connection_lost(window: &mut Window, cx: &mut App) {
     );
 }
 
-/// Connection quality from a round trip, in the bands Lichess uses for its signal bars.
-fn signal_from_latency(ms: f64) -> usize {
+fn lichess_signal_from_latency(ms: f64) -> usize {
     match ms {
         ms if ms < 150. => 4,
         ms if ms < 300. => 3,
@@ -77,7 +71,6 @@ const QUALITY: [kchess_ui::text::Message; 5] = [
     text::online::GREAT,
 ];
 
-/// The recent round trips to Lichess: the last, the average and the worst.
 fn ping_stats(samples: &[f64]) -> Option<(f64, f64, f64)> {
     let current = *samples.last()?;
     let average = (samples.iter().sum::<f64>() / samples.len() as f64).round();
@@ -85,12 +78,13 @@ fn ping_stats(samples: &[f64]) -> Option<(f64, f64, f64)> {
     Some((current, average, worst))
 }
 
-/// The graph's points, 0 to 1 across and down from the top, against at least 200 ms.
+const PING_GRAPH_FLOOR_MS: f64 = 200.;
+
 fn ping_points(samples: &[f64]) -> Vec<(f32, f32)> {
     if samples.len() < 2 {
         return Vec::new();
     }
-    let ceiling = samples.iter().copied().fold(200., f64::max);
+    let ceiling = samples.iter().copied().fold(PING_GRAPH_FLOOR_MS, f64::max);
     samples
         .iter()
         .enumerate()
@@ -102,7 +96,6 @@ fn ping_points(samples: &[f64]) -> Vec<(f32, f32)> {
         .collect()
 }
 
-/// A label and its value in a connection panel's rows.
 fn connection_row(label: &'static str, value: String, palette: &Palette) -> Div {
     h_flex()
         .justify_between()
@@ -111,7 +104,6 @@ fn connection_row(label: &'static str, value: String, palette: &Palette) -> Div 
         .child(div().font_weight(FontWeight::MEDIUM).child(value))
 }
 
-/// Your connection, shown when your connection line is pointed at.
 fn own_connection_panel(cx: &App, palette: &Palette) -> Stateful<Div> {
     let online = crate::state::handle(cx).read(cx);
     let stats = ping_stats(&online.latency);
@@ -146,7 +138,7 @@ fn own_connection_panel(cx: &App, palette: &Palette) -> Stateful<Div> {
                 .children(stats.map(|(current, _, _)| {
                     div()
                         .text_color(palette.success)
-                        .child(QUALITY[signal_from_latency(current)])
+                        .child(QUALITY[lichess_signal_from_latency(current)])
                 })),
         )
         .when(!points.is_empty(), |panel| {
@@ -209,7 +201,6 @@ fn own_connection_panel(cx: &App, palette: &Palette) -> Stateful<Div> {
         ))
 }
 
-/// The opponent's connection as Lichess reports it.
 fn opponent_connection_panel(cx: &App, palette: &Palette) -> Stateful<Div> {
     let online = crate::state::handle(cx).read(cx);
     let model = online.model();
@@ -265,7 +256,6 @@ fn opponent_connection_panel(cx: &App, palette: &Palette) -> Stateful<Div> {
         )
 }
 
-/// "Online · 84 ms", or how the opponent's connection looks, with its panel when pointed at.
 pub(super) fn connection(
     online: &OnlineState,
     mine: bool,
@@ -344,14 +334,10 @@ pub(super) fn connection(
 }
 
 impl OnlinePage {
-    /// What can be done about a lost connection, under its notice in the panel.
     pub(super) fn connection_actions(online: &OnlineState) -> Div {
         let has_game = !online.id().is_empty();
         let id = online.id().to_string();
         let failure = connection_failure(online);
-        // Only a connection that may come back is worth reconnecting; a login is fixed in
-        // Settings, and a game Lichess refused or no longer has can only be watched.
-        // Reconnecting from another device's game takes it back here.
         let reconnect = matches!(
             failure,
             Failure::Interrupted | Failure::Checking | Failure::Elsewhere
@@ -416,7 +402,6 @@ impl OnlinePage {
     }
 }
 
-/// Why the game's connection is down, from its phase and the kind of failure the core reported.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Failure {
     Checking,

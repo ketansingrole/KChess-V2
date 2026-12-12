@@ -1,12 +1,3 @@
-//! How long the app takes to start and to open each page over a full profile: its maximum of
-//! played games (500) and 50 studies, which the app reads to start and pages read to resume.
-//! Headless, so it times the main thread's work (reads, views, layout), not the GPU's. Each page
-//! is also scrolled, a wheel step at a time.
-//!
-//! Not part of `check`; it prints the figures:
-//! `cargo test --release -p kchess-gpui e2e::perf -- --ignored --nocapture`, and
-//! `KCHESS_PERF_PAGES=Studies,…` to open only those pages (to profile them).
-
 use std::time::{Duration, Instant};
 
 use gpui_kit::{AppContext as _, TestAppContext};
@@ -18,9 +9,16 @@ use super::{Harness, draw};
 use crate::pages::Page;
 use crate::pages::PageExt as _;
 use kchess_contracts::calls;
+use kchess_domain::library::{MAX_ARCHIVED_GAMES, MAX_STUDIES};
 
-/// xorshift64: the same games on every run.
-fn random_game(seed: &mut u64, plies: usize) -> (Vec<String>, String) {
+fn xorshift64(seed: &mut u64) -> u64 {
+    *seed ^= *seed << 13;
+    *seed ^= *seed >> 7;
+    *seed ^= *seed << 17;
+    *seed
+}
+
+fn seeded_random_game(seed: &mut u64, plies: usize) -> (Vec<String>, String) {
     let mut pos = Chess::default();
     let (mut moves, mut pgn) = (Vec::new(), String::new());
     for ply in 0..plies {
@@ -28,10 +26,7 @@ fn random_game(seed: &mut u64, plies: usize) -> (Vec<String>, String) {
         if legal.is_empty() {
             break;
         }
-        *seed ^= *seed << 13;
-        *seed ^= *seed >> 7;
-        *seed ^= *seed << 17;
-        let m = legal[(*seed % legal.len() as u64) as usize];
+        let m = legal[(xorshift64(seed) % legal.len() as u64) as usize];
         if ply % 2 == 0 {
             pgn.push_str(&format!("{}. ", ply / 2 + 1));
         }
@@ -43,11 +38,11 @@ fn random_game(seed: &mut u64, plies: usize) -> (Vec<String>, String) {
     (moves, pgn)
 }
 
-fn fill(app: &mut Harness) {
+fn fill_to_the_library_limits(app: &mut Harness) {
     let mut seed = 0x9E37_79B9_7F4A_7C15;
     let start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-    for n in 0..500 {
-        let (moves, _) = random_game(&mut seed, 80);
+    for n in 0..MAX_ARCHIVED_GAMES {
+        let (moves, _) = seeded_random_game(&mut seed, 80);
         let game = json!({
             "id": format!("game-{n}"), "source": "computer", "startedAt": n, "updatedAt": n,
             "white": "You", "black": "Stockfish", "result": "*", "reason": "Unfinished",
@@ -60,8 +55,8 @@ fn fill(app: &mut Harness) {
             })
         }));
     }
-    for n in 0..50 {
-        let (_, pgn) = random_game(&mut seed, 60);
+    for n in 0..MAX_STUDIES {
+        let (_, pgn) = seeded_random_game(&mut seed, 60);
         let command = json!({ "op": "save", "name": format!("Study {n}"), "pgn": pgn });
         app.request(calls::StudyCommand {
             command: serde_json::from_value(command).expect("a study command"),
@@ -80,7 +75,6 @@ fn median(mut values: Vec<f64>) -> f64 {
     values[values.len() / 2]
 }
 
-/// The process's resident memory (Linux's `/proc`; 0 elsewhere).
 fn resident_mib() -> f64 {
     std::fs::read_to_string("/proc/self/status")
         .ok()
@@ -91,8 +85,6 @@ fn resident_mib() -> f64 {
         .map_or(0., |kib| kib / 1024.)
 }
 
-/// Starts as `Harness::boot` does, timing the core's start, the models and window, and the
-/// window's first frame.
 fn timed_start(
     cx: TestAppContext,
     profile: tempfile::TempDir,
@@ -143,13 +135,11 @@ fn timed_start(
     (app, [ms(core), ms(models), ms(frame)])
 }
 
-/// Time `shell::open` of `page` and the frame that shows it, once the page before has settled.
-fn open(app: &mut Harness, page: Page) -> f64 {
+fn open_once_settled(app: &mut Harness, page: Page) -> f64 {
     app.settle();
     opening(app, page)
 }
 
-/// The opening alone: never inlined, so a profile can pick out its samples.
 #[inline(never)]
 fn opening(app: &mut Harness, page: Page) -> f64 {
     let started = Instant::now();
@@ -162,8 +152,7 @@ fn opening(app: &mut Harness, page: Page) -> f64 {
     ms(started.elapsed())
 }
 
-/// Six steps of the wheel down the open page, each timed with the frame that shows it.
-fn scroll(app: &mut Harness) -> Vec<f64> {
+fn six_wheel_steps(app: &mut Harness) -> Vec<f64> {
     app.settle();
     (0..6).map(|_| scrolling(app)).collect()
 }
@@ -174,10 +163,10 @@ fn scrolling(app: &mut Harness) -> f64 {
     let started = Instant::now();
     app.cx
         .update_window(app.window, |_, window, cx| {
-            // Over the page: the sidebar is at the window's left.
             let size = window.viewport_size();
+            let past_the_sidebar = gpui_kit::point(size.width * 0.6, size.height * 0.5);
             let wheel = gpui_kit::ScrollEvent {
-                position: gpui_kit::point(size.width * 0.6, size.height * 0.5),
+                position: past_the_sidebar,
                 delta: gpui_kit::ScrollDelta::Pixels(gpui_kit::point(
                     gpui_kit::px(0.),
                     gpui_kit::px(-300.),
@@ -195,12 +184,11 @@ fn scrolling(app: &mut Harness) -> f64 {
 #[ignore = "a benchmark: run with --ignored --nocapture"]
 fn start_and_open_every_page_over_a_full_profile(cx: &mut TestAppContext) {
     let mut app = Harness::start(cx);
-    fill(&mut app);
+    fill_to_the_library_limits(&mut app);
     let mut starts: Vec<[f64; 3]> = Vec::new();
     let mut pages: Vec<(Page, gpui_kit::SharedString)> = Page::all()
         .map(|page| (page, page.info().label.text()))
         .collect();
-    // `KCHESS_PERF_PAGES=Studies,Game history`: those pages alone, to profile their openings.
     if let Some(only) = kchess_host::env::var("KCHESS_PERF_PAGES") {
         pages.retain(|(_, label)| only.split(',').any(|name| *name == **label));
     }
@@ -216,8 +204,6 @@ fn start_and_open_every_page_over_a_full_profile(cx: &mut TestAppContext) {
         let (started, times) = timed_start(next, profile, lichess);
         app = started;
         starts.push(times);
-        // The pages the app makes a moment after its window shows (`shell::prewarm`), made as
-        // it does; `KCHESS_PERF_PREWARM=all` makes every page instead, to see what that buys.
         {
             app.settle();
             let before = resident_mib();
@@ -238,11 +224,11 @@ fn start_and_open_every_page_over_a_full_profile(cx: &mut TestAppContext) {
             grown.push(resident_mib() - before);
         }
         for (n, (page, _)) in pages.iter().enumerate() {
-            first[n].push(open(&mut app, *page));
+            first[n].push(open_once_settled(&mut app, *page));
         }
         for (n, (page, _)) in pages.iter().enumerate() {
-            again[n].push(open(&mut app, *page));
-            scrolls[n].extend(scroll(&mut app));
+            again[n].push(open_once_settled(&mut app, *page));
+            scrolls[n].extend(six_wheel_steps(&mut app));
         }
     }
     if !grown.is_empty() {
@@ -268,17 +254,13 @@ fn start_and_open_every_page_over_a_full_profile(cx: &mut TestAppContext) {
     }
 }
 
-/// Redraws of the analysis board over a reviewed game, as each engine line redraws it, and
-/// keystrokes in the Studies search over 50 studies (the most a library holds): the frames
-/// whose review marks and study summaries are kept between draws.
-/// `cargo test --release -p kchess-gpui e2e::perf::redraws -- --ignored --nocapture`.
 #[gpui_kit::test]
 #[ignore = "a benchmark: run with --ignored --nocapture"]
 fn redraws_of_a_reviewed_game_and_a_studies_search(cx: &mut TestAppContext) {
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
     let mut app = Harness::start(cx);
     let mut seed = 0x2545_F491_4F6C_DD1D;
-    let (_, pgn) = random_game(&mut seed, 80);
+    let (_, pgn) = seeded_random_game(&mut seed, 80);
     app.open("Analysis board");
     super::analysis::import(&mut app, &pgn);
     app.click(("analysis-tools", 1usize));
@@ -294,8 +276,8 @@ fn redraws_of_a_reviewed_game_and_a_studies_search(cx: &mut TestAppContext) {
     for _ in 0..500 {
         redraws.push(redrawing(&mut app));
     }
-    for n in 0..50 {
-        let (_, pgn) = random_game(&mut seed, 60);
+    for n in 0..MAX_STUDIES {
+        let (_, pgn) = seeded_random_game(&mut seed, 60);
         let command = json!({ "op": "save", "name": format!("Study {n}"), "pgn": pgn });
         app.request(calls::StudyCommand {
             command: serde_json::from_value(command).expect("a study command"),
@@ -321,9 +303,8 @@ fn redraws_of_a_reviewed_game_and_a_studies_search(cx: &mut TestAppContext) {
             }));
         }
     }
-    // The keys reached the search: it finds one study.
     app.type_text("study 42");
-    app.wait_for("the search", |window, _| {
+    app.wait_for("the search to find one study", |window, _| {
         window.try_find_by_label("Actions for Study 42").is_some()
             && window.try_find_by_label("Actions for Study 7").is_none()
     });
@@ -344,7 +325,6 @@ fn percentile(mut values: Vec<f64>, p: f64) -> f64 {
     values[((values.len() - 1) as f64 * p).round() as usize]
 }
 
-/// The analysis page told to redraw, and the frame that draws it.
 #[inline(never)]
 fn redrawing(app: &mut Harness) -> f64 {
     use crate::pages::analysis::AnalysisPage;
@@ -361,7 +341,6 @@ fn redrawing(app: &mut Harness) -> f64 {
     ms(started.elapsed())
 }
 
-/// One key in the focused field, and the frame that shows it.
 #[inline(never)]
 fn keystroke(
     app: &mut Harness,
@@ -483,7 +462,7 @@ fn launch_and_a_move_on_this_platform(cx: &mut TestAppContext) {
         .iter()
         .cycle()
         .take(SWITCHES.len() * 2)
-        .map(|page| open(&mut app, *page))
+        .map(|page| open_once_settled(&mut app, *page))
         .collect();
     let report = json!({
         "platform": std::env::consts::OS,

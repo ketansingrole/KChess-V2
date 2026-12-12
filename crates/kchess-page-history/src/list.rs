@@ -1,6 +1,3 @@
-//! History's list and the game open in it: the source tabs, the rows, their pages, and an empty
-//! list's message.
-
 use super::*;
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu};
 use kchess_ui::direction::LogicalEdges as _;
@@ -9,7 +6,6 @@ use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 
-/// The page's top row: where the games come from.
 pub(super) fn source_tabs(
     source: Source,
     cx: &mut Context<HistoryPage>,
@@ -41,7 +37,6 @@ pub(super) fn source_tabs(
     )
 }
 
-/// An empty list's message and the action that fills it.
 pub(super) fn empty(
     glyph: Icon,
     title: &'static str,
@@ -163,7 +158,6 @@ impl HistoryPage {
             .filter(|(_, outcome)| self.filter.shows(outcome))
             .collect();
         let nothing_shown = shown.is_empty();
-        // Clock sessions have no moves to save: a list of only those has nothing to export.
         let nothing_to_export = shown
             .iter()
             .all(|(game, _)| game.source == HistoryKind::Clock);
@@ -264,7 +258,6 @@ impl HistoryPage {
             })
     }
 
-    /// The filters, each with its count of the games listed (`outcomes`, one for each).
     fn render_filters(
         &self,
         outcomes: &[String],
@@ -285,7 +278,6 @@ impl HistoryPage {
                         icon: None,
                         label: (*label).into(),
                         badge: Some(count.to_string().into()),
-                        // An empty filter cannot lead anywhere; the selected one stays reachable.
                         disabled: count == 0 && self.filter != *filter,
                     }
                 })
@@ -304,7 +296,6 @@ impl HistoryPage {
         .into_any_element()
     }
 
-    /// The list's head, over its columns.
     fn render_header(&self, narrow: bool, palette: &Palette) -> AnyElement {
         let head = |label: &'static str| {
             div()
@@ -336,8 +327,6 @@ impl HistoryPage {
         )
     }
 
-    /// One game's row: its result, players, game, date and actions; a press opens it, a clock's
-    /// only summary excepted.
     fn render_row(
         &self,
         index: usize,
@@ -347,17 +336,11 @@ impl HistoryPage {
         cx: &Context<Self>,
         palette: &Palette,
     ) -> AnyElement {
-        // The rows light what the search found, as the search reads it (in lower case).
         let searched = self.search.to_lowercase();
-        // Read in place: a row's actions find the game by its id when chosen, so a frame
-        // copies no game (four copies of each listed game's moves were made each frame).
-        let game: &PlayedGame = game;
         let id = game.id.clone();
         let clock = game.source == HistoryKind::Clock;
         let side = game.player_side();
         let variant = game.setup.variant;
-        // Why it ended, and the opening it reached, as a Lichess game's line has; in a
-        // narrow list, which leaves the game's column out, its variant first.
         let details = [
             (narrow && variant != Variant::Standard)
                 .then(|| text::variant_named(variant).as_str().to_string()),
@@ -373,7 +356,6 @@ impl HistoryPage {
         if variant != Variant::Standard {
             kind.push_str(&format!(" · {}", text::variant_named(variant).as_str()));
         }
-        // What the search found in the row, lit: the opponent, or the opening.
         let lit = |text: String| {
             let found = quick_pick::found(&text, &[searched.as_str()], quick_pick::lower);
             widgets::highlighted(text, &found, palette)
@@ -456,8 +438,6 @@ impl HistoryPage {
     }
 }
 
-/// A row of the list in its columns: result, players, game, date (not when `narrow`) and
-/// actions.
 fn columns(row: Stateful<Div>, cells: [AnyElement; 5], narrow: bool) -> AnyElement {
     let [result, players, game, date, actions] = cells;
     row.test_support()
@@ -472,7 +452,6 @@ fn columns(row: Stateful<Div>, cells: [AnyElement; 5], narrow: bool) -> AnyEleme
         .into_any_element()
 }
 
-/// A game's actions: open it, export it (or copy a clock's summary) and, once finished, delete it.
 #[derive(Clone)]
 struct GameMenu {
     id: String,
@@ -561,7 +540,6 @@ fn row_actions(
             crate::game::game_date(game.started_at),
         ))
         .tooltip(text::history::ACTIONS)
-        // Aligned to the button's end, so it stays in the window.
         .dropdown_menu_with_anchor(Anchor::TopRight, move |popup, _, _| {
             menu.items(popup, false)
         })
@@ -576,7 +554,6 @@ fn render_delete_listed(nothing: bool, cx: &Context<HistoryPage>) -> impl IntoEl
         .on_click(cx.listener(|this, _, window, cx| this.ask_delete_listed(window, cx)))
 }
 
-/// What the list shows when the search and filter leave nothing: a way to show every game.
 fn no_match(cx: &Context<HistoryPage>) -> impl IntoElement + use<> {
     let palette = *cx.global::<Palette>();
     v_flex()

@@ -8,41 +8,31 @@ use super::state::{OngoingGame, State};
 use kchess_contracts::error::CoreError;
 use kchess_domain::online_game::server::GameRef;
 
-/// `checking` of a resume: the account being checked, whether it lacked a login, and the failure
-/// to report if no account has a game.
 #[derive(Default)]
 pub(crate) struct Checking {
     pub(crate) account: String,
     pub(crate) auth_required: bool,
     pub(crate) error: Option<CoreError>,
-    /// The real-time games found beside the board's (`State::elsewhere`).
     pub(crate) elsewhere: std::collections::BTreeSet<String>,
-    /// Accounts besides this one are unchecked (later in the order, or their check failed).
     pub(crate) others_unchecked: bool,
-    /// `State::elsewhere_changes` when the check began.
     pub(crate) began: u64,
 }
 
-/// `finished()` of a game controller: the stream it belongs to is still the current one.
 pub(crate) fn finished_check(st: &State, handle_id: u64) -> bool {
     st.game_controller
         .as_ref()
         .is_some_and(|controller| controller.id == handle_id)
 }
 
-/// `GET /api/account/playing`: the games the account has in progress.
 #[derive(Deserialize)]
 pub(crate) struct NowPlaying {
     #[serde(rename = "nowPlaying")]
     pub(crate) now_playing: Vec<PlayingGame>,
 }
 
-/// One game of `nowPlaying`. Any JSON reads as one: what is not an object has none of the
-/// fields, and a field of another type reads as absent.
 #[derive(Default)]
 pub(crate) struct PlayingGame {
     pub(crate) fields: PlayingFields,
-    /// What the board and the help lock read of it: its speed and whether the Board API plays it.
     pub(crate) game: GameRef,
 }
 
@@ -57,13 +47,11 @@ impl<'de> Deserialize<'de> for PlayingGame {
 }
 
 impl PlayingGame {
-    /// Its game id, when Lichess sent one as text.
     pub(crate) fn id(&self) -> Option<&str> {
         self.fields.game_id.0.as_deref()
     }
 }
 
-/// The fields of a `nowPlaying` game the list of games in progress shows.
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub(crate) struct PlayingFields {
@@ -80,7 +68,6 @@ pub(crate) struct PlayingFields {
     tournament_id: Loose<String>,
 }
 
-/// A `nowPlaying` game's opponent: a player, or Lichess's computer at level `ai`.
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct PlayingOpponent {
@@ -89,21 +76,24 @@ struct PlayingOpponent {
     rating: Loose<Number>,
 }
 
-/// `{ "key": … }`, as Lichess names a variant.
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct VariantKey {
     key: Loose<String>,
 }
 
+fn computer_level(opponent: &PlayingOpponent) -> Option<&Number> {
+    opponent
+        .ai
+        .0
+        .as_ref()
+        .filter(|level| level.as_f64().is_some_and(|level| level != 0.0))
+}
+
 pub(crate) fn ongoing_game(playing: &PlayingGame, account: &str) -> OngoingGame {
     let game = &playing.fields;
     let opponent = game.opponent.0.as_ref();
-    // Level 0 is no level: the opponent is a player.
-    let ai = opponent
-        .and_then(|opponent| opponent.ai.0.as_ref())
-        .filter(|level| level.as_f64().is_some_and(|level| level != 0.0));
-    let name = match ai {
+    let name = match opponent.and_then(computer_level) {
         Some(level) => format!("Stockfish level {level}"),
         None => opponent
             .and_then(|opponent| opponent.username.0.clone())
@@ -147,9 +137,7 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    /// The reader this replaced, which picked each field from the JSON: the records must read
-    /// every answer as it did.
-    fn by_value(game: &Value, account: &str) -> OngoingGame {
+    fn as_the_replaced_reader_read(game: &Value, account: &str) -> OngoingGame {
         let text = |value: &Value| match value {
             Value::String(text) => text.clone(),
             other => other.to_string(),
@@ -200,8 +188,7 @@ mod tests {
         ongoing_game(&playing, "Alice")
     }
 
-    /// A `nowPlaying` entry as Lichess sends it (its API documentation's example).
-    fn recorded() -> Value {
+    fn lichess_documented_entry() -> Value {
         json!({
             "gameId": "rCRw1AuO",
             "fullId": "rCRw1AuOvonq",
@@ -223,7 +210,7 @@ mod tests {
 
     #[test]
     fn a_recorded_game_reads_every_field() {
-        let game = read(&recorded());
+        let game = read(&lichess_documented_entry());
         assert_eq!(game.game_id, "rCRw1AuO");
         assert_eq!(game.opponent.name, "Philippe");
         assert_eq!(game.opponent.rating, Some(1790.into()));
@@ -231,7 +218,10 @@ mod tests {
         assert_eq!(game.seconds_left, Some(1_209_600.into()));
         assert_eq!(game.speed.as_str(), "correspondence");
         assert!(game.playable && !game.is_my_turn && !game.rated);
-        assert_eq!(game, by_value(&recorded(), "Alice"));
+        assert_eq!(
+            game,
+            as_the_replaced_reader_read(&lichess_documented_entry(), "Alice")
+        );
     }
 
     #[test]
@@ -242,20 +232,25 @@ mod tests {
                 .0
                 .map(|playing| playing.now_playing.len())
         };
-        assert_eq!(listing(json!({ "nowPlaying": [recorded(), 7] })), Some(2));
+        assert_eq!(
+            listing(json!({ "nowPlaying": [lichess_documented_entry(), 7] })),
+            Some(2)
+        );
         assert_eq!(listing(json!({ "nowPlaying": [] })), Some(0));
         for invalid in [
             json!({}),
             json!({ "nowPlaying": null }),
             json!({ "nowPlaying": {} }),
-            json!([[recorded()]]),
+            json!([[lichess_documented_entry()]]),
             json!(null),
         ] {
             assert_eq!(listing(invalid.clone()), None, "{invalid}");
         }
-        // An entry that is not an object reads as a game with none of the fields.
         let odd: PlayingGame = serde_json::from_value(json!(7)).unwrap();
         assert_eq!(odd.id(), None);
-        assert_eq!(ongoing_game(&odd, "Alice"), by_value(&json!(7), "Alice"));
+        assert_eq!(
+            ongoing_game(&odd, "Alice"),
+            as_the_replaced_reader_read(&json!(7), "Alice")
+        );
     }
 }

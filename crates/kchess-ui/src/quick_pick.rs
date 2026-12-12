@@ -1,7 +1,3 @@
-//! Quick-pick search: prefix modes and a VS Code-style fuzzy matcher with
-//! the ranges to highlight.
-
-/// What the palette searches, from the typed text's first character.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
     All,
@@ -11,7 +7,6 @@ pub enum Mode {
     Help,
 }
 
-/// The mode a leading prefix picks, and the text to match.
 pub fn parse(raw: &str) -> (Mode, &str) {
     let mode = match raw.chars().next() {
         Some('>') => Mode::Commands,
@@ -23,7 +18,6 @@ pub fn parse(raw: &str) -> (Mode, &str) {
     (mode, raw[1..].trim())
 }
 
-/// A match: its score and the inclusive character ranges of the label to highlight.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Match {
     pub score: f64,
@@ -45,8 +39,6 @@ fn find(haystack: &[char], needle: &[char], from: usize) -> Option<usize> {
     (from..=haystack.len() - needle.len()).find(|&at| haystack[at..at + needle.len()] == *needle)
 }
 
-/// One token in `text`: whole substrings beat acronym-style subsequences, word starts beat the
-/// middle.
 fn match_token(token: &[char], text: &str) -> Option<Match> {
     let original: Vec<char> = text.chars().collect();
     let lower: Vec<char> = text.chars().flat_map(char::to_lowercase).collect();
@@ -73,12 +65,15 @@ fn match_token(token: &[char], text: &str) -> Option<Match> {
             ranges: vec![(index, index + token.len() - 1)],
         });
     }
-    // A subsequence starting at a word: "otb" → Over The Board.
+    word_start_subsequence(token, &original, &lower)
+}
+
+fn word_start_subsequence(token: &[char], original: &[char], lower: &[char]) -> Option<Match> {
     let mut ranges: Vec<(usize, usize)> = Vec::new();
     let mut score = 20.;
     let mut from = 0;
     for &c in token {
-        let word = (from..lower.len()).find(|&i| lower[i] == c && is_word_start(&original, i));
+        let word = (from..lower.len()).find(|&i| lower[i] == c && is_word_start(original, i));
         let next = (from..lower.len()).find(|&i| lower[i] == c);
         let contiguous = !ranges.is_empty() && next == Some(from);
         let at = if contiguous || word.is_none() {
@@ -86,7 +81,7 @@ fn match_token(token: &[char], text: &str) -> Option<Match> {
         } else {
             word
         }?;
-        if ranges.is_empty() && !is_word_start(&original, at) {
+        if ranges.is_empty() && !is_word_start(original, at) {
             return None;
         }
         match ranges.last_mut() {
@@ -96,7 +91,7 @@ fn match_token(token: &[char], text: &str) -> Option<Match> {
             }
             _ => {
                 ranges.push((at, at));
-                if is_word_start(&original, at) {
+                if is_word_start(original, at) {
                     score += 8.;
                 }
             }
@@ -118,11 +113,8 @@ fn merge(mut ranges: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
     merged
 }
 
-/// What a query naming the whole label adds, above any longer label it also starts.
-const EXACT_LABEL: f64 = 100.;
+const EXACT_LABEL_BONUS: f64 = 100.;
 
-/// Every token must match the label or the extra text (keywords, details); only label matches are
-/// highlighted, and they score higher.
 pub fn match_query(query: &str, label: &str, extra: &str) -> Option<Match> {
     let tokens: Vec<Vec<char>> = query
         .to_lowercase()
@@ -146,9 +138,8 @@ pub fn match_query(query: &str, label: &str, extra: &str) -> Option<Match> {
         let found = match_token(token, extra)?;
         score += found.score / 2.;
     }
-    // Typing an entry's whole name finds it first: "Appearance" before "Appearance: Dark".
     if query.trim().to_lowercase() == label.to_lowercase() {
-        score += EXACT_LABEL;
+        score += EXACT_LABEL_BONUS;
     }
     Some(Match {
         score,
@@ -156,7 +147,6 @@ pub fn match_query(query: &str, label: &str, extra: &str) -> Option<Match> {
     })
 }
 
-/// The matched characters' byte ranges in `text`, for a `StyledText` to highlight.
 pub(crate) fn byte_ranges(text: &str, ranges: &[(usize, usize)]) -> Vec<std::ops::Range<usize>> {
     let starts: Vec<usize> = text
         .char_indices()
@@ -170,10 +160,6 @@ pub(crate) fn byte_ranges(text: &str, ranges: &[(usize, usize)]) -> Vec<std::ops
         .collect()
 }
 
-/// Where a list's search finds each of `words` in `text`, as the inclusive character ranges
-/// `Match` has: every place, compared character by character as `fold` reads them (`words` come
-/// folded the same way). A list that finds its rows by plain substrings shows why each row is
-/// there with these.
 pub fn found(text: &str, words: &[&str], fold: impl Fn(char) -> char) -> Vec<(usize, usize)> {
     let folded: Vec<char> = text.chars().map(&fold).collect();
     let mut ranges = Vec::new();
@@ -188,8 +174,6 @@ pub fn found(text: &str, words: &[&str], fold: impl Fn(char) -> char) -> Vec<(us
     merge(ranges)
 }
 
-/// A character in lower case, as the lists' searches compare them: one that lowers to several
-/// characters (İ) stays as it is, so the ranges keep to the text's own characters.
 pub fn lower(c: char) -> char {
     let mut lowered = c.to_lowercase();
     match (lowered.next(), lowered.next()) {
@@ -198,7 +182,6 @@ pub fn lower(c: char) -> char {
     }
 }
 
-/// Most recent first, without repeats, capped.
 pub fn push_recent(recent: &[String], id: &str, limit: usize) -> Vec<String> {
     std::iter::once(id.to_string())
         .chain(recent.iter().filter(|entry| *entry != id).cloned())

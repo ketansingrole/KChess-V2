@@ -1,5 +1,3 @@
-//! Lichess players: profiles, ratings, messages and relations.
-
 use kchess_contracts::check::{
     FideId, FideQuery, FriendList, LichessId, MessageText, NoteText, OptionalAccount, PgnText,
     Username,

@@ -1,6 +1,3 @@
-//! The command line as a person runs it: an embedded core over a scratch profile, a local game
-//! played through stdin and saved to the library, and the errors of commands it cannot run.
-
 #![allow(
     clippy::disallowed_types,
     reason = "tests write their fixtures as JSON"
@@ -15,9 +12,7 @@ use std::process::{Command, Output, Stdio};
 
 use serde_json::{Value, json};
 
-/// The CLI under test, with no engine from the environment: CI sets `KCHESS_ENGINE_PATH` to a
-/// real Stockfish, which a test's `--engine` would not replace.
-fn kchess_cli() -> Command {
+fn kchess_cli_without_environment_engines() -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_kchess-cli"));
     command
         .env_remove("KCHESS_ENGINE_PATH")
@@ -25,15 +20,19 @@ fn kchess_cli() -> Command {
     command
 }
 
-/// Runs `kchess-cli --embedded --no-credentials --data-dir <profile> <args>` with `input` on stdin.
-fn cli(profile: &std::path::Path, args: &[&str], input: &str) -> Output {
-    let mut child = kchess_cli()
-        .args(["--embedded", "--no-credentials", "--data-dir"])
-        .arg(profile)
-        .args(args)
-        // Never the person's own profile or the shared service.
+fn confined_to_profile<'a>(command: &'a mut Command, profile: &std::path::Path) -> &'a mut Command {
+    command
         .env("KCHESS_USER_DATA_DIR", profile)
         .env_remove("KCHESS_SERVICE_BINARY")
+}
+
+fn cli(profile: &std::path::Path, args: &[&str], input: &str) -> Output {
+    let mut command = kchess_cli_without_environment_engines();
+    command
+        .args(["--embedded", "--no-credentials", "--data-dir"])
+        .arg(profile)
+        .args(args);
+    let mut child = confined_to_profile(&mut command, profile)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -71,7 +70,6 @@ fn a_local_game_is_played_through_stdin_and_kept_in_the_library() {
         [
             json!([]),
             json!(["e2e4"]),
-            // The illegal move changes nothing.
             json!(["e2e4"]),
             json!(["e2e4", "e7e5"]),
             json!(["e2e4", "e7e5"]),
@@ -89,7 +87,6 @@ fn a_local_game_is_played_through_stdin_and_kept_in_the_library() {
     );
     assert!(String::from_utf8_lossy(&played.stderr).contains("Illegal move or game unavailable."));
 
-    // Both finished games are in the history, newest first.
     let library = cli(profile.path(), &["library"], "");
     assert!(library.status.success(), "{library:?}");
     let library = &lines(&library)[0];
@@ -102,7 +99,6 @@ fn a_local_game_is_played_through_stdin_and_kept_in_the_library() {
     assert_eq!(games[1]["result"], json!("1/2-1/2"));
     assert!(games.iter().all(|game| game["source"] == json!("board")));
 
-    // Any core method by name, with JSON arguments inline or from a file.
     let called = cli(profile.path(), &["call", "loadData"], "");
     assert!(called.status.success(), "{called:?}");
     assert!(lines(&called)[0].is_object());
@@ -127,14 +123,11 @@ fn a_local_game_is_played_through_stdin_and_kept_in_the_library() {
     assert!(lines(&status)[0].get("engine").is_some());
 }
 
-/// 2026-11-11: `--data-dir` alone (no `KCHESS_USER_DATA_DIR`) gave the scratch profile the
-/// person's own downloaded engine in `~/.kchess/engines`, which installing or deleting it there
-/// then replaced. A scratch profile keeps its own, as the app's do.
 #[test]
 fn a_scratch_profile_keeps_its_own_engine() {
     let home = tempfile::tempdir().expect("home");
     let profile = tempfile::tempdir().expect("profile");
-    let output = kchess_cli()
+    let output = kchess_cli_without_environment_engines()
         .args(["--embedded", "--no-credentials", "--data-dir"])
         .arg(profile.path())
         .arg("status")
@@ -163,21 +156,16 @@ fn a_scratch_profile_keeps_its_own_engine() {
     );
 }
 
-/// The scripted engine (`kchess-fake-uci`, built first) as the copy `engine-quick`: its
-/// streaming `search` mode, with every timed search cut to a few milliseconds.
 #[cfg(unix)]
 fn scripted_engine() -> std::path::PathBuf {
     scripted_engine_in("quick")
 }
 
-/// The scripted engine in `mode` (`search`, `quick`, `review`), chosen by its copy's name.
 #[cfg(unix)]
 fn scripted_engine_in(mode: &str) -> std::path::PathBuf {
     let fake = kchess_testkit::build::workspace_binary("kchess-core", "kchess-fake-uci")
         .expect("the scripted engine builds");
     let target = fake.path().parent().expect("target folder").to_path_buf();
-    // A copy of this call's own, so tests running at once never share a half-written file.
-    // One folder per call: the tests of this binary run at once, in one process.
     static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let call = CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let folder = target.join(format!("cli-engine-{mode}-{}-{call}", std::process::id()));
@@ -187,21 +175,19 @@ fn scripted_engine_in(mode: &str) -> std::path::PathBuf {
     copy
 }
 
-/// `analyze` streams the engine's lines and ends with the search: it once kept waiting for
-/// Ctrl-C after the last update.
 #[cfg(unix)]
 #[test]
 fn analyze_streams_until_its_search_ends() {
     let profile = tempfile::tempdir().expect("profile");
     let engine = scripted_engine();
-    let output = kchess_cli()
+    let mut command = kchess_cli_without_environment_engines();
+    command
         .args(["--embedded", "--no-credentials", "--data-dir"])
         .arg(profile.path())
         .arg("--engine")
         .arg(&engine)
-        .args(["analyze", "startpos"])
-        .env("KCHESS_USER_DATA_DIR", profile.path())
-        .env_remove("KCHESS_SERVICE_BINARY")
+        .args(["analyze", "startpos"]);
+    let output = confined_to_profile(&mut command, profile.path())
         .stdin(Stdio::null())
         .output()
         .expect("kchess-cli finishes");

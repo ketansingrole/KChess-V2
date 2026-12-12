@@ -1,5 +1,3 @@
-//! Drawing the search box, the results and the keys beneath them.
-
 use crate::theme::font;
 use crate::theme::icon_size;
 use gpui_kit::component::input::Input;
@@ -26,8 +24,6 @@ impl Render for CommandPalette {
         let results = open.then(|| self.render_results(&palette, cx));
         let shortcut = !open && self.hints;
         let field = self.render_field(open, shortcut, &palette, cx);
-        // One bordered box, the input on top; open, it grows down over the
-        // page with the results and keys beneath, up to 560px.
         let tall = (window.viewport_size().height - px(16.)).min(px(560.));
         let panel = v_flex()
             .id("palette-panel")
@@ -58,17 +54,14 @@ impl Render for CommandPalette {
                     .elevate(Elevation::Overlay, &palette)
             })
             .when(open, |panel| {
-                panel
-                    // A press beside it closes it too, where nothing takes the focus (the
-                    // title bar's empty sides); a press that does is left to `Blur`.
-                    .on_mouse_down_out(cx.listener(|this, _, window, cx| {
-                        let input = this.input.clone();
-                        cx.defer_in(window, move |this, window, cx| {
-                            if this.open && input.read(cx).focus_handle(cx).is_focused(window) {
-                                this.close(window, cx);
-                            }
-                        });
-                    }))
+                panel.on_mouse_down_out(cx.listener(|this, _, window, cx| {
+                    let input = this.input.clone();
+                    cx.defer_in(window, move |this, window, cx| {
+                        if this.open && input.read(cx).focus_handle(cx).is_focused(window) {
+                            this.close(window, cx);
+                        }
+                    });
+                }))
             })
             .child(field)
             .children(shortcut.then(|| crate::shortcuts::hints(&palette, cx)))
@@ -80,7 +73,6 @@ impl Render for CommandPalette {
             .w_full()
             .h(px(32.))
             .capture_key_down(cx.listener(Self::key))
-            // Drawn after the page, so the open results lie over it.
             .child(deferred(panel).with_priority(1))
     }
 }
@@ -117,7 +109,6 @@ impl CommandPalette {
                         self.palette_item(at, at == selected, command, ranges, palette, cx)
                     })
                     .collect();
-                // A rule between groups.
                 v_flex()
                     .py(space::XS)
                     .when(at_group > 0, |group| {
@@ -134,7 +125,6 @@ impl CommandPalette {
         )
     }
 
-    /// One result: its icon, its label with what matched, its detail, hint and keys.
     fn palette_item(
         &self,
         at: usize,
@@ -170,7 +160,6 @@ impl CommandPalette {
                     cx.notify();
                 }
             }))
-            // Down, not click: the box loses the focus (and closes) before a click lands.
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, _, window, cx| {
@@ -211,7 +200,6 @@ impl CommandPalette {
             .into_any_element()
     }
 
-    /// The search box: closed, a press opens it; a picture pasted into it opens in the editor.
     fn render_field(
         &self,
         open: bool,
@@ -226,7 +214,6 @@ impl CommandPalette {
             .px(space::M)
             .gap(space::S)
             .when(!open, |field| field.cursor_pointer())
-            // A picture pasted here, which the box cannot hold: its board opens in the editor.
             .capture_action(cx.listener(
                 |this, _: &gpui_kit::component::input::Paste, window, cx| {
                     crate::slow_calls::call("the clipboard");
@@ -245,7 +232,6 @@ impl CommandPalette {
                     }
                 },
             ))
-            // A press anywhere on the closed box opens it, the icon and shortcut included.
             .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                 if !open {
                     input.update(cx, |input, cx| input.focus(window, cx));
@@ -283,7 +269,6 @@ impl CommandPalette {
     }
 }
 
-/// The results, or that nothing matched.
 fn results_list(sections: Vec<AnyElement>, text: &str, palette: &Palette) -> Stateful<Div> {
     let empty = sections.is_empty();
     v_flex()
@@ -333,7 +318,6 @@ fn palette_footer(palette: &Palette) -> impl IntoElement + use<> {
         .child(hint("#", text::app::SETTINGS_3))
 }
 
-/// A shortcut's keys as chips.
 pub(crate) fn kbd(keys: &str, palette: &Palette) -> impl IntoElement {
     h_flex()
         .flex_none()

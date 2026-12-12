@@ -1,6 +1,3 @@
-//! A page's unfinished session as the library keeps it: one document type per `SessionKind`,
-//! written as the stored documents are (whole numbers without a fraction).
-
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use shakmaty::Color;
@@ -17,13 +14,10 @@ use crate::records::games::GameEnd;
 use crate::tree::TreeNode;
 use crate::variant::Variant;
 
-/// The analysis board's: its PGN, the moves to the position shown, and the study chapter it edits
-/// (empty when none).
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AnalysisSession {
     pub pgn: String,
-    /// UCI moves from the start, separated by spaces.
     pub path: String,
     #[serde(with = "crate::color::by_name")]
     #[schemars(with = "crate::color::ColorName")]
@@ -32,7 +26,6 @@ pub struct AnalysisSession {
     pub chapter: String,
 }
 
-/// Over the board's game.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct LocalSession {
@@ -47,12 +40,10 @@ pub struct LocalSession {
     pub result: Option<GameEnd>,
 }
 
-/// The game against the computer.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ComputerSession {
     pub moves: Vec<String>,
-    /// The move shown.
     pub ply: usize,
     pub level: EngineLevel,
     #[serde(with = "crate::color::by_name")]
@@ -69,15 +60,12 @@ pub struct ComputerSession {
     #[serde(with = "crate::color::option_by_name")]
     #[schemars(with = "Option<crate::color::ColorName>")]
     pub flagged: Option<Color>,
-    /// The player the computer imitates in the opening, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sparring: Option<Sparring>,
-    /// The rating band of the people the computer plays like, if any (`human::BANDS`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub people: Option<u32>,
 }
 
-/// One session, of whichever kind: what a page saves and what `session` answers.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(untagged, remote = "Self")]
 #[schemars(rename = "SessionDocument")]
@@ -85,7 +73,6 @@ pub enum SessionDocument {
     Analysis(AnalysisSession),
     Local(LocalSession),
     Computer(ComputerSession),
-    /// A Game history place's identity (the `archive:` kinds).
     Archive(
         #[serde(with = "whole")]
         #[schemars(with = "Identity")]
@@ -560,7 +547,6 @@ struct StoredIdentity {
     started_at: Loose<f64>,
 }
 
-/// The sessions kept, by kind; a kind with none is left out.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 pub struct Sessions {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -596,7 +582,6 @@ pub struct Sessions {
 }
 
 impl Sessions {
-    /// Keep `document` as the `kind` session; one of another kind is left out.
     pub fn insert(&mut self, kind: SessionKind, document: SessionDocument) {
         match (kind, document) {
             (SessionKind::Analysis, SessionDocument::Analysis(session)) => {
@@ -619,7 +604,6 @@ impl Sessions {
         }
     }
 
-    /// The identity of the `kind` place in Game history, taken out.
     pub fn take_identity(&mut self, kind: HistoryKind) -> Option<Identity> {
         match kind {
             HistoryKind::Computer => self.archive_computer.take(),

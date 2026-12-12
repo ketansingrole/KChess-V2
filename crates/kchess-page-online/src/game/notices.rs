@@ -1,12 +1,9 @@
-//! What waits on a player above the moves: offers, a move to confirm and a rematch.
-
 use super::*;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 
-/// An offer or a notice above the moves.
 fn offer(glyph: &'static str, text: String, buttons: Vec<AnyElement>, palette: &Palette) -> Div {
     h_flex()
         .gap(space::S)
@@ -24,7 +21,6 @@ fn offer(glyph: &'static str, text: String, buttons: Vec<AnyElement>, palette: &
 }
 
 impl OnlinePage {
-    /// A move waiting to be confirmed, with Confirm and Cancel.
     fn pending_notice(
         &self,
         online: &OnlineState,
@@ -68,8 +64,6 @@ impl OnlinePage {
         )
     }
 
-    /// What waits on a player above the moves: a move to confirm, the first move's deadline, a
-    /// draw or takeback offered either way, a gone opponent's claim and a rematch offered.
     pub(super) fn notices(
         &self,
         online: &OnlineState,
@@ -140,7 +134,6 @@ impl OnlinePage {
     }
 }
 
-/// A small offer button.
 fn small(id: &'static str, label: &'static str, primary: bool, run: OnlineAction) -> AnyElement {
     Button::new(id)
         .small()
@@ -151,7 +144,6 @@ fn small(id: &'static str, label: &'static str, primary: bool, run: OnlineAction
         .into_any_element()
 }
 
-/// A draw or takeback offered, either way.
 fn offer_notices(model: &Model, palette: &Palette) -> Vec<AnyElement> {
     let opponent = text::said(&model.online_opponent);
     let mut notices = Vec::new();
@@ -236,7 +228,6 @@ fn offer_notices(model: &Model, palette: &Palette) -> Vec<AnyElement> {
     notices
 }
 
-/// A rematch the opponent offers, to accept or decline.
 fn rematch_notice(online: &OnlineState, palette: &Palette) -> Option<AnyElement> {
     let rematch = online.rematch_offer()?;
     let (accept, decline) = (rematch.clone(), rematch.clone());

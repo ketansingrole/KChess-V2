@@ -1,6 +1,3 @@
-//! The open study's chapters: showing another, adding, renaming, duplicating, moving and
-//! deleting them, here or on Lichess.
-
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
 use kchess_ui::notice::Notice;
@@ -13,8 +10,6 @@ use crate::name_dialog::NameDialog;
 use kchess_contracts::types::{StudyChapter, StudyCommandFields};
 
 impl StudyBar {
-    /// Show another chapter once the board's edits are saved: a save another window's change
-    /// refused keeps them on the board as an unsaved copy instead of losing them.
     #[doc(hidden)]
     pub fn select_chapter(&mut self, chapter: String, cx: &mut Context<Self>) {
         let Some(analysis) = self.analysis.upgrade() else {
@@ -29,7 +24,6 @@ impl StudyBar {
         cx.spawn(async move |this, cx| {
             let saved = flushed.await;
             this.update(cx, |this, cx| {
-                // The board moved on meanwhile, or its save was refused: it stays as it is.
                 let still = {
                     let board = analysis.read(cx);
                     board.study_id() == study && board.chapter_id() == from
@@ -49,7 +43,6 @@ impl StudyBar {
         .detach();
     }
 
-    /// Run a chapter command once the board's edits are saved, then show the chapter it names.
     fn chapter_command(
         &mut self,
         command: StudyCommandFields,
@@ -83,8 +76,6 @@ impl StudyBar {
                         library.apply(&result);
                         cx.notify();
                     });
-                    // A board that moved on meanwhile (another study, a position) stays as it
-                    // is: the copy or the new chapter is in the study, not opened over the board.
                     let still = analysis.read(cx).navigation() == navigation;
                     if let Some(id) = result.id.as_deref().filter(|_| still) {
                         this.chapter_error = analysis
@@ -169,7 +160,6 @@ impl StudyBar {
         self.chapter_command(command, None, window, cx);
     }
 
-    /// Move the chapter shown one place earlier (`-1`) or later (`1`); it stays open.
     pub(super) fn move_chapter(&mut self, by: isize, window: &mut Window, cx: &mut Context<Self>) {
         let Some((study, chapter)) = self.open(cx) else {
             return;
@@ -192,7 +182,6 @@ impl StudyBar {
         self.chapter_command(command, None, window, cx);
     }
 
-    /// Asks before deleting the chapter shown on Lichess and here: there is no Undo.
     pub(super) fn ask_remove_cloud_chapter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((study, chapter)) = self.open(cx) else {
             return;
@@ -215,7 +204,6 @@ impl StudyBar {
         );
     }
 
-    /// Deletes the chapter shown on Lichess, then here; the study stays linked.
     fn remove_cloud_chapter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(analysis) = self.analysis.upgrade() else {
             return;
@@ -227,8 +215,6 @@ impl StudyBar {
             study.id.clone(),
             study.cloud.map(|cloud| cloud.account).unwrap_or_default(),
         );
-        // The board's edits are saved first: the chapter's are the person's to lose, not the
-        // others'.
         let closed = analysis.update(cx, |analysis, cx| analysis.close_study(cx));
         let library = Self::library(cx);
         cx.spawn_in(window, async move |this, cx| {
@@ -240,7 +226,6 @@ impl StudyBar {
                 .ok();
                 return;
             }
-            // The board the chapter left: reopened on the study only while it stays so.
             let emptied = analysis.read_with(cx, |analysis, _| analysis.empty_board());
             let Ok(deleted) = this.update(cx, |_, cx| {
                 cx.global::<crate::core::AppCore>()
@@ -275,8 +260,6 @@ impl StudyBar {
                         Some(chapter.clone())
                     }
                 };
-                // Another game opened, moves entered or details typed while Lichess answered:
-                // the board keeps them. The study once opened over them.
                 let untouched = emptied.is_some() && analysis.read(cx).empty_board() == emptied;
                 if untouched {
                     let opened = analysis.update(cx, |analysis, cx| {
@@ -293,9 +276,6 @@ impl StudyBar {
         .detach();
     }
 
-    /// Delete the chapter shown: the board lets go of it first, so a pending save cannot bring it
-    /// back; the next chapter opens, or this one again when it could not be deleted. The notice's
-    /// Undo puts the chapter back where it was and opens it.
     pub(super) fn remove_chapter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(analysis) = self.analysis.upgrade() else {
             return;
@@ -315,7 +295,6 @@ impl StudyBar {
                 .ok();
                 return;
             }
-            // The chapter as the board left it, and its place, for Undo.
             let Ok((answer, removed)) = this.update(cx, |_, cx| {
                 let library = library.read(cx);
                 let removed = library.study(&id).and_then(|study| {
@@ -370,7 +349,6 @@ impl StudyBar {
         .detach();
     }
 
-    /// The notice of a deleted chapter, whose Undo puts it back at `index` and opens it.
     fn offer_undo_remove(
         (library, analysis): (&Entity<crate::studies::StudyLibrary>, &Entity<AnalysisPage>),
         id: String,
@@ -414,7 +392,6 @@ impl StudyBar {
                                         cx.notify();
                                     });
                                     let chapter = result.id.clone();
-                                    // The board saves the chapter it shows before it changes.
                                     let opened = analysis.update(cx, |analysis, cx| {
                                         analysis.open_study(&id, chapter.as_deref(), cx)
                                     });

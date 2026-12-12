@@ -1,17 +1,8 @@
-//! The per-release copy of the service binary (`docs/shared-core.md`, "Where the service runs
-//! from"). The service never runs from inside an app: Windows could not replace a running
-//! executable during an update, an AppImage's files vanish when the app quits, and deleting an
-//! app would pull the core out from under the other one.
-
 use std::path::{Path, PathBuf};
 
 use kchess_delta::file_digest;
 
 use crate::protocol;
-
-/// This release's copy of `bundled` in the runtime folder, made (or remade, if it differs) from
-/// the app's own binary. The copy is written under a temporary name and renamed into place, so
-/// two apps copying at once never leave a broken file.
 pub(crate) fn install(bundled: &Path, runtime: &Path) -> std::io::Result<PathBuf> {
     install_into(bundled, &runtime.join(protocol::release()))
 }
@@ -39,9 +30,6 @@ pub(crate) fn install_into(bundled: &Path, dir: &Path) -> std::io::Result<PathBu
     std::fs::rename(&temporary, &target)?;
     Ok(target)
 }
-
-/// Removes other releases' copies. A running service's file can be deleted on macOS and Linux
-/// (it keeps running); on Windows the delete fails and the folder stays until the next start.
 pub fn remove_other_releases(root: &Path) {
     let ours = protocol::release();
     let Ok(entries) = std::fs::read_dir(root) else {
@@ -70,7 +58,6 @@ mod tests {
             .expect("copy")
             .modified()
             .expect("time");
-        // The same binary is reused as it is.
         assert_eq!(
             install_into(&bundled, runtime.path()).expect("reused"),
             copy
@@ -82,7 +69,6 @@ mod tests {
                 .expect("time"),
             modified
         );
-        // A different binary under the same release replaces it.
         std::fs::write(&bundled, b"second build").expect("bundled");
         install_into(&bundled, runtime.path()).expect("replaced");
         assert_eq!(std::fs::read(&copy).expect("copy"), b"second build");

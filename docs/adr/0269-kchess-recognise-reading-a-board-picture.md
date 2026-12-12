@@ -24,6 +24,9 @@ decide how it is read:
   surely than where the pieces stand.
 - Books print their diagrams from White's side, and in an endgame both kings may stand far up
   the board; a board on a screen is as often seen from Black's side.
+- A printed diagram's dark squares are hatching, thin parallel lines on white; seen from further
+  away they are a tone. A line drawn between pixels lands on either, so the spacing between lines
+  varies by a pixel, and a texture's period may be a fraction of a pixel.
 
 ## Decision
 `Recogniser::read_picture` reads in four steps:
@@ -66,13 +69,23 @@ A failure is a `Refusal` (`Unreadable`, `NoBoard`), never a panic.
   eight a side into another piece. A rule may only choose a piece at most `RULE_MAY_COST` (0.35)
   further than the nearest; a square a rule touches is doubtful whether or not it changed, and
   no piece is ever invented on an empty square.
+- `texture::period` finds the dips in each row and column (a point at least `LEAST_LINE_DEPTH`
+  (32) darker than the brightest each side, a flat bottom counted once at its start), counts the
+  spacings up to `LONGEST_PERIOD` (32) pixels, takes the commonest spacing together with its two
+  neighbours, and gives their mean as the period when the lines spaced so cover at least 0.15 of
+  the picture. `texture::smooth` averages over a window that may be a fraction of a pixel wider
+  than whole pixels, a pixel covered in part weighed in part (`box_line`).
 
 ## Consequences
 A change to a threshold or step is measured with the picture sweep
 ([0070](0070-kchess-ui-reader-picture-reading-measured.md)), which holds what this reads on the
 app's own pictures. A new piece set is drawn through the same path to become a reference.
 Rasterising references costs time once per new square size, and memory for three sizes. The
-side to move and castling are guesses the player can correct.
+side to move and castling are guesses the player can correct. A book says whose move it is in its
+text, which is not read, so the Books page offers to switch the side to move of the diagram on
+the board (`BooksPage::switch_side`). Switching clears the en passant square, since it belonged to
+the side that was to move; a position the switch makes illegal is refused and the diagram stays
+as it was.
 
 ## Where
 - `crates/kchess-recognise/src/lib.rs`: `Recogniser::read_picture`
@@ -91,3 +104,6 @@ side to move and castling are guesses the player can correct.
 - `crates/kchess-recognise/src/position.rs`: `white_at_bottom`
 - `crates/kchess-recognise/src/position.rs`: `PRINTED_WHITE_BELOW`
 - `crates/kchess-recognise/src/position.rs`: `settle`
+- `crates/kchess-page-books/src/study.rs`: `BooksPage::switch_side`
+- `crates/kchess-recognise/src/texture.rs`: `period`, `dips`, `smooth`, `box_line`,
+  `LEAST_LINE_DEPTH`, `LONGEST_PERIOD`

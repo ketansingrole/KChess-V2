@@ -1,10 +1,5 @@
-//! `notify_in_render`, `update_in_render`, `assign_in_render` and `blocking_in_render`: what
-//! `render` must not do while it draws.
-
 use super::*;
 
-/// Calls in `render` that wait on the disk, another process or the clock, by their path's last
-/// two segments (`fs::read`, `File::open`); `*` is any function of that module.
 const BLOCKING_CALLS: [(&str, &str); 6] = [
     ("fs", "*"),
     ("File", "open"),
@@ -14,8 +9,6 @@ const BLOCKING_CALLS: [(&str, &str); 6] = [
     ("Path", "exists"),
 ];
 
-/// Methods that change the collection or option they are called on: `self.previews.retain(…)`
-/// in `render` changes the view's state as `self.field = …` does.
 const FIELD_WRITES: [&str; 18] = [
     "retain",
     "insert",
@@ -37,7 +30,6 @@ const FIELD_WRITES: [&str; 18] = [
     "sort_by_key",
 ];
 
-/// Methods that ask the disk about a path, in `render`.
 const BLOCKING_METHODS: [&str; 7] = [
     "exists",
     "try_exists",
@@ -48,20 +40,13 @@ const BLOCKING_METHODS: [&str; 7] = [
     "symlink_metadata",
 ];
 
-/// A view's `render` body, outside its closures and async blocks, but for the closures that
-/// borrow the view, which run before it returns.
 pub(super) struct InRender<'a> {
     pub(super) lints: &'a mut Lints,
-    /// The view is borrowed (`&self`, `&mut self`), so a closure naming `self` cannot outlive
-    /// the frame: it is an iterator's `map`, an `unwrap_or_else`, never a listener (which is
-    /// `'static`). A `RenderOnce` owns its `self` and may move it into a listener.
     pub(super) borrowed: bool,
 }
 
 impl<'ast> Visit<'ast> for InRender<'_> {
     fn visit_expr_closure(&mut self, closure: &'ast syn::ExprClosure) {
-        // Handlers and listeners run later, outside the frame; a closure borrowing the view
-        // runs now.
         if self.borrowed && closure.asyncness.is_none() && names_self(&closure.body) {
             visit::visit_expr_closure(self, closure);
         }
@@ -143,7 +128,6 @@ impl<'ast> Visit<'ast> for InRender<'_> {
                 .iter()
                 .map(|segment| segment.ident.to_string())
                 .collect();
-            // `std::mem::take(&mut self.stale)`: a flag cleared while drawing.
             if let [.., module, function] = segments.as_slice()
                 && module == "mem"
                 && matches!(function.as_str(), "take" | "replace" | "swap")
@@ -173,13 +157,10 @@ impl<'ast> Visit<'ast> for InRender<'_> {
 }
 
 impl InRender<'_> {
-    /// `self.field = …` (or `+=`, or into a field of a field): the view's state changed while
-    /// drawing it.
     fn assigned(&mut self, place: &syn::Expr) {
         self.assigned_at(place, place.span());
     }
 
-    /// As `assigned`, reported where `at` is (a method's name, after a chain's line breaks).
     fn assigned_at(&mut self, place: &syn::Expr, at: Span) {
         let mut root = place;
         loop {
@@ -202,13 +183,11 @@ impl InRender<'_> {
     }
 }
 
-/// Whether a method borrows its `self` (`&self`, `&mut self`) rather than owning it.
 pub(super) fn borrows_self(sig: &syn::Signature) -> bool {
     sig.receiver()
         .is_some_and(|receiver| matches!(receiver.kind, syn::ReceiverKind::Reference(..)))
 }
 
-/// Whether `self` appears in `expr`, macros' tokens included.
 pub(super) fn names_self(expr: &syn::Expr) -> bool {
     fn in_tokens(tokens: proc_macro2::TokenStream) -> bool {
         tokens.into_iter().any(|token| match token {

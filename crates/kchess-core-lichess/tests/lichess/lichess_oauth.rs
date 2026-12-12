@@ -1,8 +1,3 @@
-//! Sign-in through the loopback callback over local fixtures:
-//! PKCE (S256), the state check, the single-use callback, the callback deadline, a denied
-//! login and a login that a logout overtook. A fake browser reads the authorize URL the core
-//! opens and visits the callback the way a browser would.
-
 use crate::fixtures;
 
 use std::collections::HashMap;
@@ -31,7 +26,6 @@ fn query_of(url: &str) -> HashMap<String, String> {
         .collect()
 }
 
-/// A Lichess service over the fixture origin, with the given host and stores.
 fn service(base: &str, host: &Arc<Recording>, store: Arc<MemoryStore>) -> Arc<Lichess> {
     let policy = Policy::with_timeout(
         Arc::clone(host) as Arc<dyn kchess_core_base::host::Host>,
@@ -51,7 +45,6 @@ fn service(base: &str, host: &Arc<Recording>, store: Arc<MemoryStore>) -> Arc<Li
     ))
 }
 
-/// The Lichess origin of a sign-in: the token and account answers.
 async fn lichess_origin() -> fixtures::Fixture {
     serve(|seen| {
         if seen.path() == "/api/token" {
@@ -68,7 +61,6 @@ async fn lichess_origin() -> fixtures::Fixture {
     .await
 }
 
-/// Visits `url` as a browser would, and sends its status and body.
 fn visit(url: String, report: mpsc::UnboundedSender<(u16, String)>) {
     tokio::spawn(async move {
         let response = http_client().get(url).send().await.expect("callback visit");
@@ -99,7 +91,6 @@ async fn a_login_completes_through_the_loopback_callback() {
     let connected = lichess.connect_lichess(None).await.unwrap();
     assert_eq!(connected.username, "Alice");
 
-    // The browser was sent to Lichess with the S256 challenge and every scope.
     let opened = host.opened.lock().unwrap()[0].clone();
     let query = query_of(&opened);
     assert!(opened.starts_with(&format!("{}/oauth?", origin.base)));
@@ -114,7 +105,6 @@ async fn a_login_completes_through_the_loopback_callback() {
     assert!(!asked.contains(&"team:lead"));
     assert_eq!(asked.len(), SIGN_IN_SCOPES.len());
 
-    // The token exchange proves the verifier behind the challenge, and carries the code.
     let exchange = query_of(&format!("http://x/?{}", origin.to("/api/token")[0].body));
     assert_eq!(exchange["code"], "auth_code_1");
     assert_eq!(exchange["grant_type"], "authorization_code");
@@ -123,11 +113,8 @@ async fn a_login_completes_through_the_loopback_callback() {
     let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
     assert_eq!(challenge, query["code_challenge"]);
 
-    // The browser was shown the success page, and the token was stored encrypted.
     let (status, page) = visits.recv().await.unwrap();
     assert_eq!(status, 200);
-    // That the page carries no script is pinned on `callback_page` itself: a filtering proxy
-    // on the PC (AdGuard for Windows) adds its own scripts to the page on the way.
     assert!(page.contains("Signed in to Lichess"));
     assert_eq!(
         store.logins.lock().unwrap().clone(),

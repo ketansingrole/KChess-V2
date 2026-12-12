@@ -1,13 +1,3 @@
-//! A position's opening report through every game database at once (`gameDbOpeningReport`): how
-//! its games ended, its main lines, each the most played move after move from one of its moves,
-//! and its strongest games. Each position is looked up as the explorer and the novelty finder
-//! look it up (`explore::moves_from`), at any depth and by any move order.
-//!
-//! The strongest games are those the opening tree keeps as each move's best rated: through every
-//! move from the position and every move the main lines meet. The strongest of all is always
-//! among them; listing every game that reached a position near the start would replay a large
-//! database's every game.
-
 use std::collections::HashMap;
 use std::sync::atomic::AtomicBool;
 
@@ -24,20 +14,17 @@ use kchess_contracts::types::{
 use kchess_domain::gamedb;
 use kchess_domain::rules;
 
-/// The main lines a report gives, one from each of the most played moves.
 pub(crate) const LINES: usize = 5;
-/// A main line's longest, in plies.
 pub(crate) const PLIES: usize = 12;
-/// The strongest games a report lists.
 pub(crate) const BEST: usize = 5;
+const FOLLOWED_SHARE_OF_LINE: u64 = 20;
+const FOLLOWED_MIN_GAMES: u64 = 2;
 
-/// One move from a position, through every database.
 struct Merged {
     mv: u16,
     white: u64,
     draws: u64,
     black: u64,
-    /// Each database's highest rated game through it: its rating, the database and the game.
     best: Vec<(u16, usize, i64)>,
 }
 
@@ -47,7 +34,6 @@ impl Merged {
     }
 }
 
-/// The moves played from `pos` in all of `databases`, the most played first.
 fn moves_at(
     databases: &[(String, Connection)],
     pos: &VariantPosition,
@@ -81,7 +67,10 @@ fn moves_at(
     Ok(moves)
 }
 
-/// The move `mv` from `pos` in SAN and UCI, and the position after it.
+fn games_to_follow(line_games: u64) -> u64 {
+    (line_games / FOLLOWED_SHARE_OF_LINE).max(FOLLOWED_MIN_GAMES)
+}
+
 fn played(pos: &VariantPosition, mv: u16, games: u64) -> Option<(NoveltyMove, VariantPosition)> {
     let m = gamedb::unpack_move(pos, mv)?;
     let mut after = pos.clone();
@@ -96,7 +85,6 @@ fn played(pos: &VariantPosition, mv: u16, games: u64) -> Option<(NoveltyMove, Va
     ))
 }
 
-/// The report on `fen` through `databases`; empty for a position that is not standard chess.
 pub(crate) fn report(
     databases: &[(String, Connection)],
     fen: &str,
@@ -121,9 +109,7 @@ pub(crate) fn report(
             continue;
         };
         let mut moves = vec![first_move];
-        // Followed while the most played move stays the line's: played in a twentieth of its
-        // games at least, and in two games.
-        let enough = (first.games() / 20).max(2);
+        let enough = games_to_follow(first.games());
         while moves.len() < PLIES && !pos.is_game_over() {
             let next = moves_at(databases, &pos, stop)?;
             best.extend(next.iter().flat_map(|merged| merged.best.iter().copied()));

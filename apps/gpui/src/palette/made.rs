@@ -1,5 +1,3 @@
-//! The results made for what is typed, kept while choosing among them.
-
 use gpui_kit::*;
 
 use super::actions::{app_commands, help_commands, play_commands, player_commands};
@@ -16,10 +14,8 @@ thread_local! {
     static MADE: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
 }
 
-/// The text last read as pasted, and what it opens.
 pub(super) type Pasted = Option<(String, Vec<PageCommand>)>;
 
-/// What pasted `text` opens, read once for each text: numbered moves are parsed as a whole game.
 fn pasted_commands(last: &mut Pasted, text: &str) -> Vec<PageCommand> {
     if let Some((read, commands)) = last
         && read == text
@@ -33,31 +29,18 @@ fn pasted_commands(last: &mut Pasted, text: &str) -> Vec<PageCommand> {
     commands
 }
 
-/// The results made for what is typed, all but the page's own commands: those are read from the
-/// page each time the results are shown (`Made::shown`). A page's commands may follow any model
-/// it holds (the analysis board's study bar), and the palette is drawn again whenever a model it
-/// read while drawing changes, so they are never out of date; the rest is made only when the
-/// query or what it reads changes, and reused while choosing among the results.
 pub(super) enum Made {
-    /// Groups with none of the page's commands: help, settings, players.
     Plain(Vec<Group>),
-    /// Command mode with nothing typed: the page's commands, then these.
     PageThen(Vec<Group>),
-    /// Command mode: the page's commands found by `text`, then these, each command once.
     FoundPageThen(String, Vec<Group>),
-    /// Nothing typed: the modes and the games to resume, the recent entries found among every
-    /// command, then the pages.
     Home {
         modes: Option<Group>,
         resume: Vec<Command>,
         recent: Vec<String>,
-        /// Every command, the page's aside: the places before them and the rest after.
         places: Vec<Command>,
         rest: Vec<Command>,
         pages: Vec<Command>,
     },
-    /// Typed: what is pasted, then every list found by `text`, the page's commands among them,
-    /// the best first; each command once.
     Search {
         text: String,
         pasted: Option<Group>,
@@ -66,7 +49,6 @@ pub(super) enum Made {
 }
 
 impl Made {
-    /// The results as shown, the page's commands as they are now.
     pub(super) fn shown(&self, cx: &App) -> Vec<Group> {
         match self {
             Made::Plain(groups) => groups.iter().map(Clone::clone).collect(),
@@ -134,17 +116,13 @@ impl Made {
                             .map(|g| g.at(1)),
                     )
                     .collect();
-                // Equal scores keep the lists' order: the page's commands after the places.
                 results.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.order.cmp(&b.order)));
-                // A pasted position or game link is what was meant: its actions come first.
                 once_each(pasted.iter().map(Clone::clone).chain(results).collect())
             }
         }
     }
 }
 
-/// The palette's results for what is typed, all but the page's commands (`Made`); `pasted` keeps
-/// the pasted text last read.
 pub(super) fn make(query: &str, pasted: &mut Pasted, cx: &App) -> Made {
     #[cfg(test)]
     MADE.set((MADE.get().0 + 1, MADE.get().1));
@@ -225,7 +203,6 @@ pub(super) fn make(query: &str, pasted: &mut Pasted, cx: &App) -> Made {
                     .map(Command::of)
                     .collect(),
             ),
-            // In the order the lists are searched: the page's commands, second, are added as shown.
             results: [
                 searched(text::app::GO_TO.as_str(), text, places(cx), 8).map(|g| g.at(0)),
                 searched(text::NAV_PLAY.as_str(), text, play_commands(cx), 8).map(|g| g.at(2)),
@@ -243,7 +220,6 @@ pub(super) fn make(query: &str, pasted: &mut Pasted, cx: &App) -> Made {
     }
 }
 
-/// The players followed, or a username looked up on Lichess.
 fn players_made(text: &str, cx: &App) -> Made {
     let players = player_commands(cx);
     let mut out = Vec::new();
@@ -277,7 +253,6 @@ fn players_made(text: &str, cx: &App) -> Made {
     Made::Plain(out)
 }
 
-/// The palette before anything is typed: the modes, the game to resume, recent and places.
 fn home_made(cx: &App) -> Made {
     let places = places(cx);
     let pages: Vec<Command> = places

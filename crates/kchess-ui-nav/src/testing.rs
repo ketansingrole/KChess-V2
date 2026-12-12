@@ -1,5 +1,3 @@
-//! What the pages' tests share: a shell holding one page.
-
 use std::cell::RefCell;
 
 use gpui_kit::{AnyView, App, Entity, Window};
@@ -9,15 +7,10 @@ use crate::sections::Section;
 use crate::shell::Shell;
 use crate::swipe::Direction;
 
-/// A shell holding only page `page`, which keeps what it was asked to open and shows the links
-/// that name its page: how a page's test sees another page open it.
 pub struct OnlyPage {
     page: Page,
     view: AnyView,
-    /// How the page shows a link (`PageView::follow`), as the app's registry would.
     follow: fn(AnyView, crate::link::Link, &mut Window, &mut App),
-    /// The pages opened, in order, Settings' categories chosen as `Settings:Accounts`, and the
-    /// links followed as `History:PlayedGame("g")`.
     pub opened: RefCell<Vec<String>>,
 }
 
@@ -51,7 +44,6 @@ impl Shell for OnlyPage {
 
     fn go(&self, _: Direction, _: &mut Window, _: &mut App) {}
 
-    /// Records the link, and has the page show it when the link names this page.
     fn follow(&self, link: crate::link::Link, window: &mut Window, cx: &mut App) {
         let page = link.page();
         self.opened.borrow_mut().push(format!("{page:?}:{link:?}"));

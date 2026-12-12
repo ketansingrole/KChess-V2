@@ -1,5 +1,3 @@
-//! The contract shapes as frontends rely on them: wire values, defaults and the method table.
-
 #![allow(
     clippy::disallowed_types,
     reason = "tests write their fixtures as JSON"
@@ -10,9 +8,6 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::json;
 
-/// A game, tournament and challenge as the wire carried them before their speed and perf were
-/// typed read back and write out unchanged: a key KChess knows as its value, a newer one Lichess
-/// may send as the text it sent, never refused.
 #[test]
 fn speeds_and_perfs_read_and_write_as_before() {
     fn same<T: Serialize + DeserializeOwned + std::fmt::Debug>(json: serde_json::Value) -> T {

@@ -1,13 +1,7 @@
-//! Lichess refused an account's login for something it needs a new permission for: the banner
-//! that says so, with Reconnect.
-
 use super::*;
 use gpui_kit::component::WindowExt as _;
 use kchess_ui::text;
 
-/// "Lichess needs a new permission", `detail` saying what connecting @account again allows, and
-/// Reconnect (`id`), which connects an account. In a dialog (`in_dialog`), Reconnect closes it
-/// first.
 pub fn reconnect_banner(
     id: impl Into<ElementId>,
     detail: impl Into<SharedString>,
@@ -39,8 +33,6 @@ pub fn reconnect_banner(
     )
 }
 
-/// Asks to connect a Lichess account for something that needs one: `title`, why, and `ok`
-/// beside `cancel`; `ok` connects an account.
 pub fn ask_connect(
     window: &mut Window,
     cx: &mut App,

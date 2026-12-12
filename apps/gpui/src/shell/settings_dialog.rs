@@ -1,6 +1,3 @@
-//! Settings as a dialog over the page it was opened from: its categories in headed groups on the
-//! left, the one chosen on the right.
-
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::sidebar::{SidebarItem as _, SidebarMenu};
 use gpui_kit::component::{ActiveTheme as _, Collapsible as _, Sizable as _, v_flex};
@@ -19,14 +16,12 @@ use crate::pages::settings::{Section, SectionGroup, SettingsPage};
 use crate::theme::Palette;
 use crate::theme::font::TextRole as _;
 
-/// The categories' list: to the top as the dialog opens, and to the category it shows.
 #[derive(Default)]
 pub(super) struct Sections {
     scroll: ScrollHandle,
     listing: bool,
 }
 
-/// The dialog's rounded corner inside its 1px border.
 fn inner_corner() -> Pixels {
     crate::theme::radii::BOX - px(1.)
 }
@@ -37,9 +32,6 @@ impl Sections {
         self.listing = true;
     }
 
-    /// Scroll to the group of the category shown, which the palette may have chosen, or Settings
-    /// remembered, out of a short window's sight. One asked for as the dialog opens, before the
-    /// list exists, waits in the handle for the list's first layout.
     pub(super) fn scroll_to(&self, section: Section) {
         let group = SectionGroup::ALL
             .iter()
@@ -59,7 +51,6 @@ impl Workspace {
         cx.notify();
     }
 
-    /// One category's row shown and lit, as ⌘K opens it.
     pub(super) fn reveal_row(
         &mut self,
         section: Section,
@@ -80,7 +71,6 @@ impl Workspace {
             .map_or(Section::Appearance, |page| page.read(cx).section())
     }
 
-    /// Settings' categories in its dialog, in their groups.
     fn section_blocks(&self, cx: &mut Context<Self>) -> Vec<NavBlock> {
         let shown = self.shown_section(cx);
         SectionGroup::ALL
@@ -102,7 +92,6 @@ impl Workspace {
             .collect()
     }
 
-    /// The dialog's title bar: its name, a way back to the section's defaults and close.
     fn settings_dialog_head(&self, pane: Pane, cx: &Context<Self>, palette: &Palette) -> Div {
         let close = cx.listener(|this, _, window, cx| this.choose(this.back, window, cx));
         let shown = self.shown_section(cx);
@@ -161,9 +150,6 @@ impl Workspace {
             )
     }
 
-    /// Settings as a dialog over the page it was opened from, below the top bar (whose search
-    /// finds settings, and whose window controls stay in reach): its categories on the left,
-    /// the one chosen on the right. The close button, Escape or a press outside it closes it.
     pub(super) fn settings_dialog(
         &self,
         window: &mut Window,
@@ -211,7 +197,6 @@ impl Workspace {
                     .border_color(palette.border)
                     .bg(cx.theme().background)
                     .overflow_hidden()
-                    // A press inside is the dialog's own, not one outside it.
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child(self.settings_dialog_head(pane, cx, &palette))
                     .child(self.settings_dialog_body(pane, window, cx, &palette)),
@@ -255,16 +240,12 @@ impl Workspace {
             .py_2()
             .gap_1()
             .bg(cx.theme().tokens.sidebar)
-            // GPUI clips the dialog to a rectangle, not its rounded
-            // one: the sidebar's fill takes the corner, inside the border.
             .rounded_bottom_start(inner_corner())
             .children(blocks);
         let page = div()
             .flex_1()
             .min_w_0()
             .h_full()
-            // The page scrolls clear of the dialog's rounded corner, which
-            // its pictures and labels were drawn straight over.
             .pb(inner_corner())
             .child(self.pages.view().cached(page_style()));
         h_flex()
