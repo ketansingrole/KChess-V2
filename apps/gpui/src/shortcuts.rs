@@ -152,6 +152,47 @@ pub(crate) fn open(window: &mut Window, cx: &mut App) {
     });
 }
 
+pub(crate) fn hints(palette: &Palette, cx: &App) -> impl IntoElement {
+    let actions = [
+        text::app::SEARCH_THIS_PAGE,
+        text::app::NEW_GAME_STUDY_OR_ANALYSIS,
+        text::app::RUN_A_COMMAND_2,
+        text::PAGE_SETTINGS,
+        text::GO_BACK,
+        text::GO_FORWARD,
+        text::app::SHOW_HIDE_THE_SIDEBAR,
+        text::app::NOTIFICATIONS,
+        text::app::ZOOM_IN_OUT,
+        text::app::ACTUAL_SIZE_2,
+        text::app::KEYBOARD_SHORTCUTS_2,
+    ];
+    v_flex()
+        .id("held-shortcuts")
+        .test_support()
+        .overflow_y_scroll()
+        .border_t_1()
+        .border_color(palette.border)
+        .p(space::M)
+        .gap(space::S)
+        .children(
+            groups(cx)
+                .into_iter()
+                .filter(|(heading, _)| *heading == text::app::APP)
+                .flat_map(|(_, rows)| rows)
+                .filter(|(action, keys)| actions.contains(action) && !keys.is_empty())
+                .map(|(action, keys)| shortcut_row(action, &keys, palette)),
+        )
+}
+
+fn shortcut_row(action: Message, keys: &str, palette: &Palette) -> Div {
+    h_flex()
+        .justify_between()
+        .gap(space::M)
+        .text_size(font::BODY)
+        .child(action)
+        .child(crate::palette::kbd(keys, palette))
+}
+
 fn list(palette: &Palette, height: Pixels, cx: &App) -> impl IntoElement {
     v_flex()
         .id("shortcuts")
@@ -169,14 +210,10 @@ fn list(palette: &Palette, height: Pixels, cx: &App) -> impl IntoElement {
                         .text_color(palette.text_muted)
                         .child(heading),
                 )
-                .children(rows.into_iter().map(|(action, keys)| {
-                    h_flex()
-                        .justify_between()
-                        .gap(space::M)
-                        .text_size(font::BODY)
-                        .child(action)
-                        .child(crate::palette::kbd(&keys, palette))
-                }))
+                .children(
+                    rows.into_iter()
+                        .map(|(action, keys)| shortcut_row(action, &keys, palette)),
+                )
         }))
 }
 

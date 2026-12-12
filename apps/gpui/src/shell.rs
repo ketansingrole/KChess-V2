@@ -394,6 +394,7 @@ pub(crate) struct Workspace {
     swipe: crate::swipe::Swipe,
     swipe_feedback: Option<SwipeFeedback>,
     swipe_shift: f32,
+    shortcut_hold: kchess_ui_app::timer::Debounce,
     alt_alone: crate::primary_menu::AltAlone,
     navigating: bool,
     palette: Entity<crate::palette::CommandPalette>,
@@ -491,6 +492,8 @@ impl Workspace {
                     kchess_ui::contrast::refresh(cx);
                     kchess_ui::text_scale::refresh(cx);
                     this.follow_in_menus(window, cx);
+                } else {
+                    this.hide_hints(cx);
                 }
             }),
             cx.observe_global_in::<kchess_ui::contrast::SystemContrast>(window, |_, window, cx| {
@@ -580,6 +583,7 @@ impl Workspace {
             swipe: crate::swipe::Swipe::default(),
             swipe_feedback: None,
             swipe_shift: 0.,
+            shortcut_hold: Default::default(),
             alt_alone: crate::primary_menu::AltAlone::default(),
             navigating: false,
             palette: crate::palette::init(window, cx),
@@ -1028,6 +1032,42 @@ impl Workspace {
     }
 }
 
+impl Workspace {
+    fn set_hints(&self, visible: bool, cx: &mut Context<Self>) {
+        if self.palette.read(cx).hints != visible {
+            self.palette.update(cx, |palette, cx| {
+                palette.hints = visible;
+                cx.notify();
+            });
+            cx.notify();
+        }
+    }
+
+    fn hide_hints(&mut self, cx: &mut Context<Self>) {
+        if self.shortcut_hold.is_pending() {
+            self.shortcut_hold.cancel();
+            self.set_hints(false, cx);
+        }
+    }
+
+    fn shortcut_modifier(
+        &mut self,
+        modifiers: Modifiers,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        use gpui_kit::component::WindowExt as _;
+        if modifiers != Modifiers::secondary_key(cx) || window.has_active_dialog(cx) {
+            self.hide_hints(cx);
+        } else if !self.shortcut_hold.is_pending() {
+            self.shortcut_hold
+                .restart(std::time::Duration::from_millis(300), cx, |this, cx| {
+                    this.set_hints(true, cx);
+                });
+        }
+    }
+}
+
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.follow_in_menus(window, cx);
@@ -1035,9 +1075,13 @@ impl Render for Workspace {
         h_flex()
             .size_full()
             .relative()
-            .capture_key_down(cx.listener(|this, _: &KeyDownEvent, _, _| this.alt_alone.key()))
+            .capture_key_down(cx.listener(|this, _: &KeyDownEvent, _, cx| {
+                this.alt_alone.key();
+                this.hide_hints(cx);
+            }))
             .on_modifiers_changed(
                 cx.listener(|this, event: &ModifiersChangedEvent, window, cx| {
+                    this.shortcut_modifier(event.modifiers, window, cx);
                     if this.alt_alone.modifiers(event.modifiers)
                         && crate::primary_menu::ALT_OPENS_MENU
                     {

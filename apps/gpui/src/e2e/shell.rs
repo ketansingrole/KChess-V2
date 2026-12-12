@@ -430,3 +430,59 @@ fn a_problem_report_saves_what_happened_with_the_diagnostics(cx: &mut gpui_kit::
     assert_eq!(report["client"], "gpui");
     assert!(report["logs"].is_array());
 }
+
+#[gpui_kit::test]
+fn holding_the_shortcut_modifier_reveals_pages_and_search(cx: &mut gpui_kit::TestAppContext) {
+    use gpui_kit::{InputEvent as _, Modifiers, ModifiersChangedEvent};
+    let mut app = Harness::start(cx);
+    let modifier = |app: &mut Harness, down: bool| {
+        app.with_window(|window, cx| {
+            let modifiers = if down {
+                Modifiers::secondary_key(cx)
+            } else {
+                Modifiers::default()
+            };
+            window.dispatch_event(
+                ModifiersChangedEvent {
+                    modifiers,
+                    ..Default::default()
+                }
+                .to_platform_input(),
+                cx,
+            );
+        });
+        app.cx.run_until_parked();
+    };
+    let hold = std::time::Duration::from_millis(310);
+    modifier(&mut app, true);
+    assert!(!app.shows("held-shortcuts"));
+    modifier(&mut app, false);
+    app.cx.executor().advance_clock(hold);
+    assert!(!app.shows("held-shortcuts"));
+    modifier(&mut app, true);
+    app.cx.executor().advance_clock(hold);
+    app.find("held-shortcuts");
+    assert!(
+        app.find("search-shortcut")
+            .label()
+            .unwrap()
+            .to_uppercase()
+            .contains('K')
+    );
+    assert!(
+        app.find(("page-shortcut", 1usize))
+            .label()
+            .unwrap()
+            .contains('1')
+    );
+    modifier(&mut app, false);
+    assert!(!app.shows("held-shortcuts"));
+    assert!(!app.shows(("page-shortcut", 1usize)));
+    app.with_window(crate::shell::toggle_sidebar);
+    modifier(&mut app, true);
+    app.cx.executor().advance_clock(hold);
+    app.find(("page-shortcut", 1usize));
+    app.press("secondary-k");
+    app.find("palette-prefixes");
+    assert!(!app.shows("held-shortcuts"));
+}

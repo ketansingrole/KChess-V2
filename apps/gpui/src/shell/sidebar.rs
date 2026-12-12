@@ -142,6 +142,7 @@ impl SidebarItem for NavBlock {
 
 #[derive(PartialEq)]
 pub(super) struct SidebarInputs {
+    hints: bool,
     open: bool,
     width_from: Pixels,
     current: Page,
@@ -155,6 +156,7 @@ pub(super) struct SidebarInputs {
 impl SidebarInputs {
     pub(super) fn of(workspace: &Workspace, cx: &App) -> SidebarInputs {
         SidebarInputs {
+            hints: workspace.palette.read(cx).hints,
             open: workspace.shown(),
             width_from: workspace.sidebar_width_from,
             current: workspace.pages.current(),
@@ -171,61 +173,106 @@ impl SidebarInputs {
 }
 
 impl Workspace {
-    fn nav_blocks(&self, open: bool, cx: &mut Context<Self>) -> Vec<NavBlock> {
+    fn nav_blocks(
+        &self,
+        open: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
         let current = self.shown_page();
         let workspace = cx.entity().downgrade();
         let sidebar_shown = self.shown();
-        nav_groups()
+        let hints = self.palette.read(cx).hints;
+        let shortcuts: Vec<_> = hints
+            .then(crate::menu::numbered_pages)
             .into_iter()
-            .map(|(group, pages)| {
+            .flatten()
+            .enumerate()
+            .collect();
+        let mut blocks = nav_groups()
+            .into_iter()
+            .enumerate()
+            .map(|(ix, (group, pages))| {
+                let mut badges = Vec::new();
                 let mark = pages
                     .iter()
                     .position(|page| *page == Page::Online)
                     .and_then(|row| Some((row, game_mark(cx)?)));
-                NavBlock::Menu(
+                let block = NavBlock::Menu(
                     group.heading(),
-                    Box::new(
-                        SidebarMenu::new()
-                            .gap_0()
-                            .children(pages.into_iter().map(|page| {
-                                let info = page.info();
-                                let label = info.label;
-                                let marked =
-                                    (page == Page::Online).then(|| game_mark(cx)).flatten();
-                                let shown = if open { info.short } else { label };
-                                nav_item(shown, icon(info.icon))
-                                    .accessibility_label(label)
-                                    .active(current == page)
-                                    .when_some(marked, |item, mark| {
-                                        item.accessibility_label(match mark {
-                                            GameMark::Turn => text::page_your_move(label),
-                                            GameMark::Live => text::page_game_in_progress(label),
-                                        })
-                                        .suffix(move |_, cx| game_dot(mark, cx))
+                    Box::new(SidebarMenu::new().gap_0().children(
+                        pages.into_iter().enumerate().map(|(row, page)| {
+                            let info = page.info();
+                            let label = info.label;
+                            let marked = (page == Page::Online).then(|| game_mark(cx)).flatten();
+                            let shown = if open { info.short } else { label };
+                            let shortcut = shortcuts
+                                .iter()
+                                .find(|(_, (target, _))| *target == page)
+                                .and_then(|(index, (_, action))| {
+                                    if !open {
+                                        badges.push(rail_badge(group, row, index + 1, cx));
+                                        return None;
+                                    }
+                                    Some((index + 1, crate::menu::keys(action.as_ref(), cx)?))
+                                });
+                            nav_item(shown, icon(info.icon))
+                                .when_some(shortcut, |item, (number, keys)| {
+                                    item.suffix(move |_, cx| {
+                                        div()
+                                            .id(("page-shortcut", number))
+                                            .test_support()
+                                            .aria_label(keys.clone())
+                                            .child(crate::palette::kbd(
+                                                &keys,
+                                                cx.global::<Palette>(),
+                                            ))
                                     })
-                                    .on_click(cx.listener(move |this, _, window, cx| {
-                                        this.choose(page, window, cx)
-                                    }))
-                                    .context_menu({
-                                        let workspace = workspace.clone();
-                                        move |menu, _, _| {
-                                            nav_item_menu(
-                                                menu,
-                                                page,
-                                                sidebar_shown,
-                                                workspace.clone(),
-                                            )
-                                        }
+                                })
+                                .accessibility_label(label)
+                                .active(current == page)
+                                .when_some(marked, |item, mark| {
+                                    item.accessibility_label(match mark {
+                                        GameMark::Turn => text::page_your_move(label),
+                                        GameMark::Live => text::page_game_in_progress(label),
                                     })
-                            })),
-                    ),
+                                    .suffix(move |_, cx| game_dot(mark, cx))
+                                })
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.choose(page, window, cx)
+                                }))
+                                .context_menu({
+                                    let workspace = workspace.clone();
+                                    move |menu, _, _| {
+                                        nav_item_menu(menu, page, sidebar_shown, workspace.clone())
+                                    }
+                                })
+                        }),
+                    )),
                     mark,
-                )
+                );
+                let menu = block
+                    .collapsed(!open)
+                    .render(ix, window, cx)
+                    .into_any_element();
+                if badges.is_empty() {
+                    menu
+                } else {
+                    div()
+                        .relative()
+                        .child(menu)
+                        .children(badges)
+                        .into_any_element()
+                }
             })
-            .collect::<Vec<_>>()
-            .into_iter()
-            .chain([self.more_block(open, current, cx)])
-            .collect()
+            .collect::<Vec<_>>();
+        blocks.push(
+            self.more_block(open, current, cx)
+                .collapsed(!open)
+                .render(blocks.len(), window, cx)
+                .into_any_element(),
+        );
+        blocks
     }
 
     pub(super) fn more_shown(&self) -> bool {
@@ -311,17 +358,7 @@ impl Workspace {
         let width = sidebar_width(open);
         let border = cx.theme().sidebar_border;
         let mac = cfg!(target_os = "macos");
-        let blocks: Vec<AnyElement> = self
-            .nav_blocks(open, cx)
-            .into_iter()
-            .enumerate()
-            .map(|(ix, block)| {
-                block
-                    .collapsed(!open)
-                    .render(ix, window, cx)
-                    .into_any_element()
-            })
-            .collect();
+        let blocks = self.nav_blocks(open, window, cx);
         let sidebar = v_flex()
             .w(width)
             .h_full()
@@ -495,6 +532,25 @@ impl Workspace {
 pub(super) enum GameMark {
     Turn,
     Live,
+}
+
+fn rail_badge(group: NavGroup, row: usize, number: usize, cx: &App) -> AnyElement {
+    let offset = if group.heading().is_some() { 5. } else { 0. };
+    div()
+        .absolute()
+        .id(("page-shortcut", number))
+        .test_support()
+        .top(px(offset + 32. * row as f32))
+        .inset_end(px(-4.))
+        .rounded_full()
+        .size(px(16.))
+        .line_height(px(16.))
+        .text_center()
+        .text_size(font::CAPTION)
+        .bg(cx.theme().primary)
+        .text_color(cx.theme().primary_foreground)
+        .child(number.to_string())
+        .into_any_element()
 }
 
 fn game_color(mark: GameMark, cx: &App) -> Hsla {

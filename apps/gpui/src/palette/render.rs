@@ -23,54 +23,9 @@ impl Render for CommandPalette {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         let open = self.open;
-        let query = self.input.read(cx).value().to_string();
-        let groups = self.shown(cx);
-        let count: usize = groups.iter().map(|g| g.items.len()).sum();
-        let selected = self.selected.min(count.saturating_sub(1));
-        let (_, text) = quick_pick::parse(&query);
-        let mut index = 0usize;
-        let results = open.then(|| {
-            let sections: Vec<AnyElement> = groups
-                .iter()
-                .enumerate()
-                .map(|(at_group, group)| {
-                    let heading = group.label.map(|label| {
-                        div()
-                            .px(space::M)
-                            .pt(space::S_NUDGE)
-                            .pb(space::XS)
-                            .text_size(font::CAPTION)
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(palette.text_muted)
-                            .child(label)
-                    });
-                    let items: Vec<AnyElement> = group
-                        .items
-                        .iter()
-                        .map(|(command, ranges)| {
-                            let at = index;
-                            index += 1;
-                            self.palette_item(at, at == selected, command, ranges, &palette, cx)
-                        })
-                        .collect();
-                    // A rule between groups.
-                    v_flex()
-                        .py(space::XS)
-                        .when(at_group > 0, |group| {
-                            group.border_t_1().border_color(palette.border)
-                        })
-                        .children(heading)
-                        .children(items)
-                        .into_any_element()
-                })
-                .collect();
-            (
-                results_list(sections, text, &palette),
-                palette_footer(&palette),
-            )
-        });
-        let shortcut = !open && crate::shell::top_bar_roomy(window);
-        let field = self.render_field(open, shortcut, &palette, cx);
+        let results = open.then(|| self.render_results(&palette, cx));
+        let shortcut = !open && self.hints;
+        let field = self.render_field(open, window, &palette, cx);
         // One bordered box, the input on top; open, it grows down over the
         // page with the results and keys beneath, up to 560px.
         let tall = (window.viewport_size().height - px(16.)).min(px(560.));
@@ -96,11 +51,14 @@ impl Render for CommandPalette {
             .when(!open, |panel| {
                 panel.hover(|style| style.bg(palette.elevated))
             })
-            .when(open, |panel| {
+            .when(open || shortcut, |panel| {
                 panel
                     .max_h(tall)
                     .occlude()
                     .elevate(Elevation::Overlay, &palette)
+            })
+            .when(open, |panel| {
+                panel
                     // A press beside it closes it too, where nothing takes the focus (the
                     // title bar's empty sides); a press that does is left to `Blur`.
                     .on_mouse_down_out(cx.listener(|this, _, window, cx| {
@@ -113,6 +71,7 @@ impl Render for CommandPalette {
                     }))
             })
             .child(field)
+            .children(shortcut.then(|| crate::shortcuts::hints(&palette, cx)))
             .when_some(results, |panel, (list, footer)| {
                 panel.child(list).child(footer)
             });
@@ -127,6 +86,54 @@ impl Render for CommandPalette {
 }
 
 impl CommandPalette {
+    fn render_results(&self, palette: &Palette, cx: &Context<Self>) -> (AnyElement, AnyElement) {
+        let query = self.input.read(cx).value().to_string();
+        let groups = self.shown(cx);
+        let count: usize = groups.iter().map(|g| g.items.len()).sum();
+        let selected = self.selected.min(count.saturating_sub(1));
+        let (_, text) = quick_pick::parse(&query);
+        let mut index = 0usize;
+
+        let sections: Vec<AnyElement> = groups
+            .iter()
+            .enumerate()
+            .map(|(at_group, group)| {
+                let heading = group.label.map(|label| {
+                    div()
+                        .px(space::M)
+                        .pt(space::S_NUDGE)
+                        .pb(space::XS)
+                        .text_size(font::CAPTION)
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(palette.text_muted)
+                        .child(label)
+                });
+                let items: Vec<AnyElement> = group
+                    .items
+                    .iter()
+                    .map(|(command, ranges)| {
+                        let at = index;
+                        index += 1;
+                        self.palette_item(at, at == selected, command, ranges, palette, cx)
+                    })
+                    .collect();
+                // A rule between groups.
+                v_flex()
+                    .py(space::XS)
+                    .when(at_group > 0, |group| {
+                        group.border_t_1().border_color(palette.border)
+                    })
+                    .children(heading)
+                    .children(items)
+                    .into_any_element()
+            })
+            .collect();
+        (
+            results_list(sections, text, palette).into_any_element(),
+            palette_footer(palette).into_any_element(),
+        )
+    }
+
     /// One result: its icon, its label with what matched, its detail, hint and keys.
     fn palette_item(
         &self,
@@ -208,7 +215,7 @@ impl CommandPalette {
     fn render_field(
         &self,
         open: bool,
-        shortcut: bool,
+        window: &Window,
         palette: &Palette,
         cx: &Context<Self>,
     ) -> Div {
@@ -260,10 +267,18 @@ impl CommandPalette {
                     .aria_label(text::app::SEARCH_PAGES_AND_COMMANDS),
             )
             .when_some(
-                shortcut
+                (!open && (self.hints || crate::shell::top_bar_roomy(window)))
                     .then(|| crate::menu::keys(&crate::menu::Search, cx))
                     .flatten(),
-                |field, keys| field.child(kbd(&keys, palette)),
+                |field, keys| {
+                    field.child(
+                        div()
+                            .id("search-shortcut")
+                            .test_support()
+                            .aria_label(keys.clone())
+                            .child(kbd(&keys, palette)),
+                    )
+                },
             )
     }
 }
