@@ -242,13 +242,18 @@ impl PositionLookups {
         let Some(title) = wikibooks_title(moves) else {
             return Ok(None);
         };
-        let key = format!("wikibooks:{title}");
-        let saved: Option<SavedDescription> = self
-            .cache
-            .read(&key)
-            .await?
-            .and_then(|value| serde_json::from_value(value).ok());
         let now = (self.now)();
+        if let Some(parent) = moves
+            .split_last()
+            .and_then(|(_, before)| wikibooks_title(before))
+            && let Some(saved) = self.saved_description(&parent).await?
+            && saved.page.is_none()
+            && now - saved.fetched_at < FRESH_MS
+        {
+            return Ok(None);
+        }
+        let key = format!("wikibooks:{title}");
+        let saved = self.saved_description(&title).await?;
         if let Some(saved) = &saved
             && now - saved.fetched_at < FRESH_MS
         {
@@ -268,6 +273,14 @@ impl PositionLookups {
                 None => Err(cause),
             },
         }
+    }
+
+    async fn saved_description(&self, title: &str) -> CoreResult<Option<SavedDescription>> {
+        Ok(self
+            .cache
+            .read(&format!("wikibooks:{title}"))
+            .await?
+            .and_then(|value| serde_json::from_value(value).ok()))
     }
 
     async fn fetch_description(

@@ -135,7 +135,6 @@ impl CoreApi for Core {
 impl Core {
     pub(crate) async fn ensure_migrated(&self) -> Result<()> {
         let migration = Migration {
-            host: Arc::clone(&self.host),
             capabilities: Arc::clone(&self.capabilities),
             database: Arc::clone(&self.database),
             running: Arc::clone(&self.migrating),
@@ -333,7 +332,6 @@ impl Core {
 }
 
 struct Migration {
-    host: Arc<dyn Host>,
     capabilities: Arc<crate::capabilities::Capabilities>,
     database: Arc<crate::store::Database>,
     running: Arc<tokio::sync::Mutex<()>>,
@@ -347,54 +345,6 @@ impl Migration {
     }
 
     async fn retry_deferred(&self) -> Result<()> {
-        let logins = self.database.write_async(import::due_legacy_logins).await?;
-        let mut done = logins.done;
-        if !logins.due.is_empty() && self.capabilities.secrets_available().await? {
-            for entry in logins.due {
-                let Some(account) = entry.account else {
-                    continue;
-                };
-                let restored = match self.capabilities.encrypt(&entry.token).await {
-                    Ok(encrypted) => {
-                        let owner = account.clone();
-                        self.database
-                            .write_async(move |ctx| {
-                                import::restore_legacy_login(ctx.db, &owner, &encrypted)
-                            })
-                            .await
-                    }
-                    Err(cause) => Err(cause),
-                };
-                match restored {
-                    Ok(()) => done.push(Some(account)),
-                    Err(cause) => self.host.log(
-                        Level::Warn,
-                        "store",
-                        &format!(
-                            "Legacy login of {account} not sealed yet: {}",
-                            cause.message
-                        ),
-                    ),
-                }
-            }
-        }
-        self.scrub(done).await
-    }
-
-    async fn scrub(&self, accounts: Vec<Option<String>>) -> Result<()> {
-        if accounts.is_empty() {
-            return Ok(());
-        }
-        let removed = accounts.clone();
-        let gone = self
-            .database
-            .read_async(move |ctx| import::scrub_legacy_tokens(ctx, &removed))
-            .await?;
-        if gone {
-            self.database
-                .write_async(move |ctx| import::forget_legacy_logins(ctx.db, &accounts))
-                .await?;
-        }
-        Ok(())
+        import::seal_legacy_logins(&self.database, self.capabilities.as_ref()).await
     }
 }

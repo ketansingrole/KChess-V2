@@ -17,8 +17,8 @@ stage 1 of five: the system's formats, before any string catalog.
   `locale::count` and `locale::decimal` (`widgets::format_count`, `format_percent`,
   `format_bytes`).
 - **Fixed forms stay only where a machine reads them**, named in `dates.rs`: ISO dates in file
-  names and core queries (`today_iso`, `utc_today_iso`), PGN's `YYYY.MM.DD` (`today_pgn`,
-  `utc_pgn_date`), and the start field people type and `parse_start` reads back (`start_field`).
+  names and core queries (`today_iso`, `utc_today_iso`), PGN's `YYYY.MM.DD` (`today_pgn`;
+  a played game's date is `kchess_domain::pgn::utc_date`), and the start field people type and `parse_start` reads back (`start_field`).
   The `dates` boundary test (`tooling/xtask/src/boundaries/dates.rs`) refuses a `strftime`,
   `strptime`, a `"%…"` pattern or a list of month names anywhere else in the app's sources.
 - **ICU4X with its compiled data.** `icu_datetime`, `icu_decimal` and `icu_plurals` 2 are the

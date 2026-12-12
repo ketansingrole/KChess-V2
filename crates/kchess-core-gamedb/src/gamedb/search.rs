@@ -200,6 +200,54 @@ pub(super) fn one_game() -> String {
     format!("SELECT {COLUMNS} FROM games g NOT INDEXED {JOINS} WHERE g.id = ?1")
 }
 
+#[derive(Clone, Copy)]
+enum OrderKey {
+    Date,
+    Rating,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Order {
+    key: OrderKey,
+    descending: bool,
+}
+
+impl Order {
+    pub(crate) fn of(sort: Option<GameDbSort>) -> Order {
+        let (key, descending) = match sort.unwrap_or(GameDbSort::Newest) {
+            GameDbSort::Newest => (OrderKey::Date, true),
+            GameDbSort::Oldest => (OrderKey::Date, false),
+            GameDbSort::Rating => (OrderKey::Rating, true),
+        };
+        Order { key, descending }
+    }
+
+    fn sql(self) -> String {
+        let column = match self.key {
+            OrderKey::Date => "g.date_key",
+            OrderKey::Rating => "g.rating",
+        };
+        let direction = if self.descending { "DESC" } else { "ASC" };
+        format!("{column} {direction}, g.id {direction}")
+    }
+
+    pub(crate) fn compare(
+        self,
+        (date, rating, id): (i64, Option<i64>, i64),
+        (other_date, other_rating, other_id): (i64, Option<i64>, i64),
+    ) -> std::cmp::Ordering {
+        let ascending = match self.key {
+            OrderKey::Date => (Some(date), id).cmp(&(Some(other_date), other_id)),
+            OrderKey::Rating => (rating, id).cmp(&(other_rating, other_id)),
+        };
+        if self.descending {
+            ascending.reverse()
+        } else {
+            ascending
+        }
+    }
+}
+
 /// One page of the games `query` matches, and how many it matches.
 pub(crate) fn games(db: &Connection, query: &GameDbQueryFields) -> Result<GameDbPage> {
     let (clauses, mut args) = filters(query, visible(db)?, worded(db)?);
@@ -211,11 +259,7 @@ pub(crate) fn games(db: &Connection, query: &GameDbQueryFields) -> Result<GameDb
         )
         .sql()?;
     let total = u64::try_from(total).unwrap_or(0);
-    let order = match query.sort.unwrap_or(GameDbSort::Newest) {
-        GameDbSort::Newest => "g.date_key DESC, g.id DESC",
-        GameDbSort::Oldest => "g.date_key ASC, g.id ASC",
-        GameDbSort::Rating => "g.rating DESC, g.id DESC",
-    };
+    let order = Order::of(query.sort).sql();
     args.push(SqlValue::Integer(i64::from(query.limit)));
     args.push(SqlValue::Integer(i64::from(query.offset)));
     let (limit, offset) = (args.len() - 1, args.len());

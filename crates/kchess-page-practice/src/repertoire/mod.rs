@@ -275,17 +275,6 @@ impl Repertoire {
         drill.rebuild(cx);
         drill
     }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn drilled_opening(&self) -> Option<&str> {
-        let (opening, _) = self.drill_for.as_ref()?;
-        opening.as_ref().map(|opening| opening.name.as_str())
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn missed_repertoires(&self) -> usize {
-        self.misses.len()
-    }
 }
 
 impl Render for Repertoire {

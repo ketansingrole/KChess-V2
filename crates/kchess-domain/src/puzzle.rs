@@ -371,14 +371,14 @@ impl Sampler {
         self.add_bytes(&line)
     }
 
-    pub fn count(&self) -> usize {
+    pub fn rating_bucket_rows(&self) -> usize {
         self.released
             .unwrap_or_else(|| self.buckets.iter().map(|r| r.rows.len()).sum())
     }
 
     #[cfg(test)]
     pub(crate) fn release(&mut self) {
-        self.released = Some(self.count());
+        self.released = Some(self.rating_bucket_rows());
         self.buckets = Vec::new();
         self.themes = Vec::new();
         self.openings = Vec::new();
@@ -438,7 +438,7 @@ mod tests {
         sampler.push(b).unwrap();
         sampler.finish().unwrap();
         assert_eq!(sampler.lines, 2);
-        assert_eq!(sampler.count(), 1);
+        assert_eq!(sampler.rating_bucket_rows(), 1);
         assert_eq!(sampler.kept().len(), 1);
         assert_eq!(sampler.kept()[0].themes, "fork mate");
         assert_eq!(sampler.kept()[0].openings, "");
@@ -593,12 +593,12 @@ mod tests {
     #[test]
     fn counting_follows_the_kept_rows_and_release_frees_them() {
         let mut sampler = sampler_with(&[]);
-        assert_eq!(sampler.count(), 0);
+        assert_eq!(sampler.rating_bucket_rows(), 0);
         sampler.add(&solid_row("a", 1500, "fork", "")).unwrap();
         sampler.add(&solid_row("b", 1700, "fork", "")).unwrap();
-        assert_eq!(sampler.count(), 2);
+        assert_eq!(sampler.rating_bucket_rows(), 2);
         sampler.release();
-        assert_eq!(sampler.count(), 2);
+        assert_eq!(sampler.rating_bucket_rows(), 2);
         assert!(sampler.kept().is_empty());
     }
 }

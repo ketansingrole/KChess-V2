@@ -62,15 +62,6 @@ impl ImportDialog {
         self.loading.error().map(String::from)
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub(super) fn problems(&self) -> Vec<String> {
-        self.report
-            .iter()
-            .flat_map(|report| &report.problems)
-            .map(|problem| problem.account.clone())
-            .collect()
-    }
-
     fn candidates(&self, cx: &App) -> Vec<FollowedUser> {
         let needle = self.filter.read(cx).value().trim().to_lowercase();
         self.report

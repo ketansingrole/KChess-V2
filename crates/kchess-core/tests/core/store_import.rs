@@ -243,14 +243,14 @@ fn a_waiting_login_gives_way_to_what_the_player_did_since() {
         [json!({ "n": 3 })]
     );
     store
-        .write_direct(|c| games::save_login(c.db, "Carol", &encrypt("lip_new")))
+        .write(|c| games::save_login(c.db, "Carol", &encrypt("lip_new")))
         .expect("Carol signs in");
     store
-        .write_direct(|c| games::remove_account(c.db, "Dave"))
+        .write(|c| games::remove_account(c.db, "Dave"))
         .expect("Dave is removed");
     let due = |store: &Store| {
         store
-            .write_direct(|c| {
+            .write(|c| {
                 import::due_legacy_logins(c).map(|logins| {
                     let due: Vec<_> = logins.due.into_iter().map(|e| e.account).collect();
                     (due, logins.done)
@@ -262,12 +262,12 @@ fn a_waiting_login_gives_way_to_what_the_player_did_since() {
     assert_eq!(due(&store), json!([["Erin"], ["Carol", "Dave"]]));
     let gone = vec![Some("Carol".to_string()), Some("Dave".to_string())];
     store
-        .write_direct(|c| import::forget_legacy_logins(c.db, &gone))
+        .write(|c| import::forget_legacy_logins(c.db, &gone))
         .expect("removed");
     assert_eq!(due(&store), json!([[], ["Erin"]]));
     assert_eq!(
         store
-            .read_direct(|c| games::token_ciphertext(c.db, "Carol"))
+            .read(|c| games::token_ciphertext(c.db, "Carol"))
             .expect("Carol's login"),
         json!(encrypt("lip_new"))
     );

@@ -292,41 +292,6 @@ impl InsightsPage {
         self.report.as_ref()
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn show_report_variants(&mut self, variants: &[&str], cx: &mut Context<Self>) {
-        assert!(
-            self.settled(),
-            "a report on its way, or a sync's end, would replace these variants"
-        );
-        if let Some(report) = &mut self.report {
-            report.variants = variants
-                .iter()
-                .filter_map(|key| Variant::from_key(key))
-                .collect();
-        }
-        kchess_ui::with_window(cx, Self::sync_variants);
-        cx.notify();
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn show_time_use(&mut self, time: TimeUseReport, cx: &mut Context<Self>) {
-        assert!(
-            self.settled(),
-            "a report on its way, or a sync's end, would replace this time use"
-        );
-        if let Some(report) = &mut self.report {
-            report.time_use = Some(time);
-        }
-        cx.notify();
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn choose_variant(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let key = SharedString::from(key.to_string());
-        self.variant
-            .update(cx, |select, cx| select.set_selected_value(&key, window, cx));
-    }
-
     pub(crate) fn shown(&mut self, cx: &mut Context<Self>) {
         if self.report.is_some() {
             self.load(cx);

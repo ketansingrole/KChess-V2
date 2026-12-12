@@ -8,6 +8,8 @@ publish.workspace = true
 
 [dependencies]
 kchess-delta.workspace = true
+# The positions a scripted line reaches.
+kchess-domain.workspace = true
 # Its poison-tolerant lock, the one every shared mutex uses.
 kchess-host.workspace = true
 kchess-testkit.workspace = true

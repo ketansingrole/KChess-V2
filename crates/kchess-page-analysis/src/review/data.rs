@@ -67,12 +67,6 @@ impl AnalysisPage {
         paths
     }
 
-    /// How many times the review's marks were worked out.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn review_marks_built(&self) -> usize {
-        self.review.memo.borrow().marks_built
-    }
-
     /// Follow the main line's review: the cached one, else the stored one, once looked up.
     pub(crate) fn follow_review(&mut self, cx: &mut Context<Self>) {
         let key = self.mainline_key();

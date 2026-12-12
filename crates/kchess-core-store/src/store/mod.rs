@@ -382,6 +382,10 @@ impl Database {
         self.own_games.subscribe()
     }
 
+    pub fn host(&self) -> &dyn Host {
+        self.host.as_ref()
+    }
+
     pub fn read<T>(&self, work: impl FnOnce(&StoreContext) -> Result<T>) -> Result<T> {
         self.here(Access::Read, work)
     }

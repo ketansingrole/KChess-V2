@@ -539,7 +539,7 @@ impl HistoryPage {
             let accounts = accounts.read(cx);
             (
                 usize::try_from(accounts.game_count()).unwrap_or_default(),
-                !accounts.all().is_empty() || !accounts.chesscom().is_empty(),
+                accounts.can_sync(),
                 accounts.busy,
             )
         };
