@@ -1,6 +1,3 @@
-//! Round alerts: the tournaments and rounds you are told of when they start, their bells and
-//! their list.
-
 use super::{Broadcasts, ROW_GAP, ROW_MIN};
 use crate::WatchPage;
 use crate::theme::{Palette, radii};
@@ -22,24 +19,20 @@ use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 
 impl Broadcasts {
-    /// The alerts as last read.
     pub(super) fn alerts<'a>(&self, cx: &'a App) -> &'a [BroadcastAlert] {
         self.alerts.read(cx).value().map_or(&[], Vec::as_slice)
     }
 
-    /// Whether every round of `tour` is alerted.
     fn alerted_tour(&self, tour: &str, cx: &App) -> bool {
         self.alerts(cx)
             .iter()
             .any(|alert| alert.tour_id == tour && alert.round_id.is_none())
     }
 
-    /// Whether any round of `tour` is alerted.
     fn alerted_any(&self, tour: &str, cx: &App) -> bool {
         self.alerts(cx).iter().any(|alert| alert.tour_id == tour)
     }
 
-    /// Whether `round` of `tour` is alerted, alone or with every round.
     fn alerted_round(&self, tour: &str, round: &str, cx: &App) -> bool {
         self.alerts(cx)
             .iter()
@@ -48,14 +41,12 @@ impl Broadcasts {
 }
 
 impl WatchPage {
-    /// The broadcasts the player is alerted to, afresh.
     pub(crate) fn load_alerts(&mut self, cx: &mut Context<Self>) {
         self.broadcasts
             .alerts
             .update(cx, |live, cx| live.refresh(cx));
     }
 
-    /// Alert the player (`on`) or no longer when `tour`'s rounds start: every round, or `round`.
     pub(super) fn set_alert(
         &mut self,
         tour: String,
@@ -71,14 +62,12 @@ impl WatchPage {
             })
         });
         self.broadcasts.alert_error = None;
-        // The alerts as this write left them show unless a later bell's answer is newer.
         let written = self
             .broadcasts
             .alerts
             .update(cx, |live, cx| live.write(call, cx));
         cx.spawn(async move |this, cx| {
             if let Err(cause) = written.await {
-                // The page may have closed meanwhile.
                 this.update(cx, |this, cx| {
                     this.broadcasts.alert_error = Some(crate::loading::failed("watch", &cause));
                     cx.notify();
@@ -89,8 +78,6 @@ impl WatchPage {
         .detach();
     }
 
-    /// A broadcast's bell: on while any of its rounds is alerted; it turns every round's alert
-    /// on, or every one off.
     pub(super) fn alert_bell(&self, id: ElementId, tour: &str, cx: &mut Context<Self>) -> Button {
         let on = self.broadcasts.alerted_any(tour, cx);
         let tour = tour.to_string();
@@ -105,13 +92,11 @@ impl WatchPage {
                 text::watch::ALERT_ME_WHEN_A_ROUND_STARTS
             })
             .on_click(cx.listener(move |this, _, _, cx| {
-                // The bell sits on the card, which opens the broadcast.
                 cx.stop_propagation();
                 this.set_alert(tour.clone(), None, !on, cx);
             }))
     }
 
-    /// The round list's bell: alerts for every round, or for chosen rounds still to come.
     pub(super) fn round_alerts(
         &self,
         tour: &BroadcastTourDetail,
@@ -165,7 +150,6 @@ impl WatchPage {
             })
     }
 
-    /// The alerts the player set, each with its remove button: above the listings while any.
     pub(super) fn alert_list(
         &self,
         width: Pixels,
@@ -173,7 +157,6 @@ impl WatchPage {
         palette: &Palette,
     ) -> AnyElement {
         let (count, row_width) = widgets::columns(width, ROW_MIN, ROW_GAP);
-        // Copied: each row's button borrows the page's context.
         let alerts = self.broadcasts.alerts(cx).to_vec();
         let mut rows = alerts
             .iter()

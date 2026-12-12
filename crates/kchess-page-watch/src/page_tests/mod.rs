@@ -1,10 +1,3 @@
-//! The Watch page over a scripted core, in a shell holding only it, driven as a person would:
-//! TV's channels and the game on each, a game watched from a list (Following, Streamers, Simuls,
-//! TV's other games) and the boards side by side; broadcasts listed, searched and opened, a
-//! round's boards and one board followed with the engine beside it; and what each says when the
-//! core fails or has nothing. The app's end-to-end tests (`apps/gpui/src/e2e/watch.rs`,
-//! `watch_tv.rs`, `broadcasts.rs`) drive the same over a real core and a stand-in Lichess.
-
 use gpui_kit::Pixels;
 use kchess_contracts::calls;
 use kchess_contracts::types::{Account, AppData, BroadcastPage, EngineStatus, Reply};
@@ -18,7 +11,6 @@ mod broadcasts;
 mod lists;
 mod tv;
 
-/// The page as its tests drive it, and the analysis board it opens games on.
 pub(super) struct Watch {
     driver: PageWindow<WatchPage>,
     _board: RecordingBoard,
@@ -42,12 +34,10 @@ fn size() -> gpui_kit::Size<Pixels> {
     gpui_kit::size(gpui_kit::px(1400.), gpui_kit::px(1000.))
 }
 
-/// `value` read as `T`: the tests write their fixtures as JSON, as the core sends them.
 pub(super) fn from<T: serde::de::DeserializeOwned>(value: Value) -> T {
     serde_json::from_value(value).expect("a fixture the contract reads")
 }
 
-/// A TV channel with `name` on it.
 pub(super) fn channel(key: &str, label: &str, name: Option<&str>) -> Value {
     let mut channel =
         json!({ "key": key, "label": { "id": "said-data", "args": { "text": label } } });
@@ -57,8 +47,6 @@ pub(super) fn channel(key: &str, label: &str, name: Option<&str>) -> Value {
     channel
 }
 
-/// What the page needs answered that no test is about: the engine's status, view preferences
-/// kept, broadcasts' lists, alerts, and stopped streams.
 fn script_defaults(script: &kchess_ui_app::scripted::Script) {
     let engine: EngineStatus = from(json!({
         "ready": true, "path": "", "bundled": true, "canDownload": false,
@@ -88,7 +76,6 @@ fn script_defaults(script: &kchess_ui_app::scripted::Script) {
         .answer::<calls::CurrentSimuls>(Vec::new());
 }
 
-/// The accounts the page reads: `followed` players (not connected), and `me` connected.
 pub(super) fn accounts(cx: &mut gpui_kit::App, followed: &[&str], me: Option<&str>) {
     let settings = kchess_contracts::defaults::default_settings().core();
     let account = |username: &str, connected: bool| Account {
@@ -113,8 +100,6 @@ pub(super) fn accounts(cx: &mut gpui_kit::App, followed: &[&str], me: Option<&st
     });
 }
 
-/// The page, not shown yet, over a scripted core answering the defaults, with `followed`
-/// players followed; `script` says what else the core answers before it shows.
 pub(super) fn open_with(
     cx: &mut gpui_kit::TestAppContext,
     followed: &[&str],
@@ -138,7 +123,6 @@ pub(super) fn open_with(
 }
 
 impl Watch {
-    /// The core sends `event`, as its watch does.
     pub(super) fn emit(&mut self, event: CoreEvent) {
         self.in_window(move |_, cx| {
             let events = cx.global::<AppCore>().events.clone();
@@ -146,7 +130,6 @@ impl Watch {
         });
     }
 
-    /// Show Watch's tab `tab`, as its pill does.
     pub(super) fn tab(&mut self, tab: super::Tab) {
         self.on_page(|page, window, cx| page.show_tab(tab, window, cx));
     }

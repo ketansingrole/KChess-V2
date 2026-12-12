@@ -1,7 +1,3 @@
-//! The release key: an Ed25519 pair whose secret half signs every release's `SHA256SUMS.txt`
-//! (`SHA256SUMS.txt.sig`) and whose public half the app carries (`apps/gpui/update-key.pub`), so
-//! an update whose packages and checksums were both replaced on GitHub is refused.
-
 use std::path::Path;
 
 use base64::Engine as _;
@@ -10,19 +6,16 @@ use ring::signature::{Ed25519KeyPair, KeyPair as _};
 
 use crate::util::{Result, root, say};
 
-/// The environment variable holding the secret half (base64 PKCS#8) in the release job.
 const SECRET: &str = "KCHESS_UPDATE_SIGNING_KEY";
 
 fn key_file() -> std::path::PathBuf {
     root().join("apps/gpui/update-key.pub")
 }
 
-/// The committed public key, if one has been made, read as the app reads it.
 pub fn public_key() -> Option<Vec<u8>> {
     sums::parse_key(&std::fs::read_to_string(key_file()).ok()?)
 }
 
-/// The committed public key, which every release step that signs or checks needs.
 pub fn require_public_key() -> Result<Vec<u8>> {
     public_key().ok_or_else(|| {
         "apps/gpui/update-key.pub holds no release key, so installed apps could not tell a \
@@ -31,8 +24,6 @@ pub fn require_public_key() -> Result<Vec<u8>> {
     })
 }
 
-/// `update-key <secret file>`: make the pair, write the secret half to `secret` (owner-only,
-/// outside the repository) and the public half into `update-key.pub`.
 pub fn generate(secret: &Path) -> Result {
     if public_key().is_some() {
         return Err(
@@ -96,15 +87,10 @@ fn write_private(path: &Path, text: &str) -> Result {
         .map_err(|cause| cause.to_string())
 }
 
-/// `sign-sums <file>`: sign `file` with the secret in `KCHESS_UPDATE_SIGNING_KEY` into
-/// `SHA256SUMS.txt.sig` beside it, and check the signature against the committed public key, so a wrong secret
-/// fails the release instead of every app's update.
 pub fn sign(file: &Path) -> Result {
     sign_with(file, std::env::var(SECRET).ok(), &require_public_key()?)
 }
 
-/// `sign` with `secret` (base64 PKCS#8) as the release job's secret and `public` as the committed
-/// key.
 fn sign_with(file: &Path, secret: Option<String>, public: &[u8]) -> Result {
     let secret = secret.ok_or_else(|| format!("{SECRET} is not set."))?;
     let pkcs8 = base64::engine::general_purpose::STANDARD
@@ -149,7 +135,6 @@ mod tests {
         assert!(check(theirs.public_key().as_ref(), b"sums", &signature).is_err());
     }
 
-    /// The committed key is the one release steps get: 32 bytes, as the app reads them.
     #[test]
     fn the_release_key_is_the_committed_one() {
         let key = require_public_key().unwrap();
@@ -157,8 +142,6 @@ mod tests {
         assert_eq!(Some(key), public_key());
     }
 
-    /// The release job's secret signs the sums into `<file>.sig`, checked against the committed
-    /// key first: a secret that is not the key's is refused, and nothing is written.
     #[test]
     fn the_checksums_are_signed_by_the_release_key_only() {
         let random = ring::rand::SystemRandom::new();

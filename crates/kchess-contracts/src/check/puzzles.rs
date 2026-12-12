@@ -1,5 +1,3 @@
-//! The arguments of the puzzle, training-run and voice-log methods.
-
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -29,27 +27,21 @@ fn local_day(text: &str, msg: crate::said::Said) -> Result<(), Refusal> {
     matches(text, patterns::local_day, Some(msg), "", "")
 }
 
-/// A whole number from `min` to `max`; any rejection is `msg`.
 fn integer(value: Value, min: u64, max: u64, msg: crate::said::Said) -> Result<u64, Refusal> {
     let n: u64 = decode(value, plain).map_err(|_| msg.clone())?;
     within(n, min, max, Some(msg), "")?;
     Ok(n)
 }
 
-/// A wire enum's value from text `one_of` already passed.
 fn wire<T: serde::de::DeserializeOwned>(text: String) -> Result<T, Refusal> {
     serde_json::from_value(Value::String(text))
         .map_err(|error| crate::said::Said::data(error.to_string()))
 }
 
-/// Converts a checked whole number to the narrower type a field keeps.
 fn narrow(n: u64) -> u32 {
     u32::try_from(n).unwrap_or(u32::MAX)
 }
 
-/* ── Lichess puzzles ── */
-
-/// A puzzle's id, as a lichess.org/training link names it.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct PuzzleId(String);
@@ -65,7 +57,6 @@ impl TryFrom<Value> for PuzzleId {
     }
 }
 
-/// A puzzle theme's or opening's key, as Lichess names them (`fork`, `mix`).
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct PuzzleAngle(String);
@@ -80,7 +71,6 @@ impl TryFrom<Value> for PuzzleAngle {
     }
 }
 
-/// A Lichess puzzle race's id, as a lichess.org/racer link names it.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct RacerId(String);
@@ -96,7 +86,6 @@ impl TryFrom<Value> for RacerId {
     }
 }
 
-/// How many days of results to show: 1 to 365.
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct Days(u32);
@@ -109,7 +98,6 @@ impl TryFrom<Value> for Days {
     }
 }
 
-/// How many recent puzzle results to show: 1 to 200.
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct ActivityMax(u32);
@@ -206,8 +194,6 @@ impl TryFrom<Value> for PuzzleSolveRequest {
     }
 }
 
-/* ── The puzzle database and the attempt log ── */
-
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object", rename_all = "camelCase")]
 struct SentLocalQuery {
@@ -301,7 +287,6 @@ impl TryFrom<Value> for LocalLadderQuery {
     }
 }
 
-/// A puzzle as the trainer shows it, as the attempt log keeps it.
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object", rename_all = "camelCase")]
 struct SentAttemptPuzzle {
@@ -449,8 +434,6 @@ impl TryFrom<Value> for PuzzleProgressQuery {
     }
 }
 
-/* ── Training runs ── */
-
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 struct SentRun {
@@ -506,9 +489,6 @@ impl TryFrom<Value> for RunInput {
     }
 }
 
-/* ── The voice log ── */
-
-/// A logged phrase's id.
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct VoiceId(i64);
@@ -521,7 +501,6 @@ impl TryFrom<Value> for VoiceId {
     }
 }
 
-/// How many logged phrases to list: 1 to 5000.
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct VoiceLimit(u32);
@@ -556,7 +535,6 @@ struct SentVoiceAttempt {
     retry_of: Option<u64>,
 }
 
-/// A recognizer's confidence, from 0 to 1.
 fn score(n: f64, path: &str) -> Result<(), Refusal> {
     within(n, 0.0, 1.0, None, path)
 }

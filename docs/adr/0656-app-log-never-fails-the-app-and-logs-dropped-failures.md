@@ -20,6 +20,10 @@ alternate form (`{:#}`), as does an error chain.
   attention; `warn_on_err` as a warning, for one the app recovers from (a leftover file, a cache
   it rebuilds).
 - `dropped` writes the error with `{:#}`, so its cause stands beside its message.
+- `kchess-updater` has its own `ResultExt::warn_on_err`, which logs with the caller's file and
+  line as the app's does, since the updater cannot depend on the app crate; it uses it for
+  failures it recovers from (a leftover file or folder). `IoResultExt::ok_if_missing` treats a
+  removal whose target is already gone as success.
 
 ## Consequences
 A failure of the log itself is invisible. Code that drops a result should go through `ResultExt`
@@ -29,3 +33,4 @@ rather than `let _ =`, choosing the level by whether the app recovers. An error 
 ## Where
 - `crates/kchess-ui-app/src/log.rs`: `write`, `ResultExt`, `dropped`
 - `crates/kchess-contracts/src/error.rs`: `CoreError`
+- `crates/kchess-updater/src/log.rs`: `ResultExt`, `IoResultExt`

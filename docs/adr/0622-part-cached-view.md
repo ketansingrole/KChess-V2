@@ -28,3 +28,6 @@ uses `Part::panel`, not `Part::new`. Pages that use parts are listed in ADR 0185
 
 ## Where
 - `crates/kchess-ui-nav/src/part.rs`: `Part`, `Part::new`, `Part::panel`, `Part::keyed`, `Part::render`
+- `apps/gpui/src/account_menu.rs`: `MenuInputs` (everything the account menu's button shows; part
+  of the sidebar's keyed inputs, `SidebarInputs` in `apps/gpui/src/shell/sidebar.rs`, so the
+  sidebar is drawn again when one of them changes)

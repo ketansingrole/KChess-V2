@@ -1,21 +1,12 @@
-//! What `render` draws through: the methods of its own type it calls on `self`, in any file of
-//! its crate, held to `render`'s rules.
-
 use super::*;
 
-/// One method of an impl block in the app's sources, for following `render` into the methods
-/// it draws through.
 struct Method<'a> {
     file: usize,
-    /// The crate's source folder and the type, which name the impl's `self`.
     owner: (String, String),
     item: &'a syn::ImplItemFn,
-    /// Read by `Lints` itself: a view's `render`, or a `render_*` part.
     draws: bool,
 }
 
-/// The methods of every impl block in `file`, outside tests, but `Render`'s own `render`'s
-/// siblings (`layout`), which `render` never calls as `self.…`.
 struct Impls<'a, 'f> {
     file: usize,
     folder: &'f str,
@@ -67,8 +58,6 @@ impl<'a> Visit<'a> for Impls<'a, '_> {
     }
 }
 
-/// The methods a body calls on its own `self` (`self.chat_dock(cx)`), where they run while it
-/// does: outside listeners and async blocks.
 struct SelfCalls {
     borrowed: bool,
     names: Vec<String>,
@@ -99,10 +88,6 @@ impl<'ast> Visit<'ast> for SelfCalls {
     }
 }
 
-/// What `render`, and the `render_*` parts, draw through: the methods of their own type they
-/// call on `self`, in any file of the crate, and those those call, which are held to `render`'s
-/// rules. The Online page's `chat_dock`, which `render` drew through `game_view`, marked the
-/// chat read while drawing it. Each finding names the file it is in (`files`' index).
 pub(super) fn drawn_through(files: &[(&str, &syn::File)]) -> Vec<(usize, Finding)> {
     let mut methods = Vec::new();
     for (index, (path, file)) in files.iter().enumerate() {
@@ -126,7 +111,6 @@ pub(super) fn drawn_through(files: &[(&str, &syn::File)]) -> Vec<(usize, Finding
             .or_default()
             .push(index);
     }
-    // Each method drawn through, by the `render` or part it is first reached from.
     let mut reached: Vec<Option<String>> = vec![None; methods.len()];
     let mut queue: Vec<usize> = (0..methods.len()).filter(|&i| methods[i].draws).collect();
     while let Some(at) = queue.pop() {

@@ -36,7 +36,11 @@ actions) or `try_again_inline` (in a line of text). Showing more of a list is "S
 and a segmented choice in a panel; the compact pill takes the segment's sizes. The component
 gallery shows the tokens themselves (the type scale, text roles, spacing, radii, elevation, icon
 sizes and colour roles), inputs and a dialog's footer, and a test draws every sample in light and
-dark.
+dark. The gallery draws every shared widget with sample content, as Zed's component preview shows
+its components, so a change to a widget is seen in every state it is drawn in, in the current
+theme, without finding a page that draws it in each. A development build opens it from Quick Pick
+("Component gallery", `apps/gpui/src/gallery.rs`). A new shared widget adds its samples to
+`samples`, one for each state a page draws it in.
 
 **Keys where the control is.** A control whose action has a key shows it in its tooltip with the
 kit's key chip (`tooltip_with_action`), never written into the text, and a menu item whose action
@@ -82,3 +86,5 @@ kit takes the sidebar patch (`vendor/gpui-component/KCHESS-PATCH.md`) until it d
 - `crates/kchess-ui/src/widgets/status.rs`: `spinner`
 - `crates/kchess-ui/src/widgets/panel.rs`: `loading`
 - `tooling/xtask/src/boundaries/look.rs`: `still_loaders`, `every_loader_in_the_app_is_the_turning_spinner`
+- `crates/kchess-ui/src/gallery.rs`: `samples`, `Gallery`, `Sample`
+- `apps/gpui/src/gallery.rs`

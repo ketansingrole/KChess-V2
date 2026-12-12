@@ -1,7 +1,5 @@
-//! `cargo xtask <command>`: KChess's own tooling, in Rust like the rest of the repository.
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
 
-// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 
 mod app;
@@ -56,8 +54,6 @@ use std::process::ExitCode;
 
 type Run = fn(&[String]) -> util::Result;
 
-/// One command: its name, each way to call it with what that does, and what runs it. The help
-/// and the dispatch both read this table.
 struct Command {
     name: &'static str,
     forms: &'static [(&'static str, &'static str)],
@@ -490,7 +486,6 @@ const COMMANDS: &[Command] = &[
 const COLUMN: usize = 24;
 const WIDTH: usize = 100;
 
-/// Whether the command line `rest` holds `flag`.
 fn has_flag(rest: &[String], flag: &str) -> bool {
     rest.iter().any(|arg| arg == flag)
 }
@@ -499,8 +494,6 @@ fn help() -> String {
     help_of(COMMANDS)
 }
 
-/// The help for `commands`: each form's call, then what it does wrapped at `WIDTH` in the column
-/// from `COLUMN`, or on a line of its own below a call that reaches the column.
 fn help_of(commands: &[Command]) -> String {
     let mut out = String::from("cargo xtask <command>\n\n");
     for command in commands {
@@ -535,14 +528,6 @@ fn help_of(commands: &[Command]) -> String {
     out
 }
 
-/// Removes the variables `cargo run` set for xtask's own package
-/// (`kchess_testkit::build::is_package_variable`) from its environment, so what it runs builds as
-/// a plain `cargo` does. ring's build script reruns when one changes, so a build under xtask and a
-/// plain one (a CLI test's nested build of the scripted engine) rebuilt ring, kchess-core and its
-/// binaries back and forth: the scripted engine kchess-core's tests were running changed on disk
-/// under them, and the warm engine restarted for the new executable (2026-11-11,
-/// `consecutive_moves_reuse_the_warm_engine_and_send_only_changed_options` under `check-fast`).
-/// `CARGO`, the Cargo that ran xtask, stays.
 #[allow(unsafe_code)]
 fn forget_package_variables() {
     let keys: Vec<std::ffi::OsString> = std::env::vars_os()

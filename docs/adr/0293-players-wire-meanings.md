@@ -43,6 +43,9 @@ Orders
 Scales and meanings
 - `UserPresence.signal` runs 1 (poor, lag over 500 ms) to 4 (great, lag under 150 ms), as
   Lichess grades it; `UserPresence.playing_id` is the game they are playing, when Lichess says.
+- Your own connection's quality is graded from its last round trip in the same bands Lichess uses
+  for its signal bars (under 150 ms great, under 300 ms good, under 500 ms fair, else poor), so
+  both players' connections read on one scale.
 - `UserPerf.prog` is the rating's recent change, `UserPerf.prov` that the rating is provisional
   (too few games to settle); `PerfStats.percentile` is the share of players they rate above,
   `PerfStats.rank` their place on the leaderboard when ranked, `PerfCount.op_avg` the
@@ -69,5 +72,6 @@ through a `Value` come back sorted by key instead of in Lichess's order.
 - `crates/kchess-contracts/src/types/players.rs`: `FideRatingHistory`
 - `crates/kchess-core-lichess/src/lichess/fide.rs`: `rating_points`
 - `crates/kchess-core-lichess/src/lichess/online/session/play.rs`: `fetch_presence`
-- `crates/kchess-page-online/src/game/connection.rs`: `opponent_connection_panel`
+- `crates/kchess-page-online/src/game/connection.rs`: `opponent_connection_panel`,
+  `lichess_signal_from_latency`, `own_connection_panel`
 - `crates/kchess-page-puzzles/src/stats.rs`: `theme_rows`

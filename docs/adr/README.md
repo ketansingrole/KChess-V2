@@ -684,6 +684,17 @@ the old one's status `Superseded by NNNN`.
 | [0682](0682-scripted-voice-helper.md) | The scripted voice helper takes its behaviour from its model folder and logs each request in one write |
 | [0683](0683-following-alerts-read-players-status.md) | Following alerts read the followed players' status every minute and tell only games started since |
 | [0684](0684-synced-games-wire-meanings.md) | The synced games' wire types carry meanings their names do not show |
+| [0685](0685-account-menu-opens-above-its-button.md) | The account menu opens above its button, across the sidebar or centred on the rail, and lists accounts only when there are several |
+| [0686](0686-pager-shows-a-window-of-pages.md) | A pager shows the first, last and neighbouring pages with gaps, so any number of pages keeps one short row |
+| [0687](0687-release-key-made-once-and-checked-before-signing.md) | The release key is made once, its secret kept outside the repository, and a signature is checked against the committed key before it is written |
+| [0688](0688-game-sounds-drawn-in-code.md) | The game-end, berserk and explosion sounds are drawn in code, the same at every start, as loud as the move clips |
+| [0689](0689-drill-row-under-the-board-keeps-its-height-and-its-clicks.md) | A drill's row under the board keeps its height when empty, and its square box keeps its clicks from the page |
+| [0690](0690-analysis-edit-history.md) | The analysis board's Undo records the tree as it settles after each change |
+| [0691](0691-analysis-move-notes.md) | A move's notes sit under the move list and show its comment without the commands it keeps |
+| [0692](0692-core-download-addresses.md) | The core's large downloads are addressed in one place, which a test origin replaces whole |
+| [0693](0693-online-session-epoch-and-events.md) | The online session follows Lichess's streams, drops what an older session sends, and debounces its ongoing-games event |
+| [0694](0694-windows-executable-resources-and-stack.md) | The Windows executable carries its icon and version resources, written by number, and an 8 MiB main-thread stack |
+| [0695](0695-board-size-handle-measures-from-the-press.md) | The board's size handle measures a drag from the press and takes no press from the square under it |
 | [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

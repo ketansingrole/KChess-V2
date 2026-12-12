@@ -23,6 +23,11 @@ at once, answered by the core on its own threads in any order.
 - `kchess-ui-app` cannot reach what the app does when accounts change: telling the online state
   an account connected, letting the pages forget a signed-out account (the puzzles' chosen
   account), and starting the pages afresh.
+- An action's or sync's answer carries the accounts as the core held them when it answered. A
+  change shown meanwhile (a player followed, game alerts turned off) may be missing from it: a sync
+  of the signed-in account that ended after a follow took the player off Following until the next
+  read, and the page, sorting then, put everyone after the one that came online (Windows CI,
+  2026-11-28); two game alert switches answered the other way round left the first one's.
 
 ## Decision
 - The login checks are read once at start and after each connect (`Accounts::check_logins`),
@@ -41,6 +46,12 @@ at once, answered by the core on its own threads in any order.
   `Accounts::working` is either.
 - The app sets `AccountHooks` as a global; until it does, nothing else happens. Its
   `signed_out` hook is told whether any account is left.
+- A sync's or a write's answer (`Accounts::answered`) is shown only when no change has been shown
+  since it was sent (`Reads::edited_since`); otherwise the accounts are read again instead. An
+  action whose next steps read its answer (a connect, an add, a sign-out:
+  `Accounts::adopt_answer`) shows it at once and reads again when a change was shown since.
+  Showing a change made here (`Accounts::adopt`) counts as an edit, so a read started before it
+  is read again (`Answer::Again`, ADR 0119).
 
 ## Consequences
 A new read of the login checks, details, or usage must start its `Epoch` and check it on
@@ -56,3 +67,6 @@ let two run at once from this entity.
 - `crates/kchess-ui-app/src/accounts/usage.rs`
 - `crates/kchess-ui-app/src/accounts/syncs.rs`
 - `crates/kchess-ui-app/src/accounts/login.rs`
+- `crates/kchess-ui-app/src/accounts/reads.rs`: `Accounts::adopt`, `Accounts::adopt_answer`,
+  `Accounts::answered`, `Accounts::refresh`,
+  `tests::a_sync_sent_before_a_follow_leaves_the_player_followed`

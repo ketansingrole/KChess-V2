@@ -1,6 +1,3 @@
-//! Settings → My accounts: the Lichess accounts on this
-//! computer, connecting another, which one plays online, syncing, and disconnecting.
-
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -21,7 +18,6 @@ use crate::widgets::{self, Look};
 use kchess_ui::icon;
 use kchess_ui_app::accounts::{Accounts, AccountsHandle, handle as accounts_handle};
 
-/// Ask before disconnecting one's own account or dropping a tracked one.
 fn ask_remove(username: String, connected: bool, window: &mut Window, cx: &mut App) {
     let (title, label, text) = if connected {
         (
@@ -45,8 +41,6 @@ fn ask_remove(username: String, connected: bool, window: &mut Window, cx: &mut A
     });
 }
 
-/// Reads `username`'s Lichess preferences, lists what they would change, and applies them on
-/// OK; the change's own notice offers Undo.
 fn use_lichess_settings(username: String, window: &mut Window, cx: &mut App) {
     let handle = cx.global::<AccountsHandle>().0.clone();
     handle.update(cx, |accounts, cx| {
@@ -70,8 +64,6 @@ fn use_lichess_settings(username: String, window: &mut Window, cx: &mut App) {
                 list,
                 (text::settings::APPLY, text::CANCEL),
                 move |_, cx| {
-                    // Mapped again onto the settings as they are now: one changed while the dialog
-                    // was open stays changed unless Lichess's differs.
                     let prefs = prefs.clone();
                     crate::settings::change(cx, move |settings| {
                         settings.frontend = adopted(&prefs, &settings.frontend).0;
@@ -82,7 +74,6 @@ fn use_lichess_settings(username: String, window: &mut Window, cx: &mut App) {
     });
 }
 
-/// An account's initials, `@name` with its badges, and its muted lines (sync state, what it keeps).
 fn identity(
     username: &str,
     badges: impl IntoIterator<Item = Option<Div>>,
@@ -129,14 +120,12 @@ fn identity(
         )
 }
 
-/// When an account last synced.
 fn synced_line(last_synced_at: Option<i64>) -> String {
     last_synced_at
         .map(|at| text::settings::last_synced(crate::game::game_date(at as f64)))
         .unwrap_or_else(|| text::settings::NOT_SYNCED_YET.into())
 }
 
-/// An account's kid mode, on Lichess.
 fn kid_switch(username: &str, kid: bool) -> Div {
     let name = username.to_string();
     widgets::labelled_switch(
@@ -152,8 +141,6 @@ fn kid_switch(username: &str, kid: bool) -> Div {
     .text_size(font::BODY)
 }
 
-/// What can be done with an account: play online with it, reconnect it, take its Lichess
-/// settings, kid mode, sync it, or remove it.
 fn account_actions(
     account: &Account,
     accounts: &Accounts,
@@ -247,7 +234,6 @@ fn account_actions(
         )
 }
 
-/// An account, what it keeps and downloaded, and what can be done with it.
 fn account_row(
     account: &Account,
     accounts: &Accounts,
@@ -363,7 +349,6 @@ impl SettingsPage {
             )
     }
 
-    /// Chess.com players whose games are synced: add one by name, sync, remove.
     pub(super) fn chesscom_accounts(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
         let accounts = cx.global::<AccountsHandle>().0.read(cx);
         let players = accounts.chesscom();
@@ -466,7 +451,6 @@ impl SettingsPage {
             .children(rows)
     }
 
-    /// Add the Chess.com player typed, and empty the field once they are added.
     pub(super) fn add_chesscom(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let name = self.chesscom_input.read(cx).value().trim().to_string();
         if name.is_empty() || accounts_handle(cx).read(cx).syncing() {
@@ -485,7 +469,6 @@ impl SettingsPage {
     }
 }
 
-/// Ask before removing a Chess.com player and their games.
 fn ask_remove_chesscom(username: String, window: &mut Window, cx: &mut App) {
     let handle = cx.global::<AccountsHandle>().0.downgrade();
     let description = text::settings::and_their_synced_games_will_be(&username);
