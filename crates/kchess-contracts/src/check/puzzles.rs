@@ -17,7 +17,6 @@ use crate::types::{
 const ATTEMPT: crate::said::Said = crate::said::CHECK_INVALID_PUZZLE_ATTEMPT;
 const VOICE: crate::said::Said = crate::said::CHECK_INVALID_VOICE_ENTRY;
 const THEME: crate::said::Said = crate::said::CHECK_INVALID_PUZZLE_THEME;
-const MAX_SAFE: u64 = 9_007_199_254_740_991;
 
 fn angle(text: &str) -> Result<(), Refusal> {
     matches(text, patterns::puzzle_angle, Some(THEME), "", "")
@@ -350,7 +349,7 @@ impl TryFrom<Value> for PuzzleAttemptInput {
         puzzle.themes.iter().try_for_each(|theme| angle(theme))?;
         max_items(&puzzle.themes, 40, MSG, "")?;
         if let Some(plays) = puzzle.plays {
-            within(plays, 0, MAX_SAFE, MSG, "")?;
+            within(plays, 0, MAX_EXACT_JSON_INTEGER, MSG, "")?;
         }
         if let Some(id) = &puzzle.game_id {
             matches(
@@ -497,7 +496,7 @@ impl TryFrom<Value> for VoiceId {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        integer(value, 1, MAX_SAFE, VOICE).map(|n| VoiceId(n as i64))
+        integer(value, 1, MAX_EXACT_JSON_INTEGER, VOICE).map(|n| VoiceId(n as i64))
     }
 }
 
@@ -571,7 +570,7 @@ impl TryFrom<Value> for VoiceAttemptInput {
             )?;
         }
         if let Some(retry) = sent.retry_of {
-            within(retry, 1, MAX_SAFE, Some(VOICE), "")?;
+            within(retry, 1, MAX_EXACT_JSON_INTEGER, Some(VOICE), "")?;
         }
         Ok(VoiceAttemptInput(VoiceAttemptInputFields {
             source: wire(sent.source)?,

@@ -25,8 +25,15 @@ The codes are pinned by the rules corpus: renaming one breaks it. Pasted text, t
 analysis, Lichess lookups and the contract check all refuse a position here, so one with too many
 pieces never reaches Stockfish. Allowing more pieces would let Stockfish quit mid-analysis.
 
+The 16-pieces-a-side refusal holds only for standard chess and Chess960, which Stockfish plays. A
+variant's position (Horde's thirty-six pawns among them) is checked by the variant's rules and
+passes, since Fairy-Stockfish plays it.
+
 ## Where
 - `crates/kchess-domain/src/position.rs`: `FenProblem`, `fen_problem`, `explains_unplayable_fens`
 - `crates/kchess-domain/tests/corpus/rules.rs`
 - `crates/kchess-contracts/src/check.rs`: `engine_position` (refuses `TooManyPieces` with
   `said::CHECK_EACH_SIDE_CAN_HAVE_AT_MOST_16_PIECES`, since Stockfish quits rather than search it)
+- `crates/kchess-contracts/src/check/engine.rs`: `BestMoveOptions` and `AnalysisRequest`
+  (`TryFrom<Value>`), `the_engine_is_not_given_positions_stockfish_refuses` (Black's seventeenth
+  piece is the queen that made Stockfish quit with "More than 32 pieces"; a Horde start is accepted)

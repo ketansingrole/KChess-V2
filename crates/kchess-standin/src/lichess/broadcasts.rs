@@ -1,6 +1,3 @@
-//! Broadcasts: the listing and its covers, a tournament, its rounds, players and boards, and the
-//! organiser's writes.
-
 use std::net::TcpStream;
 
 use kchess_testkit::Request;
@@ -8,7 +5,6 @@ use serde_json::{Value, json};
 
 use super::{Handle, ndjson_lines, not_found, now_ms, pgn, reply};
 
-/// The broadcasts' fixed pages: the listing, its covers, a tournament, its rounds and boards.
 pub(super) fn public_broadcasts(
     request: &Request,
     out: &mut TcpStream,
@@ -47,7 +43,6 @@ pub(super) fn public_broadcasts(
                 &json!({ "tour": { "id": BROADCAST_TOUR }, "round": { "id": round } }),
             ));
         }
-        // The finished first round has one board; the live one has none yet.
         ("GET", path) if path.starts_with("/api/stream/broadcast/round/") => {
             if path.contains(BROADCAST_ROUNDS[0]) {
                 return Some(pgn(out, BROADCAST_BOARD));
@@ -59,7 +54,6 @@ pub(super) fn public_broadcasts(
     None
 }
 
-/// Lichess's featured broadcasts (`/api/broadcast/top`): two live, two coming up, four finished.
 fn broadcast_listing() -> Value {
     let now = now_ms() as i64;
     let hour = 3_600_000;
@@ -128,23 +122,16 @@ fn broadcast_listing() -> Value {
     })
 }
 
-/// The broadcast a pasted lichess.org/broadcast link opens, and its two rounds.
 pub const BROADCAST_TOUR: &str = "kcTour01";
 pub const BROADCAST_ROUNDS: [&str; 2] = ["kcRound1", "kcRound2"];
-/// The first round's one board.
 pub const BROADCAST_BOARD: &str = "[Event \"KChess Open\"]\n[White \"Ada\"]\n[Black \"Bo\"]\n\
 [Result \"*\"]\n[ChapterURL \"https://lichess.org/broadcast/kchess-open/round-1/kcRound1/kcBoard1\"]\n\n\
 1. e4 e5 2. Nf3 *\n\n\n";
 
-/// The broadcast the official list names.
 pub const OFFICIAL_TOUR: &str = "kcOfTour";
-/// The creator whose broadcasts a search ("@name") lists, a page at a time.
 pub const BROADCAST_CREATOR: &str = "kcCreator";
-/// The player of `BROADCAST_TOUR` found by their FIDE id.
 pub const BROADCAST_PLAYER: &str = "1503014";
 
-/// The public broadcast routes `serve` answers, or None for
-/// another path.
 pub(super) fn broadcast_public(
     request: &Request,
     out: &mut TcpStream,
@@ -211,7 +198,6 @@ pub(super) fn broadcast_public(
         {
             pgn(out, BROADCAST_BOARD)
         }
-        // Every live round at once: each game names its round, as Lichess's feed does.
         ("GET", p) if p.starts_with("/api/stream/broadcast/tour/") => pgn(
             out,
             &BROADCAST_BOARD.replacen(
@@ -228,8 +214,6 @@ pub(super) fn broadcast_public(
     Some(answer)
 }
 
-/// The organiser's broadcast routes, as the signed-in account: its rounds (`BROADCAST_TOUR`'s
-/// live one), and its writes, recorded with what they send.
 pub(super) fn broadcast_write(
     session: &Handle,
     request: &Request,

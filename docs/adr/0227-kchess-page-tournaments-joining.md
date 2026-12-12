@@ -4,8 +4,9 @@ Status: Accepted. Recorded from code comments, 2026-12-10.
 
 ## Context
 Lichess lets only a team battle's teams play it, and keeps the team of an account that joined
-before. A join or leave is answered by Lichess after a while; a login without the permission is
-asked to connect again. The event's own view shows no failure of these actions.
+before. Lichess refuses a first join of a team battle that names no team ("Missing team"). A join
+or leave is answered by Lichess after a while; a login without the permission is asked to connect
+again. The event's own view shows no failure of these actions.
 
 ## Decision
 - `open_to_join` offers Join only for an event KChess can play, open to the account (or nothing
@@ -25,3 +26,5 @@ its failure in a notification too.
 
 ## Where
 - `crates/kchess-page-tournaments/src/lib.rs`: `open_to_join`, `needs_battle_team`, `battle_team`, `TournamentsPage::may_join`, `TournamentsPage::join`, `TournamentsPage::act`, `TournamentsPage::reconnect_notice`, `TournamentsPage::load_teams`
+- `crates/kchess-core-lichess/src/lichess/tournaments/event.rs`: `join_tournament`, which sends
+  the team only for an arena, `pairMeAsap` for an arena, and the password only when given

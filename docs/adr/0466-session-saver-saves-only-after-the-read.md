@@ -59,3 +59,7 @@ a game continued elsewhere.
   player may not move before then, and nothing is saved before then),
   `ComputerPage::reset_archive` (a new game after a saved game that could not be read calls
   `SessionSaver::open`, making that game the player's to keep)
+- `apps/gpui/src/e2e/analysis.rs`: `moves_from_before_the_read_are_saved_when_the_app_quits_first`
+  (the 2026-11-20 loss: four restart tests failed with the read slowed),
+  `a_session_that_cannot_be_read_is_not_saved_over` (the analysis board once took a failed read
+  for no session and saved over it)

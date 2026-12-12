@@ -37,7 +37,9 @@ in the middle of one long SQLite statement. A system can fail to give random byt
   ends when the caller drops it. A read over several databases opens each with `open_stoppable`,
   which interrupts the running statement once the flag is raised, not only the loop between
   statements (`stop_when`); `open_references` leaves out a database being written for the first
-  time, which has nothing to read yet.
+  time, which has nothing to read yet. A page of games (`GameDbService::games`) holds a
+  `StopOnDrop` as a lookup does, so a search its caller dropped (a newer one replaced it, a letter
+  typed later) stops replaying games and counting matches for nobody and frees the file's lane.
 - **Ids.** A new database's id is its folded name's letters, then three random bytes so names
   may repeat (`new_id`); without random bytes the clock's low bytes still tell two imports a
   second apart.
@@ -69,3 +71,4 @@ in practice, never unguessable.
 - `crates/kchess-core-gamedb/src/gamedb/schema.rs`: `open_read`, `open_write`, `upgrade`, `player_column`
 - `crates/kchess-core-gamedb/src/gamedb/databases.rs`: `GameDbService::status`
 - `crates/kchess-page-database/src/lichess.rs`: `LichessDialog`
+- `crates/kchess-core-gamedb/src/gamedb/reading.rs`: `GameDbService::games`, `GameDbService::lookup`

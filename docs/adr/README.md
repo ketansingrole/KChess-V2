@@ -695,6 +695,11 @@ the old one's status `Superseded by NNNN`.
 | [0693](0693-online-session-epoch-and-events.md) | The online session follows Lichess's streams, drops what an older session sends, and debounces its ongoing-games event |
 | [0694](0694-windows-executable-resources-and-stack.md) | The Windows executable carries its icon and version resources, written by number, and an 8 MiB main-thread stack |
 | [0695](0695-board-size-handle-measures-from-the-press.md) | The board's size handle measures a drag from the press and takes no press from the square under it |
+| [0696](0696-host-callbacks-never-block-and-failures-logged-once.md) | The core's host callbacks never block, and a service's failures reach the log once through `logged` |
+| [0697](0697-gamedb-scale-measured-by-hand.md) | The game database's scale test runs by hand on a real Lichess file and samples memory beside each import phase |
+| [0698](0698-session-document-meanings.md) | A page's saved session is one document per session kind, and its fields keep these meanings |
+| [0699](0699-lichess-unknown-write-settled-by-reading.md) | A Lichess write whose outcome is unknown is settled by reading Lichess, never by sending it again |
+| [0700](0700-voice-log-keeps-newest-5000.md) | The voice log keeps its newest 5,000 entries |
 | [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

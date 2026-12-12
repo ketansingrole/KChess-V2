@@ -40,6 +40,12 @@ instead of upgrading it, and installations stop updating. A new platform field i
 The package names, like the identity, never change: a renamed package or platform or
 architecture spelling is one installed apps can no longer find, and they stop updating.
 
+The names an installation's files are installed under and found by never change either: the Mac
+bundle `KChess.app`, the programs beside the app (`stockfish`, `fairy-stockfish`, `kchess-service`,
+`kchess-cli`, each with the platform's executable suffix), the `voice` folder with its
+`kchess-voice` helper, and the profile folder `KChess` in the platform's application data.
+Installed apps update in place by these names, and the installed app finds its files by them.
+
 ## Where
 - `tooling/xtask/src/package/mod.rs`: `Identity`, `Identity::new`, `NAME`, `GUID`
 - `tooling/xtask/src/package/windows.rs`: `uninstaller`
@@ -47,3 +53,5 @@ architecture spelling is one installed apps can no longer find, and they stop up
 - `tooling/xtask/src/electron_step.rs`
 - `crates/kchess-delta/src/assets.rs`: `PREFIX`, `Asset::name`, `Asset::parse`, `Asset::patch`
 - `crates/kchess-delta/src/tests.rs`: `every_package_keeps_the_name_installations_ask_for`
+- `crates/kchess-delta/src/installed.rs`: `MAC_BUNDLE`, `STOCKFISH`, `FAIRY_STOCKFISH`,
+  `SERVICE`, `CLI`, `VOICE`, `VOICE_HELPER`, `PROFILE`, `program`, `own_profile`

@@ -44,3 +44,6 @@ download's.
 - `crates/kchess-core-gamedb/src/gamedb/lichess.rs`: `Arriving`, `IndexingOnly`, `pass_on`, `bring_month`, `lichess_size`, `MAX_MONTH`, `CHUNKS_HELD_AHEAD`
 - `crates/kchess-core-gamedb/src/gamedb/import.rs`: `HeaderFilter`
 - `crates/kchess-page-database/src/lichess.rs`: `LichessDialog`, `missing_months`, `RATINGS`
+- `crates/kchess-core/tests/core/gamedb_lichess.rs`: `Archive::publish`, `month_file` (the
+  fixture lists `list.txt` newest first, as Lichess does, and keeps only games of two players at
+  least the floor, slower than bullet and without a bot)

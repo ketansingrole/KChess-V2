@@ -34,4 +34,5 @@ make it jump while the player watches it.
 ## Where
 - `crates/kchess-page-settings/src/storage.rs`: `Measured`, `Kind::color`, `kept_list`,
   `usage_bar`, `largest_first`, `SettingsPage::storage_lists`, `SettingsPage::downloads_card`
-- `apps/gpui/src/e2e/settings.rs`
+- `apps/gpui/src/e2e/settings.rs`: test `storage_cleans_up_what_earlier_versions_left` (the bar's
+  segments follow the list's order, largest first)

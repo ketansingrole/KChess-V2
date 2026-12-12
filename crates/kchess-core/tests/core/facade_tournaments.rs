@@ -1,6 +1,3 @@
-//! The facade's tournaments for a signed-in account over a local Lichess: joining keeps the
-//! tournament (with its name and end) until it is left, finished or the account withdrawn, and
-//! invalid arguments are refused before anything is sent.
 use crate::fixtures;
 use crate::signed_in;
 
@@ -10,7 +7,12 @@ use fixtures::{Reply, serve};
 use serde_json::{Value, json};
 use signed_in::ALICE_LOGIN;
 
-/// The arena as Lichess answers `GET /api/tournament/{id}`, with the account's place when it is in.
+#[derive(Clone, Copy, Default)]
+struct Arena {
+    alice_in: bool,
+    finished: bool,
+}
+
 fn detail(me: bool, finished: bool) -> Value {
     let mut arena = json!({
         "id": "Abcd1234",
@@ -31,8 +33,7 @@ fn detail(me: bool, finished: bool) -> Value {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_joined_tournament_is_kept_until_it_is_left_withdrawn_or_finished() {
-    // Whether Alice is in the arena, and whether it has finished.
-    let state = Arc::new(Mutex::new((false, false)));
+    let state = Arc::new(Mutex::new(Arena::default()));
     let fixture = serve({
         let state = Arc::clone(&state);
         move |seen| match (seen.method.as_str(), seen.path()) {
@@ -43,11 +44,11 @@ async fn a_joined_tournament_is_kept_until_it_is_left_withdrawn_or_finished() {
             ),
             ("GET", "/api/team/of/Alice") => Reply::Json(200, "[]".into()),
             ("GET", "/api/tournament/Abcd1234") => {
-                let (me, finished) = *state.lock().unwrap();
-                Reply::Json(200, detail(me, finished).to_string())
+                let Arena { alice_in, finished } = *state.lock().unwrap();
+                Reply::Json(200, detail(alice_in, finished).to_string())
             }
             ("POST", "/api/tournament/Abcd1234/join") => {
-                state.lock().unwrap().0 = true;
+                state.lock().unwrap().alice_in = true;
                 Reply::Json(200, json!({ "ok": true }).to_string())
             }
             ("POST", "/api/tournament") => Reply::Json(
@@ -61,7 +62,7 @@ async fn a_joined_tournament_is_kept_until_it_is_left_withdrawn_or_finished() {
                 .to_string(),
             ),
             ("POST", "/api/tournament/Abcd1234/withdraw") => {
-                state.lock().unwrap().0 = false;
+                state.lock().unwrap().alice_in = false;
                 Reply::Json(200, json!({ "ok": true }).to_string())
             }
             _ => Reply::Json(404, "{}".into()),
@@ -86,7 +87,6 @@ async fn a_joined_tournament_is_kept_until_it_is_left_withdrawn_or_finished() {
         core.call(method, args)
     };
 
-    // Invalid arguments are refused before anything is sent.
     for (method, args) in [
         (
             "tournament",
@@ -129,7 +129,6 @@ async fn a_joined_tournament_is_kept_until_it_is_left_withdrawn_or_finished() {
         Some(ALICE_LOGIN)
     );
 
-    // Joining keeps the tournament under its name, for the joining account.
     let before = kchess_core::time::now_ms();
     assert_eq!(
         arena("joinTournament", json!("Alice")).await.unwrap(),
@@ -141,10 +140,8 @@ async fn a_joined_tournament_is_kept_until_it_is_left_withdrawn_or_finished() {
     assert_eq!(entries.len(), 1);
     assert_eq!(entries[0]["name"], json!("Hourly Rapid"));
     assert_eq!(entries[0]["account"], json!("Alice"));
-    // An arena's detail has no end, so the entry lasts a day.
     assert!(entries[0]["until"].as_i64().unwrap() >= before + 86_000_000);
 
-    // Looking it up while still in it keeps it; once withdrawn on Lichess, it goes.
     let page = core
         .call(
             "tournament",
@@ -160,11 +157,10 @@ async fn a_joined_tournament_is_kept_until_it_is_left_withdrawn_or_finished() {
     crate::support::wire::assert_wire("tournament.facade", &page);
     assert_eq!(page["standingPage"], json!(1), "no page reads the first");
     assert_eq!(joined().await.len(), 1);
-    state.lock().unwrap().0 = false;
+    state.lock().unwrap().alice_in = false;
     arena("tournament", json!("Alice")).await.ok();
     assert_eq!(joined().await, Vec::<Value>::new());
 
-    // Leaving forgets it.
     arena("joinTournament", json!("Alice")).await.unwrap();
     assert_eq!(joined().await.len(), 1);
     assert_eq!(
@@ -173,9 +169,8 @@ async fn a_joined_tournament_is_kept_until_it_is_left_withdrawn_or_finished() {
     );
     assert_eq!(joined().await, Vec::<Value>::new());
 
-    // A finished arena is forgotten for every account, even looked up anonymously.
     arena("joinTournament", json!("Alice")).await.unwrap();
-    state.lock().unwrap().1 = true;
+    state.lock().unwrap().finished = true;
     let finished = core
         .call(
             "tournament",
@@ -187,14 +182,12 @@ async fn a_joined_tournament_is_kept_until_it_is_left_withdrawn_or_finished() {
     assert_eq!(finished["status"], json!("finished"));
     assert_eq!(joined().await, Vec::<Value>::new());
 
-    // An account without a login is asked to reconnect, and nothing is kept.
     assert_eq!(
         arena("joinTournament", json!("Bob")).await.unwrap(),
         json!({ "needsReconnect": true })
     );
     assert_eq!(joined().await, Vec::<Value>::new());
 
-    // An arena is created as the chosen account.
     let created = core
         .call(
             "createTournament",
@@ -218,8 +211,6 @@ async fn a_joined_tournament_is_kept_until_it_is_left_withdrawn_or_finished() {
     core.close().await;
 }
 
-/// 2026-11-15: a join waiting for the arena's details while its account logged out still
-/// remembered the tournament afterwards, so the lobby reopened for an account that was gone.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_join_answered_after_a_logout_remembers_nothing() {
     let (details, held) = tokio::sync::mpsc::unbounded_channel::<String>();

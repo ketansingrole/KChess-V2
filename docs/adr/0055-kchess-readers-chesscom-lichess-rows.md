@@ -22,6 +22,10 @@ A Chess.com player's games are kept under the account `name@chess.com` (`ACCOUNT
 suffix in any case. A name is what Chess.com accepts: 3 to 25 ASCII letters, digits, `_` or `-`
 (`is_username`).
 
+The store keeps a Chess.com player's games in `games` under `account_of` of the player as stored
+(their first spelling, whatever case an archive uses), so History, reviews, insights and drills
+read them unchanged.
+
 ## Consequences
 New Chess.com fields must be mapped into the Lichess vocabulary rather than added as Chess.com-only values.
 
@@ -31,3 +35,4 @@ New Chess.com fields must be mapped into the Lichess vocabulary rather than adde
 - `crates/kchess-core-store/src/store/games.rs`: `rating_history`
 - `crates/kchess-domain/src/misc/patterns.rs`: `game_id`
 - `crates/kchess-domain/src/chesscom.rs`: `is_game_id`, `ACCOUNT_SUFFIX`, `account_of`, `username_of`, `is_username`
+- `crates/kchess-core-store/src/store/chesscom.rs`: `stored`, `save_archive`, `finish_sync`

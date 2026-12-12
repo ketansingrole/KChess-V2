@@ -34,3 +34,5 @@ one profile.
   `ProfileClaim::release`, `ProfileInUse`, `is_profile_in_use`
 - `crates/kchess-core/src/core.rs`
 - `crates/kchess-core/src/facade.rs`
+- `crates/kchess-core/tests/core/profile_lock.rs`: `hold_as_another_process`, test
+  `a_lock_held_elsewhere_refuses_the_claim`, test `a_second_process_lock_refuses_core_open`

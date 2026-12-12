@@ -56,3 +56,6 @@ must keep within GPUI's quit timeout and keep installers behind the saves and th
 - `apps/gpui/src/updates.rs`
 - `apps/gpui/src/menu.rs`: `handle_actions` (Quit saves through `prepare_quit` with the window
   still open, then `quit_saved`)
+- `crates/kchess-ui-app/src/settings.rs`: `SAVE_DELAY` (400 ms; a quit before it flushes the
+  pending settings save through `on_quit`)
+- `apps/gpui/src/e2e/settings.rs`: test `settings_are_kept_when_the_app_restarts`

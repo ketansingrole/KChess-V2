@@ -46,6 +46,13 @@ member cannot silently fall back to a library, and each member's name is held to
 
 Test support is only ever a dev-dependency, so a program cannot come to rely on a test's helper.
 
+Each core crate turns on only the parts of `kchess-core-testkit` its tests use (its features
+`store`, `lichess`, `engine`; the wire recordings' check, the tests' host and waits always), so no
+crate's tests build a service over it. A crate's integration tests (its `tests/` folder) link the
+crate under test as the same ordinary library `kchess-core-testkit` builds on, so a type the
+testkit hands out (`kchess_core_store::store::Database`) is the type those tests name; a unit test
+inside the crate under test would see a second copy of that type.
+
 ## Where
 - `tooling/xtask/src/members.rs`: `Role`, `ROLES`, `role`, `shipped`, `uncovered`, `headless`
 - `tooling/xtask/src/hack.rs`: `unreached`, `headless_packages_build_nothing_more`
@@ -53,3 +60,5 @@ Test support is only ever a dev-dependency, so a program cannot come to rely on 
   `the_tests_helpers_are_only_dev_dependencies`
 - `tooling/xtask/src/check.rs`: `unwrap_free_roots`
 - `crates/kchess-updater/src/lib.rs`: crate root
+- `crates/kchess-core-testkit/src/lib.rs`: crate root, crate attributes
+- `crates/kchess-core-testkit/Cargo.toml`: `[features]`

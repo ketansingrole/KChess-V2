@@ -17,6 +17,11 @@ Games are read through the replay index (`games_replay` in `schema`), which hold
 - A batch's games are replayed in the order of their moves, so the plies a game shares with the one before it are not played again: an opening a thousand games played is replayed once.
 - The ids from the position index go into the SQL as integers written out (`id IN (...)`): nothing in them can reach the SQL as anything but a number.
 - In `by_index`, the batch sender and the answer sender are moved into the thread scope, so that leaving it however it leaves (an error, a stop) closes them and the replaying threads end. A dropped lookup stops between batches.
+- A deep search (`kept`) splits its candidate games, in id order, into one stretch per core; on a
+  file on disk each worker reads its stretch on a read-only connection of its own
+  (`schema::open_read`), while a database in memory (tests), which cannot be opened again by path,
+  is read on the caller's connection alone. A worker looks at the stop flag every
+  `GAMES_BETWEEN_LOOKS` (256) games it reads.
 
 ## Consequences
 `BROAD_SHARE` and `STRETCHES_PER_CORE` rest on the measurement above; a change to the replay index's columns or to the indexes on `games` should measure again. A new filter must be classed as narrow or broad in `broad` and given its clause in `Filters::of`. The number of threads follows `kchess_host::env::cores` (ADR 0021).
@@ -24,3 +29,4 @@ Games are read through the replay index (`games_replay` in `schema`), which hold
 ## Where
 - `crates/kchess-core-gamedb/src/gamedb/explore.rs`: `broad`, `BROAD_SHARE`, `STRETCHES_PER_CORE`, `Filters::of`, `by_index`, `in_file_order`, `replay`
 - `crates/kchess-core-gamedb/src/gamedb/schema.rs`: `games_replay`
+- `crates/kchess-core-gamedb/src/gamedb/scan.rs`: `kept`, `keep`, `GAMES_BETWEEN_LOOKS`

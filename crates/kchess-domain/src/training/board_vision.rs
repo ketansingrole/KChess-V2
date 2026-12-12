@@ -1,20 +1,14 @@
-//! The board-vision drills: find a square by its name, tell its colour, and walk a knight from
-//! one square to another.
-
 use serde::Serialize;
 use std::collections::HashSet;
 
 use crate::js;
 use crate::squares::{FILES, all_squares, file_offset, unit_number};
 
-/// The index into the 64 squares of a draw in [0, 1), as `Math.floor(random() * 64)`.
 fn square_index(draw: f64) -> Option<usize> {
     let index = (draw * 64.0).floor();
     (0.0..64.0).contains(&index).then_some(index as usize)
 }
 
-/// The first draw whose square is not `previous`; none when the draws run out. With `allowed`, draws pick among those squares only (in the given order); a
-/// single allowed square is returned even when it is `previous`, since there is no other.
 pub fn random_square(
     previous: Option<&str>,
     draws: &[f64],
@@ -40,17 +34,14 @@ pub fn random_square(
     None
 }
 
-/// Whether a square is light or dark.
 pub fn square_color(square: &str) -> &'static str {
-    let (file, rank) = knight_index(square);
+    let (file, rank) = file_and_rank(square);
     if (file + rank) % 2.0 == 0.0 {
         "dark"
     } else {
         "light"
     }
 }
-
-/* ── Knight paths ── */
 
 const JUMPS: [(f64, f64); 8] = [
     (1.0, 2.0),
@@ -63,16 +54,14 @@ const JUMPS: [(f64, f64); 8] = [
     (-1.0, 2.0),
 ];
 
-/// The file and rank offsets of a square (NaN for anything not a square).
-fn knight_index(square: &str) -> (f64, f64) {
+fn file_and_rank(square: &str) -> (f64, f64) {
     let units: Vec<u16> = square.encode_utf16().collect();
     let file = file_offset(square).map_or(f64::NAN, |f| f as f64);
     (file, unit_number(units.get(1)) - 1.0)
 }
 
-/// The squares a knight on `square` reaches in one jump.
 pub fn knight_moves(square: &str) -> Vec<String> {
-    let (file, rank) = knight_index(square);
+    let (file, rank) = file_and_rank(square);
     JUMPS
         .iter()
         .filter_map(|(df, dr)| {
@@ -84,7 +73,6 @@ pub fn knight_moves(square: &str) -> Vec<String> {
         .collect()
 }
 
-/// Fewest jumps from `from` to `to`; None when no path exists.
 pub fn knight_distance(from: &str, to: &str) -> Option<u32> {
     if from == to {
         return Some(0);
@@ -110,7 +98,6 @@ pub fn knight_distance(from: &str, to: &str) -> Option<u32> {
     None
 }
 
-/// A knight's journey: from one square to another, `best` jumps apart (none when unreachable).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct KnightChallenge {
     pub from: String,
@@ -118,8 +105,6 @@ pub struct KnightChallenge {
     pub best: Option<u32>,
 }
 
-/// The first pair of draws whose squares are `min`–`max` jumps apart; none when the draws run
-/// out.
 pub fn knight_challenge(min: f64, max: f64, draws: &[f64]) -> Option<KnightChallenge> {
     let squares = all_squares();
     for pair in draws.as_chunks::<2>().0 {
@@ -140,8 +125,7 @@ pub fn knight_challenge(min: f64, max: f64, draws: &[f64]) -> Option<KnightChall
     None
 }
 
-/// A number's text; zero and NaN print as nothing.
-fn js_or_empty(n: f64) -> String {
+fn empty_squares_run(n: f64) -> String {
     if n == 0.0 || n.is_nan() {
         String::new()
     } else {
@@ -149,14 +133,13 @@ fn js_or_empty(n: f64) -> String {
     }
 }
 
-/// A board with one white knight, as a FEN (the board only draws it).
 pub fn knight_fen(square: &str) -> String {
-    let (file, rank) = knight_index(square);
+    let (file, rank) = file_and_rank(square);
     let rows: Vec<String> = (0..8)
         .map(|r| {
             let row = 7 - r;
             if f64::from(row) == rank {
-                format!("{}N{}", js_or_empty(file), js_or_empty(7.0 - file))
+                format!("{}N{}", empty_squares_run(file), empty_squares_run(7.0 - file))
             } else {
                 "8".into()
             }
