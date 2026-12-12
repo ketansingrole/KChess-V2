@@ -1,16 +1,3 @@
-//! Small updates: the next release's files rebuilt from this installation's own, with the update
-//! patch the release publishes for this version (`cargo xtask deltas`, `crates/kchess-delta`).
-//!
-//! What a patch makes is staged exactly as the whole package's download is, so it installs the
-//! same way: the new `.app` on macOS, the new AppImage, a `.deb` of the new files for the package
-//! manager, and on Windows the release's update installer (the installer without its files),
-//! which writes the files beside it as the full installer writes its own.
-//!
-//! Every file the patch starts from and every file it makes is checked by its SHA-256, and the
-//! patch itself is checked against the release's signed checksums like any download. Anything
-//! that does not match (a file someone deleted or changed, a damaged patch) fails here, and the
-//! updater downloads the whole package instead.
-
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
@@ -19,28 +6,20 @@ use kchess_delta::{APPIMAGE, Delta, Entry};
 use super::Package;
 use crate::log::{IoResultExt as _, ResultExt as _};
 
-/// The release asset of the patch from `current`'s files to `package` (the release asset this
-/// installation updates from).
 pub(crate) fn asset_name(package: &str, current: &str) -> Option<String> {
     kchess_delta::name(package, current)
 }
 
-/// A patch to apply: the release `version` it makes, from `current`'s files.
 pub(crate) struct Patch<'a> {
     pub delta: &'a Path,
     pub package: Package,
-    /// The installation (`Install::path`).
     pub install: &'a Path,
-    /// Where a `.deb`'s paths start: `/`.
     pub root: &'a Path,
     pub current: &'a str,
     pub version: &'a str,
-    /// The `.deb`'s name, as the release names it.
     pub deb: &'a str,
 }
 
-/// Rebuild the release `patch` makes into `work`, from the installed files; what to install,
-/// staged as the whole package would be.
 pub(crate) fn rebuild(patch: &Patch, work: &Path) -> Result<PathBuf, String> {
     let Patch {
         delta,
@@ -104,8 +83,6 @@ pub(crate) fn rebuild(patch: &Patch, work: &Path) -> Result<PathBuf, String> {
     }
 }
 
-/// A `.deb` of the rebuilt `files`, with the release's control archive: an uncompressed
-/// `data.tar` (dpkg reads it as it reads any), its folders listed before what is in them.
 fn write_deb(
     entries: &[Entry],
     files: &Path,

@@ -1,22 +1,11 @@
-//! Two-finger swipe between pages: a horizontal swipe on the trackpad goes
-//! back or forward through the pages visited, with an arrow at the edge that fills as the swipe
-//! nears the distance that commits it. The trackpad says when the fingers land and lift, so the
-//! release is known rather than guessed.
-
 use gpui_kit::TouchPhase;
 
-/// Horizontal travel that engages the swipe.
 const LOCK_TRAVEL: f32 = 10.;
-/// A firm vertical scroll claims the gesture.
 const VERTICAL_TRAVEL: f32 = 20.;
-const VERTICAL_RATIO: f32 = 2.;
-/// Long travel that never turned horizontal is a diagonal scroll, not a swipe.
-const POISON_TRAVEL: f32 = 56.;
-/// Travel that commits the navigation.
+const DOMINANT_AXIS_RATIO: f32 = 2.;
+const DIAGONAL_SCROLL_TRAVEL: f32 = 56.;
 pub(crate) const THRESHOLD: f32 = 100.;
-/// Past the threshold the swipe is armed; falling back below this share of it disarms it.
 const DISARM_RATIO: f32 = 0.8;
-/// How far the page follows the fingers, with growing resistance.
 const SHIFT_MAX: f32 = 28.;
 const BLOCKED_SHIFT_MAX: f32 = 8.;
 
@@ -25,18 +14,14 @@ enum State {
     Pending,
     Horizontal,
     Armed,
-    /// A scroll, not a swipe: ignored until the fingers lift.
-    Finished,
+    IgnoredUntilLift,
 }
 
-/// Back (-1) or forward (1).
 pub type Direction = i8;
 
-/// What a gesture event asks the page for.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Outcome {
     Nothing,
-    /// Show the arrow for `direction`, `progress` of the way (0 to 1), the page `shift`ed.
     Feedback {
         direction: Direction,
         progress: f32,
@@ -44,7 +29,6 @@ pub enum Outcome {
         blocked: bool,
         shift: f32,
     },
-    /// Hide the arrow and settle the page.
     Clear,
     Go(Direction),
 }
@@ -71,8 +55,6 @@ impl Swipe {
         *self = Swipe::default();
     }
 
-    /// One trackpad event: its phase and travel (content moving right is positive `dx`), and
-    /// whether the page can go `direction`.
     pub fn event(
         &mut self,
         phase: TouchPhase,
@@ -96,15 +78,14 @@ impl Swipe {
                     State::Horizontal => Outcome::Clear,
                     _ => Outcome::Nothing,
                 };
-                // Momentum after the release is not part of the swipe.
-                self.state = State::Finished;
+                self.state = State::IgnoredUntilLift;
                 self.dx = 0.;
                 self.dy = 0.;
                 outcome
             }
             TouchPhase::Cancelled => {
                 let shown = matches!(self.state, State::Horizontal | State::Armed);
-                self.state = State::Finished;
+                self.state = State::IgnoredUntilLift;
                 if shown {
                     Outcome::Clear
                 } else {
@@ -115,27 +96,26 @@ impl Swipe {
         }
     }
 
-    /// Fingers moving right (content moving right) go back.
     fn direction(&self) -> Direction {
         if self.dx > 0. { -1 } else { 1 }
     }
 
     fn moved(&mut self, dx: f32, dy: f32, can_go: impl Fn(Direction) -> bool) -> Outcome {
-        if self.state == State::Finished {
+        if self.state == State::IgnoredUntilLift {
             return Outcome::Nothing;
         }
         self.dx += dx;
         self.dy += dy;
         let (x, y) = (self.dx.abs(), self.dy.abs());
         if self.state == State::Pending {
-            if y >= VERTICAL_TRAVEL && y > x * VERTICAL_RATIO {
-                self.state = State::Finished;
+            if y >= VERTICAL_TRAVEL && y > x * DOMINANT_AXIS_RATIO {
+                self.state = State::IgnoredUntilLift;
                 return Outcome::Nothing;
             }
-            if x >= LOCK_TRAVEL && x > y * VERTICAL_RATIO {
+            if x >= LOCK_TRAVEL && x > y * DOMINANT_AXIS_RATIO {
                 self.state = State::Horizontal;
-            } else if x.max(y) >= POISON_TRAVEL {
-                self.state = State::Finished;
+            } else if x.max(y) >= DIAGONAL_SCROLL_TRAVEL {
+                self.state = State::IgnoredUntilLift;
                 return Outcome::Nothing;
             } else {
                 return Outcome::Nothing;
@@ -167,7 +147,6 @@ impl Swipe {
     }
 }
 
-/// The pages visited, to go back and forward through as a browser does.
 #[derive(Debug)]
 pub struct History<T: Copy + PartialEq> {
     back: Vec<T>,
@@ -184,7 +163,6 @@ impl<T: Copy + PartialEq> Default for History<T> {
 }
 
 impl<T: Copy + PartialEq> History<T> {
-    /// Leaving `from` for another page: it can be gone back to; forward is forgotten.
     pub fn visit(&mut self, from: T, to: T) {
         if from == to {
             return;
@@ -201,7 +179,6 @@ impl<T: Copy + PartialEq> History<T> {
         }
     }
 
-    /// The page to show going `direction` from `current`.
     pub fn go(&mut self, direction: Direction, current: T) -> Option<T> {
         let (from, to) = if direction < 0 {
             (&mut self.back, &mut self.forward)

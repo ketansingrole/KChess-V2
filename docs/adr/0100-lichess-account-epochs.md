@@ -34,6 +34,13 @@ between, and whatever that work then writes would belong to an account that is g
 - A sync started after `cancel_account_syncs` (which forgets the running one in `syncs`) can run
   beside the old one for a while; both check the epoch before every write, so only the current
   one saves games or moves the cursor. A caller waiting on the forgotten run still gets its answer.
+- Reviews follow the same rule: a logout or account removal must not let an interrupted review
+  restore the account's deleted data. `Reviews::discard_account_reviews` moves
+  `State::review_epoch`, drops the accounts' queued reviews, and cancels and marks discarded the
+  pending ones and the one running, so its output is dropped. `Reviews::request_review` stores
+  nothing for a request whose account is already gone (sent just before its logout or removal) or
+  whose epoch moved while it read storage, and links its game through `write_review_if`, which
+  checks the epoch again before it writes.
 
 ## Consequences
 A new Lichess write takes `current` and passes it to the store; a new long-running read notes
@@ -51,3 +58,5 @@ usernames, as the Following list compares them.
 - `crates/kchess-core-lichess/src/lichess/client.rs`: `LichessClient::counted` (reads the account's usage epoch when the caller is made)
 - `crates/kchess-core-lichess/src/lichess/oauth.rs`: `Lichess::save_login` (refuses to save a login
   when a logout ran since it began, checked before and inside the store's save)
+- `crates/kchess-core-engine/src/engine/review/service.rs`: `Reviews::discard_account_reviews`,
+  `Reviews::request_review`
