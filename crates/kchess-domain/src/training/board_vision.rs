@@ -139,7 +139,11 @@ pub fn knight_fen(square: &str) -> String {
         .map(|r| {
             let row = 7 - r;
             if f64::from(row) == rank {
-                format!("{}N{}", empty_squares_run(file), empty_squares_run(7.0 - file))
+                format!(
+                    "{}N{}",
+                    empty_squares_run(file),
+                    empty_squares_run(7.0 - file)
+                )
             } else {
                 "8".into()
             }

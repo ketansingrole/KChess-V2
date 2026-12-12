@@ -31,7 +31,9 @@ impl ComputerPage {
     }
 
     fn show_save_failures_until_one_succeeds(cx: &mut Context<Self>) -> Subscription {
-        cx.observe(&cx.global::<PlayedHandle>().0.clone(), |_, _, cx| cx.notify())
+        cx.observe(&cx.global::<PlayedHandle>().0.clone(), |_, _, cx| {
+            cx.notify()
+        })
     }
 
     fn follow_assistance(cx: &mut Context<Self>) -> Subscription {

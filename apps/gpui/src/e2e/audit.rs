@@ -381,7 +381,10 @@ fn check(page: &str, width: f32, elements: &[ElementSnapshot], findings: &mut Fi
                 "{page}: {name} is cut off at the side ({bounds:?})"
             ));
         }
-        let reach = if control.role().is_some_and(|role| TYPED_FIELDS.contains(&role)) {
+        let reach = if control
+            .role()
+            .is_some_and(|role| TYPED_FIELDS.contains(&role))
+        {
             bounds.size.width
         } else {
             bounds.size.width.min(bounds.size.height)

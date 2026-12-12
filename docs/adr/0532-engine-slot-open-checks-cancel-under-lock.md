@@ -25,6 +25,9 @@ so a stop either finds the new engine open and closes it, or the open refuses.
 
 Dropping an `EngineSlot` closes it: the engine stops and the idle countdown is cleared.
 
+The review engine passes the review's `cancelled` flag to `EngineSlot::open`, so a review stopped
+while its engine was being located closes the slot and does not find an engine opened afterwards.
+
 ## Consequences
 - A stop must cancel its work before it closes the slot, never the other way round.
 - `cancelled` must take no lock that a stop holds while it closes the slot:
@@ -36,3 +39,4 @@ Dropping an `EngineSlot` closes it: the engine stops and the idle countdown is c
 - `crates/kchess-core-engine/src/engine/slot.rs`: `EngineSlot::open`, `EngineSlot::release`,
   `Drop for EngineSlot`, test `work_stopped_before_it_opens_the_engine_starts_none`
 - `crates/kchess-core-engine/src/engine/search.rs`: `Search::stop_engine`
+- `crates/kchess-core-engine/src/engine/review/search.rs`: `open_engine`

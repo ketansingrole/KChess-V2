@@ -120,8 +120,7 @@ async fn a_line_leaves_the_databases_at_its_first_unplayed_move() {
     )
     .await;
     assert_eq!(
-        changed_after_its_own_moves["ply"],
-        4,
+        changed_after_its_own_moves["ply"], 4,
         "{changed_after_its_own_moves}"
     );
     core.close().await;

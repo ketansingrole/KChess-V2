@@ -1,6 +1,3 @@
-//! The players followed: following, importing, clearing their data, game alerts, and
-//! relations on Lichess.
-
 use gpui_kit::{App, Context, Window};
 use kchess_contracts::Level;
 use kchess_contracts::calls;
@@ -13,7 +10,6 @@ use super::{Accounts, handle, say};
 use crate::core::AppCore;
 
 impl Accounts {
-    /// `addAccount`: follow a player and download their games; `done` hears whether it worked.
     pub fn follow(
         &mut self,
         name: String,
@@ -43,9 +39,7 @@ impl Accounts {
                             .map(|account| account.username.as_str())
                             .find(|username| username.to_lowercase() == typed)
                             .map(str::to_string);
-                        // After this update: the caller reads the accounts again.
                         window.defer(cx, move |window, cx| done(true, window, cx));
-                        // A connected account follows them on Lichess too.
                         if let Some(name) = username.clone().filter(|name| !this.is_connected(name))
                         {
                             this.set_relation(
@@ -76,9 +70,6 @@ impl Accounts {
             .any(|name| name.eq_ignore_ascii_case(username))
     }
 
-    /// Follow, unfollow, block or unblock `username` on Lichess as the
-    /// online account. Without one there is nothing to do; a login from before the permission is
-    /// asked to reconnect. `done` hears whether Lichess took it.
     pub fn set_relation(
         &mut self,
         username: String,
@@ -136,7 +127,6 @@ impl Accounts {
         .detach();
     }
 
-    /// Free a followed player's games and profile, still following them.
     pub fn clear_data(&mut self, username: String, window: &mut Window, cx: &mut Context<Self>) {
         let sent = self.reads.edits();
         let cleared = cx.global::<AppCore>().request(calls::build(|| {
@@ -166,7 +156,6 @@ impl Accounts {
         .detach();
     }
 
-    /// Follow players without downloading their games.
     pub fn import(&mut self, names: Vec<String>, window: &mut Window, cx: &mut Context<Self>) {
         let count = names.len();
         self.busy = true;
@@ -202,7 +191,6 @@ impl Accounts {
         .detach();
     }
 
-    /// Announce (`on`) or not the games the added player `username` starts.
     pub fn set_game_alerts(
         &mut self,
         username: String,

@@ -22,12 +22,22 @@ every KChess app on the profile draws the board at that size, and the layout
   that point (`board_size::drag_to`). Releasing keeps the size (`board_size::finish`); a double
   click makes the board as large as fits again (`board_size::fit_again`).
 - The drag shows nothing under the pointer (`NoDragPreview`): the board itself resizes as it goes.
+- A drag is clamped to the fit of the window it is made in: each window keeps its own sizing
+  (`board_size::fitted` records the room its layout had), so a drag in one window leaves another
+  window's board alone.
+- Releasing at the largest size that fits (within a pixel) keeps no size (`board_size::finish`
+  writes `None`), so the board then grows with a larger window or page rather than staying at the
+  size it had when the drag ended. Nothing kept means as large as the page allows; a kept size is
+  still made smaller by a window too small for it.
 
 ## Consequences
 A change to the handle must keep it occluding and keep measuring from the press, not from the
 drag's start. Sizing lives in `kchess-ui-app`, so the layout can read it without the board crate.
 
+A change to `finish` must keep storing `None` at the fit, or a board dragged to full size stops
+growing with the window.
+
 ## Where
 - `crates/kchess-ui-board/src/board/size.rs`: `resizable`, `NoDragPreview`, `HANDLE_SIDE`
-- `crates/kchess-ui-app/src/board_size.rs`: `start_drag`, `drag_to`, `finish`, `fit_again`
+- `crates/kchess-ui-app/src/board_size.rs`: `start_drag`, `drag_to`, `finish`, `fit_again`, `fitted`, `chosen`
 - `crates/kchess-ui-nav/src/play_layout.rs`

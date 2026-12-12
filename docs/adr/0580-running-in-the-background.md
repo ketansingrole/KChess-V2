@@ -40,3 +40,5 @@ through `in_window`, not assume a window exists right after asking for one.
 - `apps/gpui/src/background.rs`: `login_folder`
 - `apps/gpui/src/menu.rs`: `close_window`
 - `crates/kchess-ui-app/src/background.rs`: `keeps_running_with`
+- `crates/kchess-page-settings/src/toggles.rs`: `TOGGLES` (the `show-tray` toggle's hint, shown
+  only on Windows and Linux, where nothing else shows KChess runs without its window)

@@ -1,7 +1,3 @@
-//! The facade's account calls end what an account had: signing out or removing an account forgets
-//! the tournaments it joined (whose event streams would otherwise reopen), and each call tells
-//! the other windows the accounts changed.
-
 use crate::fixtures::{Reply, serve};
 use crate::signed_in;
 
@@ -48,12 +44,10 @@ async fn signing_out_or_removing_an_account_forgets_the_tournaments_it_joined() 
     };
     assert_eq!(joined().await, ["Alice", "Bob", "Carol"]);
 
-    // Bob has no login: removing him still ends what he had.
     core.call("removeAccount", vec![json!("Bob")])
         .await
         .unwrap();
     assert_eq!(joined().await, ["Alice", "Carol"]);
-    // Alice's session ends with her login.
     let data = core.call("logout", vec![json!("Alice")]).await.unwrap();
     assert!(
         data["accounts"]
@@ -68,19 +62,17 @@ async fn signing_out_or_removing_an_account_forgets_the_tournaments_it_joined() 
     let changes: Vec<Value> = profile
         .events()
         .into_iter()
-        // The calls' own reports: the sign-in the profile was opened with is the store's.
-        .filter(|(name, payload)| {
-            name == "profile:changed" && payload["origin"] != json!(kchess_core::connection::NOBODY)
-        })
+        .filter(|(name, payload)| name == "profile:changed" && reported_by_a_call(payload))
         .map(|(_, payload)| payload["areas"].clone())
         .collect();
     assert_eq!(changes, vec![json!(["accounts"]); 3], "{changes:?}");
     core.close().await;
 }
 
-/// 2026-11-15: a Chess.com game's review was refused as if its player were gone (only Lichess
-/// accounts were looked for), and removing the player left its running review to write the
-/// deleted game back. The review runs, and stops when the player goes.
+fn reported_by_a_call(change: &Value) -> bool {
+    change["origin"] != json!(kchess_core::connection::NOBODY)
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_chesscom_review_runs_and_stops_when_its_player_is_removed() {
     use crate::support::{copy_log, engine_copy, received, save_engine_path, wait_until};
@@ -115,11 +107,11 @@ async fn a_chesscom_review_runs_and_stops_when_its_player_is_removed() {
     core.call("reviewRequest", vec![request]).await.unwrap();
     let log = copy_log(&engine);
     let wait = std::time::Duration::from_secs(30);
-    // The quick pass's searches end by themselves: only the full pass stalls until `stop`.
+    let stalled_full_pass_search = "go depth 18 ";
     wait_until(wait, "the review's full pass", || {
         received(&log)
             .iter()
-            .any(|line| line.starts_with("go depth 18 "))
+            .any(|line| line.starts_with(stalled_full_pass_search))
             .then_some(())
     })
     .await;

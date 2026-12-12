@@ -116,3 +116,6 @@ finding and give its reason.
 - `crates/kchess-ui-app/src/loading.rs`: `failure`
 - `crates/kchess-ui/src/widgets/panel.rs`: `text_button`, `trailing_icon`
 - `tooling/xtask/src/gpui_lints/dropped_failure.rs`: `is_core_call`, `asks_core`, `Answers`
+- `tooling/xtask/src/gpui_lints/unlogged_failure.rs`: `FailureUse::visit_macro` (a macro's body,
+  `format!("…{}", cause.message)`, parsed as a list of expressions), `failures` (syn 3 keeps an
+  arm's guard in its pattern, `Err(cause) if !cause.aborted`, so `Pat::Guard` is read through)

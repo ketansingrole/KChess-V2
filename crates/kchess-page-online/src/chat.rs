@@ -1,6 +1,3 @@
-//! The game chat: docked at the bottom right like a messenger window, so it
-//! never pushes the game around; the opponent's room, and spectators' when asked for.
-
 use crate::prefs::ViewPreference;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
@@ -21,8 +18,7 @@ use crate::widgets::{self, KeyboardFocus as _, Look};
 use kchess_ui::icon;
 use kchess_ui::theme::elevation::{Elevate as _, Elevation};
 
-/// Lichess's own quick messages.
-const PRESETS: [kchess_ui::text::Message; 7] = [
+const LICHESS_QUICK_MESSAGES: [kchess_ui::text::Message; 7] = [
     text::online::HELLO,
     text::online::GOOD_LUCK,
     text::online::HAVE_FUN,
@@ -33,7 +29,6 @@ const PRESETS: [kchess_ui::text::Message; 7] = [
 ];
 
 impl OnlinePage {
-    /// The lines the chat shows: the players', and spectators' when asked for.
     fn chat_lines(cx: &App) -> Vec<ChatEntry> {
         let spectators: bool = crate::prefs::get(cx).chat_spectators.unwrap_or(false);
         cx.global::<OnlineHandle>()
@@ -47,8 +42,6 @@ impl OnlinePage {
             .collect()
     }
 
-    /// Count what the chat shows as read: every line while it is open. Called where the lines
-    /// or the chat's state change, so `chat_dock` only reads it.
     pub(super) fn read_chat(&mut self, cx: &App) {
         let shown = Self::chat_lines(cx).len();
         if shown < self.chat_read {
@@ -59,8 +52,6 @@ impl OnlinePage {
         }
     }
 
-    /// The others' lines the chat has not shown: none while it is open; while it is closed,
-    /// those that came since it was last open.
     pub(crate) fn chat_unread(&self, lines: &[ChatEntry], cx: &App) -> usize {
         let open: bool = crate::prefs::get(cx).chat_open.unwrap_or(false);
         let me = cx
@@ -95,9 +86,8 @@ impl OnlinePage {
             .read(cx)
             .settings
             .clone();
-        // Kid mode on Lichess allows no chat.
-        let kid = crate::accounts::handle(cx).read(cx).kid_mode(cx);
-        if !settings.core.online_chat || settings.frontend.zen_mode || kid {
+        let lichess_forbids_chat = crate::accounts::handle(cx).read(cx).kid_mode(cx);
+        if !settings.core.online_chat || settings.frontend.zen_mode || lichess_forbids_chat {
             return None;
         }
         let online = cx.global::<OnlineHandle>().0.read(cx);
@@ -126,7 +116,7 @@ impl OnlinePage {
                 .into_any_element(),
         )
     }
-    /// The dock's bar: opens and closes it, says what is unread, and shows spectators' messages.
+
     fn chat_head(
         &self,
         (open, spectators): (bool, bool),
@@ -191,7 +181,6 @@ impl OnlinePage {
             )
     }
 
-    /// The messages, the quick messages and the field to write one.
     fn chat_body(
         &self,
         lines: &[ChatEntry],
@@ -218,17 +207,22 @@ impl OnlinePage {
                 palette,
             ))
             .when(presets, |body| {
-                body.child(h_flex().flex_wrap().gap(space::XS).children(
-                    PRESETS.iter().enumerate().map(|(index, preset)| {
-                        Button::new(("chat-preset", index))
-                            .small()
-                            .ghost()
-                            .label(*preset)
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.send_chat(Some(preset.as_str()), window, cx)
-                            }))
-                    }),
-                ))
+                body.child(
+                    h_flex().flex_wrap().gap(space::XS).children(
+                        LICHESS_QUICK_MESSAGES
+                            .iter()
+                            .enumerate()
+                            .map(|(index, preset)| {
+                                Button::new(("chat-preset", index))
+                                    .small()
+                                    .ghost()
+                                    .label(*preset)
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        this.send_chat(Some(preset.as_str()), window, cx)
+                                    }))
+                            }),
+                    ),
+                )
             })
             .child(
                 h_flex()

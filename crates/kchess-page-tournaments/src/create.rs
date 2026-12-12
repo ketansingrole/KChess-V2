@@ -9,10 +9,10 @@ use kchess_contracts::CoreError;
 use kchess_contracts::Variant;
 use kchess_contracts::calls;
 use kchess_contracts::check::{TournamentId, Username};
+use kchess_contracts::types::{NewArena, NewArenaFields, TournamentDetail, TournamentStatus};
 use kchess_domain::misc::constants::{
     ARENA_CLOCK_MINUTES, ARENA_DURATIONS, ARENA_INCREMENTS, ARENA_WAIT_MINUTES,
 };
-use kchess_contracts::types::{NewArena, NewArenaFields, TournamentDetail, TournamentStatus};
 use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::direction::h_flex;
 use kchess_ui::space;
@@ -28,7 +28,10 @@ use kchess_ui_app::core::AppCore;
 use kchess_ui_board::widgets::{self, Choice};
 
 pub(super) fn clocks() -> impl Iterator<Item = f64> {
-    ARENA_CLOCK_MINUTES.iter().copied().filter(|minutes| *minutes > 0.)
+    ARENA_CLOCK_MINUTES
+        .iter()
+        .copied()
+        .filter(|minutes| *minutes > 0.)
 }
 
 const LATER: &str = "later";

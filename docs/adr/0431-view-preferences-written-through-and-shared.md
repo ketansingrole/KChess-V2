@@ -53,3 +53,6 @@ changing the same preference at once keep their own until the next read after bo
 - `apps/gpui/src/e2e/settings.rs`: test
   `an_earlier_releases_window_and_interface_size_move_into_the_core` (the window's place and
   interface size, once files each app wrote under one temporary name, are kept by the core)
+- `crates/kchess-page-practice/src/lessons.rs`: `Lessons::new` (the course open is the
+  `lesson_view` view preference; the page observes `Preferences` so a course chosen from Quick
+  Pick or another window opens here too)

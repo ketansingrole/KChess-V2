@@ -61,3 +61,5 @@ change. A new place that needs one of these semantics uses this module.
 - `crates/kchess-domain/src/games/session.rs`: the session documents' `whole` fields
 - `crates/kchess-core-store/src/store/voice_log.rs`: `save_voice_attempt`,
   `tests::a_saved_phrase_is_stored_as_before`
+- `crates/kchess-core-lichess/src/lichess/decode.rs`: `Text` (its `MAX` counts UTF-16 units, so
+  one astral character counts twice)

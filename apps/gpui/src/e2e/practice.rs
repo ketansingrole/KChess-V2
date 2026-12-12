@@ -112,7 +112,9 @@ fn a_guess_before_the_engine_answers_waits_for_it(cx: &mut gpui_kit::TestAppCont
     });
     let forget_the_cores_answer = true;
     app.cx.update(|cx| {
-        guess.update(cx, |guess, _| guess.engine_status_known(forget_the_cores_answer))
+        guess.update(cx, |guess, _| {
+            guess.engine_status_known(forget_the_cores_answer)
+        })
     });
     app.with_window(|window, cx| {
         crate::pages::practice::guess_moves(

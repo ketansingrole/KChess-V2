@@ -1,6 +1,3 @@
-//! A game link: Lichess pairs the first two players who open it, or seats whoever opens a colour
-//! link as that colour. It takes the form's clock, variant and rating, and can be withdrawn.
-
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Sizable as _, v_flex};
 use gpui_kit::*;
@@ -20,19 +17,13 @@ use crate::widgets;
 use kchess_ui::icon;
 use kchess_ui_app::core::AppCore;
 
-/// The game link made on the page, and its requests.
 #[derive(Default)]
 pub(super) struct GameLink {
-    /// The link while it is open, and the account that made it.
     links: Option<(String, GameLinks)>,
-    /// Making the link, or withdrawing it.
     request: Loading,
-    /// Lichess refused the account's login: it must connect again.
     reconnect: Option<String>,
 }
 
-/// The form's game as a game link asks for it: its clock or days a move, variant and rating,
-/// made by the active account.
 fn link_options(form: &crate::state::Form, account: String) -> OnlineOptions {
     OnlineOptions {
         minutes: form.minutes as u32,
@@ -50,7 +41,6 @@ fn link_options(form: &crate::state::Form, account: String) -> OnlineOptions {
 }
 
 impl OnlinePage {
-    /// Make a game link from the form, as the active account.
     fn create_game_link(&mut self, cx: &mut Context<Self>) {
         let account = crate::accounts::handle(cx)
             .read(cx)
@@ -79,7 +69,6 @@ impl OnlinePage {
         cx.notify();
     }
 
-    /// Withdraw the game link: nobody can join through it any more.
     pub(super) fn cancel_game_link(&mut self, cx: &mut Context<Self>) {
         let Some((account, links)) = self.game_link.links.clone() else {
             return;
@@ -108,7 +97,6 @@ impl OnlinePage {
     pub(super) fn game_link_card(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
         let link = &self.game_link;
         let busy = link.request.busy();
-        // Without a link, its button alone, as Tournaments' is.
         let mut card = if link.links.is_none() {
             v_flex().gap(space::S)
         } else {

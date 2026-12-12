@@ -1,6 +1,3 @@
-//! What the page draws: the toolbar, the chosen database with its downloads, the games found and
-//! the position searched.
-
 use super::search::typed;
 use super::{
     DatabasePage, MASTERS_LABEL, RESULTS, TCEC_LABEL, install_masters, install_tcec, lichess,
@@ -174,7 +171,6 @@ impl DatabasePage {
         }
     }
 
-    /// The database shown: which it is, its games and size, and what may be done with it.
     pub(super) fn render_chosen(&self, busy: bool, cx: &Context<Self>, palette: &Palette) -> Div {
         h_flex()
             .gap(space::M)
@@ -256,9 +252,6 @@ impl DatabasePage {
             })
     }
 
-    /// Import, the downloads' menu and Manage. Import is the page's main action; the downloads
-    /// share one menu beside it, their sizes in their names, so the row keeps three weights
-    /// rather than five equal buttons.
     pub(super) fn render_downloads(
         &self,
         busy: bool,
@@ -318,7 +311,6 @@ impl DatabasePage {
                         }),
                 )
             })
-            // Always there, so what the databases take is found before the first download.
             .child(div().flex_1())
             .child(
                 Button::new("database-manage")
@@ -449,7 +441,6 @@ impl DatabasePage {
             .into_any_element()
     }
 
-    /// The position the games are searched for, with a way back to any position.
     fn render_position(
         &self,
         cx: &Context<Self>,
@@ -482,7 +473,6 @@ impl DatabasePage {
         })
     }
 
-    /// Every game the search finds, whatever its page: copied, saved or deleted at once.
     fn render_found(
         &self,
         paged: bool,
@@ -507,7 +497,6 @@ impl DatabasePage {
     }
 }
 
-/// Tidy up a database: remove its duplicate games or merge its players' names.
 fn tidy_button(info: DatabaseInfo) -> impl IntoElement {
     let (copies, names) = (info.clone(), info);
     Button::new("database-tidy")
