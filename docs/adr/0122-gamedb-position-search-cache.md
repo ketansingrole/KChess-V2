@@ -14,3 +14,4 @@ Any path that removes or rewrites a database file must call `Listed::forget`, or
 ## Where
 - `crates/kchess-core-gamedb/src/gamedb/explore.rs`: `Listed`, `games_at`
 - `crates/kchess-core-gamedb/src/gamedb/databases.rs`: `GameDbService::delete`
+- `crates/kchess-core-gamedb/src/gamedb/tournament.rs`: `GameDbService::tournament_install`

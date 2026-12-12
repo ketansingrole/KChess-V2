@@ -31,3 +31,6 @@ Every way to put a game on the board goes through `attach`, so these checks hold
 ## Where
 - `crates/kchess-core-lichess/src/lichess/online/session/sessions.rs`: `OnlineSession::attach`, `OnlineSession::attach_inner`, `OnlineSession::open`
 - `crates/kchess-page-online/src/state/challenges.rs`: `OnlineState::accept`
+- `crates/kchess-core/tests/core/facade_online_play.rs`: `a_live_games_calls_reach_lichess_until_it_is_left`,
+  which checks that leaving the game (`cancelOnline`) reports the board as disconnected: the game
+  stays protected until Lichess says it is over

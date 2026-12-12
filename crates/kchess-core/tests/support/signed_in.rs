@@ -1,6 +1,3 @@
-//! A core over a scratch profile and a local Lichess, with `Alice` signed in: the host's secret
-//! store opens her stored login as written (`secrets.decrypt`).
-
 use kchess_contracts::{CoreEvent, HostAsk, HostReply, HostRequest};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
@@ -9,7 +6,6 @@ use kchess_core::{Config, Core, Host, Level, TestSwitches};
 use kchess_core_store::store::games;
 use serde_json::{Value, json};
 
-/// The login `Alice` has, as Lichess sees it in `Authorization`.
 pub const ALICE_LOGIN: &str = "Bearer lip_alice";
 
 pub type Browser = Box<dyn Fn(String) + Send + Sync>;
@@ -19,7 +15,6 @@ pub struct SignedIn {
     core: OnceLock<Weak<Core>>,
     pub logs: Mutex<Vec<String>>,
     pub events: Mutex<Vec<(String, Value)>>,
-    /// The network the core sends through: `None` for the real one.
     transport: Option<Arc<dyn Transport>>,
     pub browser: Mutex<Option<Browser>>,
 }
@@ -52,7 +47,6 @@ impl Host for SignedIn {
             return;
         };
         let answer = match ask.request {
-            // Sealing is the identity here, both ways.
             HostRequest::SecretsDecrypt(sealed) => HostReply::Value(json!(sealed)),
             HostRequest::SecretsEncrypt(plain) => HostReply::Value(json!(plain)),
             HostRequest::SecretsAvailable => HostReply::Value(json!(true)),
@@ -78,12 +72,10 @@ pub struct Profile {
 }
 
 impl Profile {
-    /// Every event so far but the host requests, with its payload, in order.
     pub fn events(&self) -> Vec<(String, Value)> {
         self.host.events.lock().unwrap().clone()
     }
 
-    /// Connects `name` too, with `login` stored as its login, before the core first looks.
     pub fn connect(&self, name: &str, login: &str) {
         self.core
             .database_for_tests()
@@ -95,7 +87,6 @@ impl Profile {
     }
 }
 
-/// Opens the core against the Lichess at `base` with `Alice` connected.
 pub async fn open(base: &str) -> Profile {
     open_switched(TestSwitches {
         lichess_origin: Some(base.to_string()),
@@ -103,7 +94,6 @@ pub async fn open(base: &str) -> Profile {
     })
 }
 
-/// `open`, with Chess.com at `base` too.
 pub async fn open_with_chesscom(base: &str) -> Profile {
     open_switched(TestSwitches {
         lichess_origin: Some(base.to_string()),
@@ -112,7 +102,6 @@ pub async fn open_with_chesscom(base: &str) -> Profile {
     })
 }
 
-/// Opens the core with `Alice` connected to the Lichess `transport` answers for, at `origin`.
 pub fn open_simulated(origin: &str, transport: Arc<dyn Transport>) -> Profile {
     let switches = TestSwitches {
         lichess_origin: Some(origin.to_string()),

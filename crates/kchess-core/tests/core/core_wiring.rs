@@ -1,8 +1,3 @@
-//! The core's wiring of the engine services (`crates/kchess-core/src/core.rs`): driven through
-//! `Core::call` with a recording host and scripted engines. Covers the
-//! battery reading (never waiting on it), the managed engine handoff, the exact event
-//! payloads, the busy state of automatic reviews, and closing the core.
-
 use crate::support;
 
 use std::path::Path;
@@ -19,15 +14,10 @@ fn profile() -> tempfile::TempDir {
 fn core(host: &Arc<TestHost>, dir: &Path) -> Core {
     Core::open(Config::new(dir.to_path_buf()), host.clone()).expect("the profile opens")
 }
-
-/// A frontend reads events as their contract types: each recorded payload of an event's shape
-/// is read as its event and crosses again with the same bytes.
 #[test]
 fn typed_events_cross_as_recorded() {
     use kchess_contracts::CoreEvent;
     let core = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/wire");
-    // The challenge listing is recorded by the Lichess service's tests, the analysis and the
-    // review by the engine service's.
     let lichess = Path::new(env!("CARGO_MANIFEST_DIR")).join("../kchess-core-lichess/tests/wire");
     let engine = Path::new(env!("CARGO_MANIFEST_DIR")).join("../kchess-core-engine/tests/wire");
     for (name, folder, recording) in [
@@ -48,7 +38,6 @@ fn typed_events_cross_as_recorded() {
 
 #[tokio::test]
 async fn account_calls_use_the_username_as_validated() {
-    // `" Alice "` passed validation trimmed but reached the store untrimmed, matching nothing.
     let dir = profile();
     let host = TestHost::new();
     let core = core(&host, dir.path());
@@ -62,9 +51,6 @@ async fn account_calls_use_the_username_as_validated() {
     assert_eq!(data["accounts"], json!([]));
     core.close().await;
 }
-
-/// The embedding frontend says who it is: a command line has no window, so no connection alerts
-/// until a window connects, and each change of owner is reported once as `alerts:owner`.
 #[tokio::test]
 async fn the_embedding_frontend_and_each_window_move_the_alert_owner() {
     use kchess_core::connection::{APP, Capability, ClientInfo};

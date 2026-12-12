@@ -21,3 +21,5 @@ recent entries. Change the label freely; keep the id.
 - `crates/kchess-ui-nav/src/page.rs`: `ActionInfo`, `ActionInfo::flip`, `tab_places`
 - `crates/kchess-contracts/src/types/view_preferences.rs`: `palette_recent`
 - `apps/gpui/src/palette/view.rs`: `run`
+- `crates/kchess-page-settings/src/toggles.rs`: `Quick` (`Quick::id` is a setting's stored id in
+  Quick Pick's recent entries, kept fixed like an action's id)

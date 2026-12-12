@@ -85,6 +85,15 @@ Lichess, which is cheaper to ask for than to compute.
   (`synced_variant`): standard chess for the standard speeds `is_reviewable_perf` allows, Chess960
   by Stockfish, and the variants with a `fairy_name` by Fairy-Stockfish; any other is left out of
   `reviewable_games`.
+- A review's search threads follow its job, read before each position: one thread while the job
+  runs in the background (`Job::background`), the engine budget (`Scheduler::search_threads`) once
+  someone asks for it, so a job promoted mid-review speeds up from its next position. Unlike the
+  computer's warm engine ([0249](0249-computer-search-warm-engine.md)), the review engine sets its
+  options through `ensure_options`, which sends only those that changed, so a review pays no
+  round-trip per position.
+- The rules option is the one analysis uses (`job::rules_option`): `UCI_Chess960` for standard
+  chess and Chess960, because a standard-mode engine never answers `go` after a king-takes-rook
+  castling, and `UCI_Variant` for a game Fairy-Stockfish reviews.
 
 ## Consequences
 A change to the scheduling must keep requested reviews ahead of automatic ones, keep automatic
@@ -110,3 +119,4 @@ field's type; `games_to_review_rows_parse_as_the_queue_expects` holds this.
 - `crates/kchess-core/tests/core/store_reviews.rs`: `games_to_review_rows_parse_as_the_queue_expects`
 - `crates/kchess-core-store/src/store/reviews.rs`: `games_to_review` (answers `createdAt` as an
   integer, as `GameToReview::created_at` needs; counts a `cc-` game as checked)
+- `crates/kchess-core-engine/src/engine/review/search.rs`: `open_engine`, `search`, `search_once`

@@ -38,3 +38,4 @@ with a damaged document keeps it until it is restored, rather than losing it to 
 - `crates/kchess-core-store/src/store/documents.rs`: `stored_studies`, `damaged_studies`,
   `DAMAGED_STUDIES`, `item_count`
 - `crates/kchess-core-store/src/store/library_import.rs`: `library`
+- `crates/kchess-contracts/src/types/library.rs`: `Library::study_error`

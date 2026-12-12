@@ -50,6 +50,11 @@ away (its explorer moved on) while others still want the answer.
   never shows Lichess's status: `lookup_error`, `master_game_error` and `explorer_error` say what
   failed, ask to connect an account only for the explorer, and pass a rate limit, a timeout or a
   cancellation on as it is.
+- The store keeps the 256 newest saved lookups by `fetchedAt` (`MAX_ENTRIES`), dropping the rest on
+  each write. A saved lookup longer than 512,000 UTF-16 code units (the length the earlier
+  JavaScript store measured) reads as missing (`MAX_READ_LENGTH`, measured with `utf16_len`).
+  `fetchedAt` is `NOT NULL` (`crates/kchess-core-store/src/store/migrations.rs`), so a lookup whose
+  `fetchedAt` is missing or not a number is stored with 0 and is the first to be dropped.
 
 ## Consequences
 A change to `filters_json`'s key order, to `normalize_options`, or to `lookup_key` orphans every
@@ -59,3 +64,4 @@ freshness. A pending lookup must stay removed on every exit, including cancellat
 ## Where
 - `crates/kchess-core-lichess/src/lichess/lookups.rs`: `PositionLookups`, `PositionLookups::lookup`, `PositionLookups::load`, `PositionLookups::query`, `PositionLookups::fetch`, `PositionLookups::with_login`, `PendingLookup`, `ExplorerLogin`, `LookupCache`, `Endpoints`, `fresh_ms`, `max_bytes`, `normalize_options`, `filters_json`, `lookup_key`, `last_streamed_result`, `has_tablebase`, `tablebase_path`, `RawExplorer`, `explorer_game`, `decode_cached`, `wait_for`, `lookup_error`, `master_game_error`, `explorer_error`
 - `crates/kchess-core-lichess/src/lichess/adapters.rs`: `DbLookups::read`
+- `crates/kchess-core-store/src/store/lookups.rs`: `read`, `write`, `MAX_READ_LENGTH`, `MAX_ENTRIES`

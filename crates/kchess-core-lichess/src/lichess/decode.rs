@@ -1,13 +1,8 @@
-//! Serde building blocks for reading Lichess answers into typed shapes: bounded strings,
-//! timestamps sent as JSON numbers, lists read entry by entry and objects kept in order. The
-//! ones the store shares (`Loose`, `Object`, `present`, …) are `kchess_core_base::decode`'s.
-
 use serde::de::{DeserializeOwned, Error};
 use serde::{Deserialize, Deserializer};
 
 pub(crate) use kchess_core_base::decode::{Loose, Object, object, present, read};
 
-/// A string of at most `MAX` UTF-16 code units.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Text<const MAX: usize>(pub String);
 
@@ -34,7 +29,6 @@ impl<const MAX: usize> std::ops::Deref for Text<MAX> {
     }
 }
 
-/// A whole number of milliseconds read from any JSON number (the fraction is dropped).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Millis(pub i64);
 
@@ -44,16 +38,12 @@ impl<'de> Deserialize<'de> for Millis {
     }
 }
 
-/// A list whose entries are read one by one: absent or of another shape, it is empty, and an
-/// entry that does not read is skipped by [`each`].
 pub(crate) type List<T> = Loose<Vec<Loose<T>>>;
 
-/// The entries of `list` that read.
 pub(crate) fn each<T>(list: &List<T>) -> impl Iterator<Item = &T> {
     list.0.iter().flatten().filter_map(|entry| entry.0.as_ref())
 }
 
-/// A JSON object as its entries, in the order Lichess sent them.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Entries<T>(pub Vec<(String, T)>);
 
@@ -100,7 +90,6 @@ mod tests {
             })
         );
         assert!(read::<Shape>(&json!({ "name": "abcd", "at": 0 })).is_none());
-        // UTF-16 units: one astral character counts twice.
         assert!(read::<Shape>(&json!({ "name": "😀😀", "at": 0 })).is_none());
         assert!(read::<Shape>(&json!({ "name": "a", "at": 0, "strict": null })).is_none());
         assert!(read::<Shape>(&json!({ "name": "a", "at": 0, "loose": null })).is_some());

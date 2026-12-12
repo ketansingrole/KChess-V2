@@ -1,14 +1,9 @@
-//! A repertoire as lines: one tree from a study's chapters, its lines and their ids in the review
-//! schedule, and how many are due. Practice → Repertoire drills them, and Today's practice on Home
-//! counts the due ones the same way.
-
 use crate::keyed::Keyed;
 use crate::library::{Study, StudyChapter};
 use crate::rules::INITIAL_FEN;
 use crate::training::repetition::{self, Card};
 use crate::tree::TreeNode;
 
-/// Adds another chapter's moves (and comments) from the same position to a tree.
 pub fn merge(into: &mut TreeNode, mut from: TreeNode) {
     for comment in from.comments.take().unwrap_or_default() {
         let comments = into.comments.get_or_insert_with(Vec::new);
@@ -28,7 +23,6 @@ pub fn merge(into: &mut TreeNode, mut from: TreeNode) {
     }
 }
 
-/// The trees drilled from a study: one per starting position among the chosen chapters.
 pub fn study_roots(chapters: &[StudyChapter]) -> Vec<TreeNode> {
     let mut roots: Vec<TreeNode> = Vec::new();
     for chapter in chapters {
@@ -43,7 +37,6 @@ pub fn study_roots(chapters: &[StudyChapter]) -> Vec<TreeNode> {
     roots
 }
 
-/// A path one move longer: its parent's path and the move.
 pub(crate) fn child_path(parent: &str, uci: &str) -> String {
     if parent.is_empty() {
         uci.to_string()
@@ -52,7 +45,6 @@ pub(crate) fn child_path(parent: &str, uci: &str) -> String {
     }
 }
 
-/// The paths of a tree's leaves: each one is a line, from the root to its end.
 pub fn leaves(root: &TreeNode) -> Vec<String> {
     let mut found = Vec::new();
     let mut stack = vec![(root, String::new())];
@@ -70,13 +62,10 @@ pub fn leaves(root: &TreeNode) -> Vec<String> {
     found
 }
 
-/// A line's name in the schedule.
 pub fn line_id(root: &TreeNode, path: &str) -> String {
     repetition::line_id(&root.fen, root.fen == INITIAL_FEN, path)
 }
 
-/// How many lines of `study`'s repertoire are due at `now` in its schedule `table`, as the
-/// repertoire counts them drilled from all its chapters.
 pub(crate) fn due_in_study(study: &Study, table: &Keyed<Card>, now: f64) -> usize {
     let roots = study_roots(&study.chapters);
     let ids: Vec<String> = roots

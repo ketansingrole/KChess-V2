@@ -21,11 +21,15 @@ contracts.
 - The types live in one file per area, each re-exported from `types`, so a type's path is
   `types::Name` whichever file holds it. What every area shares (`Reply`, `ProfileArea`,
   `ProfileChange`, `AlertOwner`) stays in `types/mod.rs`.
+- `union!` emits a union's own attributes after its `#[derive(...)]`, so a `#[serde(...)]` among
+  them belongs to the serde derive.
 
 ## Consequences
 A new wire type follows these attributes; a field that must be sent as `null` rather than
 omitted, or read as absent, null or a value (`present_or_null`), says so with its own serde
 attributes. Moving a type between area files changes no path a caller uses.
+
+Moving the union's attributes above the derive would detach its serde attributes from the derive.
 
 ## Where
 - `crates/kchess-contracts/src/types/mod.rs`: the module, `present_or_null`

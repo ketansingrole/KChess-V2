@@ -15,13 +15,24 @@ A player's games download has no size known before it starts; it still goes thro
 with no size (`PlayerDialog::download`), so it asks for room as every other download does, though
 a player's games are seldom large.
 
+Every download that fills the profile's disk (the game databases, the puzzles, the speech model and
+Stockfish) goes through `with_room`, which reads the profile's free space when the download is
+asked for. Besides what the download takes, it keeps `KEEP_FREE` (2 GiB) free so the computer and
+its other programs keep working; a download that would leave less asks the person first ("Download
+anyway"). A disk whose free space cannot be read is not called full: the download goes ahead
+without asking. Tests pin the free space with `PinnedFreeSpace`, whatever the disk running them
+says.
+
 ## Consequences
 A change to how databases are stored or indexed should measure the ratio again and adjust
 `GROWTH`. Three times overestimates the final size, so a nearly full disk can be warned about a
 download that would have fit.
 
+An unreadable disk never blocks a download, so a full disk the system will not report is found only
+when the download fails.
+
 ## Where
 - `crates/kchess-ui-data/src/game_db.rs`: `GROWTH`, `grown`, `with_room`
-- `crates/kchess-ui-data/src/room.rs`: `with_room`
+- `crates/kchess-ui-data/src/room.rs`: `with_room`, `KEEP_FREE`, `short_of_room`, `PinnedFreeSpace`
 - `crates/kchess-page-database/src/lib.rs`: `install_masters`, `install_tcec`
 - `crates/kchess-page-database/src/player.rs`: `PlayerDialog::download`

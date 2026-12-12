@@ -1,7 +1,3 @@
-//! Network accounting in the database: the counters a flush writes, a reset clears and the usage
-//! report reads. The in-memory batching, the flush timer
-//! and the request contexts are `crate::usage`'s.
-
 use kchess_contracts::types::{AccountStorage, UsageCell, UsageReport};
 use rusqlite::{Connection, params};
 
@@ -10,7 +6,6 @@ use super::sql::{Sql as _, transaction};
 use crate::time::now_ms;
 use kchess_contracts::error::Result;
 
-/// The traffic of one account and kind, not yet written.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct UsageRow {
     pub account: String,
@@ -19,7 +14,6 @@ pub(crate) struct UsageRow {
     pub bytes_in: i64,
 }
 
-/// One batch of counters, added to the stored totals in one transaction.
 pub(crate) fn flush_usage(db: &Connection, rows: &[UsageRow]) -> Result<()> {
     transaction(db, || {
         let now = now_ms();
@@ -40,8 +34,6 @@ pub(crate) fn reset_usage(db: &Connection) -> Result<()> {
     Ok(())
 }
 
-/// The database part of the usage report: per-account totals and kinds, the storage each account
-/// occupies in games and cached responses, and the earliest counting time.
 #[doc(hidden)]
 pub fn usage_report(ctx: &StoreContext) -> Result<UsageReport> {
     let db = ctx.db;
@@ -95,9 +87,6 @@ pub fn usage_report(ctx: &StoreContext) -> Result<UsageReport> {
     Ok(report)
 }
 
-/// Each account's games and the bytes they take. Summing them reads every game's row, moves and
-/// PGN included, so the sums are kept until the games change; `octet_length` reads each value's
-/// size from its row header instead of decoding the text.
 fn game_storage(ctx: &StoreContext) -> Result<Vec<(String, i64, i64)>> {
     if let Some(rows) = ctx.cache.storage(ctx.db) {
         return Ok(rows);

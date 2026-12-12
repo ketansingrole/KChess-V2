@@ -30,3 +30,6 @@ up to about 30 seconds while Lichess does not answer.
 - `crates/kchess-core-lichess/src/lichess/online/session/play.rs`: its game chat reads
 - `crates/kchess-core-lichess/src/lichess/teams.rs`
 - `crates/kchess-core-lichess/src/lichess/bulk_pairing.rs`
+- `crates/kchess-core/tests/core/facade_online_play.rs`: `a_live_games_calls_reach_lichess_until_it_is_left`,
+  which checks each game action (a move, resign, a chat line) is posted once; a chat line is read
+  back from the game's chat only when the post's answer is lost

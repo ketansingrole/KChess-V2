@@ -22,5 +22,10 @@ that session's last writes, as it could during the session; it never corrupts th
 file stays on disk after a close, and the test `a_closed_lane_leaves_its_log_for_the_next_open`
 holds that the next open reads its writes.
 
+The core test `closing_leaves_the_write_ahead_logs_for_the_next_open` holds that closing the core
+leaves both `kchess.db-wal` and `puzzles.db-wal` behind, and that the reopened core reads the
+session's writes back from them.
+
 ## Where
 - `crates/kchess-core-store/src/store/sql.rs`: `release_without_checkpoint`, `WAL_KEPT`, `a_closed_lane_leaves_its_log_for_the_next_open`
+- `crates/kchess-core/tests/core/core_close.rs`: `closing_leaves_the_write_ahead_logs_for_the_next_open`

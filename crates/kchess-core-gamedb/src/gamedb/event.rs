@@ -1,6 +1,3 @@
-//! One edition of an event in a database (`gameDbEvent`): the games under the event's name played
-//! around one game's date, with each player's standing and results (`standings` has the rules).
-
 use std::collections::HashMap;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
@@ -12,10 +9,7 @@ use kchess_contracts::types::{GameDbEventPlayer, GameDbEventReport, GameDbEventR
 use kchess_domain::gamedb::standings::{self, Played};
 use kchess_domain::result::GameResult;
 
-/// The most games of one event name read to find an edition: a name this common ("Rated Blitz
-/// game", "Casual game") names no tournament.
 pub(crate) const MOST_SCANNED: i64 = 100_000;
-/// The most games of an edition tabled.
 pub(crate) const MOST_GAMES: usize = 5_000;
 
 const TOO_MANY: kchess_contracts::said::Said =
@@ -33,7 +27,6 @@ struct Game {
     outcome: GameResult,
 }
 
-/// A round's order: "2.10" after "2.9", and a round that is no number last.
 fn round_key(round: Option<&str>) -> Vec<u32> {
     let parts: Option<Vec<u32>> = round
         .filter(|round| !round.is_empty() && *round != "?" && *round != "-")
@@ -41,7 +34,6 @@ fn round_key(round: Option<&str>) -> Vec<u32> {
     parts.unwrap_or_else(|| vec![u32::MAX])
 }
 
-/// Every visible game of `event`, unless there are more than `MOST_SCANNED`.
 fn event_games(db: &Connection, event: i64, visible: i64) -> Result<Vec<Game>> {
     let count: i64 = db
         .query_row(
@@ -78,8 +70,6 @@ fn event_games(db: &Connection, event: i64, visible: i64) -> Result<Vec<Game>> {
         .sql()
 }
 
-/// Player `me`'s finished games of the edition, each against its opponent's place
-/// (`place`, by player number).
 fn results_of(
     me: usize,
     edition: &[&Game],
@@ -131,7 +121,6 @@ fn event_of(db: &Connection, game: u64, visible: i64) -> Result<(i64, Option<Str
     Ok((event, site))
 }
 
-/// The edition of game `game`'s event in `db`.
 pub(crate) fn report(db: &Connection, game: u64) -> Result<GameDbEventReport> {
     let visible = search::visible(db)?;
     let (event, site) = event_of(db, game, visible)?;
@@ -158,7 +147,6 @@ pub(crate) fn report(db: &Connection, game: u64) -> Result<GameDbEventReport> {
     }
     edition.sort_by_cached_key(|game| (game.date_key, round_key(game.round.as_deref()), game.id));
 
-    // The players by first appearance, then numbered as the standings place them.
     let mut number: HashMap<i64, usize> = HashMap::new();
     let mut ids: Vec<i64> = Vec::new();
     let mut ratings: Vec<Option<u16>> = Vec::new();

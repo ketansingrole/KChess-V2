@@ -1,6 +1,3 @@
-//! The online game's transitions, by the names the recorded suites called them: `[state, …,
-//! context]` in, `{ state, effects, ret?, call?, pending?, rethrow }` out.
-
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
@@ -84,7 +81,6 @@ fn json_of(value: &impl serde::Serialize) -> Out {
     serde_json::to_value(value).map_err(|e| e.to_string())
 }
 
-/// One transition of the state at 0 with the context at `i`, as the recorded shape.
 fn step(
     args: &[Value],
     i: usize,
@@ -102,7 +98,6 @@ fn step(
     Ok(out)
 }
 
-/// A call as the recorded suites wrote it: the core method's name and arguments.
 fn method_and_args(call: &Call) -> (&'static str, Vec<Value>) {
     match call {
         Call::StartOnline(options) => ("startOnline", vec![json!(options)]),
@@ -127,7 +122,6 @@ fn unknown(op: &str) -> String {
     format!("unknown online game operation {op}")
 }
 
-/// `op` with its input as the suites passed them.
 fn op(name: &Value, input: &Value) -> Result<Op, String> {
     Ok(match js::string(Some(name)).unwrap_or("") {
         "start" => {
@@ -146,13 +140,10 @@ fn op(name: &Value, input: &Value) -> Result<Op, String> {
     })
 }
 
-/// A pending token as the suites handed it back. A token without its request's identity never
-/// matches the current one.
 fn pending(token: &Value) -> Result<Pending, String> {
     let number = |key: &str| token.get(key).and_then(Value::as_f64).unwrap_or(f64::NAN);
     let generation = number("generation");
-    // A move or action without a game id is not the current request.
-    let request = |generation: f64| match js::string(token.get("id")) {
+    let generation_of_identified_request = |generation: f64| match js::string(token.get("id")) {
         Some(_) => generation,
         None => f64::NAN,
     };
@@ -163,7 +154,6 @@ fn pending(token: &Value) -> Result<Pending, String> {
                 .get("correspondence")
                 .and_then(Value::as_bool)
                 .unwrap_or(false),
-            // The suites' tokens without a previous phase settle as one from idle.
             previous: GamePhase::from_key(&text(token.get("previous"))).unwrap_or(GamePhase::Idle),
             left: token
                 .get("left")
@@ -181,13 +171,13 @@ fn pending(token: &Value) -> Result<Pending, String> {
             id: text(token.get("id")),
         },
         "move" => Pending::Move {
-            generation: request(generation),
+            generation: generation_of_identified_request(generation),
             id: text(token.get("id")),
             epoch: number("epoch"),
             sent: token.get("sent").and_then(Value::as_f64).unwrap_or(0.0),
         },
         "action" => Pending::Action {
-            generation: request(generation),
+            generation: generation_of_identified_request(generation),
             id: text(token.get("id")),
             epoch: number("epoch"),
             action: action(&text(token.get("action")))?,

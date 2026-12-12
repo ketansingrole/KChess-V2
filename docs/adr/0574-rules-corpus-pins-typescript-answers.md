@@ -37,6 +37,17 @@ which reads each method's JSON arguments and calls the typed rules, and compares
 - The dispatcher reads a number argument as `Number(…)` would (`js::to_number`: absent is NaN,
   `"NaN"` and `"Infinity"` read as numbers) and answers a non-finite number as its JavaScript text,
   since JSON holds no NaN or infinity; `openingAt`'s `ply` defaults to the number of moves.
+- The dispatcher asks its groups in the order the recorded dispatch asked them; each answers its
+  own methods and `None` for the others, so the first group that answers a method wins.
+- Arguments nesting deeper than 4096 arrays and objects (`MAX_JSON_DEPTH`, as recorded) are refused
+  with "arguments nest too deeply" before they are parsed; brackets inside strings do not count.
+  Within that depth the parser's recursion limit is off.
+- As the recorded calls named them, an empty variant key is standard chess, and a side other than
+  `white` is Black.
+- The recorded trainer corpus keeps only an error's text, not its kind, so when it replays a
+  recorded failure `reply` maps the one message "Download the puzzle database" to
+  `ErrorKind::NoPuzzleDatabase`. The domain itself decides by the kind, not the words
+  (`a_missing_database_is_told_by_its_kind_not_its_words`).
 
 ## Consequences
 Regenerate the corpus only for an intended change:
@@ -48,7 +59,11 @@ corpus for the crate that still checks them.
 ## Where
 - `crates/kchess-domain/tests/rules_corpus.rs`: `RETIRED`, `MOVED`, `SUPERSEDED_BY_ILLEGAL_SETUP`,
   `STACK_FOR_DEEPLY_NESTED_JSON`, `check_the_corpus`
-- `crates/kchess-domain/tests/corpus/mod.rs`: `call`
+- `crates/kchess-domain/tests/corpus/mod.rs`: `call`, `MAX_JSON_DEPTH`, `nesting_depth`, `dispatch`,
+  `variant`, `side`, `arg`
+- `crates/kchess-domain/tests/corpus/trainer.rs`: `reply`
+- `crates/kchess-domain/src/trainer/puzzle_session.rs`: test
+  `a_missing_database_is_told_by_its_kind_not_its_words`
 - `crates/kchess-testkit/src/rules_corpus.rs`: `digest`, `canonical`
 - `crates/kchess-readers/tests/rules_corpus.rs`
 - `crates/kchess-testkit/fixtures/rules-corpus.jsonl.gz`

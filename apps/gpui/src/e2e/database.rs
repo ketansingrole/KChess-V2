@@ -1,6 +1,3 @@
-//! The Database page: importing a PGN file, searching and paging its games, opening one on the
-//! analysis board, the games with a position, and renaming and deleting the database.
-
 use super::Harness;
 
 const GAMES: &str = r#"[Event "Tata Steel"]
@@ -32,7 +29,6 @@ const GAMES: &str = r#"[Event "Tata Steel"]
 1. d4 d5 2. c4 0-1
 "#;
 
-/// The games listed, by their White and Black.
 fn listed(app: &mut Harness) -> Vec<String> {
     app.with_window(|window, _| {
         use gpui_kit::test::TestQueryExt as _;
@@ -65,12 +61,10 @@ const CARLSEN_GUKESH: &str = "Carlsen, Magnus against Gukesh D, 1-0";
 const GUKESH_CARLSEN: &str = "Gukesh D against Carlsen, Magnus, 1/2-1/2";
 const SMITH_JONES: &str = "Smith against Jones, 0-1";
 
-/// `GAMES` imported on the Database page, listed newest first.
 pub(super) fn import_games(app: &mut Harness) {
     import_pgn(app, GAMES, &[GUKESH_CARLSEN, CARLSEN_GUKESH, SMITH_JONES]);
 }
 
-/// `pgn` imported on the Database page, whose games are then listed as `newest_first`.
 pub(super) fn import_pgn(app: &mut Harness, pgn: &str, newest_first: &[&str]) {
     app.open("Game database");
     app.find("gamedb-import");
@@ -85,15 +79,11 @@ pub(super) fn import_pgn(app: &mut Harness, pgn: &str, newest_first: &[&str]) {
     wait_for_listed(app, "every game, newest first", newest_first);
 }
 
-/// A PGN file imported on the page lists its games, newest first; the filters narrow them; a
-/// game opens on the analysis board, whose "Games with this position" comes back to the games
-/// that reached it (here by two move orders); and the database is deleted after asking.
 #[gpui_kit::test]
 fn a_database_is_imported_searched_opened_and_deleted(cx: &mut gpui_kit::TestAppContext) {
     let mut app = Harness::start(cx);
     import_games(&mut app);
 
-    // One player's games, then only those they won, then every game again.
     app.click_label("Player");
     app.type_text("carlsen");
     wait_for_listed(
@@ -111,7 +101,6 @@ fn a_database_is_imported_searched_opened_and_deleted(cx: &mut gpui_kit::TestApp
     );
     assert!(!app.shows("database-clear"));
 
-    // A game opens on the board; the position after 2...Nc6 lists both games that reached it.
     app.click_label(CARLSEN_GUKESH);
     app.wait_for_page(crate::pages::Page::Analysis);
     app.click("tree-e2e4 e7e5 g1f3 b8c6");
@@ -130,7 +119,6 @@ fn a_database_is_imported_searched_opened_and_deleted(cx: &mut gpui_kit::TestApp
         &[GUKESH_CARLSEN, CARLSEN_GUKESH, SMITH_JONES],
     );
 
-    // Deleting asks first; then the page offers an import again.
     app.click("database-delete");
     app.click_label("Delete");
     app.wait_gone("database-delete");

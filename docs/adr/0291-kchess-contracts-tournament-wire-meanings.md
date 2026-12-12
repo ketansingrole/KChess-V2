@@ -47,6 +47,14 @@ Creating events
   the Unix epoch, ten minutes from now when absent; `round_interval` is seconds between rounds,
   absent (or -1) for Lichess's choice and 99999999 for rounds started by hand.
 - `password` on both is an entry code players must type to join.
+- The Swiss form offers only what Lichess takes, and the check holds a Swiss event to the same:
+  clocks from `SWISS_CLOCK_SECONDS` (`clock.limit`, in seconds), increments of 0 to 120 seconds, 3
+  to 100 rounds, and waits from the check's `SWISS_ROUND_INTERVALS` (`roundInterval`, in seconds),
+  with -1 (`LICHESS_PICKS_WAIT`, sent as no `round_interval`) for Lichess's choice and 99999999
+  (`ROUNDS_STARTED_BY_HAND`) for each round started with Next round.
+- `RoundDate`, the date a Swiss event's next round is set to, is milliseconds since the Unix epoch.
+- `NewSwiss.starts_at` is checked to be a finite, whole, non-negative number of milliseconds before
+  it is turned into an integer, so the conversion loses nothing.
 
 Bulk pairings (Lichess's `/api/bulk-pairing`)
 - Every time is milliseconds since the Unix epoch. `BulkPairing.pair_at` is when the games are
@@ -75,3 +83,7 @@ and the wire schema change together. A field keeps its name; a new meaning gets 
 - `crates/kchess-core-lichess/src/lichess/tournaments/arena.rs`
 - `crates/kchess-page-tournaments/src/pairings.rs`: `Form::message`, `BulkPairings::pairing`
 - `crates/kchess-contracts/src/check/online.rs`: `NewBulkPairing`
+- `crates/kchess-page-tournaments/src/swiss.rs`: `INCREMENT_SECONDS`, `ROUNDS`, `WAITS`,
+  `LICHESS_PICKS_WAIT`, `ROUNDS_STARTED_BY_HAND`
+- `crates/kchess-contracts/src/check/tournaments.rs`: `SWISS_CLOCK_SECONDS`,
+  `SWISS_ROUND_INTERVALS`, `RoundDate`, `NewSwiss`

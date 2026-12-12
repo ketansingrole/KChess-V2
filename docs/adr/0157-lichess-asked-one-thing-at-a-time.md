@@ -70,3 +70,6 @@ a time, but would send Lichess every slow read twice; that was not taken.
   teams
 - `crates/kchess-core/examples/http_compression.rs`: `live`, `LICHESS_PAUSE_BETWEEN_REQUESTS`,
   which waits 1.5 s after each request the benchmark makes to lichess.org
+- `crates/kchess-core/tests/core/facade_online_play.rs`: `a_live_games_calls_reach_lichess_until_it_is_left`,
+  whose fixture keeps the event and game streams open and quiet (`Reply::Stream`), as Lichess
+  does, since a request left waiting for its answer would hold up the account's next one

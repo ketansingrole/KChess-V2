@@ -62,3 +62,6 @@ them pass or fail for the wrong reason. A change to the controller's line limit 
 - `crates/kchess-core-testkit/src/engines.rs`: `fake_engine!`, `expanded`, `fake_command`, `context_of`
 - `crates/kchess-core-engine/Cargo.toml`
 - `crates/kchess-core/Cargo.toml`
+- `crates/kchess-core/tests/core/facade_accounts.rs`:
+  `a_chesscom_review_runs_and_stops_when_its_player_is_removed` (waits for the depth-18 full pass,
+  since the `stall` engine lets the quick pass finish and holds only the full pass until `stop`)

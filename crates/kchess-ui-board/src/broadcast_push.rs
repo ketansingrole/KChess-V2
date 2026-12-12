@@ -1,6 +1,3 @@
-//! Games sent as PGN to a broadcast round the account runs: from the round itself (Watch), or a
-//! game from the board sent to one of the account's rounds (the Export menu).
-
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Textarea, TextareaState};
 use gpui_kit::component::select::{Select, SelectState};
@@ -20,9 +17,6 @@ use crate::core::AppCore;
 use crate::loading::Loading;
 use crate::theme::Palette;
 use crate::widgets::{self, Choice};
-
-/// Opens the dialog that sends games as the account `account`: to `round`, or to the round the
-/// person picks of those the account runs; `pgn` written in at first.
 pub fn open(
     account: String,
     round: Option<String>,
@@ -38,8 +32,6 @@ pub fn open(
             .child(dialog.clone())
     });
 }
-
-/// The rounds games may be sent to: those the account may edit that have not finished.
 fn open_rounds(rounds: &[MyBroadcastRound]) -> Vec<Choice> {
     rounds
         .iter()
@@ -55,12 +47,9 @@ fn open_rounds(rounds: &[MyBroadcastRound]) -> Vec<Choice> {
 
 pub(crate) struct PushDialog {
     account: String,
-    /// The round chosen for it; the person picks one when none was.
     round: Option<String>,
     rounds: Option<Entity<SelectState<Vec<Choice>>>>,
-    /// The account runs no round that takes games.
     none_open: bool,
-    /// The account's rounds: read when no round was chosen for it.
     reading: Loading,
     pgn: Entity<TextareaState>,
     sending: Loading,
@@ -132,8 +121,6 @@ impl PushDialog {
         });
         self.reading.hold(task);
     }
-
-    /// The round the games go to.
     fn target(&self, cx: &App) -> Option<String> {
         self.round.clone().or_else(|| {
             self.rounds
@@ -180,7 +167,6 @@ impl PushDialog {
                                 pushed.errors.join("; "),
                             ))
                     }
-                    // Asked to reconnect, or failed: shown through `Loading`.
                     _ => {}
                 }
                 cx.notify();

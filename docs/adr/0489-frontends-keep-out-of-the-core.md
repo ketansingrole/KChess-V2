@@ -24,6 +24,13 @@ whole core to do so; leaving it out took the macOS release app from 87.6 MB to 6
 (`docs/shared-core.md`, "Clients"): the crates a frontend is built from depend on it, so a change
 to the core rebuilds only the programs that host it (the app, the command line, the service).
 
+The source check alone does not keep a UI crate from building the core through its dependencies. On
+2026-11-20 ten UI crates built the core's crates through `kchess-ui-app` naming `kchess-service`,
+so their builds and tests ran again for 91 of the core's 221 commits that month, none of which
+touched a frontend. An app that linked the core beside the `kchess-service` it runs shipped the
+core twice: on 2026-12-03, 75,141 of the debug app's 220,542 symbols were the core's, all of them
+also in the service, and the app relinked after every edit to the core.
+
 ## Decision
 `tooling/xtask/src/boundaries.rs` reads the shipped code of the frontends (`FRONTENDS`: the app's
 sources, the updater's and the CLI's) and refuses, line by line, each `RULES` needle outside the
@@ -45,6 +52,13 @@ than run a core the command line and other windows cannot share. When a service 
 a development run asked for one (`KCHESS_CORE_MODE=embedded`), it says instead that this build has
 none (`NOT_EMBEDDED`).
 
+`tooling/xtask/src/boundaries/core_crates.rs` reads `cargo metadata` and refuses any UI crate, page
+or the app (`crate::members::role`) that reaches a core crate (`CORE_CRATES`: the `kchess-core-*`
+crates, `kchess-core` and `kchess-service`) through the workspace members it always depends on: an
+optional dependency, a dev-dependency or a build dependency does not count, so tests may build a
+real core (the `real-core` feature) and `test-support`'s scripted core builds none. Each offender
+is reported as the path it takes.
+
 ## Consequences
 A new file that must start the core or make its own requests is added to its rule's allowed list,
 with the reason here. A new frontend crate is added to `FRONTENDS`, or the check does not read it.
@@ -60,3 +74,5 @@ with the reason here. A new frontend crate is added to `FRONTENDS`, or the check
 - `apps/cli/src/core.rs`
 - `crates/kchess-updater/src/download.rs`
 - `crates/kchess-client/src/lib.rs`: crate root
+- `tooling/xtask/src/boundaries/core_crates.rs`: `CORE_CRATES`, `ui_crates_building_the_core`,
+  test `the_crates_the_app_is_built_from_never_build_the_core`

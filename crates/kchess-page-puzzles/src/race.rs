@@ -1,6 +1,3 @@
-//! A Lichess puzzle race's results, opened from a lichess.org/racer link: the racers, best score
-//! first. Races are played on lichess.org; KChess shows how one went.
-
 use super::*;
 use kchess_contracts::check::RacerId;
 use kchess_contracts::types::PuzzleRace;
@@ -9,10 +6,8 @@ use kchess_ui::text;
 
 pub(crate) struct RaceResults {
     id: String,
-    /// None until read.
     race: Option<PuzzleRace>,
     loading: crate::loading::Loading,
-    /// Reads the results again once the race read while running has finished.
     at_finish: Option<Task<()>>,
 }
 
@@ -41,8 +36,6 @@ impl RaceResults {
             race,
             |this, answer, cx| {
                 if let Ok(race) = answer {
-                    // Still running: read again as it finishes, for the final scores. The
-                    // standings of the moment once stayed as its result.
                     this.at_finish = until_finish(&race).map(|left| {
                         kchess_ui_app::timer::after(left, cx, |this, cx| this.load(cx))
                     });
@@ -54,13 +47,12 @@ impl RaceResults {
     }
 }
 
-/// Whether the race is still being run, by this computer's clock.
 fn racing(race: &PuzzleRace) -> bool {
     race.finishes_at > kchess_host::now_ms()
 }
 
-/// How long until a race still running has finished and Lichess has its last scores: a second
-/// past its end.
+const LICHESS_LAST_SCORES_DELAY_MS: u64 = 1_000;
+
 fn until_finish(race: &PuzzleRace) -> Option<std::time::Duration> {
     let left = race
         .finishes_at
@@ -69,7 +61,7 @@ fn until_finish(race: &PuzzleRace) -> Option<std::time::Duration> {
     Some(std::time::Duration::from_millis(
         u64::try_from(left)
             .unwrap_or(u64::MAX)
-            .saturating_add(1_000),
+            .saturating_add(LICHESS_LAST_SCORES_DELAY_MS),
     ))
 }
 

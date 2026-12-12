@@ -46,3 +46,6 @@ bound needs a new measurement. Any new import path must still forget `Listed`.
 - `crates/kchess-core-gamedb/src/gamedb/explore.rs`: `Listed`
 - `crates/kchess-upstream/src/sources.rs`: `TCEC_ASSET`
 - `crates/kchess-page-database/src/lib.rs`: `TCEC_BYTES`, `TCEC_LABEL`, `install_tcec`
+- `crates/kchess-core/tests/core/gamedb_tcec.rs`: the stand-in release (`compact_zip`,
+  `Releases`) and the test that only the standard competitions' games are imported, the same
+  release is not downloaded twice and a newer one replaces them

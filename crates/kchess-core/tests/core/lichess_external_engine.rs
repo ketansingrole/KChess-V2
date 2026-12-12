@@ -1,7 +1,3 @@
-//! Engines registered on Lichess: an account's list, registering this computer's engine and
-//! serving it, renaming and unregistering one, analysing with one, and the provider answering a
-//! request with this computer's engine, streamed up as it searches.
-
 use crate::fixtures;
 use crate::support;
 
@@ -26,12 +22,10 @@ fn body(request: &Request) -> Value {
     serde_json::from_str(&request.body).expect("a JSON body")
 }
 
-/// A provider serving the fake engine, logging to `log`, from the engine host at `base`.
 fn serving(base: &str, log: &std::path::Path) -> Provider {
     serving_unless(base, log, Arc::new(|| false))
 }
 
-/// `serving`, with `blocked` saying whether the person plays a live game.
 fn serving_unless(
     base: &str,
     log: &std::path::Path,
@@ -40,7 +34,6 @@ fn serving_unless(
     serving_through(base, log, blocked, policy())
 }
 
-/// A request policy of its own, as each core has.
 fn policy() -> Arc<Policy> {
     Policy::new(
         support::host() as Arc<dyn Host>,
@@ -50,7 +43,6 @@ fn policy() -> Arc<Policy> {
     )
 }
 
-/// `serving_unless`, its requests sent through `policy`.
 fn serving_through(
     base: &str,
     log: &std::path::Path,
@@ -72,8 +64,6 @@ fn serving_through(
     provider
 }
 
-/// A provider takes a request, searches it with this computer's engine to the limit asked, and
-/// streams the engine's `info` lines and its `bestmove` up as one body.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_provider_streams_its_search_for_a_request() {
     let mut handed = false;
@@ -105,7 +95,6 @@ async fn a_provider_streams_its_search_for_a_request() {
         "{lines:?}"
     );
     assert!(lines.last().unwrap().starts_with("bestmove "), "{lines:?}");
-    // The engine searched the request's position, to its depth, within this computer's limits.
     let received = support::received(&log);
     assert!(
         received.contains(&format!("position fen {START} moves e2e4")),

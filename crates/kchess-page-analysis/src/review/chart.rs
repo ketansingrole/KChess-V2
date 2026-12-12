@@ -1,5 +1,3 @@
-//! The evaluation chart: White's winning chances over the game, with the review's labels.
-
 use kchess_contracts::types::Judgment;
 use kchess_ui::text;
 use kchess_ui::theme::chess;
@@ -10,8 +8,6 @@ use gpui_kit::*;
 use crate::AnalysisPage;
 use crate::theme::{Palette, judgment_color, radii};
 
-/// The game's evaluation over time, Lichess-style. White's winning chances fill
-/// from the bottom, the review's labels sit on the curve, and a click goes to that move.
 pub(crate) fn eval_chart(
     points: Vec<Option<f64>>,
     judgments: Vec<Option<Judgment>>,
@@ -56,8 +52,6 @@ pub(crate) fn eval_chart(
         )
 }
 
-/// Paints the evaluation chart: White's area, the middle line, the current move and the
-/// review's labels.
 fn paint_eval_chart(
     bounds: Bounds<Pixels>,
     window: &mut Window,
@@ -68,18 +62,16 @@ fn paint_eval_chart(
     dark: bool,
 ) {
     let count = points.len();
-    // GPUI clips the canvas to a rectangle, so the chart rounds its own corners.
     let corner = radii::BOX;
     window.paint_quad(fill(bounds, chess::eval_black()).corner_radii(corner));
     if count < 2 {
         return;
     }
     let (width, height) = (bounds.size.width.as_f32(), bounds.size.height.as_f32());
-    // Kept off the edges so a dot for a won position stays whole.
-    let pad = 4.;
+    let dot_margin = 4.;
     let x = |index: usize| bounds.origin.x + px(width * index as f32 / (count - 1) as f32);
     let y = |chances: f64| {
-        bounds.origin.y + px(pad + ((1. - chances as f32) / 2.) * (height - 2. * pad))
+        bounds.origin.y + px(dot_margin + ((1. - chances as f32) / 2.) * (height - 2. * dot_margin))
     };
     paint_white_area(window, bounds, points, &x, &y);
     let middle = bounds.origin.y + px(height / 2.);
@@ -91,7 +83,6 @@ fn paint_eval_chart(
         chess::eval_middle(),
     ));
     if let Some(current) = current {
-        // Within a corner's reach of a side, the line stops at the rounded edge.
         let near = (x(current) - bounds.origin.x)
             .min(bounds.right() - x(current))
             .max(px(0.));
@@ -168,7 +159,6 @@ fn summary(judgments: &[Option<Judgment>]) -> String {
     )
 }
 
-/// White's area of the evaluation chart, one shape per run of known positions.
 fn paint_white_area(
     window: &mut Window,
     bounds: Bounds<Pixels>,

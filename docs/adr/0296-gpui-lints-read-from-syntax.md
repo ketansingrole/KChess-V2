@@ -57,10 +57,16 @@ left out.
   `File::open`), `*` standing for any function of that module.
 - `syn` leaves a macro's body as tokens; views build children in `vec![…]` and `format!`, so a
   macro's body is parsed as a list of expressions and read like any other code.
-- A guard against a stale answer is `Loading`, `Live`, `runs::Records`, or an epoch or turn
-  checked with `is_current` / `is_latest`; keeping the task where the next request drops it
-  (`Epoch::hold`, `Loading::hold`, or a field it replaces) also guards it and cancels the
-  superseded one.
+- A guard against a stale answer is `Loading`, `Live`, `runs::Records`, or an epoch or turn checked
+  with `is_current` / `is_latest`; keeping the task where the next request drops it (`Epoch::hold`,
+  `Loading::hold`, or a field it replaces) also guards it and cancels the superseded one. A guard
+  is found as a word of any identifier in the spawned task, without case (`is_latest_open`,
+  `Loading`, `login_reads_epoch`), from `GUARDS`: loading, live, latest, current, superseded,
+  epoch, settle, records, turn. An `update` closure that compares one of the view's fields with
+  something (`if state.resumes != attempt { return }`) is guarded too, whatever the field is named:
+  it checks the request's own count or turn when the answer comes. The lint fires only when a
+  detached `spawn…` both asks the core (anywhere in it) and assigns inside an `update`/`update_in`
+  closure.
 - A failure is shown through `Loading` or `loading::failure`, which log it too, or logged with
   `.warn_on_err()`.
 - `widgets::text_button` is xsmall with a 24 px `min_h`; `widgets::trailing_icon(button, label,
@@ -103,9 +109,13 @@ finding and give its reason.
 - `tooling/xtask/src/gpui_lints/render.rs`: `InRender`, `borrows_self`, `names_self`,
   `BLOCKING_CALLS`, `BLOCKING_METHODS`, `FIELD_WRITES`
 - `tooling/xtask/src/gpui_lints/drawn_through.rs`: `drawn_through`, `Impls`, `SelfCalls`, `Method`
-- `tooling/xtask/src/gpui_lints/unguarded_answer.rs`: `AsksCore`
+- `tooling/xtask/src/gpui_lints/unguarded_answer.rs`: `Lints::detached`, `GUARDS`, `WritesBack`,
+  `Assigns`, `AsksCore`
 - `tooling/xtask/src/gpui_lints/buttons.rs`
 - `tooling/xtask/src/gpui_lints/icon_per_label.rs`: `mixed_icons`
 - `crates/kchess-ui-app/src/loading.rs`: `failure`
 - `crates/kchess-ui/src/widgets/panel.rs`: `text_button`, `trailing_icon`
 - `tooling/xtask/src/gpui_lints/dropped_failure.rs`: `is_core_call`, `asks_core`, `Answers`
+- `tooling/xtask/src/gpui_lints/unlogged_failure.rs`: `FailureUse::visit_macro` (a macro's body,
+  `format!("…{}", cause.message)`, parsed as a list of expressions), `failures` (syn 3 keeps an
+  arm's guard in its pattern, `Err(cause) if !cause.aborted`, so `Pat::Guard` is read through)

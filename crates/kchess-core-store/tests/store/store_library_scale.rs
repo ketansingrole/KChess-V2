@@ -1,7 +1,3 @@
-//! The game library at its largest: ten followed players at the retention cap (`MAX_GAMES` each,
-//! 50,000 games) with reviews. Every read a page makes of it answers with a bounded response;
-//! `library_scale_probe` (ignored) prints each read's time and size.
-
 use std::time::{Duration, Instant};
 
 use crate::support;
@@ -17,18 +13,19 @@ const ACCOUNTS: [&str; 10] = [
     "Alice", "Bob", "Carol", "Dave", "Erin", "Frank", "Grace", "Heidi", "Ivan", "Judy",
 ];
 const START: i64 = 1_700_000_000_000;
-/// One game every ten minutes, interleaved across the players.
 const STRIDE: i64 = 600_000;
 const REVIEWED: i64 = 2_000;
 
-/// A profile with `per_account` finished games for each of `ACCOUNTS` (the first two connected),
-/// realistic move and PGN lengths, and `REVIEWED` complete reviews of Alice's newest games.
-fn seeded(per_account: i64) -> Store {
+fn migrated_profile() -> Store {
     let store = profile();
-    // The one-time import runs before the seed, so a later call does not import over it.
     store
         .read(|c| games::load_app_data(c.db))
         .expect("loadData");
+    store
+}
+
+fn seeded(per_account: i64) -> Store {
+    let store = migrated_profile();
     let accounts = ACCOUNTS
         .iter()
         .enumerate()
@@ -42,7 +39,6 @@ fn seeded(per_account: i64) -> Store {
         .collect::<Vec<_>>()
         .join(" UNION ALL ");
     let accounts_n = ACCOUNTS.len();
-    // 80 plies of moves and a PGN with headers and clock comments, as Lichess exports them.
     let moves = ["e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6"; 10].join(" ");
     let pgn = format!(
         "[Event \"Rated blitz game\"]\n[Site \"https://lichess.org/abcdefgh\"]\n[White \"a\"]\n[Black \"b\"]\n\n{}",
@@ -78,10 +74,8 @@ fn seeded(per_account: i64) -> Store {
     store
 }
 
-/// A read straight to the database (the app's import has already run).
 type Read = Box<dyn Fn(&Store) -> Value>;
 
-/// The reads the app's pages make of a large library, as (label, read).
 fn reads() -> Vec<(&'static str, Read)> {
     let page = |query: Value| -> Read {
         Box::new(move |store: &Store| {
@@ -180,7 +174,6 @@ fn reads() -> Vec<(&'static str, Read)> {
     ]
 }
 
-/// The median of `runs` timed reads, the first (cold) read, and the response's JSON size.
 fn measure(store: &Store, read: &Read, runs: usize) -> (Duration, Duration, usize) {
     let start = Instant::now();
     let value = read(store);

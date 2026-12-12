@@ -28,6 +28,11 @@ at once, answered by the core on its own threads in any order.
   of the signed-in account that ended after a follow took the player off Following until the next
   read, and the page, sorting then, put everyone after the one that came online (Windows CI,
   2026-11-28); two game alert switches answered the other way round left the first one's.
+- Lichess authorises whichever account is signed in to the browser, so connecting again can hand
+  back an account that is already connected.
+- Removing a followed player once handed online play to the first connected account.
+- The online state reads the accounts when told an account connected, and the pages started afresh
+  after a sign-out read and refresh the accounts themselves.
 
 ## Decision
 - The login checks are read once at start and after each connect (`Accounts::check_logins`),
@@ -52,6 +57,17 @@ at once, answered by the core on its own threads in any order.
   `Accounts::adopt_answer`) shows it at once and reads again when a change was shown since.
   Showing a change made here (`Accounts::adopt`) counts as an edit, so a read started before it
   is read again (`Answer::Again`, ADR 0119).
+- `Accounts::connect` treats an answer naming an account already connected (compared in lower case)
+  as that account's login renewed: it says so and does not switch play or sync.
+- The `connected` hook runs only after the update that adopted the connect's answer, so the online
+  state reads the accounts holding the new one.
+- `Accounts::follow` calls its `done` only after the update that adopted the add's answer
+  (`window.defer`), so a caller that reads the accounts on hearing it sees the player followed.
+- After a sign-out or removal, the account chosen for play is kept while it is still connected,
+  else the first connected one, and written back to `ViewPreference::OnlineAccount`.
+- A sign-out (not the removal of a tracked player) starts the pages afresh so nothing kept for the
+  account outlives it; `restart_pages` is deferred past the update so the new pages read the
+  accounts as the answer left them.
 
 ## Consequences
 A new read of the login checks, details, or usage must start its `Epoch` and check it on
@@ -66,7 +82,10 @@ let two run at once from this entity.
   `read_details_of`, `set_kid`
 - `crates/kchess-ui-app/src/accounts/usage.rs`
 - `crates/kchess-ui-app/src/accounts/syncs.rs`
-- `crates/kchess-ui-app/src/accounts/login.rs`
+- `crates/kchess-ui-app/src/accounts/login.rs`: `Accounts::connect`, `Accounts::after_sign_out`
+- `crates/kchess-ui-app/src/accounts/online.rs`: `active_account`
+- `apps/gpui/src/shell.rs`: `restart_pages`
 - `crates/kchess-ui-app/src/accounts/reads.rs`: `Accounts::adopt`, `Accounts::adopt_answer`,
   `Accounts::answered`, `Accounts::refresh`,
   `tests::a_sync_sent_before_a_follow_leaves_the_player_followed`
+- `crates/kchess-ui-app/src/accounts/players.rs`: `Accounts::follow`

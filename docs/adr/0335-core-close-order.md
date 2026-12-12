@@ -41,8 +41,14 @@ A new part of the core that writes files or holds a token must stop in `shutdown
 writes to closes. Reordering these steps can lose a ChatGPT login, restart serving after close,
 log a spurious failure, or leave an analysis running after `close` returns.
 
+A call after `close` is refused with "The KChess core is closed.": no analysis runs, and the
+database is not opened again, even when its file is gone. Closing twice is harmless, and a closed
+core lets another open the profile.
+
 ## Where
 - `crates/kchess-core/src/facade.rs`: `GatedHost`, `Core::close`, `Core::shutdown`
 - `crates/kchess-core/src/ai.rs`: `close_renewals`
 - `crates/kchess-core/src/facade/lichess_engines.rs`
 - `crates/kchess-core-engine/src/engine/bridge.rs`: `SETTLE_DEADLINE`
+- `crates/kchess-core/tests/core/core_close.rs`: `a_closed_core_refuses_later_calls_and_reopens_nothing`,
+  `closing_twice_is_harmless_and_frees_the_profile`

@@ -131,4 +131,12 @@ mod tests {
             "{english}"
         );
     }
+
+    #[test]
+    fn the_pages_the_browser_shows_carry_no_script() {
+        for authorized in [true, false] {
+            let page = callback_page(authorized, &look(), "en");
+            assert!(!page.to_ascii_lowercase().contains("<script"), "{page}");
+        }
+    }
 }

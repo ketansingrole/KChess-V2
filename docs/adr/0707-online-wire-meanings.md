@@ -37,3 +37,4 @@ it into one only watched.
   `playable_by_default`, `GameLinks`, `OnlineBot`, `MessageSent`
 - `crates/kchess-core-lichess/src/lichess/online/ongoing.rs`: `ongoing_game`
 - `crates/kchess-core-lichess/src/lichess/online/session/lobby.rs`
+- `crates/kchess-page-online/src/game_link.rs`: `OnlinePage::game_link_card`

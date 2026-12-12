@@ -712,6 +712,25 @@ the old one's status `Superseded by NNNN`.
 | [0706](0706-local-run-scores.md) | Local run scores stay on this computer, kept as earlier builds wrote them |
 | [0707](0707-online-wire-meanings.md) | Online play's wire types say what a start began, see a game in progress from the account's side, and seat a game link's openers |
 | [0708](0708-electron-leftovers-cleaned-by-name.md) | Clean up removes only Chromium's own files, by name, from the profile the Electron app shared |
+| [0709](0709-layout-audit-checks-reachable-controls.md) | The layout audit checks every control a person can reach, at three window sizes |
+| [0710](0710-recognise-tests-encode-png-directly.md) | kchess-recognise's tests write PNG through the PNG encoder itself, not `write_to` |
+| [0711](0711-client-clock-follows-lila.md) | The online clock follows lila's clockCtrl: the server's times rule, the client counts from them, and every step takes `now` |
+| [0712](0712-endgame-drill-wire-meanings.md) | Endgame drills' wire types carry fixed meanings |
+| [0713](0713-no-slow-call-while-a-frame-draws.md) | No call that waits outside the main thread runs while a frame draws, and the end-to-end tests fail on one |
+| [0714](0714-sounds-and-voice-crate-beside-the-board.md) | Sounds and voice live in their own crate beside the board crate |
+| [0715](0715-battery-power-read-from-each-os.md) | Battery power is read from each OS's own source, and a computer that cannot tell reads as plugged in |
+| [0716](0716-player-names-group-only-when-sure.md) | A database's spellings of one player's name are grouped only when the first given names cannot belong to two players |
+| [0717](0717-figurine-notation-changes-only-what-is-shown.md) | Figurine notation changes only what is shown, drawing the board's piece set in the text's colour |
+| [0718](0718-online-chat-docked-over-the-game.md) | The online game chat is a dock over the page's bottom corner, its unread count kept outside drawing |
+| [0719](0719-voice-attempt-wire-meanings.md) | A logged voice phrase's wire fields carry fixed meanings |
+| [0720](0720-database-page-download-row.md) | The Database page's download row keeps three weights, and Manage is always in it |
+| [0721](0721-shell-and-lists-build-beside-the-board.md) | The shell and the lists build beside the board, so whether a page has the keys is decided without it |
+| [0722](0722-reentrant-update-lint-skips-async.md) | The reentrant-update lint ignores async closures and blocks inside an update |
+| [0723](0723-setting-undo-notice-autohides.md) | A setting's Undo notice hides on its own |
+| [0724](0724-xtask-test-only-items.md) | A crate the app's tests build holds no test-only item but a test module |
+| [0725](0725-watch-page-retry-and-toolbar-row.md) | The Watch page offers a retry only for a feed that dropped, and gives an open broadcast's toolbar its own row |
+| [0726](0726-lichess-race-results-reload.md) | A running Lichess race's results are read again a second after it ends |
+| [0727](0727-kchess-page-analysis-chart-rounded-corners.md) | The evaluation chart rounds its own corners |
 | [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

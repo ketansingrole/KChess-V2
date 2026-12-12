@@ -33,3 +33,5 @@ opened is ever counted, at the cost of not showing an opening repertoire's lines
 - `crates/kchess-domain/src/training/today.rs`: `Due`, `DueRepertoire`, `Today`, `Today::at`
 - `crates/kchess-core/src/puzzles/attempts.rs`: `schedule`
 - `crates/kchess-page-home/src/lib.rs`
+- `crates/kchess-domain/src/training/repertoire_lines.rs`: `due_in_study` (counts a study's due
+  lines with `study_roots`, `leaves` and `line_id`, the same lines Practice → Repertoire drills)

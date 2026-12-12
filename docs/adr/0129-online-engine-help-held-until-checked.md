@@ -96,6 +96,9 @@ online session's own check (`assistance_blocked`) says help is withheld.
   or its end has not been seen; `Unverified` while Lichess has not confirmed that no game is in
   progress (the check is running, or failed); `Arena` while an account is in a Lichess arena and
   not paused, since Lichess may pair it at any moment and its stream can take a while to say so.
+- The online state's read of what help the core lends (`OnlineState::read_assistance`) is dropped
+  when the core has reported a change since it was asked (`assistance_reports`), so a slower answer
+  never overwrites a newer report.
 
 The Books page observes the live game (`kchess_ui_board::live_game::handle`): the moment a live
 Lichess game starts its search stops and its arrows go, on screen too; once it is over, the
@@ -117,7 +120,7 @@ check must keep a failed check retried by the app, or help stays locked for good
 
 ## Where
 - `crates/kchess-page-online/src/state/mod.rs`: `OnlineState::assistance`, `resume_quietly`, `init`
-- `crates/kchess-page-online/src/state/assistance.rs`: `OnlineState::pause`, `OnlineState::schedule_recheck`, `check_again`
+- `crates/kchess-page-online/src/state/assistance.rs`: `OnlineState::assistance_allowed`, `OnlineState::pause`, `OnlineState::read_assistance`, `check_again`
 - `crates/kchess-core/src/core.rs`: `Core::review_bridge`, `Core::engines_blocked`
 - `crates/kchess-ui-board/src/testing.rs`: `follow_assistance`
 - `crates/kchess-core-lichess/src/lichess/online/state.rs`: `State::elsewhere`, `State::elsewhere_changes`, `State::finished`, `State::found_elsewhere`, `State::accounts_unchecked`, `State::watch_established`, `State::watch_refused`, `State::arenas`, `reports_live_game`, `StateHook`
@@ -142,3 +145,5 @@ check must keep a failed check retried by the app, or help stays locked for good
 - `crates/kchess-page-analysis/src/review/data.rs`: `AnalysisPage::follow_review`
 - `crates/kchess-page-analysis/src/follow.rs`: `AnalysisPage::follow_app`
 - `crates/kchess-contracts/src/types/review.rs`: `Assistance`
+- `crates/kchess-core/tests/core/gamedb_player.rs`: `check_no_game_is_live` (asks
+  `resumeOnline` first, since `gameDbGames` is withheld until the core knows no game is live)

@@ -20,3 +20,5 @@ Anything else that downloads programs must check `app_store`.
 ## Where
 - `crates/kchess-host/src/lib.rs`: `app_store`
 - `crates/kchess-page-settings/src/engine.rs`: `SettingsPage::engine`
+- `crates/kchess-ui-app/src/background.rs`: `opens_at_login_here` (under `app_store` the sandbox
+  keeps KChess from writing the login entry, so Settings does not offer opening at login)
