@@ -574,6 +574,9 @@ the old one's status `Superseded by NNNN`.
 | [0568](0568-saved-runs-latest-request-wins.md) | A page's saved runs keep only the latest read or save's answer |
 | [0569](0569-run-detail-drops-non-finite-numbers.md) | A run's detail drops a number that is not finite before it is saved |
 | [0570](0570-study-command-wire-meanings.md) | A study command's optional `id` chooses between a new study and a stored one, and its undo commands take back what the removal answered |
+| [0575](0575-xtask-reads-and-writes-deb.md) | The release tooling writes and reads `.deb` packages itself, root-owned, with xz program files |
+| [0576](0576-two-finger-swipe-between-pages.md) | A two-finger swipe goes back or forward a page, decided by the trackpad's touch phases |
+| [0577](0577-uci-info-lines-read-without-panicking.md) | A UCI `info` line is read without panicking, and only an exact score with a PV is taken |
 | [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

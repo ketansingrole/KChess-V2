@@ -19,6 +19,11 @@ position, as the core's review request does. `run` waits for events until a comp
 under that key arrives, and stops with an error when a status names the key as cancelled or
 failed (`failure`), or when the person interrupts, in which case it cancels the review first.
 
+- When the review engine is deleted or replaced (`Reviews::restart_review_engine`), a running
+  review someone asked for (not a background one) is named in `ReviewStatus.cancelled`, since
+  `kchess-cli review` waits for it and would otherwise wait forever; a background review stops
+  silently and keeps its work.
+
 ## Consequences
 A change to how the core keys a review must change `Line::key` with it; the test
 `a_line_is_keyed_as_the_core_keys_its_review` holds the two together. Treating a cancellation as
@@ -27,3 +32,4 @@ anything but the end would leave the command waiting forever.
 ## Where
 - `apps/cli/src/review.rs`: `Line::key`, `failure`, `run`, `a_line_is_keyed_as_the_core_keys_its_review`
 - `crates/kchess-core-engine/src/engine/review/request.rs`: `job_for`, `review_key`
+- `crates/kchess-core-engine/src/engine/review/service.rs`: `Reviews::restart_review_engine`

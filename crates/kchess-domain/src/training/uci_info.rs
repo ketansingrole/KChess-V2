@@ -1,12 +1,7 @@
-//! UCI `info` lines: the scored principal variation a search
-//! reports, turned to White's point of view.
-// Engine output is outside input: read it without indexing that can panic.
 #![cfg_attr(not(test), deny(clippy::indexing_slicing))]
 
 use crate::{js, rules};
 
-/// `/^[a-h][1-8][a-h][1-8][qrbnk]?$/` (`k` promotes to a king in Antichess), or a Crazyhouse
-/// drop such as `P@e4`.
 fn is_uci_move(token: &str) -> bool {
     rules::is_uci_text(token)
         || rules::is_drop_text(token)
@@ -15,37 +10,31 @@ fn is_uci_move(token: &str) -> bool {
             .is_some_and(|from_to| from_to.len() == 4 && rules::is_uci_text(from_to))
 }
 
-/// `Number(v)` of an optional token: a missing one is NaN.
 fn number_of(token: Option<&str>) -> f64 {
     token.map_or(f64::NAN, js::string_to_number)
 }
 
-/// One scored principal variation, from White's side.
 #[derive(Debug, Clone, PartialEq)]
 pub struct InfoLine {
-    /// `multipv`: 1 for the best line. Not a number when the engine wrote something else.
     pub rank: f64,
     pub depth: f64,
-    /// The score in centipawns, unless it is a mate.
     pub cp: Option<f64>,
-    /// Moves to mate: positive when White mates.
     pub mate: Option<f64>,
     pub pv: Vec<String>,
 }
 
-/// One `info` message's scored line, and the engine's speed when it gave it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Info {
     pub line: InfoLine,
     pub nps: Option<f64>,
 }
 
-/// The scored line of one `info` message, or None for progress lines (`currmove`, `hashfull`…),
-/// bound scores and anything without a score and a PV.
+fn cannot_start_with_info(text: &str) -> bool {
+    !text.starts_with("info") && !matches!(text.chars().next(), Some(' ' | '\t' | '\n' | '\r'))
+}
+
 pub fn parse_info(text: &str, white_to_move: bool) -> Option<Info> {
-    // A fast reject for lines that cannot start with `info` (the hot path); indented
-    // lines fall through to the trimmed read, and any other leading character is rejected.
-    if !text.starts_with("info") && !matches!(text.chars().next(), Some(' ' | '\t' | '\n' | '\r')) {
+    if cannot_start_with_info(text) {
         return None;
     }
     let trimmed = js::trim(text);
@@ -65,8 +54,7 @@ pub fn parse_info(text: &str, white_to_move: bool) -> Option<Info> {
     let mut rest = tokens.get(1..).unwrap_or_default();
     while let [token, tail @ ..] = rest {
         let value = tail.first().copied();
-        // How many values follow the key: `score` takes two, `wdl` three, every other key one.
-        let values = match *token {
+        let values_after_key = match *token {
             "depth" => {
                 depth = Some(number_of(value));
                 1
@@ -86,7 +74,6 @@ pub fn parse_info(text: &str, white_to_move: bool) -> Option<Info> {
                     Some("mate") => mate = Some(amount),
                     _ => {}
                 }
-                // A lower or upper bound is a provisional score from a fail-high or fail-low.
                 if matches!(tail.get(2).copied(), Some("lowerbound" | "upperbound")) {
                     return None;
                 }
@@ -101,12 +88,11 @@ pub fn parse_info(text: &str, white_to_move: bool) -> Option<Info> {
                 );
                 break;
             }
-            // `string` is free text with no PV.
             "string" => return None,
             "wdl" => 3,
             _ => 1,
         };
-        rest = tail.get(values..).unwrap_or_default();
+        rest = tail.get(values_after_key..).unwrap_or_default();
     }
     let depth = depth.filter(|d| d.is_finite())?;
     let pv = pv.filter(|moves| !moves.is_empty())?;
@@ -134,13 +120,11 @@ pub fn parse_info(text: &str, white_to_move: bool) -> Option<Info> {
 mod tests {
     use super::*;
 
-    /// `string` is free text to the end of the line, so a PV inside it is not the line's.
     #[test]
     fn a_pv_inside_a_string_is_not_read() {
         assert!(parse_info("info depth 9 score cp 50 string x pv e2e4", true).is_none());
     }
 
-    /// `wdl` takes three values, so the words after the first two are not keys.
     #[test]
     fn wdl_takes_three_values() {
         let line = parse_info("info depth 9 score cp 50 wdl 0 depth 4 pv e2e4", true).unwrap();
@@ -153,12 +137,10 @@ mod tests {
         assert_eq!(line.line.pv, ["b1c3", "d5e6", "P@b4", "e7e8k"]);
         let line = parse_info("info depth 9 score cp 50 pv e2e4 K@e5 p@e4", true).unwrap();
         assert_eq!(line.line.pv, ["e2e4"]);
-        // A king promotion is four squares and a `k`; nothing else ending in `k` is a move.
         let line = parse_info("info depth 9 score cp 5 pv e7e8k zzzzk e7e8qk", true).unwrap();
         assert_eq!(line.line.pv, ["e7e8k"]);
     }
 
-    /// A mate's moves count from White's side: positive when White mates.
     #[test]
     fn a_mate_turns_to_white() {
         let mate = |white_to_move| {
@@ -183,7 +165,6 @@ mod tests {
 
     #[test]
     fn a_key_takes_its_value_and_a_score_may_come_first() {
-        // `currmove`'s value is not a key, and not a move of the line.
         let info = parse_info("info currmove depth depth 5 score cp 20 pv e2e4", true).unwrap();
         assert_eq!(info.line.depth, 5.0);
         let info = parse_info("info score cp 20 depth 5 pv e2e4", true).unwrap();
