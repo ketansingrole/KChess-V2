@@ -218,7 +218,10 @@ mod tests {
         assert_eq!(game.seconds_left, Some(1_209_600.into()));
         assert_eq!(game.speed.as_str(), "correspondence");
         assert!(game.playable && !game.is_my_turn && !game.rated);
-        assert_eq!(game, as_the_replaced_reader_read(&lichess_documented_entry(), "Alice"));
+        assert_eq!(
+            game,
+            as_the_replaced_reader_read(&lichess_documented_entry(), "Alice")
+        );
     }
 
     #[test]
@@ -229,7 +232,10 @@ mod tests {
                 .0
                 .map(|playing| playing.now_playing.len())
         };
-        assert_eq!(listing(json!({ "nowPlaying": [lichess_documented_entry(), 7] })), Some(2));
+        assert_eq!(
+            listing(json!({ "nowPlaying": [lichess_documented_entry(), 7] })),
+            Some(2)
+        );
         assert_eq!(listing(json!({ "nowPlaying": [] })), Some(0));
         for invalid in [
             json!({}),
@@ -242,6 +248,9 @@ mod tests {
         }
         let odd: PlayingGame = serde_json::from_value(json!(7)).unwrap();
         assert_eq!(odd.id(), None);
-        assert_eq!(ongoing_game(&odd, "Alice"), as_the_replaced_reader_read(&json!(7), "Alice"));
+        assert_eq!(
+            ongoing_game(&odd, "Alice"),
+            as_the_replaced_reader_read(&json!(7), "Alice")
+        );
     }
 }

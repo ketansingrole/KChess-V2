@@ -88,7 +88,10 @@ fn js_truthy(n: f64) -> bool {
 }
 
 pub fn combo_bonus_ms(combo: f64) -> f64 {
-    if let Some(&(_, ms)) = COMBO_BONUS_MS.iter().find(|(at, _)| f64::from(*at) == combo) {
+    if let Some(&(_, ms)) = COMBO_BONUS_MS
+        .iter()
+        .find(|(at, _)| f64::from(*at) == combo)
+    {
         return ms;
     }
     if combo > 30.0 && combo % 10.0 == 0.0 {

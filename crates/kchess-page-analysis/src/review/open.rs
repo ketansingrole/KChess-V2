@@ -167,8 +167,8 @@ impl AnalysisPage {
         let judgment = kchess_domain::review::analyse(review)
             .ok()
             .and_then(|analysis| analysis.moves.first()?.judgment);
-        let puzzle_variation_kept = self.root.fen == start
-            && self.root.nodes_along(path).len() == moves_of(path).len() + 1;
+        let puzzle_variation_kept =
+            self.root.fen == start && self.root.nodes_along(path).len() == moves_of(path).len() + 1;
         if let (Some(nag), true) = (judgment.map(tried_nag), puzzle_variation_kept) {
             let node = self.root.node_at_mut(path);
             node.nags = crate::notes::with_glyph(node.nags.as_deref(), Some(nag));

@@ -49,7 +49,9 @@ enum Shown {
 #[derive(Debug, PartialEq)]
 pub enum Answer {
     Illegal,
-    Wrong { san: String },
+    Wrong {
+        san: String,
+    },
     Right {
         san: String,
         reply: Option<String>,

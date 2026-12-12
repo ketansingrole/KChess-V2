@@ -67,7 +67,9 @@ impl<T> WatchChat<T> {
 
     pub fn next_due(&self) -> Option<f64> {
         match self.asked {
-            Some(Asked { after_finish: true, .. }) => None,
+            Some(Asked {
+                after_finish: true, ..
+            }) => None,
             Some(_) if self.finished => Some(0.0),
             Some(asked) => Some(asked.at + EVERY_SECONDS),
             None => self.game.as_ref().map(|_| 0.0),
