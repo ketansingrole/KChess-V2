@@ -640,6 +640,12 @@ the old one's status `Superseded by NNNN`.
 | [0651](0651-engine-budget-one-lease.md) | The engine budget is one lease at a time, and a higher priority takes it at once |
 | [0652](0652-novelty-first-move-no-game-played.md) | A line's novelty is its first move no game of the databases played, its own game left out |
 | [0653](0653-window-reopens-where-its-title-strip-shows.md) | The window reopens where it was left while a display still shows its title strip, and saves its place half a second after it settles |
+| [0654](0654-app-look-held-by-source-scans.md) | Ticking times use tabular figures, selects are named where built, and the look and feel is read in one call |
+| [0655](0655-app-store-review-left-alone.md) | A Mac App Store release is not submitted while App Review still holds another version |
+| [0656](0656-app-log-never-fails-the-app-and-logs-dropped-failures.md) | The app's log never fails the app, and a failure nobody returns is logged with its cause and caller |
+| [0657](0657-database-page-leaves-download-notices-to-the-asking-page.md) | The Database page says nothing of a tournament or broadcast download: the page that asked does |
+| [0658](0658-watch-chat-read-on-a-timer.md) | The Watch page reads a watched game's chat every 15 seconds while it goes on and once after it ends, and only the latest read counts |
+| [0659](0659-fide-players-read-from-lichess-and-cached-outside-accounts.md) | FIDE players are read from Lichess's encoding and cached outside every account |
 | [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

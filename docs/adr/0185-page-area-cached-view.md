@@ -43,7 +43,9 @@ the board alone, and a tick redraws only a face whose text changed
 A new shared model a page reads while rendering is observed in `Workspace::follow_shared` and goes
 through `shared_changed`, or the page shows it stale. A new setting a view reads without observing
 it is redrawn by the window's refresh. While a screen reader is connected, the cache is bypassed
-(ADR 0076).
+(ADR 0076). A page that draws something of a model it observes notifies itself in the observer
+even when its own state did not change: the Database page draws the databases' import progress, so
+its observer of `GameDbHandle` calls `cx.notify()` after syncing the picker.
 
 ## Where
 - `apps/gpui/src/shell.rs`: `page_style`, `Workspace::shared_changed`, `Workspace::follow_shared`, `Workspace::follow_window`, `drop_zone`
@@ -58,3 +60,4 @@ it is redrawn by the window's refresh. While a screen reader is connected, the c
 - `crates/kchess-page-watch/src/live.rs`: `WatchPage::render_live_panel`,
   `WatchPage::render_live_list`, `WatchPage::render_live_face`
 - `crates/kchess-page-local/src/draw.rs`: `LocalPage::board_panel`, `LocalPage::render_clock_face`, `faces_active`
+- `crates/kchess-page-database/src/follow.rs`: `DatabasePage::follow_databases`

@@ -19,3 +19,8 @@ it in `render`. ADR 0031 is one use.
 
 ## Where
 - `crates/kchess-ui/src/lib.rs`: `with_window`
+- `crates/kchess-page-practice/src/repertoire/choices.rs`: `Repertoire::refresh_selects_soon`
+  (the drill's study and chapter selects need the window, which a subscription does not bring;
+  `stale_selects` makes one refresh for however many changes the update makes), and
+  `Repertoire::follow_choices` (the trees and selects follow choices made elsewhere, Openings'
+  Train or a study edited, when they change rather than when the page is next drawn)

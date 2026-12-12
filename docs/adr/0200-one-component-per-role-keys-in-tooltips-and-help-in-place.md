@@ -25,6 +25,9 @@ The [design guidelines scorecard](../design-guidelines-scorecard.md) scored cons
 **One component per role.** `TextRole::text_label()` is the 14 pt medium label, and `raw_text_role`
 holds the large size to it. `widgets::spinner` takes a `SpinnerSize` (beside a caption, beside
 text, a page's wait), as the HIG's progress indicators come in small, regular and large.
+Every wait turns: the loader icon is drawn only by `widgets::spinner`, and a "Loading…" is
+`widgets::loading`, which carries a spinner, never a plain hint; the Lichess seek card once showed
+a loader that never moved.
 `space::CARD_GAP` separates cards in a grid. The top bar has one breakpoint
 (`shell::top_bar_roomy`), and a page lays out by its size class ([0081](0081-window-minimum-follows-interface-size.md)).
 Try again is `widgets::try_again` (in a failed load's place), `try_again_beside` (among other
@@ -74,3 +77,8 @@ icon-only `.small()` button without its target). The wording check refuses "View
 A new label, spinner, card grid or retry takes the shared one, and the lints say which. A new
 page adds its help article, or the test fails. The vendored GPUI Kit is pinned with GPUI; a newer
 kit takes the sidebar patch (`vendor/gpui-component/KCHESS-PATCH.md`) until it does the same.
+
+## Where
+- `crates/kchess-ui/src/widgets/status.rs`: `spinner`
+- `crates/kchess-ui/src/widgets/panel.rs`: `loading`
+- `tooling/xtask/src/boundaries/look.rs`: `still_loaders`, `every_loader_in_the_app_is_the_turning_spinner`

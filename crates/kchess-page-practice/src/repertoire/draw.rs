@@ -1,6 +1,3 @@
-//! What the drill draws: the empty states, the board with its panel, the actions under it, the
-//! help, the side pills and the feedback banner.
-
 use super::{Feedback, Kind, OWN_DATABASE, Repertoire};
 use crate::game::tree::comment_text;
 use crate::prefs::ViewPreference;
@@ -24,10 +21,7 @@ use kchess_ui_nav::page::Page;
 use shakmaty::Color;
 
 impl Repertoire {
-    /// From games: a menu of Your games and each player's games from Player's games, to make
-    /// a repertoire from; none without them. With `sides`, each is offered with either side
-    /// (where the side played is not shown); without, with the side played.
-    fn games_button(&self, sides: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn games_button(&self, on_empty_page: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
         let (_, yours, players) = self.sources.clone();
         let mut sources: Vec<(String, Option<String>)> = Vec::new();
         if yours {
@@ -37,15 +31,14 @@ impl Repertoire {
         if sources.is_empty() {
             return None;
         }
-        let colors = if sides {
+        let colors = if on_empty_page {
             vec![Color::White, Color::Black]
         } else {
             vec![Self::color(cx)]
         };
         let page = cx.entity().downgrade();
         let button = Button::new("repertoire-from-games");
-        // Among the empty page's buttons, outlined as they are.
-        let button = if sides {
+        let button = if on_empty_page {
             button.outline()
         } else {
             button.ghost()
@@ -63,7 +56,7 @@ impl Repertoire {
                         let whose = name
                             .clone()
                             .unwrap_or_else(|| text::PAGE_HISTORY.to_string());
-                        let label = if sides {
+                        let label = if on_empty_page {
                             let side = if color == Color::White {
                                 text::SIDE_WHITE
                             } else {
@@ -129,7 +122,6 @@ impl Repertoire {
             .child(Self::empty_actions(extra))
     }
 
-    /// What the opening's drill says about its lines, once they are ready.
     pub(super) fn opening_note(&self, drills_opening: bool, palette: &Palette) -> Option<Div> {
         (drills_opening && !self.preparing && !self.note.is_empty()).then(|| {
             div()
@@ -139,7 +131,6 @@ impl Repertoire {
         })
     }
 
-    /// The lines finished, right and wrong, and the share right.
     pub(super) fn tally(&self) -> String {
         let total = self.correct + self.wrong;
         text::practice::lines_finished_correct_wrong(
@@ -157,7 +148,6 @@ impl Repertoire {
         )
     }
 
-    /// The study's note on the position on the board.
     pub(super) fn node_comment(&self) -> Option<String> {
         self.node().map(|node| {
             node.comments
@@ -170,7 +160,6 @@ impl Repertoire {
         })
     }
 
-    /// Nothing to drill: no study, and no opening chosen.
     pub(super) fn render_nothing(
         &self,
         window: &Window,
@@ -191,7 +180,6 @@ impl Repertoire {
             .into_any_element()
     }
 
-    /// The board and the move box once a line is on the board, else a prompt to choose.
     pub(super) fn with_board<E: ParentElement>(
         &self,
         board_column: E,
@@ -235,8 +223,6 @@ impl Repertoire {
         }
     }
 
-    /// Show move, Restart line, Review due lines, Forget mistakes, Check, From games and
-    /// Save as study.
     pub(super) fn render_actions(
         &self,
         drills_opening: bool,
@@ -315,7 +301,6 @@ impl Repertoire {
     }
 }
 
-/// The panel's title, with the help and the view toggles.
 pub(super) fn panel_head(help: Popover, palette: &Palette, cx: &mut Context<Repertoire>) -> Div {
     h_flex()
         .items_start()
@@ -335,7 +320,6 @@ pub(super) fn panel_head(help: Popover, palette: &Palette, cx: &mut Context<Repe
         )
 }
 
-/// The study's note on this position: below the controls, however long it is.
 pub(super) fn comment_note(text: String, palette: &Palette) -> Div {
     div()
         .px(space::M)
@@ -352,7 +336,6 @@ pub(super) fn comment_note(text: String, palette: &Palette) -> Div {
         .child(text)
 }
 
-/// How the trainer picks its replies, behind a help button.
 pub(super) fn help_popover(drills_opening: bool) -> Popover {
     let how = if drills_opening {
         text::practice::AFTER_THE_NAMED_LINE_YOU_PLAY
@@ -378,7 +361,6 @@ pub(super) fn help_popover(drills_opening: bool) -> Popover {
         })
 }
 
-/// The side you play.
 pub(super) fn color_pills(
     color: Color,
     palette: &Palette,
@@ -415,7 +397,6 @@ pub(super) fn color_pills(
     )
 }
 
-/// The last move's verdict.
 pub(super) fn feedback_banner(feedback: &Feedback) -> widgets::StatusBanner {
     widgets::StatusBanner::new(
         match feedback.kind {
@@ -436,7 +417,6 @@ pub(super) fn feedback_banner(feedback: &Feedback) -> widgets::StatusBanner {
     )
 }
 
-/// Check's items: against your games, the databases, and each player you follow.
 fn check_items(
     menu: PopupMenu,
     page: &WeakEntity<Repertoire>,

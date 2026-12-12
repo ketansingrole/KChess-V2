@@ -18,6 +18,9 @@ the same position by other move orders.
   own moves where its line and the board's agree, so each is taken off there, one game a ply
   (`uncount_own_games`). A game from another start shares none of the line's positions by its
   moves, so it is never one of the line's own.
+- Opening a game document sets where it came from (`review.origin`) before looking for its
+  novelty (`AnalysisPage::open_pgn`, then `find_novelty`), so a game opened from a database is
+  known as the line's own (`database_game`) and is no novelty against itself.
 - When no game at all went on from the line's start, there is no novelty: the databases lack the
   position, so the answer is none rather than a novelty at the first move.
 
@@ -27,3 +30,6 @@ against itself. The answer names at most `PLAYED` other moves (ADR 0087).
 
 ## Where
 - `crates/kchess-core-gamedb/src/gamedb/novelty.rs`: `find`, `own_games`, `uncount_own_games`, `PLIES`, `Line`
+- `crates/kchess-page-analysis/src/review/open.rs`: `AnalysisPage::open_pgn`
+- `crates/kchess-page-analysis/src/novelty.rs`: `find_novelty`
+- `crates/kchess-page-analysis/src/document.rs`: `database_game`

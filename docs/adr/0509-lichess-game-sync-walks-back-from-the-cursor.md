@@ -20,7 +20,9 @@ soon after it ends.
   (`refresh_pending_games`, `/api/games/export/_ids`, 300 to a request). An ID Lichess does not
   return stays pending; a failed request fails the sync before its cursor moves.
 - A finished game counts as checked for Lichess's analysis (`mark_checked`) once Lichess returned
-  a review of it, or once it ended more than `ANALYSIS_SETTLED_MS` (a day) ago.
+  a review of it, or once it ended more than `ANALYSIS_SETTLED_MS` (a day) ago. Lichess's
+  analysis of synced games is asked through the same export by ID, at most `MAX_REVIEW_IDS` (300)
+  games to a request.
 - A game record is in progress by JavaScript's truth of its `status`, as Lichess sent it
   (`kchess_domain::records::games::is_game_in_progress`).
 
@@ -33,3 +35,4 @@ every game since the cursor, up to `MAX_GAMES`.
 - `crates/kchess-core-lichess/src/lichess/accounts/sync.rs`: `SYNC_PAGE`, `SYNC_OVERLAP_MS`, `ANALYSIS_SETTLED_MS`, `Lichess::run_sync`, `Lichess::fetch_games_page`, `Lichess::refresh_pending_games`, `is_game_in_progress`
 - `crates/kchess-core-store/src/store/games.rs`: `pending_game_ids`, `keep_pending`
 - `crates/kchess-core-store/src/store/reviews.rs`: `mark_checked`
+- `crates/kchess-core-lichess/src/lichess/reviews.rs`: `MAX_REVIEW_IDS`, `fetch_lichess_reviews`

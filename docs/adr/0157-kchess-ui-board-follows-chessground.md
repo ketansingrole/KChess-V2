@@ -14,7 +14,12 @@ landing beside it (`tryAutoCastle`); a pawn moving diagonally onto an empty squa
 pawn beside it (`tryEnPassant`); a promotion puts the new piece down. It keeps a selection while
 its piece can still move or premove, so a piece picked on the opponent's turn shows its moves
 once the turn comes. On Lichess a new premove replaces the one waiting; holding Ctrl as a move
-is made makes the promotion picker ask whatever the settings say (lila's `ctrlKey`).
+is made makes the promotion picker ask whatever the settings say (lila's `ctrlKey`). The player's
+move lands at once and the turn passes, as Chessground's `baseUserMove` does: the move becomes the
+last move, no king is in check, and nothing can move until the server confirms or undoes it,
+though a premove can be queued at once. A move played while a slide is still running (the
+opponent's move a premove answers) replaces that slide, as Chessground replaces its animation
+plan. When Lichess's promotion picker asks, the pawn already stands on the last rank.
 
 A left press follows Chessground's `startDragOrDraw`: it ends a drag or drawing already under way
 and does nothing else, Shift starts a drawing, and otherwise it plays, premoves or picks up. A
@@ -47,6 +52,12 @@ premove queue is on, in which case premoves play first to first and one that can
 played drops itself and all after it (`ChessBoard::play_queued`); `ChessBoard::ctrl` forces the
 promotion picker. A premove's promotion picker stays while its premove waits.
 
+`ChessBoard::moved` lands the player's move and passes the turn until the page's next position
+confirms or undoes it; `ChessBoard::land` replaces a slide still running; `ChessBoard::play_move`
+puts the pawn on the last rank before the promotion picker asks. A premove that promotes is settled
+when it is queued, not when it plays: it becomes a queen at once where Settings say so (unless
+Ctrl was held), or the picker asks then, while there is time (`ChessBoard::ask_pre_promotion`).
+
 `ChessBoard::pointer_style` shows the pointing hand on a board the player can move or premove on,
 as Chessground does for a `manipulable` board, the closed hand while dragging and the arrow
 otherwise.
@@ -71,7 +82,8 @@ against Chessground's and lila's behaviour, not designed afresh. The board carri
 - `crates/kchess-ui-board/src/board/input/pointer.rs`: `ChessBoard::press`,
   `ChessBoard::cancel_gesture`, `ChessBoard::decide`, `ChessBoard::release`,
   `moved_far_enough_to_drag`, `pointer_tests`
-- `crates/kchess-ui-board/src/board/input/moves.rs`
+- `crates/kchess-ui-board/src/board/input/moves.rs`: `ChessBoard::play_move`, `ChessBoard::land`,
+  `ChessBoard::moved`, `ChessBoard::ask_pre_promotion`
 - `crates/kchess-ui-board/src/board/view.rs`: `ChessBoard::pointer_style`
 - `crates/kchess-ui-board/src/board/state.rs`: `BoardEvent::Move`
 - `crates/kchess-ui-board/src/board/premove.rs`: `PremoveRules`, `Mobility`, `targets`
