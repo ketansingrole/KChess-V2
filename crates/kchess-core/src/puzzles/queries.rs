@@ -614,8 +614,7 @@ mod tests {
         let mut no_solution = row("short", 1200.0, "mate");
         no_solution.moves = "e2e4".to_string();
         let good = row("good", 1200.0, "mate");
-        let count =
-            store_sample(&db, &[bad_move, no_solution, good], &|| false).expect("store");
+        let count = store_sample(&db, &[bad_move, no_solution, good], &|| false).expect("store");
         assert_eq!(count, 1);
         let status = read_status(&db, false).expect("status");
         assert!(status.installed);

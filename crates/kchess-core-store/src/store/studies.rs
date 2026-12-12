@@ -1413,7 +1413,11 @@ mod tests {
         assert_eq!(order, [small.clone(), big.clone()]);
         assert_eq!(study(&db, &big)["cloud"]["id"], "wxyzWXYZ");
 
-        set_stored_units(&db, &small, STUDY_LIBRARY_MAX_TEXT - stored_units(&db, &big));
+        set_stored_units(
+            &db,
+            &small,
+            STUDY_LIBRARY_MAX_TEXT - stored_units(&db, &big),
+        );
         let refused = link("1. e4 e5 *").expect_err("past the library's limit");
         assert_eq!(
             refused.message,

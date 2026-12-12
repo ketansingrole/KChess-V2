@@ -381,39 +381,38 @@ impl PuzzleService {
         let (send, receive) = tokio::sync::mpsc::channel::<Vec<u8>>(16);
         let counted = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let count = Arc::clone(&counted);
-        let sampling =
-            tokio::task::spawn_blocking(move || -> Result<Vec<queries::DbPuzzle>> {
-                let mut sampler = Sampler::new(Random::new(seed()));
-                crate::zst::decode(crate::zst::ChannelReader::new(receive), |chunk| {
-                    sampler.push(chunk).map_err(|e| {
-                        std::io::Error::new(std::io::ErrorKind::InvalidData, e.english())
-                    })?;
-                    count.store(sampler.rating_bucket_rows(), Ordering::Relaxed);
-                    Ok(())
-                })
-                .map_err(|e| {
-                    CoreError::caused_by(
-                        kchess_contracts::said::COULD_NOT_READ_THE_PUZZLE_DATABASE,
-                        e,
-                    )
+        let sampling = tokio::task::spawn_blocking(move || -> Result<Vec<queries::DbPuzzle>> {
+            let mut sampler = Sampler::new(Random::new(seed()));
+            crate::zst::decode(crate::zst::ChannelReader::new(receive), |chunk| {
+                sampler.push(chunk).map_err(|e| {
+                    std::io::Error::new(std::io::ErrorKind::InvalidData, e.english())
                 })?;
-                sampler.finish().map_err(CoreError::new)?;
-                let rows = sampler
-                    .kept()
-                    .into_iter()
-                    .map(|row| queries::DbPuzzle {
-                        id: row.id.clone(),
-                        fen: row.fen.clone(),
-                        moves: row.moves.clone(),
-                        rating: row.rating,
-                        plays: Some(row.plays),
-                        themes: row.themes.clone(),
-                        openings: row.openings.clone(),
-                        game_id: row.game_id.clone(),
-                    })
-                    .collect();
-                Ok(rows)
-            });
+                count.store(sampler.rating_bucket_rows(), Ordering::Relaxed);
+                Ok(())
+            })
+            .map_err(|e| {
+                CoreError::caused_by(
+                    kchess_contracts::said::COULD_NOT_READ_THE_PUZZLE_DATABASE,
+                    e,
+                )
+            })?;
+            sampler.finish().map_err(CoreError::new)?;
+            let rows = sampler
+                .kept()
+                .into_iter()
+                .map(|row| queries::DbPuzzle {
+                    id: row.id.clone(),
+                    fen: row.fen.clone(),
+                    moves: row.moves.clone(),
+                    rating: row.rating,
+                    plays: Some(row.plays),
+                    themes: row.themes.clone(),
+                    openings: row.openings.clone(),
+                    game_id: row.game_id.clone(),
+                })
+                .collect();
+            Ok(rows)
+        });
         let fed: Result<()> = async {
             while let Some(chunk) = body.next().await? {
                 progress.received = body.received();
