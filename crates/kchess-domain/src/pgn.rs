@@ -40,8 +40,9 @@ pub fn utc_date(millis: f64) -> String {
 }
 
 pub fn played_game_pgn(game: &crate::library::PlayedGame) -> Option<String> {
-    let clocks: Vec<&str> = game.time_control.split(" / ").collect();
-    let split = clocks.len() > 1 && clocks[0] != clocks[1];
+    let mut clocks = game.time_control.split(" / ");
+    let white_clock = clocks.next().unwrap_or_default();
+    let black_clock = clocks.next().filter(|black| *black != white_clock);
     let date = utc_date(game.started_at);
     let event = if game.source == crate::misc::constants::HistoryKind::Computer {
         HISTORY_COMPUTER_EVENT
@@ -59,12 +60,19 @@ pub fn played_game_pgn(game: &crate::library::PlayedGame) -> Option<String> {
         (tag::BLACK, game.black.as_str()),
         (tag::RESULT, game.result.as_str()),
         (tag::DATE, date.as_str()),
-        (tag::TIME_CONTROL, if split { "-" } else { clocks[0] }),
+        (
+            tag::TIME_CONTROL,
+            if black_clock.is_some() {
+                "-"
+            } else {
+                white_clock
+            },
+        ),
         (tag::TERMINATION, termination),
     ];
-    if split {
-        headers.push((tag::WHITE_TIME_CONTROL, clocks[0]));
-        headers.push((tag::BLACK_TIME_CONTROL, clocks[1]));
+    if let Some(black_clock) = black_clock {
+        headers.push((tag::WHITE_TIME_CONTROL, white_clock));
+        headers.push((tag::BLACK_TIME_CONTROL, black_clock));
     }
     setup_pgn(game.setup.variant, &game.setup.fen, &game.moves, &headers).ok()
 }
