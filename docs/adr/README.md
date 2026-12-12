@@ -574,6 +574,14 @@ the old one's status `Superseded by NNNN`.
 | [0568](0568-saved-runs-latest-request-wins.md) | A page's saved runs keep only the latest read or save's answer |
 | [0569](0569-run-detail-drops-non-finite-numbers.md) | A run's detail drops a number that is not finite before it is saved |
 | [0570](0570-study-command-wire-meanings.md) | A study command's optional `id` chooses between a new study and a stored one, and its undo commands take back what the removal answered |
+| [0583](0583-core-error-message-detail-and-cause.md) | A core error tells a person its message, the log its detail, and keeps its cause in-process only |
+| [0584](0584-core-host-requests-bounded-and-answered-by-the-asked-client.md) | A core's host request is bounded, refused once the core closes, forgotten however its wait ends, and answered only by the client it was sent to |
+| [0585](0585-engine-wire-meanings.md) | Engine lines are scored from White's side, an analysis sends its history, and the engine status's empty fields have a meaning |
+| [0586](0586-lookups-wire-meanings.md) | The position lookups' wire types carry Lichess's verdicts, each database's filters and meanings of absence |
+| [0587](0587-app-shortcuts-follow-each-platform.md) | The app's shortcuts take each platform's own keys, bound through `KeyBinding::load` |
+| [0588](0588-window-actions-run-after-dispatch.md) | An action on the window in front runs just after the dispatch that brought it |
+| [0589](0589-closing-a-window-saves-first-and-only-kchess-quits.md) | Closing a window saves first, and only KChess decides that closing the last one quits |
+| [0590](0590-title-bar-update-button.md) | The title bar's update button stays out of a real-time game and keeps its right edge still |
 | [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

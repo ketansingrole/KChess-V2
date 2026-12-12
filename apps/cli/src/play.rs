@@ -1,8 +1,3 @@
-//! `play` and `local`: a game against Stockfish, or two people at one terminal, with moves in SAN
-//! or UCI.
-//! The rules run both (`kchess-games`); the session and Game history entry are saved in the
-//! core's library as the app saves them, so either can carry the game on.
-
 use kchess_contracts::calls::{self, CoreCall};
 use kchess_contracts::check::{ArchivedGame, LibraryId, Moves, SessionBase};
 use kchess_contracts::types::{
@@ -30,7 +25,6 @@ enum Game {
     Local(LocalGame),
 }
 
-/// How a game ended, as each kind of game tells it.
 #[derive(serde::Serialize)]
 #[serde(untagged)]
 enum Ended<'a> {
@@ -38,7 +32,6 @@ enum Ended<'a> {
     Local(&'a kchess_domain::records::games::GameEnd),
 }
 
-/// What the game prints after each move: the position, the moves and how it ended.
 #[derive(serde::Serialize)]
 struct Shown<'a> {
     fen: String,
@@ -46,7 +39,6 @@ struct Shown<'a> {
     result: Option<Ended<'a>>,
 }
 
-/// What `pgn` prints.
 #[derive(serde::Serialize)]
 struct ShownPgn {
     pgn: String,
@@ -59,13 +51,10 @@ struct Session<'a> {
     games: Vec<PlayedGame>,
     started: Instant,
     failed: bool,
-    /// The game's session as the profile held it when read, or as last saved here: a save over
-    /// one continued elsewhere since (the app, another command) is refused.
     based_on: Option<(SessionKind, Option<SessionDocument>)>,
 }
 
 impl Session<'_> {
-    /// The games' clock: milliseconds since the session started.
     fn now(&self) -> f64 {
         self.started.elapsed().as_secs_f64() * 1000.0
     }
@@ -92,7 +81,6 @@ impl Session<'_> {
         }
     }
 
-    /// The result once the game has ended, as the status line shows it.
     fn result(&self) -> Option<Ended<'_>> {
         match &self.game {
             Game::Computer(game) => game.result().map(Ended::Computer),
@@ -114,9 +102,6 @@ impl Session<'_> {
             .unwrap_or_else(|| setup.fen.clone())
     }
 
-    /// A typed move as UCI: SAN ("Nf3", "O-O", "exd8=Q") or UCI read in the position on the
-    /// board; anything that is not a legal move there is passed on as typed for the rules to
-    /// judge.
     fn typed_uci(&self, text: &str) -> String {
         kchess_domain::rules::setup_start(self.setup().variant, &self.fen())
             .and_then(|position| kchess_domain::position::typed_uci(&position, text))
@@ -130,7 +115,6 @@ impl Session<'_> {
         }
     }
 
-    /// The game as PGN, with its result, as the app's Copy PGN writes it.
     fn pgn(&self) -> Result<String, kchess_domain::refusal::Refusal> {
         let result = GameResult::from(self.outcome()).as_str();
         let (white, black, event) = match &self.game {
@@ -185,7 +169,6 @@ impl Session<'_> {
         }
     }
 
-    /// Carry out what Game history asks, keeping the played games as they leave them.
     async fn written(&mut self, writes: Vec<Write>) {
         history::apply_to(&mut self.games, &writes);
         for write in writes {
@@ -221,7 +204,6 @@ impl Session<'_> {
         (source, has_play)
     }
 
-    /// The session and its Game history entry, saved as the app saves them.
     async fn persist(&mut self) {
         let (kind, session) = match &self.game {
             Game::Computer(game) => (
@@ -242,14 +224,11 @@ impl Session<'_> {
         self.written(writes).await;
     }
 
-    /// Play as `color`: a new game, as the app's New game starts one, unless the game on the
-    /// board is still being played.
     async fn choose_color(&mut self, color: ColorChoice) -> Result<(), String> {
         let color = kchess_games::draw_color(color)?;
         let Game::Computer(game) = &self.game else {
             return Ok(());
         };
-        // The game on the board is already that: kept, unless it is over.
         if game.color() == color && !self.over() {
             return Ok(());
         }
@@ -270,8 +249,6 @@ impl Session<'_> {
         Ok(())
     }
 
-    /// Start a game in `variant` from `fen`, else as the app's New game does: Chess960 from a
-    /// random position, the others from their usual start, the clock as it was.
     async fn choose_setup(&mut self, variant: Variant, fen: Option<&str>) -> Result<(), String> {
         let now = self.now();
         if fen.is_none() && self.setup().variant == variant && !self.over() {
@@ -306,14 +283,12 @@ impl Session<'_> {
         Ok(())
     }
 
-    /// A new game gets its own Game history entry.
     async fn reset_history(&mut self) {
         let (source, has_play) = self.archive_host();
         let writes = self.history.reset(Some(source), has_play, &self.games);
         self.written(writes).await;
     }
 
-    /// Carry out a computer game's effects; true when the engine should search next.
     async fn computer_effects(&mut self, effects: Vec<computer::Effect>) -> bool {
         let mut turn = false;
         for effect in effects {
@@ -339,7 +314,6 @@ impl Session<'_> {
         turn
     }
 
-    /// The engine's move, when it is its turn; repeated while the rules ask for another search.
     async fn computer_turn(&mut self) {
         loop {
             let host = self.host();
@@ -374,7 +348,6 @@ impl Session<'_> {
         }
     }
 
-    /// One typed command; false when it was not understood or not legal.
     async fn command(&mut self, command: &str) -> Result<bool, String> {
         let typed = self.typed_uci(command);
         let host = self.host();
@@ -434,7 +407,6 @@ impl Session<'_> {
         Ok(true)
     }
 
-    /// The clock ran out: true when a flag fell.
     async fn expire(&mut self) -> bool {
         let host = self.host();
         let now = self.now();
@@ -450,10 +422,8 @@ impl Session<'_> {
     }
 }
 
-/// What `play` was given: a level, a colour and a variant.
 pub type Choices = (Option<EngineLevel>, Option<ColorChoice>, Option<Variant>);
 
-/// The variant a word names by its Lichess key, in any case (`crazyhouse`, `KingOfTheHill`).
 fn variant_named(word: &str) -> Option<Variant> {
     Variant::ALL
         .iter()
@@ -461,7 +431,6 @@ fn variant_named(word: &str) -> Option<Variant> {
         .find(|variant| variant.as_str().eq_ignore_ascii_case(word))
 }
 
-/// `play`'s level, colour and variant, in any order: `play club black`, `play black crazyhouse`.
 pub fn choices(words: &[String]) -> Result<Choices, String> {
     let (mut level, mut color, mut variant) = (None, None, None);
     for word in words {
@@ -480,8 +449,6 @@ pub fn choices(words: &[String]) -> Result<Choices, String> {
     Ok((level, color, variant))
 }
 
-/// `--fen <FEN>` among a command's words, quoted or as its six fields: the position to start
-/// from, and the other words.
 pub fn take_fen(words: &[String]) -> Result<(Option<String>, Vec<String>), String> {
     let Some(at) = words.iter().position(|word| word == "--fen") else {
         return Ok((None, words.to_vec()));
@@ -494,7 +461,6 @@ pub fn take_fen(words: &[String]) -> Result<(Option<String>, Vec<String>), Strin
         3 => word == "-" || (word.len() == 2 && word.as_bytes()[1].is_ascii_digit()),
         _ => word.parse::<u32>().is_ok(),
     };
-    // The first word is the board (or the whole quoted FEN); each next one a further field.
     let mut fields: Vec<&str> = Vec::new();
     let mut taken = 1;
     for word in &words[at + 1..] {
@@ -515,22 +481,19 @@ pub fn take_fen(words: &[String]) -> Result<(Option<String>, Vec<String>), Strin
     Ok((Some(fields.join(" ")), rest))
 }
 
-/// A position a game can start from in `variant`, as the app's "Play from here" checks it.
 fn playable_fen(variant: Variant, fen: &str) -> Result<String, String> {
     let fen = fen.trim();
-    let playable = if variant.standard_rules() {
-        kchess_domain::position::fen_problem(fen).is_none()
-    } else {
-        kchess_domain::rules::setup_start(variant, fen).is_some()
+    let setup = Setup {
+        variant,
+        fen: fen.to_string(),
     };
-    if playable {
-        Ok(fen.to_string())
+    if setup.startable() {
+        Ok(setup.fen)
     } else {
         Err(format!("Not a playable position: {fen}"))
     }
 }
 
-/// `local [variant]`.
 pub fn local_variant(words: &[String]) -> Result<Option<Variant>, String> {
     match words {
         [] => Ok(None),
@@ -544,7 +507,6 @@ pub fn local_variant(words: &[String]) -> Result<Option<Variant>, String> {
     }
 }
 
-/// A game against the computer, from its saved session and the level and variant asked for.
 async fn computer_game(
     core: &CoreClient,
     saved: Option<ComputerSession>,
@@ -556,12 +518,10 @@ async fn computer_game(
         saved.get_or_insert_default().level = Some(level);
     }
 
-    // The core still refuses engine help during a live game on every search.
     core.request(calls::ResumeOnline {}).await?;
-    // Fairy-Stockfish plays the other variants; the core says so if it is missing.
-    let fairy = variant.is_some_and(|variant| !variant.standard_rules());
+    let played_by_fairy_stockfish = variant.is_some_and(|variant| !variant.standard_rules());
     let engine = core.request(calls::EngineStatus { variant: None }).await?;
-    if !fairy && !engine.ready {
+    if !played_by_fairy_stockfish && !engine.ready {
         return Err("Stockfish is unavailable. Install an engine or pass --engine.".into());
     }
     let host = Host {
@@ -574,17 +534,13 @@ async fn computer_game(
     ))
 }
 
-/// What a typed line asks of the game loop.
 enum Typed {
     Quit,
-    /// Nothing changed: wait for the next line.
     Skip,
-    /// The game may have changed: let the computer reply, save and show it.
     Refresh,
 }
 
 impl Session<'_> {
-    /// Answers one typed line.
     async fn typed(&mut self, command: &str) -> Typed {
         match command {
             "" => Typed::Skip,
@@ -608,8 +564,6 @@ impl Session<'_> {
         }
     }
 
-    /// Plays typed lines, clock ticks and core events until the player quits, stdin ends, the
-    /// core closes or Ctrl-C.
     async fn play(&mut self, events: &mut UnboundedReceiver<ClientEvent>) {
         let mut wait = Wait::new(events)
             .typed()
