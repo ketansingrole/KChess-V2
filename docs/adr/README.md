@@ -587,3 +587,4 @@ the old one's status `Superseded by NNNN`.
 | [0907](0907-a-lesson-visit-search-stops-at-20000-positions.md) | A lesson's visit search stops at 20,000 positions, and says so |
 | [0908](0908-managed-stockfish-suspends-every-core-using-its-folder.md) | Replacing managed Stockfish suspends every core that uses its folder |
 | [0909](0909-the-game-import-name-cache-is-bounded-by-memory.md) | The game database import's name cache is bounded by 32 MiB, first come first kept |
+| [0910](0910-the-explorer-replays-games-in-batches-of-1024.md) | The explorer hands its replaying threads 1,024 games at a time, as measured |
