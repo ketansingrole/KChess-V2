@@ -72,7 +72,7 @@ to repeat.
 
 ## Where
 - `crates/kchess-core-lichess/src/lichess/policy.rs`: `Policy`, `Lane`, `Policy::admit`, `Policy::answered`, `Policy::cooldown_left`, `Policy::for_lookups`, `cooldown_for`, `monotonic_clock`, `pump`, `Slot`, `BulkWait`, `BulkHold`
-- `crates/kchess-core-lichess/src/lichess/services.rs`
+- `crates/kchess-core-lichess/src/lichess/services.rs`: `Services::new`
 - `crates/kchess-core-lichess/src/lichess/client.rs`: `http_client_builder`, `Request::body_text`, `Request::heartbeats`, `Request::follow`, `Request::chunks`, `BODY_CEILING`, `MAX_BODY`
 - `crates/kchess-core-lichess/src/lichess/bulk_pairing.rs`: `Lichess::start_game_clocks`
 - `crates/kchess-core-lichess/src/lichess/watch/organise.rs`: `create`, `update`, `create_round`, `update_round`, `reset_round`, `push`

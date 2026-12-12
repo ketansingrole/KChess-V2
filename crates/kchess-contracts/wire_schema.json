@@ -93,7 +93,7 @@
           "name": "username",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/ChesscomUsername"
+            "type": "string"
           }
         }
       ],
@@ -110,7 +110,10 @@
           "name": "usernames",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/FriendList"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       ],
@@ -166,7 +169,7 @@
           "name": "text",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/NoteText"
+            "type": "string"
           }
         }
       ],
@@ -589,7 +592,7 @@
           "name": "name",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/DatabaseName"
+            "type": "string"
           }
         }
       ],
@@ -742,7 +745,7 @@
           "name": "username",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/ChesscomUsername"
+            "type": "string"
           }
         }
       ],
@@ -1315,7 +1318,9 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/FideId"
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0
           }
         }
       ],
@@ -1329,7 +1334,9 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/FideId"
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0
           }
         }
       ],
@@ -1384,13 +1391,9 @@
           "name": "into",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/DatabaseId"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         },
@@ -1398,13 +1401,9 @@
           "name": "name",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/DatabaseName"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         }
@@ -1433,13 +1432,9 @@
           "name": "into",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/DatabaseId"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         },
@@ -1447,13 +1442,9 @@
           "name": "name",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/DatabaseName"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         }
@@ -1474,21 +1465,22 @@
           "name": "database",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/DatabaseId"
+            "type": "string"
           }
         },
         {
           "name": "games",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/GameDbGameIds"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            }
           }
         },
         {
@@ -1509,13 +1501,9 @@
           "name": "into",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/DatabaseId"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         },
@@ -1523,13 +1511,9 @@
           "name": "name",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/DatabaseName"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         }
@@ -1544,7 +1528,7 @@
           "name": "database",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/DatabaseId"
+            "type": "string"
           }
         }
       ],
@@ -1558,21 +1542,22 @@
           "name": "database",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/DatabaseId"
+            "type": "string"
           }
         },
         {
           "name": "games",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/GameDbGameIds"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            }
           }
         },
         {
@@ -1602,7 +1587,7 @@
           "name": "database",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/DatabaseId"
+            "type": "string"
           }
         }
       ],
@@ -1618,14 +1603,16 @@
           "name": "database",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/DatabaseId"
+            "type": "string"
           }
         },
         {
           "name": "game",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameDbGameId"
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0
           }
         }
       ],
@@ -1639,28 +1626,29 @@
           "name": "database",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/DatabaseId"
+            "type": "string"
           }
         },
         {
           "name": "path",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/PgnSavePath"
+            "type": "string"
           }
         },
         {
           "name": "games",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/GameDbGameIds"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            }
           }
         },
         {
@@ -1690,14 +1678,16 @@
           "name": "database",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/DatabaseId"
+            "type": "string"
           }
         },
         {
           "name": "game",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameDbGameId"
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0
           }
         }
       ],
@@ -1725,20 +1715,16 @@
           "name": "path",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/PgnFilePath"
+            "type": "string"
           }
         },
         {
           "name": "into",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/DatabaseId"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         },
@@ -1746,13 +1732,9 @@
           "name": "name",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/DatabaseName"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         }
@@ -1767,7 +1749,7 @@
           "name": "database",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/DatabaseId"
+            "type": "string"
           }
         },
         {
@@ -1808,7 +1790,7 @@
           "name": "month",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LichessMonth"
+            "type": "string"
           }
         }
       ],
@@ -1827,14 +1809,12 @@
           "name": "months",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/MasterMonths"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint32",
+            "minimum": 0
           }
         }
       ],
@@ -1848,21 +1828,22 @@
           "name": "database",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/DatabaseId"
+            "type": "string"
           }
         },
         {
           "name": "games",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/GameDbGameIds"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            }
           }
         },
         {
@@ -1910,21 +1891,24 @@
           "name": "database",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/DatabaseId"
+            "type": "string"
           }
         },
         {
           "name": "into",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/PlayerName"
+            "type": "string"
           }
         },
         {
           "name": "names",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/PlayerNames"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       ],
@@ -1940,7 +1924,7 @@
           "name": "database",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/DatabaseId"
+            "type": "string"
           }
         }
       ],
@@ -1971,13 +1955,9 @@
           "name": "white",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/PlayerName"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         },
@@ -1985,13 +1965,9 @@
           "name": "black",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/PlayerName"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         },
@@ -1999,13 +1975,9 @@
           "name": "database",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/DatabaseId"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         },
@@ -2013,14 +1985,12 @@
           "name": "game",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/GameDbGameId"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "uint64",
+            "minimum": 0
           }
         }
       ],
@@ -2048,14 +2018,14 @@
           "name": "database",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/DatabaseId"
+            "type": "string"
           }
         },
         {
           "name": "name",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/PlayerName"
+            "type": "string"
           }
         }
       ],
@@ -2083,7 +2053,7 @@
           "name": "database",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/DatabaseId"
+            "type": "string"
           }
         }
       ],
@@ -2099,14 +2069,14 @@
           "name": "database",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/DatabaseId"
+            "type": "string"
           }
         },
         {
           "name": "name",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/DatabaseName"
+            "type": "string"
           }
         }
       ],
@@ -2120,7 +2090,10 @@
           "name": "steps",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/RepertoireSteps"
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RepertoireStep"
+            }
           }
         }
       ],
@@ -2144,7 +2117,7 @@
           "name": "database",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/DatabaseId"
+            "type": "string"
           }
         }
       ],
@@ -2158,7 +2131,10 @@
           "name": "steps",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/RepertoireSteps"
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RepertoireStep"
+            }
           }
         },
         {
@@ -2179,7 +2155,10 @@
           "name": "steps",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/RepertoireSteps"
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RepertoireStep"
+            }
           }
         },
         {
@@ -2193,7 +2172,7 @@
           "name": "database",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/DatabaseId"
+            "type": "string"
           }
         }
       ],
@@ -2207,14 +2186,16 @@
           "name": "database",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/DatabaseId"
+            "type": "string"
           }
         },
         {
           "name": "game",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameDbGameId"
+            "type": "integer",
+            "format": "uint64",
+            "minimum": 0
           }
         },
         {
@@ -2235,7 +2216,7 @@
           "name": "database",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/DatabaseId"
+            "type": "string"
           }
         }
       ],
@@ -2275,13 +2256,9 @@
           "name": "into",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/DatabaseId"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         },
@@ -2289,13 +2266,9 @@
           "name": "name",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/DatabaseName"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         }
@@ -2336,7 +2309,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameAccount"
+            "type": "string"
           }
         },
         {
@@ -2360,7 +2333,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameAccount"
+            "type": "string"
           }
         }
       ],
@@ -3069,7 +3042,7 @@
           "name": "text",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/MessageText"
+            "type": "string"
           }
         }
       ],
@@ -3515,7 +3488,10 @@
           "name": "usernames",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/FriendList"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       ],
@@ -3963,7 +3939,7 @@
           "name": "username",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/ChesscomUsername"
+            "type": "string"
           }
         }
       ],
@@ -4419,7 +4395,7 @@
           "name": "query",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/FideQuery"
+            "type": "string"
           }
         }
       ],
@@ -4528,7 +4504,7 @@
           "name": "text",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/MessageText"
+            "type": "string"
           }
         }
       ],
@@ -5068,13 +5044,9 @@
           "name": "username",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/ChesscomUsername"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         }
@@ -8026,9 +7998,6 @@
         "daily960"
       ]
     },
-    "ChesscomUsername": {
-      "type": "string"
-    },
     "ClearedMisses": {
       "type": "object",
       "properties": {
@@ -8444,9 +8413,6 @@
         "problems"
       ]
     },
-    "DatabaseId": {
-      "type": "string"
-    },
     "DatabaseInfo": {
       "type": "object",
       "properties": {
@@ -8512,9 +8478,6 @@
         "updatedAt",
         "indexDepth"
       ]
-    },
-    "DatabaseName": {
-      "type": "string"
     },
     "DatabasePreferences": {
       "type": "object",
@@ -9043,11 +9006,6 @@
         }
       }
     },
-    "FideId": {
-      "type": "integer",
-      "format": "uint64",
-      "minimum": 0
-    },
     "FidePlayer": {
       "type": "object",
       "properties": {
@@ -9113,9 +9071,6 @@
         "name",
         "federation"
       ]
-    },
-    "FideQuery": {
-      "type": "string"
     },
     "FideRatingHistory": {
       "type": "object",
@@ -9297,15 +9252,6 @@
         "problems"
       ]
     },
-    "FriendList": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
-    "GameAccount": {
-      "type": "string"
-    },
     "GameDbEventPlayer": {
       "type": "object",
       "properties": {
@@ -9462,19 +9408,6 @@
         "database",
         "game"
       ]
-    },
-    "GameDbGameId": {
-      "type": "integer",
-      "format": "uint64",
-      "minimum": 0
-    },
-    "GameDbGameIds": {
-      "type": "array",
-      "items": {
-        "type": "integer",
-        "format": "uint64",
-        "minimum": 0
-      }
     },
     "GameDbImported": {
       "type": "object",
@@ -11601,9 +11534,6 @@
         "months"
       ]
     },
-    "LichessMonth": {
-      "type": "string"
-    },
     "LichessPicture": {
       "type": "object",
       "properties": {
@@ -12328,11 +12258,6 @@
         }
       }
     },
-    "MasterMonths": {
-      "type": "integer",
-      "format": "uint32",
-      "minimum": 0
-    },
     "MessageSent": {
       "type": "object",
       "properties": {
@@ -12343,9 +12268,6 @@
       "required": [
         "sent"
       ]
-    },
-    "MessageText": {
-      "type": "string"
     },
     "MissedTactic": {
       "type": "string",
@@ -12781,9 +12703,6 @@
         "variant",
         "rated"
       ]
-    },
-    "NoteText": {
-      "type": "string"
     },
     "NotificationEntry": {
       "type": "object",
@@ -13712,12 +13631,6 @@
         "crazyhouse"
       ]
     },
-    "PgnFilePath": {
-      "type": "string"
-    },
-    "PgnSavePath": {
-      "type": "string"
-    },
     "Phase": {
       "type": "string",
       "enum": [
@@ -13959,15 +13872,6 @@
         "site",
         "username"
       ]
-    },
-    "PlayerName": {
-      "type": "string"
-    },
-    "PlayerNames": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
     },
     "PlayerNote": {
       "type": "object",
@@ -15124,12 +15028,6 @@
         "fen",
         "moves"
       ]
-    },
-    "RepertoireSteps": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/RepertoireStep"
-      }
     },
     "RepertoireStudy": {
       "type": "string"

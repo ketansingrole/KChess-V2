@@ -397,8 +397,7 @@ impl PuzzlesPage {
 
     fn render_session(&self, cx: &mut Context<Self>, palette: &Palette) -> impl IntoElement {
         let line = self.render_tally(cx, palette);
-        let oldest_first: Vec<PuzzleAttempt> =
-            self.progress.recent.iter().rev().cloned().collect();
+        let oldest_first: Vec<PuzzleAttempt> = self.progress.recent.iter().rev().cloned().collect();
         let strip = (!oldest_first.is_empty()).then(|| {
             h_flex().flex_wrap().gap(space::XS).mt(space::S).children(
                 oldest_first

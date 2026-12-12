@@ -286,7 +286,10 @@ mod tests {
     fn a_position_the_variants_rules_refuse_cannot_start() {
         let start_with_pawns = Variant::Standard.default_fen();
         assert!(fen_problem(Variant::RacingKings, &start_with_pawns).is_some());
-        assert_eq!(chosen_setup(Variant::RacingKings, "", &start_with_pawns), None);
+        assert_eq!(
+            chosen_setup(Variant::RacingKings, "", &start_with_pawns),
+            None
+        );
         assert!(fen_problem(Variant::Crazyhouse, "not-a-fen").is_some());
     }
 

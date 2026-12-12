@@ -1,6 +1,3 @@
-//! The book open: opened, its pages drawn as they scroll near and let go as they leave, its
-//! diagrams outlined on them, and its toolbar and pager.
-
 use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::text;
@@ -27,16 +24,11 @@ use crate::widgets::KeyboardFocus as _;
 use crate::{BooksPage, TOOLBAR, diagram_id};
 use kchess_ui::theme::elevation::{Elevate as _, Elevation};
 
-/// The room around the book's pages, and between them.
 const BOOK_PADDING: Pixels = px(12.);
-/// Pages drawn either side of the one read: before it, and the further after it, which is where
-/// a reader goes.
 const DRAWN_BEFORE: usize = 1;
 const DRAWN_AFTER: usize = 2;
-/// Pages kept drawn further away, so scrolling back and forth does not draw them again.
 const KEPT_AROUND: usize = 4;
 
-/// What a click on the next or previous diagram goes to once its page is drawn.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Then {
     First,
@@ -44,7 +36,6 @@ pub(crate) enum Then {
 }
 
 impl BooksPage {
-    /// Close the book: the books opened are listed in its place.
     fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         crate::prefs::set(cx, ViewPreference::BookPath(Some(String::new())));
         self.book = None;
@@ -71,8 +62,6 @@ impl BooksPage {
         self.cover_books(window, cx);
     }
 
-    /// Open the book at `path` on page `page` (its first, when it has fewer), with `diagram` set
-    /// up on the board.
     pub(crate) fn open(
         &mut self,
         path: PathBuf,
@@ -115,7 +104,6 @@ impl BooksPage {
                             },
                         );
                         keep_listed(cx, books);
-                        // A file found again draws its cover anew.
                         if !matches!(this.covers.get(&key), Some(Cover::Drawn(_))) {
                             this.covers.remove(&key);
                         }
@@ -137,7 +125,6 @@ impl BooksPage {
                             &format!("a book was not opened: {problem}"),
                         );
                         this.problem = Some(problem.into());
-                        // What became of its file, on its card.
                         if this.book.is_none() {
                             crate::prefs::set(cx, ViewPreference::BookPath(Some(String::new())));
                             this.forget_cover(&path.to_string_lossy(), window, cx);
@@ -156,7 +143,6 @@ impl BooksPage {
         self.book.as_ref().map_or(0, |(_, book)| book.page_count())
     }
 
-    /// Scroll the book to page `page`.
     pub(crate) fn go_to(&mut self, page: usize, window: &mut Window, cx: &mut Context<Self>) {
         if page >= self.page_count() {
             return;
@@ -169,7 +155,6 @@ impl BooksPage {
         self.arrived(page, window, cx);
     }
 
-    /// The book was scrolled: the page read is the one across the middle of the book's side.
     pub(crate) fn scrolled(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let count = self.page_count();
         if count == 0 {
@@ -178,9 +163,8 @@ impl BooksPage {
         let top = self.list.logical_scroll_top();
         let middle = top.offset_in_item + self.list.viewport_bounds().size.height / 2.;
         let mut page = top.item_ix.min(count - 1);
-        // A page's height from its last layout, which a scroll does not change.
-        if let Some(bounds) = self.list.bounds_for_item(page)
-            && middle > bounds.size.height
+        if let Some(last_layout) = self.list.bounds_for_item(page)
+            && middle > last_layout.size.height
             && page + 1 < count
         {
             page += 1;
@@ -188,7 +172,6 @@ impl BooksPage {
         self.read_on(page, window, cx);
     }
 
-    /// Page `page` is the one read: it and those near it drawn, those far from it let go.
     pub(crate) fn read_on(&mut self, page: usize, window: &mut Window, cx: &mut Context<Self>) {
         if page != self.page {
             self.page = page;
@@ -197,21 +180,23 @@ impl BooksPage {
         }
         let last = self.page_count().saturating_sub(1);
         let wanted = page.saturating_sub(DRAWN_BEFORE)..=(page + DRAWN_AFTER).min(last);
-        // The pages a diagram waits for.
-        let targets: Vec<usize> = self
+        let awaited_by_diagram: Vec<usize> = self
             .then
             .map(|(target, _)| target)
             .into_iter()
             .chain(self.restore.map(|(target, _)| target))
             .collect();
         let kept = page.saturating_sub(KEPT_AROUND)..=page + KEPT_AROUND;
-        self.release(|at| kept.contains(&at) || targets.contains(&at), window, cx);
-        for at in wanted.chain(targets) {
+        self.release(
+            |at| kept.contains(&at) || awaited_by_diagram.contains(&at),
+            window,
+            cx,
+        );
+        for at in wanted.chain(awaited_by_diagram) {
             self.draw(at, window, cx);
         }
     }
 
-    /// Let go of the drawn pages, and those being drawn, that `keep` does not want.
     fn release(&mut self, keep: impl Fn(usize) -> bool, window: &mut Window, cx: &mut App) {
         self.drawing.retain(|&at, _| keep(at));
         let gone: Vec<usize> = self.drawn.keys().copied().filter(|&at| !keep(at)).collect();
@@ -222,7 +207,6 @@ impl BooksPage {
         }
     }
 
-    /// Draw page `page` off the main thread, unless it is drawn or being drawn.
     fn draw(&mut self, page: usize, window: &mut Window, cx: &mut Context<Self>) {
         if self.drawn.contains_key(&page) || self.drawing.contains_key(&page) {
             return;
@@ -254,8 +238,6 @@ impl BooksPage {
         self.drawing.insert(page, task);
     }
 
-    /// Page `page` is drawn: the diagram waiting for it is set up, or, on a page of text alone,
-    /// the book is followed on to the next diagram.
     fn arrived(&mut self, page: usize, window: &mut Window, cx: &mut Context<Self>) {
         if let Some((at, index)) = self.restore
             && at == page
@@ -292,7 +274,6 @@ impl BooksPage {
         }
     }
 
-    /// Scroll diagram `index` of page `page` into view, when it is not.
     pub(crate) fn reveal(&self, page: usize, index: usize) {
         let Some(drawn) = self.drawn.get(&page) else {
             return;
@@ -337,7 +318,6 @@ impl BooksPage {
             .gap(space::S)
             .border_b_1()
             .border_color(palette.border)
-            // Back to the shelf, which opens another book from its last card.
             .child(
                 Button::new("books-close")
                     .small()
@@ -356,8 +336,6 @@ impl BooksPage {
             }))
     }
 
-    /// The page shown and the ways to the next and the one before, floating at the foot of the
-    /// pages they turn, as a PDF reader's are.
     fn render_pager(&self, palette: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
         let count = self.page_count();
         h_flex()
@@ -415,8 +393,6 @@ impl BooksPage {
             )
     }
 
-    /// The book's pages one after another, its diagrams outlined to click; or the books opened
-    /// before and a way to open another.
     pub(crate) fn render_book(&self, palette: &Palette, cx: &mut Context<Self>) -> AnyElement {
         if self.book.is_none() {
             return self.render_shelf(palette, cx);
@@ -442,7 +418,6 @@ impl BooksPage {
             .into_any_element()
     }
 
-    /// Page `page` as printed, its own shape before it is drawn; its diagrams outlined.
     fn render_page(&self, page: usize, this: WeakEntity<Self>, cx: &App) -> AnyElement {
         let palette = *cx.global::<Palette>();
         let (width, height) = self
@@ -465,7 +440,6 @@ impl BooksPage {
             let part = |value: u32, of: u32| relative(value as f32 / of.max(1) as f32);
             let chosen = on_board == Some(index);
             let this = this.clone();
-            // The diagram's place on the page, and its outline a little outside it.
             div()
                 .absolute()
                 .inset_start(part(area.x, drawn.width))
@@ -485,7 +459,6 @@ impl BooksPage {
                         .border_color(if chosen {
                             palette.primary
                         } else {
-                            // Seen against the page's paper, which is white whatever the theme.
                             tint(palette.primary, Tint::Heavy)
                         })
                         .when(reading == Some(index), |outline| {

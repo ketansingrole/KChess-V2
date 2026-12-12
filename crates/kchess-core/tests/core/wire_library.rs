@@ -27,26 +27,21 @@ const STAMPED_NUMBERS: &[&str] = &[
 
 fn unstamped(answer: Value, ids: &mut HashMap<String, String>) -> Value {
     match answer {
-        Value::Object(map) => {
-            Value::Object(
-                map.into_iter()
-                    .map(|(key, value)| {
-                        let value =
-                            match value {
-                                Value::Number(n) if STAMPED_NUMBERS.contains(&key.as_str()) => {
-                                    if n.is_f64() { json!(0.0) } else { json!(0) }
-                                }
-                                Value::String(_) if key == "time" => json!("time"),
-                                value => unstamped(value, ids),
-                            };
-                        (key, value)
-                    })
-                    .collect(),
-            )
-        }
-        Value::Array(items) => {
-            Value::Array(items.into_iter().map(|v| unstamped(v, ids)).collect())
-        }
+        Value::Object(map) => Value::Object(
+            map.into_iter()
+                .map(|(key, value)| {
+                    let value = match value {
+                        Value::Number(n) if STAMPED_NUMBERS.contains(&key.as_str()) => {
+                            if n.is_f64() { json!(0.0) } else { json!(0) }
+                        }
+                        Value::String(_) if key == "time" => json!("time"),
+                        value => unstamped(value, ids),
+                    };
+                    (key, value)
+                })
+                .collect(),
+        ),
+        Value::Array(items) => Value::Array(items.into_iter().map(|v| unstamped(v, ids)).collect()),
         Value::String(text) if is_uuid(&text) => {
             let next = format!("id-{}", ids.len() + 1);
             Value::String(ids.entry(text).or_insert(next).clone())
@@ -195,7 +190,10 @@ async fn local_answers_keep_their_bytes() {
         .await
         .expect("document");
     let parsed: Value = serde_json::from_str(document.as_str().expect("text")).expect("JSON");
-    assert_wire("voiceHistoryDocument", &unstamped(parsed, &mut HashMap::new()));
+    assert_wire(
+        "voiceHistoryDocument",
+        &unstamped(parsed, &mut HashMap::new()),
+    );
     r.wire("clearVoiceHistory", "clearVoiceHistory", vec![])
         .await;
     r.wire("voiceHistory.empty", "voiceHistory", vec![json!(10)])

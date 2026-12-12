@@ -81,6 +81,12 @@ The Books page observes the live game (`kchess_ui_board::live_game::handle`): th
 Lichess game starts its search stops and its arrows go, on screen too; once it is over, the
 engine follows the board again.
 
+The hook (`adopt_state`) stops the engines and the watch while a live game (or the startup check)
+is in progress, and also stops the engines when assistance turns blocked for another reason (a
+game played elsewhere); then the engines' busy state is set to whether assistance is blocked. A
+game played elsewhere once only blocked new help, and an analysis already running went on through
+it.
+
 ## Consequences
 The app must never unlock help on its own reading of the game's phase alone. A change to the
 check must keep a failed check retried by the app, or help stays locked for good.
@@ -104,3 +110,4 @@ check must keep a failed check retried by the app, or help stays locked for good
 - `apps/cli/src/play.rs`: `computer_game` (asks `ResumeOnline` before a game against the
   computer starts, so the core checks for a live Lichess game and refuses engine help on every
   search while one is live)
+- `crates/kchess-core-lichess/src/lichess/services.rs`: `Services::new`, `adopt_state`
