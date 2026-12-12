@@ -43,6 +43,15 @@ two squares over or onto its rook; in Chess960 it castles by moving onto its roo
 start; Antichess has no castling; in Atomic and Crazyhouse anything can happen to the squares
 between, so every square the piece's moves reach is offered.
 
+A drawing follows Chessground too. The square a drawing ends on snaps to the square on a queen or
+knight line from its start (or the start itself) whose centre is nearest the pointer, in board
+cells (`getSnappedKeyAtDomPos`), until the pointer leaves the board, after which it is the square
+under the pointer. The brush follows `eventBrush`: with the right button, Shift or Ctrl draws
+red, Alt or ⌘ blue, both yellow, else green; a Shift-drag of the left button draws green, or blue
+with Alt or ⌘. Starting a drawing takes back a queued premove and lets go of the piece picked, as
+`cancelMove` does; with Ctrl it only lets go of the piece. Drawing the same shape again takes it
+off; the same squares in another brush recolour it.
+
 ## Decision
 `ChessBoard` copies these rules: `DRAG_THRESHOLD` is 3 pixels and applies only after a
 click-to-move (`ChessBoard::dragged`); `Drag` carries `again` and `left`; `apply_move` castles
@@ -72,6 +81,10 @@ both forms.
 `targets` weighs each square with `Mobility` (Chessground's `MobilityContext`) under the
 variant's `PremoveRules` (`PremoveRules::of`).
 
+`snapped` and `Drawing`'s `snap` copy the snapping; `drawing_brush` copies `eventBrush`;
+`ChessBoard::start_drawing` clears the queue unless Ctrl is held; `toggle_shape` takes off or
+recolours a shape drawn again.
+
 ## Consequences
 A change to pressing, dragging, selection, premoves or the own-move preview must be checked
 against Chessground's and lila's behaviour, not designed afresh. The board carries extra state
@@ -87,3 +100,5 @@ against Chessground's and lila's behaviour, not designed afresh. The board carri
 - `crates/kchess-ui-board/src/board/view.rs`: `ChessBoard::pointer_style`
 - `crates/kchess-ui-board/src/board/state.rs`: `BoardEvent::Move`
 - `crates/kchess-ui-board/src/board/premove.rs`: `PremoveRules`, `Mobility`, `targets`
+- `crates/kchess-ui-board/src/board/input/drawing.rs`: `Drawing`, `snapped`, `drawing_brush`,
+  `toggle_shape`, `ChessBoard::start_drawing`, `ChessBoard::draw_to`

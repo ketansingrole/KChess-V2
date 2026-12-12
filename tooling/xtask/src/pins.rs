@@ -1,17 +1,9 @@
-//! `cargo xtask pins --check`: whether every pinned download (`pinned.rs`) still matches the newest
-//! upstream release, or for a commit the branch's head. When one is behind it prints the pin and
-//! the newer one, writes them to `--report <file>` and fails. The weekly Pins workflow
-//! (`.github/workflows/pins.yml`) runs it and opens one issue; `ci.yml` never does, so an upstream
-//! release cannot turn a pull request red.
-
 use std::collections::HashMap;
 use std::path::Path;
 
 use crate::pinned::{self, Pin, Source};
 use crate::util::{Result, output, say};
 
-/// What upstream has that is newer than a pin: its version, page and, for a release, the digest
-/// GitHub records for the pinned file under its new name.
 #[derive(Debug, PartialEq)]
 struct Newer {
     version: String,
@@ -20,8 +12,6 @@ struct Newer {
     digest: Option<String>,
 }
 
-/// A release tag's numbers to compare (`1.9.1`, `v1.9.1`, `sf_19`, `20251108`); moving or named
-/// tags (`continuous`, `old`) are not versions.
 fn version(tag: &str) -> Option<Vec<u64>> {
     let tag = tag.trim_start_matches(|c: char| !c.is_ascii_digit());
     if tag.is_empty() {
@@ -36,9 +26,7 @@ fn version(tag: &str) -> Option<Vec<u64>> {
         .collect()
 }
 
-/// The pinned file's name in release `tag`: the pin's version in it replaced by `tag`'s
-/// (`vosk-osx-0.3.42.zip` in `v0.3.45` is `vosk-osx-0.3.45.zip`).
-fn file_in(pin: &Pin, tag: &str) -> String {
+fn pinned_file_in_release(pin: &Pin, tag: &str) -> String {
     let digits = |tag: &'_ str| {
         tag.trim_start_matches(|c: char| !c.is_ascii_digit())
             .to_string()
@@ -50,8 +38,6 @@ fn file_in(pin: &Pin, tag: &str) -> String {
     pin.file.replace(&pinned, &digits(tag))
 }
 
-/// The newest published, versioned release in GitHub's answer to `repos/<repo>/releases` that
-/// carries `pin`'s file, when it is newer than the pin.
 fn newer_release(answer: &str, pin: &Pin) -> Result<Option<Newer>> {
     let unreadable = |why: &str| format!("GitHub's list of releases is unreadable: {why}.");
     let releases: serde_json::Value =
@@ -85,7 +71,7 @@ fn newer_release(answer: &str, pin: &Pin) -> Result<Option<Newer>> {
         .into_iter()
         .filter(|(number, ..)| *number > pinned)
         .filter_map(|(number, tag, release)| {
-            let file = file_in(pin, tag);
+            let file = pinned_file_in_release(pin, tag);
             let asset = asset(release, &file)?;
             Some((number, tag, release, file, asset))
         })
@@ -100,8 +86,6 @@ fn newer_release(answer: &str, pin: &Pin) -> Result<Option<Newer>> {
         }))
 }
 
-/// The branch head in GitHub's answer to `repos/<repo>/commits/<branch>`, when it is not the
-/// pinned commit.
 fn newer_commit(answer: &str, pin: &Pin) -> Result<Option<Newer>> {
     let commit: serde_json::Value = serde_json::from_str(answer)
         .map_err(|cause| format!("GitHub's answer for the branch is unreadable: {cause}."))?;
@@ -116,7 +100,6 @@ fn newer_commit(answer: &str, pin: &Pin) -> Result<Option<Newer>> {
     }))
 }
 
-/// The issue text naming each pin that is behind and the file to change it in.
 fn report(behind: &[(Pin, &str, Newer)]) -> String {
     let mut text = String::from("Newer releases of the downloads KChess pins are out:\n\n");
     for (pin, file, newer) in behind {
@@ -135,7 +118,6 @@ fn report(behind: &[(Pin, &str, Newer)]) -> String {
     text
 }
 
-/// The report when a pin is behind, asking `github` for each API path (once per path).
 fn check(
     pins: &[(Pin, &'static str)],
     github: impl Fn(&str) -> Result<String>,
@@ -168,7 +150,6 @@ fn check(
     Ok((!behind.is_empty()).then(|| report(&behind)))
 }
 
-/// The file `--report` names, once `--check` is given.
 fn report_file(args: &[String]) -> Result<Option<&String>> {
     if !args.iter().any(|arg| arg == "--check") {
         return Err("pins needs --check.".into());

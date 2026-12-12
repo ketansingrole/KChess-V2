@@ -33,3 +33,6 @@ opens the file again.
 - `crates/kchess-host/src/lib.rs`: `lock`
 - `crates/kchess-core-store/src/store/sql.rs`: `usable_connection`
 - `crates/kchess-standin/src/lichess.rs`: `Handle::lock`
+- `crates/kchess-core-base/src/profile_lock.rs`: `ProfileClaim::release`,
+  `a_poisoned_claim_is_still_released` (a release that skipped a poisoned lock once left the OS
+  lock held, and the profile said a core was running there until the process ended)

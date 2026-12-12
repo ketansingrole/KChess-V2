@@ -28,11 +28,14 @@ removed game's counts cannot replace when that game was the one kept.
   left (`edit::reindex`), in the same transaction as the removal, so every row is exactly what an
   import of the games left would have made, and a failure or a cancel rolls the removal and the
   rebuild back together. Adding games to a database is an import into it
-  (`import::Target::Existing`), not an edit.
+  (`import::Target::Existing`), not an edit. Once Cancel has come, every download ends
+  `cancelled`, whatever failure stopping it caused on the way (`GameDbService::download_run`).
 - **Your games** is refused as the target of `gameDbAddGames`, `gameDbRename` and deletion, and
   left out of the reports across databases (`gameDbOpeningReport`, `gameDbNovelty`,
   `gameDbRepertoire`). A rename is also refused while an import into the database runs and when
-  another database has the name, whatever its case.
+  another database has the name, whatever its case: two databases whose names differ only in
+  case or surrounding spaces could not be told apart in a picker, so a rename to such a name is
+  refused (`GameDbService::rename`).
 - **Where games go.** A write that takes `into` and `name` adds to the database `into` or to a
   new one named `name`; an import without either names the new database after the file.
 - **The downloads.** The broadcast games (`master`, "Broadcast games") come from Lichess's
@@ -76,7 +79,7 @@ must refuse Your games unless it is the sync that follows the person's games.
 ## Where
 - `crates/kchess-contracts/src/core_api.rs`: `GameDbApi`
 - `crates/kchess-core/src/facade/gamedb.rs`
-- `crates/kchess-core-gamedb/src/gamedb/databases.rs`
+- `crates/kchess-core-gamedb/src/gamedb/databases.rs`: `GameDbService::download_run`, `GameDbService::rename`
 - `crates/kchess-core-gamedb/src/gamedb/master.rs`
 - `crates/kchess-core-gamedb/src/gamedb/tcec.rs`
 - `crates/kchess-core-gamedb/src/gamedb/lichess.rs`

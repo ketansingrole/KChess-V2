@@ -67,3 +67,7 @@ must refuse `OWN_ID`. Raising `TREE_ROWS` costs memory on every rebuild for litt
 - `crates/kchess-core-store/src/store/mod.rs`: `Database::own_games_changes`
 - `crates/kchess-core-gamedb/src/gamedb/mod.rs`: `Importing`, `GameDbService::keep_own`, `GameDbService::stop`, `GameDbService::close`
 - `crates/kchess-core-store/src/store/own_games.rs`: `watch`, `take_changes`, `FINISHED`, `FORMAT`, `fingerprint`, `own_games`, `pgn_from_columns`
+- `crates/kchess-ui-data/src/database_target.rs`: `targets` (Your games is never offered as a
+  target to copy games into: it holds only the player's own games)
+- `crates/kchess-core-gamedb/src/gamedb/databases.rs`: `GameDbService::claim` (claiming the import
+  slot cancels a rebuild of "Your games" under way)

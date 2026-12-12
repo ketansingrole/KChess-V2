@@ -32,6 +32,9 @@ the engine cache. Each libvosk pin follows its platform's newest release, so mac
 until upstream publishes a newer one. A download added to the build without a pin here escapes
 both the digest check and the weekly check.
 
+The Pins workflow runs `cargo xtask pins --check` and `.github/workflows/ci.yml` never does, so an
+upstream release cannot turn a pull request red.
+
 ## Where
 - `tooling/xtask/src/pinned.rs`: `Pin`, `Source`, `APPIMAGE_RUNTIME`, `VOSK_MACOS`, `stockfish`, `all`
 - `tooling/xtask/src/package/linux.rs`: `appimage`, `appimage_with`, `appimagetool`
@@ -39,3 +42,5 @@ both the digest check and the weekly check.
 - `tooling/xtask/src/util.rs`: `pinned`
 - `.github/workflows/pins.yml`
 - `.github/actions/engines/action.yml`
+- `tooling/xtask/src/voice.rs`: `stage_with` (libvosk fetched through `util::pinned` and cached in
+  `target/vosk`; a digest mismatch stops the build)
