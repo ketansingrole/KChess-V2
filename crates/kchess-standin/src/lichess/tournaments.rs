@@ -1,6 +1,3 @@
-//! Arenas, team battles and Swiss events, the account's bulk pairings, and the other fixed public
-//! pages (bots online, the public arena and studies).
-
 use std::net::TcpStream;
 
 use kchess_testkit::Request;
@@ -10,10 +7,8 @@ use super::account::account;
 use super::studies::{STUDY, STUDY_CHAPTER, STUDY_PGN, VARIANT_STUDY};
 use super::{Handle, ndjson_lines, now_ms, pgn, reply};
 
-/// The other fixed public pages: bots online, arenas, studies, and games Lichess has not got.
 pub(super) fn public_events(request: &Request, out: &mut TcpStream) -> Option<std::io::Result<()>> {
     match (request.method.as_str(), request.path()) {
-        // The bots online are public: two, one with a rating in each speed KChess plays.
         ("GET", "/api/bot/online") => {
             return Some(ndjson_lines(
                 out,
@@ -26,7 +21,6 @@ pub(super) fn public_events(request: &Request, out: &mut TcpStream) -> Option<st
                 ],
             ));
         }
-        // A public arena about to start, which its link opens.
         ("GET", path) if path == format!("/api/tournament/{ARENA}") => {
             return Some(reply(
                 out,
@@ -41,7 +35,6 @@ pub(super) fn public_events(request: &Request, out: &mut TcpStream) -> Option<st
                 }),
             ));
         }
-        // A public study's chapter, and the whole study (two chapters, the first answering).
         ("GET", path)
             if path == format!("/api/study/{STUDY}/{STUDY_CHAPTER}.pgn")
                 || path == format!("/api/study/{STUDY}.pgn") =>
@@ -54,15 +47,12 @@ pub(super) fn public_events(request: &Request, out: &mut TcpStream) -> Option<st
                 "[Event \"Drops\"]\n[Variant \"Crazyhouse\"]\n\n1. e4 d5 2. exd5 Qxd5 *\n\n\n",
             ));
         }
-        // Any other game is one Lichess has not got (a challenge's id, say): it exports nothing.
         ("POST", "/api/games/export/_ids") => return Some(pgn(out, "")),
-
         _ => {}
     }
     None
 }
 
-/// The username a test login belongs to (`lip_e2e_<code>`).
 fn login_owner(stand: &super::Stand, token: &str) -> Option<String> {
     let code = token.strip_prefix("lip_e2e_")?;
     let sessions = kchess_host::lock(&stand.sessions);
@@ -70,7 +60,6 @@ fn login_owner(stand: &super::Stand, token: &str) -> Option<String> {
     Some(owner)
 }
 
-/// Form text as sent, decoded.
 fn form_value(body: &str, name: &str) -> Option<String> {
     body.split('&').find_map(|pair| {
         let (key, value) = pair.split_once('=')?;
@@ -84,9 +73,20 @@ fn form_value(body: &str, name: &str) -> Option<String> {
     })
 }
 
-/// The account's bulk pairings: scheduled between the players whose logins it sends (paired at
-/// once unless `pairAt` says later), listed, cancelled, their clocks started and their games
-/// downloaded; and a game's clocks started with both players' logins. Each write is kept.
+fn paired_players(stand: &super::Stand, body: &str) -> Vec<(String, String)> {
+    form_value(body, "players")
+        .unwrap_or_default()
+        .split(',')
+        .filter_map(|pair| {
+            let (white, black) = pair.split_once(':')?;
+            Some((
+                login_owner(stand, white).unwrap_or_default().to_lowercase(),
+                login_owner(stand, black).unwrap_or_default().to_lowercase(),
+            ))
+        })
+        .collect()
+}
+
 pub(super) fn bulk_pairings(
     stand: &super::Stand,
     out: &mut TcpStream,
@@ -109,18 +109,7 @@ pub(super) fn bulk_pairings(
         return Some(reply(out, &json!({ "ok": true })));
     }
     let rest = path.strip_prefix("/api/bulk-pairing")?;
-    // The players' names first: the organiser is one of them, and its session is locked below.
-    let players: Vec<(String, String)> = form_value(&request.body, "players")
-        .unwrap_or_default()
-        .split(',')
-        .filter_map(|pair| {
-            let (white, black) = pair.split_once(':')?;
-            Some((
-                login_owner(stand, white).unwrap_or_default().to_lowercase(),
-                login_owner(stand, black).unwrap_or_default().to_lowercase(),
-            ))
-        })
-        .collect();
+    let players = paired_players(stand, &request.body);
     let mut session = session.lock();
     let answer = match (request.method.as_str(), rest) {
         ("GET", "") => reply(out, &json!({ "bulks": session.bulks })),
@@ -175,12 +164,8 @@ pub(super) fn bulk_pairings(
     Some(answer)
 }
 
-/// A public arena about to start, which its link opens.
 pub const ARENA: &str = "kcArena1";
 
-/// The writes of the events the test account organises (`BATTLE`'s, `SWISS`'s and a new Swiss
-/// event of its team), recorded with their bodies and answered as Lichess does; None for another
-/// request.
 pub(super) fn organiser_write(
     session: &Handle,
     request: &Request,
@@ -209,13 +194,11 @@ pub(super) fn organiser_write(
     )
 }
 
-/// The public tournament routes `serve` answers, or None for another path.
 pub(super) fn tournament_public(
     request: &Request,
     out: &mut TcpStream,
 ) -> Option<std::io::Result<()>> {
     Some(match (request.method.as_str(), request.path()) {
-        // A finished arena of 30 players: its results, a page of 25 at a time, and its games.
         ("GET", path) if path == format!("/api/tournament/{DONE_ARENA}") => {
             reply(out, &done_arena())
         }
@@ -238,7 +221,6 @@ pub(super) fn tournament_public(
         {
             pgn(out, EVENT_GAMES)
         }
-        // A team battle the test account made, before it starts, and its teams.
         ("GET", path) if path == format!("/api/tournament/{BATTLE}") => reply(out, &battle()),
         ("GET", path) if path == format!("/api/tournament/{BATTLE}/teams") => reply(
             out,
@@ -249,7 +231,6 @@ pub(super) fn tournament_public(
                     { "rank": 2, "id": "kc-rivals", "score": 5, "players": [] },
                 ] }),
         ),
-        // A running Swiss event the test account made, its results and its report file.
         ("GET", path) if path == format!("/api/swiss/{SWISS}") => reply(out, &swiss_event()),
         ("GET", path) if path == format!("/api/swiss/{SWISS}/results") => ndjson_lines(
             out,
@@ -261,7 +242,6 @@ pub(super) fn tournament_public(
         ("GET", path) if path == format!("/api/user/{ORGANISER}") => {
             reply(out, &account(ORGANISER))
         }
-        // The arenas `ORGANISER` played and made.
         ("GET", path) if path == format!("/api/user/{ORGANISER}/tournament/played") => {
             let mut played = done_arena_listed();
             played["fullName"] = json!("Played Arena");
@@ -280,13 +260,9 @@ pub(super) fn tournament_public(
     })
 }
 
-/// A finished arena of 30 players, with results and games.
 pub const DONE_ARENA: &str = "kcDoneA1";
-/// A team battle the test account (`Tester`) made, not yet started.
 pub const BATTLE: &str = "kcBattle";
-/// A running Swiss event of `kc-club` the test account made.
 pub const SWISS: &str = "kcSwiss1";
-/// A player whose arenas played and made are listed.
 pub const ORGANISER: &str = "Orla";
 pub const SWISS_TRF: &str =
     "012 KChess Club Swiss\n001    1 m    Tester                            1800\n";
@@ -310,7 +286,6 @@ fn done_arena() -> Value {
     })
 }
 
-/// `DONE_ARENA` as a list sends it.
 pub(super) fn done_arena_listed() -> Value {
     json!({
         "id": DONE_ARENA,
@@ -339,7 +314,6 @@ fn battle() -> Value {
         "secondsToStart": 3600,
         "createdBy": "tester",
         "startsAt": "2030-01-01T18:00:00Z",
-        // As Lichess sends it: each team `[name, flair]`, and the account's own battle teams.
         "teamBattle": {
             "teams": { "kc-club": ["KChess Club", null], "kc-rivals": ["Rivals", "nature.leaf"] },
             "nbLeaders": 5,

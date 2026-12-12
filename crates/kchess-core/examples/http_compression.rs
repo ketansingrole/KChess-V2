@@ -1,20 +1,3 @@
-//! Before/after benchmark for gzip on the core's HTTP client: the same requests made with the
-//! client as it was (`no_gzip`, every body uncompressed) and as it is now (gzip accepted), with
-//! the bytes on the wire, the time to the headers and to the whole body, as medians.
-//!
-//! `cargo run --release -p kchess-core --example http_compression` — a local Lichess stand-in
-//! over throttled links (bandwidth and round trip), serving answers shaped as the app asks for
-//! them: the game sync's export (moves, PGN in JSON, clocks, evals, accuracy, opening), a
-//! profile and a cloud evaluation. The games are random legal games, which repeat less than real
-//! ones, so the savings are if anything understated. The stand-in compresses at gzip level 1,
-//! nginx's default; it compresses a whole
-//! answer before its headers (nginx compresses as it sends), so its headers come a few
-//! milliseconds late for large answers.
-//!
-//! `… --example http_compression -- live [--user <name>] [--runs 5]` — the same against
-//! lichess.org itself (public endpoints, no sign-in), so the result is Lichess's own compression
-//! over the network the machine is on.
-
 #![allow(
     clippy::disallowed_types,
     reason = "the core reads Lichess and Chess.com, and keeps the profile, as JSON; what it answers is typed by `core_api!`"
@@ -30,30 +13,31 @@ use shakmaty::{Chess, Position};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
+const LICHESS_PAUSE_BETWEEN_REQUESTS: Duration = Duration::from_millis(1500);
+
 const START_FEN: &str = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
 
 #[derive(Clone, Copy)]
 struct Link {
     name: &'static str,
-    /// Bytes per second.
-    bandwidth: u64,
+    bytes_per_second: u64,
     round_trip: Duration,
 }
 
 const LINKS: [Link; 3] = [
     Link {
         name: "mobile 3 Mbit/s, 120 ms",
-        bandwidth: 3_000_000 / 8,
+        bytes_per_second: 3_000_000 / 8,
         round_trip: Duration::from_millis(120),
     },
     Link {
         name: "home 25 Mbit/s, 40 ms",
-        bandwidth: 25_000_000 / 8,
+        bytes_per_second: 25_000_000 / 8,
         round_trip: Duration::from_millis(40),
     },
     Link {
         name: "fast 200 Mbit/s, 15 ms",
-        bandwidth: 200_000_000 / 8,
+        bytes_per_second: 200_000_000 / 8,
         round_trip: Duration::from_millis(15),
     },
 ];
@@ -82,8 +66,6 @@ async fn main() {
         local(runs).await;
     }
 }
-
-// ---- Clients: before and after ----
 
 fn before_client(direct: bool) -> reqwest::Client {
     let builder = kchess_core_lichess::lichess::client::http_client_builder().no_gzip();
@@ -118,6 +100,10 @@ async fn timed(client: &reqwest::Client, url: &str) -> Sample {
         headers,
         total: start.elapsed(),
     }
+}
+
+fn before_first_on_even_runs(run: usize) -> [bool; 2] {
+    [run.is_multiple_of(2), !run.is_multiple_of(2)]
 }
 
 fn median(mut values: Vec<Duration>) -> Duration {
@@ -161,12 +147,9 @@ fn table_head() {
     println!("| --- | --- | --- | --- |");
 }
 
-// ---- Local: a throttled stand-in ----
+struct Xorshift(u64);
 
-/// A deterministic random number source (xorshift), so every run serves the same games.
-struct Random(u64);
-
-impl Random {
+impl Xorshift {
     fn next(&mut self) -> u64 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
@@ -178,8 +161,7 @@ impl Random {
     }
 }
 
-/// One NDJSON line as the sync's export returns it.
-fn export_game(random: &mut Random, index: u64) -> String {
+fn export_ndjson_line(random: &mut Xorshift, index: u64) -> String {
     let mut position = Chess::default();
     let mut sans = Vec::new();
     let plies = 40 + random.below(80);
@@ -252,12 +234,20 @@ fn export_game(random: &mut Random, index: u64) -> String {
 const NDJSON: &str = "application/x-ndjson";
 const JSON: &str = "application/json";
 
-/// Each answer: its name, body, content type and path.
-fn payloads() -> Vec<(&'static str, String, &'static str, &'static str)> {
-    let mut random = Random(0x5eed_cafe);
-    let export: String = (0..300).map(|i| export_game(&mut random, i)).collect();
+struct Payload {
+    name: &'static str,
+    body: String,
+    content_type: &'static str,
+    path: &'static str,
+}
+
+fn payloads() -> Vec<Payload> {
+    let mut random = Xorshift(0x5eed_cafe);
+    let export: String = (0..300)
+        .map(|i| export_ndjson_line(&mut random, i))
+        .collect();
     let small_export: String = (0..20)
-        .map(|i| export_game(&mut random, 1000 + i))
+        .map(|i| export_ndjson_line(&mut random, 1000 + i))
         .collect();
     let perfs: serde_json::Map<String, serde_json::Value> = [
         "bullet",
@@ -304,20 +294,30 @@ fn payloads() -> Vec<(&'static str, String, &'static str, &'static str)> {
     })
     .to_string();
     vec![
-        (
-            "Game sync, 300 games",
-            export,
-            NDJSON,
-            "/api/games/user/Alice",
-        ),
-        (
-            "Game sync, 20 games",
-            small_export,
-            NDJSON,
-            "/api/games/user/Bob",
-        ),
-        ("Profile", profile, JSON, "/api/user/Alice"),
-        ("Cloud evaluation", cloud, JSON, "/api/cloud-eval"),
+        Payload {
+            name: "Game sync, 300 games",
+            body: export,
+            content_type: NDJSON,
+            path: "/api/games/user/Alice",
+        },
+        Payload {
+            name: "Game sync, 20 games",
+            body: small_export,
+            content_type: NDJSON,
+            path: "/api/games/user/Bob",
+        },
+        Payload {
+            name: "Profile",
+            body: profile,
+            content_type: JSON,
+            path: "/api/user/Alice",
+        },
+        Payload {
+            name: "Cloud evaluation",
+            body: cloud,
+            content_type: JSON,
+            path: "/api/cloud-eval",
+        },
     ]
 }
 
@@ -327,8 +327,6 @@ fn gzip(body: &[u8]) -> Vec<u8> {
     encoder.finish().unwrap()
 }
 
-/// Serves `routes` over `link`: one round trip before the headers, then the body paced at the
-/// link's bandwidth. Counts the body bytes it writes into `wire`.
 async fn stand_in(
     link: Link,
     routes: Arc<Vec<(String, &'static str, String)>>,
@@ -379,7 +377,7 @@ async fn stand_in(
                     return;
                 }
                 let tick = Duration::from_millis(5);
-                let slice = (link.bandwidth / 200).max(1) as usize;
+                let slice = (link.bytes_per_second / 200).max(1) as usize;
                 let started = Instant::now();
                 for (at, piece) in body.chunks(slice).enumerate() {
                     if socket.write_all(piece).await.is_err() {
@@ -401,7 +399,13 @@ async fn local(runs: usize) {
     let routes: Arc<Vec<(String, &'static str, String)>> = Arc::new(
         payloads
             .iter()
-            .map(|(_, body, kind, path)| (path.to_string(), *kind, body.clone()))
+            .map(|payload| {
+                (
+                    payload.path.to_string(),
+                    payload.content_type,
+                    payload.body.clone(),
+                )
+            })
             .collect(),
     );
     println!("Local stand-in, gzip level 1, median of {runs} runs.\n");
@@ -411,30 +415,26 @@ async fn local(runs: usize) {
         let wire = Arc::new(AtomicU64::new(0));
         let base = stand_in(link, Arc::clone(&routes), Arc::clone(&wire)).await;
         let (before_http, after_http) = (before_client(true), after_client(true));
-        for (name, _, _, path) in &payloads {
-            let url = format!("{base}{path}");
+        for payload in &payloads {
+            let url = format!("{base}{}", payload.path);
             let (mut before, mut after) = (Vec::new(), Vec::new());
             for run in 0..runs {
-                // Alternate the order, so a change in load falls on both.
-                for first in [run % 2 == 0, run % 2 != 0] {
-                    let client = if first { &before_http } else { &after_http };
+                for is_before in before_first_on_even_runs(run) {
+                    let client = if is_before { &before_http } else { &after_http };
                     wire.store(0, Ordering::Relaxed);
                     let mut sample = timed(client, &url).await;
                     sample.wire_bytes = wire.load(Ordering::Relaxed);
-                    if first { &mut before } else { &mut after }.push(sample);
+                    if is_before { &mut before } else { &mut after }.push(sample);
                 }
             }
             let (before, after) = (summarize(&before), summarize(&after));
             assert_eq!(before.body_bytes, after.body_bytes, "decoded bodies differ");
-            report(name, before, after);
+            report(payload.name, before, after);
         }
         println!();
     }
 }
 
-// ---- Live: lichess.org itself ----
-
-/// The bytes Lichess sends for `url` when gzip is accepted, counted before decoding.
 async fn wire_size(url: &str, gzip: bool) -> (u64, Option<String>) {
     let client = before_client(false);
     let mut request = client.get(url);
@@ -480,12 +480,11 @@ async fn live(user: &str, runs: usize) {
         let (packed, encoding) = wire_size(url, true).await;
         let (mut before, mut after) = (Vec::new(), Vec::new());
         for run in 0..runs {
-            for first in [run % 2 == 0, run % 2 != 0] {
-                let client = if first { &before_http } else { &after_http };
+            for is_before in before_first_on_even_runs(run) {
+                let client = if is_before { &before_http } else { &after_http };
                 let sample = timed(client, url).await;
-                if first { &mut before } else { &mut after }.push(sample);
-                // Lichess asks API clients to make one request at a time.
-                tokio::time::sleep(Duration::from_millis(1500)).await;
+                if is_before { &mut before } else { &mut after }.push(sample);
+                tokio::time::sleep(LICHESS_PAUSE_BETWEEN_REQUESTS).await;
             }
         }
         let mut before = summarize(&before);
