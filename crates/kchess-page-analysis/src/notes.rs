@@ -1,7 +1,3 @@
-//! Notes on the move shown: a comment and an annotation glyph, written right
-//! under the move list (and shown in it), so annotating never means leaving the board. A game's
-//! clock times (`[%clk …]`) ride along in the comment unseen.
-
 use crate::prefs::ViewPreference;
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::input::{Textarea, TextareaState};
@@ -36,7 +32,6 @@ pub(crate) fn move_glyphs() -> impl Iterator<Item = (i64, &'static str, SharedSt
     })
 }
 
-/// The NAGs with `nag` as the move's annotation (or none); `None` when nothing is left.
 pub(super) fn with_glyph(nags: Option<&[u32]>, nag: Option<i64>) -> Option<Vec<u32>> {
     let nags: Vec<f64> = nags
         .unwrap_or_default()
@@ -47,17 +42,13 @@ pub(super) fn with_glyph(nags: Option<&[u32]>, nag: Option<i64>) -> Option<Vec<u
     Some(nags.into_iter().map(|n| n as u32).collect())
 }
 
-/// The notes field and what it was last filled for.
 pub(crate) struct Notes {
     pub field: Entity<TextareaState>,
-    /// Shown while being written, or while the move has a comment.
     pub editing: bool,
-    /// The move the field was filled from.
     pub filled_for: Option<String>,
 }
 
 impl AnalysisPage {
-    /// The move's comments as written.
     fn raw_comment(&self) -> String {
         self.node()
             .comments
@@ -66,7 +57,6 @@ impl AnalysisPage {
             .join("\n\n")
     }
 
-    /// The comments as a reader sees them.
     fn shown_comment(&self) -> String {
         self.node()
             .comments
@@ -78,7 +68,6 @@ impl AnalysisPage {
             .join("\n\n")
     }
 
-    /// Refill the field when another move is shown (`redraw`).
     pub(super) fn sync_notes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.notes.filled_for.as_deref() == Some(self.path.as_str()) {
             return;
@@ -91,7 +80,6 @@ impl AnalysisPage {
             .update(cx, |field, cx| field.set_value(shown, window, cx));
     }
 
-    /// The field changed: the move's comment follows, keeping its clock and other commands.
     pub(super) fn write_comment(&mut self, cx: &mut Context<Self>) {
         let typed = self.notes.field.read(cx).value().to_string();
         if typed == self.shown_comment() {
@@ -122,7 +110,6 @@ impl AnalysisPage {
         self.changed(cx);
     }
 
-    /// Comment on the move shown (`C`, or the move list's menu).
     pub(super) fn focus_notes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         crate::prefs::set(
             cx,
@@ -135,7 +122,6 @@ impl AnalysisPage {
         cx.notify();
     }
 
-    /// Set the move's annotation, or take it off when it is already that one.
     pub(super) fn toggle_glyph(&mut self, path: &str, nag: i64, cx: &mut Context<Self>) {
         let chosen = (self.glyph_of(path) != Some(nag)).then_some(nag);
         let node = self.root.node_at_mut(path);
@@ -143,7 +129,6 @@ impl AnalysisPage {
         self.changed(cx);
     }
 
-    /// The annotation of a move, by NAG.
     pub(super) fn glyph_of(&self, path: &str) -> Option<i64> {
         self.root
             .node_at(path)
@@ -217,7 +202,6 @@ impl AnalysisPage {
             .into_any_element()
     }
 
-    /// One annotation glyph's toggle (`!`, `?`, …) for the selected move.
     fn glyph_button(
         &self,
         (nag, glyph, label): (i64, &'static str, SharedString),
@@ -269,7 +253,6 @@ impl AnalysisPage {
     }
 }
 
-/// The dashed button that opens the comment field.
 fn add_comment_button(palette: &Palette, cx: &Context<AnalysisPage>) -> impl IntoElement + use<> {
     h_flex()
         .id("add-comment")

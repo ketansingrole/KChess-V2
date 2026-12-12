@@ -32,6 +32,8 @@ CI. Each of KChess's lints exists because of a failure seen in the app:
   failure; a closed view's `Err` is the one result that may go unread, and `.ok()` says so.
 - The same label carried different icons on different pages: Follow player was a plus on one
   page and a person-plus on another, Reconnect a link on four and a sign-in arrow on two.
+- The Online page's `chat_dock`, which `render` drew through `game_view`, marked the chat read
+  while drawing it. `drawn_through` exists because of it.
 
 ## Decision
 `cargo xtask lints` reads the app's sources (`APP_SOURCES`) with `syn`, from the syntax and not
@@ -42,7 +44,12 @@ left out.
 - A view's `render` is known by its trait (`impl Render for …`, `impl RenderOnce for …`), and the
   parts it draws through by their name (`fn render_…` in any other impl). `render` is read with
   every method of its type it calls on `self`, in any file of its crate, and the methods those
-  call (`drawn_through`), so a helper `render` draws through is held to its rules.
+  call (`drawn_through`), so a helper `render` draws through is held to its rules. In an
+  `impl Render` / `impl RenderOnce`, only `render` is collected: its siblings in the trait impl
+  are never called as `self.…` from `render`. In any other impl every method is collected, and a
+  `render_…` method is a starting point. A method is matched by its crate's source folder and its
+  type, which together name the impl's `self`. Each finding names the file it is in (by its index
+  in the files given) and the `render` or part it was first reached from.
 - What a closure or async block in them does runs later, so it is left alone, as GPUI allows,
   unless the closure names a borrowed `self`: a listener is `'static` and cannot borrow the view,
   so such a closure runs while `render` does, and is read too.
@@ -95,7 +102,7 @@ finding and give its reason.
   `allowed`, `check`, `is_test_file`
 - `tooling/xtask/src/gpui_lints/render.rs`: `InRender`, `borrows_self`, `names_self`,
   `BLOCKING_CALLS`, `BLOCKING_METHODS`, `FIELD_WRITES`
-- `tooling/xtask/src/gpui_lints/drawn_through.rs`: `drawn_through`
+- `tooling/xtask/src/gpui_lints/drawn_through.rs`: `drawn_through`, `Impls`, `SelfCalls`, `Method`
 - `tooling/xtask/src/gpui_lints/unguarded_answer.rs`: `AsksCore`
 - `tooling/xtask/src/gpui_lints/buttons.rs`
 - `tooling/xtask/src/gpui_lints/icon_per_label.rs`: `mixed_icons`

@@ -1,7 +1,3 @@
-//! Strong Lichess games through the core's methods, against a local copy of Lichess's archive of
-//! rated games: `list.txt`, `sha256sums.txt` and tiny monthly `.pgn.zst` files, of which only the
-//! games of two players rated at least the floor, slower than bullet and without a bot, are kept.
-
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -16,7 +12,6 @@ use crate::support;
 
 const ARCHIVE: &str = "/database/standard/";
 
-/// One game of a month: its players' ratings, time control and a bot's title.
 fn game(month: &str, n: usize, elos: (u32, u32), control: &str, bot: bool) -> String {
     let title = if bot { "[BlackTitle \"BOT\"]\n" } else { "" };
     format!(
@@ -30,8 +25,6 @@ fn game(month: &str, n: usize, elos: (u32, u32), control: &str, bot: bool) -> St
     )
 }
 
-/// A month's file, packed as the archive packs it: of its six games, two are strong at 2400
-/// (a blitz game and a correspondence game), and two more at 2000.
 fn month_file(month: &str) -> Vec<u8> {
     let pgn = [
         game(month, 1, (2450, 2410), "180+2", false),
@@ -49,7 +42,6 @@ fn file_name(month: &str) -> String {
     format!("lichess_db_standard_rated_{month}.pgn.zst")
 }
 
-/// The archive the fixture serves: its files by name, and months whose body a test streams.
 #[derive(Clone, Default)]
 struct Archive {
     files: Arc<Mutex<HashMap<String, Vec<u8>>>>,
@@ -57,8 +49,6 @@ struct Archive {
 }
 
 impl Archive {
-    /// Publishes `months` (newest first in `list.txt`, as Lichess lists them), each with its
-    /// digest, except `wrong`, whose digest is not its file's.
     fn publish(&self, months: &[&str], wrong: Option<&str>) {
         let mut files = self.files.lock().unwrap();
         let mut list = Vec::new();
@@ -121,7 +111,6 @@ fn open(profile: &Path, base: &str) -> (Arc<Core>, Arc<support::Recording>) {
     )
 }
 
-/// What the databases folder holds besides the databases themselves.
 fn leftovers(profile: &Path) -> Vec<String> {
     std::fs::read_dir(profile.join("databases"))
         .map(|entries| {
@@ -157,7 +146,6 @@ async fn a_month_keeps_only_its_strong_games_and_the_next_call_brings_another_mo
     let installed = install(&core, json!({ "minRating": 2400 }))
         .await
         .expect("installs");
-    // The newest month first: its blitz and correspondence games of two 2400s.
     assert_eq!(installed["added"], 2);
     let database = &installed["database"];
     assert_eq!(database["id"], "lichess-2400");
@@ -179,7 +167,6 @@ async fn a_month_keeps_only_its_strong_games_and_the_next_call_brings_another_mo
     assert_eq!(progress.last().expect("reported")["phase"], "done");
     assert!(leftovers(profile.path()).is_empty());
 
-    // The same month again is refused; the month it lacks comes in.
     let again = install(&core, json!({ "month": "2026-10", "minRating": 2400 }))
         .await
         .expect_err("already there");
@@ -194,7 +181,6 @@ async fn a_month_keeps_only_its_strong_games_and_the_next_call_brings_another_mo
         .expect_err("nothing left");
     assert_eq!(full.message, "Lichess 2400+ has every month.");
 
-    // Another floor is a database of its own.
     let lower = install(&core, json!({ "month": "2026-09", "minRating": 2000 }))
         .await
         .expect("installs");
@@ -214,7 +200,6 @@ async fn a_month_keeps_only_its_strong_games_and_the_next_call_brings_another_mo
         ])
     );
 
-    // Its games are searchable as any database's, the players' ratings kept.
     core.call("resumeOnline", vec![])
         .await
         .expect("no game is live");

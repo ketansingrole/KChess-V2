@@ -38,6 +38,11 @@ before a downloaded cloud copy is kept, the Studies page
 saves the board's own edits first (`kchess_ui_board::analysis::save_study`) and waits for that
 save, so they reach the library before the cloud copy is merged in.
 
+When the analysis board reopens its saved session (`AnalysisPage::reopen`) and the session's moves
+differ from the chapter its study now holds, or the study is gone, the board is unlinked from the
+study and shows `CONFLICT`: the recovered session stays an unsaved copy and never overwrites the
+library.
+
 ## Consequences
 A save is not retried after the refusal; reopening the study adopts the newer moves. A new
 command that changes a chapter's moves must name its study and chapter so this check can find
@@ -53,3 +58,4 @@ them.
 - `crates/kchess-page-studies/src/lichess.rs`: `StudiesPage::fetch`
 - `crates/kchess-page-analysis/src/study.rs`: `AnalysisPage::persist_study`, `AnalysisPage::close_study`
 - `crates/kchess-page-analysis/src/lib.rs`: `STALE_COPY`
+- `crates/kchess-page-analysis/src/session.rs`: `AnalysisPage::reopen`

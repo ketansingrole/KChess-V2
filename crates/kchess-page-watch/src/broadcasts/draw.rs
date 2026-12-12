@@ -1,6 +1,3 @@
-//! What an open broadcast draws: the toolbar, its boards' grid, one board followed with its
-//! players, clocks and moves, and the actions under it.
-
 use super::tour::TourTab;
 use super::{CELL_MIN, Clocks, GRID_GAP, grid_evaluations, result_text, setup_of};
 use crate::game::tree::format_eval;
@@ -29,7 +26,6 @@ use kchess_ui_nav::play_layout::{LAYOUT_GAP, PANEL_MAX, PANEL_MIN, side_padding}
 use shakmaty::Color;
 
 impl WatchPage {
-    /// Back, the tournament's name and its round, beside the tabs while a tournament is open.
     pub(crate) fn broadcasts_toolbar(
         &self,
         cx: &mut Context<Self>,
@@ -95,8 +91,6 @@ impl WatchPage {
         )
     }
 
-    /// One board of the round, with its players, its estimate and its result; it opens the
-    /// game.
     fn board_cell(
         &mut self,
         index: usize,
@@ -110,7 +104,6 @@ impl WatchPage {
         let id = game.id.clone();
         let ongoing = game.ongoing;
         let result = game.result;
-        // The grid's estimates, while they are wanted and allowed.
         let estimate = grid_evaluations.then(|| self.broadcasts.grid_evaluation(game));
         let name = |side: Color| {
             div()
@@ -142,8 +135,7 @@ impl WatchPage {
             .child(
                 h_flex()
                     .w_full()
-                    // Square boards: the cell's width inside its padding, less the bar.
-                    .h(cell_width - px(16.) - if estimate.is_some() { px(16.) } else { px(0.) })
+                    .h(square_board_height(cell_width, estimate.is_some()))
                     .gap(space::S)
                     .when_some(estimate.clone(), |row, (line, _)| {
                         row.child(
@@ -197,7 +189,6 @@ impl WatchPage {
         }
         let games = self.broadcasts.games.clone();
         let grid_evaluations = grid_evaluations(cx);
-        // The boards of a row share the page's width, each at least `CELL_MIN`.
         let width = self.layout.width(window) - side_padding(window) * 2.;
         let (count, cell_width) = widgets::columns(width, CELL_MIN, GRID_GAP);
         let cells: Vec<AnyElement> = games
@@ -227,7 +218,6 @@ impl WatchPage {
             .into_any_element()
     }
 
-    /// One board followed: players and clocks, the moves, All boards and Analyse.
     fn broadcast_game(
         &mut self,
         window: &mut Window,
@@ -253,7 +243,6 @@ impl WatchPage {
         };
         let clocks = broadcasts.clocks.get(&game.id).copied();
         let line = |color: Color| player_line(&game, color, clocks, &fen, &set, palette);
-        // The bar's room is kept beside the board whether or not it shows.
         let bar_room = crate::engine_view::EVAL_BAR + px(8.);
         let board_size = self
             .layout
@@ -267,7 +256,6 @@ impl WatchPage {
             .child(
                 h_flex()
                     .h(board_size)
-                    // The bar as tall as the board: centred, it had no height at all.
                     .items_stretch()
                     .gap(space::S)
                     .map(|row| match eval_bar {
@@ -337,7 +325,16 @@ impl WatchPage {
     }
 }
 
-/// A broadcast's board on the analysis board, at `ply`.
+fn square_board_height(cell_width: Pixels, eval_bar_shown: bool) -> Pixels {
+    let cell_padding = space::S * 2.;
+    let eval_bar_room = if eval_bar_shown {
+        px(8.) + space::S
+    } else {
+        px(0.)
+    };
+    cell_width - cell_padding - eval_bar_room
+}
+
 pub(super) fn analyse_board(
     pgn: String,
     ply: usize,
@@ -362,7 +359,6 @@ pub(super) fn analyse_board(
     );
 }
 
-/// A live board's estimate in its cell, its depth in a tooltip.
 fn cell_eval(
     index: usize,
     (line, unavailable): (Option<kchess_contracts::types::EngineLine>, bool),
@@ -390,7 +386,6 @@ fn cell_eval(
         .child(text)
 }
 
-/// A player's line over or under the board: their name, material and clock.
 fn player_line(
     game: &BroadcastGame,
     color: Color,
@@ -427,7 +422,6 @@ fn player_line(
     )
 }
 
-/// All boards, and Analyse the game on the analysis board.
 fn game_actions(
     game: &BroadcastGame,
     ply: usize,
@@ -460,7 +454,6 @@ fn game_actions(
         )
 }
 
-/// Shows a ply of the followed game, back from any variation.
 fn select_ply(
     page: WeakEntity<WatchPage>,
 ) -> impl Fn(usize, &mut Window, &mut App) + Clone + 'static {
@@ -475,7 +468,6 @@ fn select_ply(
     }
 }
 
-/// Turns the followed board around.
 fn flip_board(flip_page: WeakEntity<WatchPage>) -> widgets::ClickHandler {
     Box::new(move |_, _, cx| {
         flip_page

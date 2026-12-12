@@ -71,6 +71,9 @@ What absence or a flag means
   average rating of its rated games' players.
 - `GameDbRepertoireGap.prepared`: the repertoire has the move, as one of a player's choices it is
   ready for (`gameDbRepertoirePlayer`).
+- `GameDbRepertoireGap.won`, `drawn` and `lost` count the gap's games from the repertoire's side,
+  also for `gameDbRepertoirePlayer`: a player checked with the other side scored `lost` plus half
+  of `drawn`.
 - `GameDbQuery.side` absent means either; `GameDbQuery` filters all must match.
 - `YourEndgames.tables` false means the tablebases are missing and nothing can be found.
 
@@ -126,3 +129,4 @@ frontend author reads them.
 - `crates/kchess-core-gamedb/src/gamedb/schema.rs`: `INDEX_DEPTH`
 - `crates/kchess-core-gamedb/src/gamedb/search.rs`: `length`
 - `crates/kchess-domain/src/gamedb/patterns.rs`: `Material`, `Placement`
+- `crates/kchess-page-practice/src/repertoire/your_games.rs`: `reason`

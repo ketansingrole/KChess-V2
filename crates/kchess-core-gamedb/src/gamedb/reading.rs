@@ -1,6 +1,3 @@
-//! Reading one database: its games a page at a time, one game, its opening tree, a position
-//! looked up in it, and its reports on a player, an event and its names.
-
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
@@ -12,21 +9,18 @@ use kchess_contracts::types::{
 };
 
 impl GameDbService {
-    /// The player named `name` in database `id`, at a glance.
     pub async fn player_report(&self, id: &str, name: String) -> Result<GameDbPlayerReport> {
         let lane = self.inner.reader(id)?;
         let result = lane.run(move |db| report::player(db, &name)).await;
         self.inner.logged("player report", result)
     }
 
-    /// The edition of game `game`'s event in database `id`, with its standings.
     pub async fn event_report(&self, id: &str, game: u64) -> Result<GameDbEventReport> {
         let lane = self.inner.reader(id)?;
         let result = lane.run(move |db| event::report(db, game)).await;
         self.inner.logged("event report", result)
     }
 
-    /// The names of database `id` that are likely one player's.
     pub async fn name_groups(&self, id: &str) -> Result<Vec<GameDbNameGroup>> {
         let lane = self.inner.reader(id)?;
         let result = lane.run(names::groups).await;
@@ -34,8 +28,6 @@ impl GameDbService {
     }
 
     pub async fn games(&self, query: GameDbQueryFields) -> Result<GameDbPage> {
-        // A search the caller dropped (a newer one replaced it, typed a letter later) stops
-        // replaying games and counting matches for nobody, and frees the file's lane.
         let stop = StopOnDrop(Arc::new(AtomicBool::new(false)));
         let stopped = Arc::clone(&stop.0);
         let listed = Arc::clone(&self.inner.listed);
@@ -65,7 +57,6 @@ impl GameDbService {
         self.inner.logged("game", result)
     }
 
-    /// The opening tree's moves from the position `key` in database `id`.
     #[doc(hidden)]
     pub async fn tree(&self, id: &str, key: u64) -> Result<Vec<tree::TreeMove>> {
         let result = match self.inner.reader(id) {
@@ -75,7 +66,6 @@ impl GameDbService {
         self.inner.logged("tree", result)
     }
 
-    /// The position `fen` looked up in the database `options` names, as the explorer shows it.
     pub async fn lookup(
         &self,
         fen: String,
@@ -86,8 +76,6 @@ impl GameDbService {
                 kchess_contracts::said::CHOOSE_A_GAME_DATABASE,
             ));
         };
-        // A caller that drops the lookup (a newer one replaced it) stops its replay, which would
-        // otherwise run on, holding the file's reader, for nobody.
         let stop = StopOnDrop(Arc::new(AtomicBool::new(false)));
         let stopped = Arc::clone(&stop.0);
         let result = match self.inner.reader(&id) {
@@ -116,8 +104,6 @@ mod tests {
     use super::super::tests::{GAMES, imported, query, service, source};
     use super::*;
 
-    /// A page reaching past the last game holds what is left, one past it holds nothing, and
-    /// each still counts every game; the pages together hold each game once.
     #[tokio::test]
     async fn a_page_past_the_last_game_is_empty_and_still_counts_them() {
         let (profile, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
@@ -151,8 +137,6 @@ mod tests {
         assert_eq!(seen.len(), 3);
     }
 
-    /// A database that is not on this computer, an id that is not a database's (a path, say),
-    /// and a game the database does not hold are refused, and nothing is made for them.
     #[tokio::test]
     async fn what_is_not_there_is_refused_and_nothing_is_made_for_it() {
         let (profile, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());

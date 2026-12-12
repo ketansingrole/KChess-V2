@@ -486,7 +486,6 @@ impl TryFrom<Value> for Settings {
 }
 
 const GAME_SEARCH: crate::said::Said = crate::said::CHECK_INVALID_GAME_SEARCH;
-const MAX_SAFE: u64 = 9_007_199_254_740_991;
 
 impl TryFrom<Value> for GamePageQuery {
     type Error = Refusal;
@@ -512,7 +511,7 @@ impl TryFrom<Value> for GamePageQuery {
         within(
             query.offset,
             0,
-            MAX_SAFE,
+            MAX_EXACT_JSON_INTEGER,
             Some(crate::said::CHECK_INVALID_GAME_OFFSET),
             "",
         )?;

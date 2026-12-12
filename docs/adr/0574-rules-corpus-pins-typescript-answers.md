@@ -34,6 +34,9 @@ which reads each method's JSON arguments and calls the typed rules, and compares
   counted, held to `SUPERSEDED_BY_ILLEGAL_SETUP`, and skipped.
 - The test runs on a thread with a 64 MiB stack (`STACK_FOR_DEEPLY_NESTED_JSON`) so the deepest
   recorded tree parses and drops.
+- The dispatcher reads a number argument as `Number(…)` would (`js::to_number`: absent is NaN,
+  `"NaN"` and `"Infinity"` read as numbers) and answers a non-finite number as its JavaScript text,
+  since JSON holds no NaN or infinity; `openingAt`'s `ply` defaults to the number of moves.
 
 ## Consequences
 Regenerate the corpus only for an intended change:
@@ -49,3 +52,4 @@ corpus for the crate that still checks them.
 - `crates/kchess-testkit/src/rules_corpus.rs`: `digest`, `canonical`
 - `crates/kchess-readers/tests/rules_corpus.rs`
 - `crates/kchess-testkit/fixtures/rules-corpus.jsonl.gz`
+- `crates/kchess-domain/tests/corpus/training.rs`: `number_arg`, `num_out`, `opening_at`

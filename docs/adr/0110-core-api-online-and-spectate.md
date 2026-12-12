@@ -21,13 +21,14 @@ players the spectators' chat only once their game is over.
   spectators', left out when Lichess cannot tell it. `sendChat` never sends a line again: one
   whose answer was lost is looked for in the chat instead. `presence` answers online, playing and
   signal for the game in progress.
-- `createGameLink` makes an open challenge any two players can join, made by `options.account`
-  so that account can withdraw it; the clock, variant and rating come from `options`, with no
-  opponent and no colour. `cancelGameLink` answers `false` when Lichess no longer has it
-  (someone joined, or it expired). `showChallenge` reads a challenge by its link as `account`;
-  one still open to the account joins the pending challenges, where it is accepted or declined.
-  `ongoingGames` lists the connected accounts' games most urgent first; `openGame` opens one on
-  the online board.
+- `createGameLink` makes an open challenge any two players can join, made by `options.account` so
+  that account can withdraw it; the clock, variant and rating come from `options`. Options naming
+  an opponent (a target or a computer level) are refused; a colour in the options is dropped,
+  because whoever opens a colour link plays that colour. `cancelGameLink` answers `false` when
+  Lichess no longer has it (someone joined, or it expired). `showChallenge` reads a challenge by
+  its link as `account`; one still open to the account joins the pending challenges, where it is
+  accepted or declined. `ongoingGames` lists the connected accounts' games most urgent first;
+  `openGame` opens one on the online board.
 - Watching: `watch` replaces what was watched and reports on `watch:frame`; `watchBroadcast`
   and `watchBroadcastTour` report on `watch:broadcast`, the tour's rounds each under its own
   round (`group_id` follows the tour's group); `watchPlayersGames` and `watchGames` report on
@@ -80,3 +81,5 @@ watch.
 - `crates/kchess-core-lichess/src/lichess/watch/listings.rs`: `official_broadcasts`, `shown_round`, `user_broadcasts`, `current_simuls`
 - `apps/gpui/src/notifications/move_reply.rs`: `turn`, `send`
 - `crates/kchess-page-online/src/state/tests.rs`: `a_lost_move_is_never_sent_again`
+- `crates/kchess-core-lichess/src/lichess/play.rs`: `Lichess::create_game_link`,
+  `Lichess::cancel_game_link`, `Lichess::show_challenge`

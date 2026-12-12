@@ -19,6 +19,8 @@ nobody waits for it to be accepted.
 - A correspondence start creates its game or seek and returns at once: its stream is cancelled
   and the idle lobby stream (`start_lobby`) reports when it is accepted
   (`OnlineSession::start_correspondence`).
+- The arena form (`CreateArena::playable_here`) warns when its clock is faster than
+  `can_board_seek` allows: Lichess lets third-party apps play only Rapid and Classical arena games.
 
 ## Consequences
 A check added to a start must come before `cancel_for_start`. A change to which clocks Lichess
@@ -28,3 +30,4 @@ a correspondence game's acceptance.
 ## Where
 - `crates/kchess-core-lichess/src/lichess/online/session/start.rs`: `OnlineSession::start`, `OnlineSession::start_correspondence`, `ai_body`
 - `crates/kchess-domain/src/records/time_control.rs`: `can_direct_challenge`, `can_board_seek`
+- `crates/kchess-page-tournaments/src/create.rs`: `CreateArena::playable_here`

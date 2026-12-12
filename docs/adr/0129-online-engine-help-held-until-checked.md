@@ -37,6 +37,14 @@ game like any other `#[assist(Lookups)]` call, so the command line asks `resumeO
 letting the core check that no game is in progress before it searches; without it a command
 line's first call is refused.
 
+The arenas an account is in come from the library: `joinTournament` keeps a membership, and a pause
+or the arena's end forgets it; the core hands each new reading of them to the session
+(`Core::sync_arenas`, `OnlineSession::arenas_reading`, then `OnlineSession::set_arenas` with each
+arena's end on the wall clock, in milliseconds). On 2026-12-03 help was lent in the seconds between
+a pairing and its start reaching KChess (`simulation::tournaments`), which is why help stays locked
+for the whole time an account is in an arena (`Assistance::Arena`), not only while a pairing is
+known.
+
 ## Decision
 The online state keeps the help the core last reported (`OnlineState::assistance`), starting
 locked (`Assistance::Unverified`), and treats the core's lock as the one that counts, not its own
@@ -64,6 +72,10 @@ online session's own check (`assistance_blocked`) says help is withheld.
 - Help stays locked until each arena an account is in, not paused, ends (`State::arenas`,
   `OnlineSession::set_arenas`); only the newest reading begun is applied (`State::arenas_read`,
   `State::arenas_applied`), and `State::arenas_expiry` ends the lock of the one that ends first.
+- `OnlineSession::set_arenas` refreshes assistance only when whether the account is in an arena
+  changed, since each run of the state hook supersedes the engine's search; the expiry task
+  (`State::arenas_expiry`) likewise refreshes only when the end of the earliest arena changes it,
+  so an arena that ends without anyone looking it up ends its lock with it.
 - Before each state is reported, the state hook (`StateHook`, `Inner::state_hook`) runs with
   whether a live game or the startup check is in progress (`reports_live_game`) and whether
   assistance is blocked: a live game stops the engines and the watch, and the engines' busy state
@@ -103,7 +115,8 @@ check must keep a failed check retried by the app, or help stays locked for good
 - `crates/kchess-ui-board/src/testing.rs`: `follow_assistance`
 - `crates/kchess-core-lichess/src/lichess/online/state.rs`: `State::elsewhere`, `State::elsewhere_changes`, `State::finished`, `State::found_elsewhere`, `State::accounts_unchecked`, `State::watch_established`, `State::watch_refused`, `State::arenas`, `reports_live_game`, `StateHook`
 - `crates/kchess-core-lichess/src/lichess/online/session/watchers.rs`: `State::others_watched`
-- `crates/kchess-core-lichess/src/lichess/online/session/arenas.rs`: `OnlineSession::set_arenas`
+- `crates/kchess-core-lichess/src/lichess/online/session/arenas.rs`: `OnlineSession::set_arenas`,
+  `OnlineSession::arenas_reading`, `State::in_arena`
 - `crates/kchess-ui-explorer/src/lib.rs`: `PositionExplorer::subscribe`, `PositionExplorer::look_again`
 - `crates/kchess-page-books/src/lib.rs`: `BooksPage::new`
 - `crates/kchess-ui-board/src/live_game.rs`: `Refused`, `Refused::watch`, `Refused::answered`, `init`

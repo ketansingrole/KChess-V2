@@ -1,5 +1,3 @@
-//! Automatic reviews of synced games: when they may run and which game is next.
-
 use std::sync::Arc;
 
 use kchess_domain::named::Named;
@@ -18,9 +16,6 @@ use crate::tasks::lock;
 use crate::time::now_ms;
 use kchess_contracts::error::Result;
 
-/// The variant a synced game of `perf` is reviewed in, if it is reviewed automatically: standard
-/// chess for the standard speeds, else the variant its perf names (Stockfish reviews Chess960,
-/// Fairy-Stockfish the others).
 pub(super) fn synced_variant(perf: &Named<Perf>) -> Option<Variant> {
     match perf.known()? {
         Perf::Speed(speed) => is_reviewable_perf(speed.as_str()).then_some(Variant::Standard),
@@ -30,7 +25,6 @@ pub(super) fn synced_variant(perf: &Named<Perf>) -> Option<Variant> {
     }
 }
 
-/// Why automatic reviews may not run now, if they may not.
 pub(super) async fn background_block(s: &Arc<Shared>) -> Result<Option<Pause>> {
     let Some(host) = host_of(s) else {
         return Ok(Some(Pause::Off));
@@ -48,8 +42,6 @@ pub(super) async fn background_block(s: &Arc<Shared>) -> Result<Option<Pause>> {
     Ok(None)
 }
 
-/// The next synced game to review automatically, looking it up on Lichess first. Stopping clears
-/// the host and moves the epoch together, so an unchanged epoch says the pass is still wanted.
 pub(super) async fn next_background_job(s: &Arc<Shared>) -> Result<Option<Arc<Job>>> {
     let current_epoch = |s: &Shared| lock(&s.state).review_epoch;
     loop {
@@ -71,7 +63,6 @@ pub(super) async fn next_background_job(s: &Arc<Shared>) -> Result<Option<Arc<Jo
             return Ok(None);
         }
         lock(&s.state).waiting_background = games.len();
-        // Games not yet looked up on Lichess go there first, a batch per account.
         let unchecked: Vec<&GameToReview> = games.iter().filter(|game| !game.checked).collect();
         if let Some(first) = unchecked.first() {
             let account = first.account.clone();
@@ -101,7 +92,6 @@ pub(super) async fn next_background_job(s: &Arc<Shared>) -> Result<Option<Arc<Jo
                             "Lichess review lookup failed, reviewing locally: {account} {cause}"
                         ),
                     );
-                    // Offline or rate limited: review locally rather than wait.
                     if epoch != current_epoch(s) {
                         return Ok(None);
                     }
@@ -115,7 +105,6 @@ pub(super) async fn next_background_job(s: &Arc<Shared>) -> Result<Option<Arc<Jo
         for game in games {
             match job_for(&review_request(&game), true, 0)? {
                 Some(job) => {
-                    // Reviewed already (opened from the analysis board): link it to the game.
                     let existing = s.storage.read_review(&job.key).await?;
                     if !current() {
                         return Ok(None);
@@ -142,8 +131,6 @@ pub(super) async fn next_background_job(s: &Arc<Shared>) -> Result<Option<Arc<Jo
     }
 }
 
-/// The synced games of `accounts` to review as `settings` say, but those skipped and those of a
-/// variant KChess cannot review.
 pub(super) async fn reviewable_games(
     s: &Shared,
     accounts: &[String],
@@ -164,7 +151,6 @@ pub(super) async fn reviewable_games(
     Ok(games)
 }
 
-/// The review of a synced game: its start and moves as Lichess gives them, in its variant.
 pub(super) fn review_request(game: &GameToReview) -> ReviewRequestFields {
     let synced = synced_variant(&game.perf);
     let (fen, moves) = match synced {

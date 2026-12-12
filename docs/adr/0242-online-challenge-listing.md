@@ -18,6 +18,11 @@ its start (`listing_started`) before the request goes, and again on each retry. 
 account's event stream is open, a transient failure is retried (`RETRY`); a failure leaves the
 inbox as it was.
 
+A stream that carries the account's challenges names the account's login (`Listen::challenges`, set
+by `start_event_stream`); each time it opens, the inbox is brought up to date from Lichess's
+listing (`list_challenges_later`), since a reconnect replays only the challenges still open, and
+one withdrawn or answered while the stream was down stayed in the inbox (2026-12-03).
+
 ## Consequences
 A change must keep `listing_started` before every request, and `listing_ended` on every way out.
 
@@ -25,3 +30,5 @@ A change must keep `listing_started` before every request, and `listing_ended` o
 - `crates/kchess-core-lichess/src/lichess/online/session/sessions.rs`: `OnlineSession::list_challenges_later`, `OnlineSession::sync_challenges`, `OnlineSession::has_event_stream`
 - `crates/kchess-core-lichess/src/lichess/challenges.rs`: `ChallengeInbox::listing_started`,
   `ChallengeInbox::listing_ended`, `ChallengeInbox::sync`
+- `crates/kchess-core-lichess/src/lichess/online/requests.rs`: `Listen`
+- `crates/kchess-core-lichess/src/lichess/online/session.rs`: `OnlineSession::start_event_stream`

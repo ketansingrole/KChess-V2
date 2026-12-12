@@ -89,8 +89,6 @@ impl de::Error for Error {
     }
 }
 
-const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
-
 pub(crate) struct Sent {
     value: Value,
     top: bool,
@@ -133,7 +131,7 @@ impl<'de> Deserializer<'de> for Sent {
             Value::Bool(b) => visitor.visit_bool(b),
             Value::Number(n) => {
                 let n = n.as_f64().unwrap_or(f64::NAN);
-                if n.fract() == 0.0 && n.abs() <= MAX_SAFE_INTEGER {
+                if n.fract() == 0.0 && n.abs() <= super::MAX_EXACT_JSON_INTEGER as f64 {
                     if n >= 0.0 {
                         visitor.visit_u64(n as u64)
                     } else {

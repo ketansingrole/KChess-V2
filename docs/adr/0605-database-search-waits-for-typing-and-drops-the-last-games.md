@@ -17,6 +17,9 @@ when it arrived.
 - Typing in a text filter keeps the last answer's games until the next answer comes
   (`DatabasePage::typed` does not clear them), where a choice clears them
   (`DatabasePage::reload`): cleared at each key, they flashed the loading line at each key.
+- Guess the move's "From your databases" card follows the Database page's text filters: typing
+  in its player field keeps the last answer's games until the next answer comes
+  (`DatabaseFinder::load` does not clear them).
 
 ## Consequences
 Typing is answered a short wait after the last key, not per letter. The list is empty while a new
@@ -28,3 +31,4 @@ in, the last answer's games stay until the next answer.
   `DatabasePage::load`
 - `crates/kchess-page-database/src/follow.rs`: `DatabasePage::subscribe_inputs`
 - `crates/kchess-ui-data/src/player_search.rs`: `SEARCH_WAIT`
+- `crates/kchess-page-practice/src/guess_db.rs`: `DatabaseFinder::new`, `DatabaseFinder::load`

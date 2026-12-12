@@ -672,6 +672,42 @@ the old one's status `Superseded by NNNN`.
 | [0670](0670-calendar-ecmascript-dates.md) | Dates are read and written in ECMAScript's date-time format, proleptic Gregorian, in years -9999 to 9999 |
 | [0671](0671-one-core-per-profile-claim.md) | One core per profile: a claim in this process and an OS lock on a file in the profile, freed as the core closes |
 | [0672](0672-settings-dialog-below-the-top-bar.md) | Settings is a dialog below the top bar, and its rounded corners are kept by what it holds |
+| [0673](0673-cli-adds-its-fix-to-core-advice.md) | The command line follows a core error's advice with its own way to the same fix |
+| [0674](0674-dialogs-centred-at-once-from-a-key.md) | A dialog opens centred over the dimmed page, at once from a key, and an error never moves its buttons |
+| [0675](0675-palette-closes-on-blur.md) | The palette closes when it loses the keys, and typing opens it only while it has them |
+| [0676](0676-figures-written-as-lichess-and-small-shares.md) | Time controls name fractions of a minute as Lichess does, and a share under 10% keeps one decimal |
+| [0677](0677-arena-form-start-and-name.md) | The arena form offers a start at least an hour ahead, rounded up, and edits the name without Lichess's " Arena" |
+| [0678](0678-guess-db-list-holds-still.md) | Guess the move's list of database games keeps one height whatever it holds |
+| [0679](0679-pasted-text-read-in-one-place.md) | Pasted or dropped text is read in one place, as a link first, then moves, then a position |
+| [0680](0680-today-counts-only-what-can-be-practised.md) | Today's practice counts only what can be practised now, from studies still saved and drills the app still has |
+| [0681](0681-lichess-engine-provider-edits.md) | A Lichess engine provider's secret is saved before Lichess hears of it, and its state changes one at a time |
+| [0682](0682-scripted-voice-helper.md) | The scripted voice helper takes its behaviour from its model folder and logs each request in one write |
+| [0683](0683-following-alerts-read-players-status.md) | Following alerts read the followed players' status every minute and tell only games started since |
+| [0684](0684-synced-games-wire-meanings.md) | The synced games' wire types carry meanings their names do not show |
+| [0685](0685-account-menu-opens-above-its-button.md) | The account menu opens above its button, across the sidebar or centred on the rail, and lists accounts only when there are several |
+| [0686](0686-pager-shows-a-window-of-pages.md) | A pager shows the first, last and neighbouring pages with gaps, so any number of pages keeps one short row |
+| [0687](0687-release-key-made-once-and-checked-before-signing.md) | The release key is made once, its secret kept outside the repository, and a signature is checked against the committed key before it is written |
+| [0688](0688-game-sounds-drawn-in-code.md) | The game-end, berserk and explosion sounds are drawn in code, the same at every start, as loud as the move clips |
+| [0689](0689-drill-row-under-the-board-keeps-its-height-and-its-clicks.md) | A drill's row under the board keeps its height when empty, and its square box keeps its clicks from the page |
+| [0690](0690-analysis-edit-history.md) | The analysis board's Undo records the tree as it settles after each change |
+| [0691](0691-analysis-move-notes.md) | A move's notes sit under the move list and show its comment without the commands it keeps |
+| [0692](0692-core-download-addresses.md) | The core's large downloads are addressed in one place, which a test origin replaces whole |
+| [0693](0693-online-session-epoch-and-events.md) | The online session follows Lichess's streams, drops what an older session sends, and debounces its ongoing-games event |
+| [0694](0694-windows-executable-resources-and-stack.md) | The Windows executable carries its icon and version resources, written by number, and an 8 MiB main-thread stack |
+| [0695](0695-board-size-handle-measures-from-the-press.md) | The board's size handle measures a drag from the press and takes no press from the square under it |
+| [0696](0696-host-callbacks-never-block-and-failures-logged-once.md) | The core's host callbacks never block, and a service's failures reach the log once through `logged` |
+| [0697](0697-gamedb-scale-measured-by-hand.md) | The game database's scale test runs by hand on a real Lichess file and samples memory beside each import phase |
+| [0698](0698-session-document-meanings.md) | A page's saved session is one document per session kind, and its fields keep these meanings |
+| [0699](0699-lichess-unknown-write-settled-by-reading.md) | A Lichess write whose outcome is unknown is settled by reading Lichess, never by sending it again |
+| [0700](0700-voice-log-keeps-newest-5000.md) | The voice log keeps its newest 5,000 entries |
+| [0701](0701-reduced-motion-follows-the-system.md) | Reduced motion follows the system's setting, read at start and whenever a window becomes active, unless the app has fixed it |
+| [0702](0702-xtask-engines-answers-a-kept-stockfish.md) | `cargo xtask engines` fetches Stockfish through the core's installer, and answers a folder that holds the pinned release without building it |
+| [0703](0703-ai-wire-meanings.md) | An AI explanation request names the move played and the engine's lines around it, and the ChatGPT connection's empty fields have a meaning |
+| [0704](0704-analysis-board-follows-one-path.md) | A change and a reopened session bring the analysis board's views up to date through one step |
+| [0705](0705-online-page-side-lists.md) | The online page's side lists read Lichess's challenge colour from the challenger, show ratings without a fraction and keep the bots last |
+| [0706](0706-local-run-scores.md) | Local run scores stay on this computer, kept as earlier builds wrote them |
+| [0707](0707-online-wire-meanings.md) | Online play's wire types say what a start began, see a game in progress from the account's side, and seat a game link's openers |
+| [0708](0708-electron-leftovers-cleaned-by-name.md) | Clean up removes only Chromium's own files, by name, from the profile the Electron app shared |
 | [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

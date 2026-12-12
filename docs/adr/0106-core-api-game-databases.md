@@ -35,7 +35,10 @@ removed game's counts cannot replace when that game was the one kept.
   `gameDbRepertoire`). A rename is also refused while an import into the database runs and when
   another database has the name, whatever its case: two databases whose names differ only in
   case or surrounding spaces could not be told apart in a picker, so a rename to such a name is
-  refused (`GameDbService::rename`).
+  refused (`GameDbService::rename`). The Game databases dialog offers no Rename for Your games,
+  which keeps its name, and no Update for Your games, which keeps itself up to date as the
+  person's games sync, nor for an imported file, which has nothing to fetch (`renamable`,
+  `update`).
 - **Where games go.** A write that takes `into` and `name` adds to the database `into` or to a
   new one named `name`; an import without either names the new database after the file.
 - **The downloads.** The broadcast games (`master`, "Broadcast games") come from Lichess's
@@ -90,3 +93,4 @@ must refuse Your games unless it is the sync that follows the person's games.
 - `crates/kchess-core-gamedb/src/gamedb/references.rs`: `GameDbService::reference_files`, `GameDbService::opening_report`, `GameDbService::novelty`, `GameDbService::repertoire`
 - `crates/kchess-core-gamedb/src/gamedb/edit.rs`: `remove`, `reindex`
 - `crates/kchess-core-gamedb/src/gamedb/editing.rs`: `GameDbService::save_inner`, `GameDbService::replace_game`
+- `crates/kchess-page-database/src/manage.rs`: `renamable`, `update`

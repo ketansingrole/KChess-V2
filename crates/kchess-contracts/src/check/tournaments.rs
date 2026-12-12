@@ -29,7 +29,7 @@ pub type ResultCount = Bounded<1, 1000>;
 pub type LeaderCount = Bounded<1, 100>;
 
 /// When a Swiss event's next round starts, in milliseconds since the Unix epoch.
-pub type RoundDate = Bounded<1, 9_007_199_254_740_991>;
+pub type RoundDate = Bounded<1, MAX_EXACT_JSON_INTEGER>;
 
 /// A Lichess team's id: letters, digits, `-` and `_`, at most 60 characters.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]

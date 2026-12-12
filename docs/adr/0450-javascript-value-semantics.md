@@ -30,6 +30,8 @@ leftover of the TypeScript core:
 - **`typeof`.** The validators the checks replaced tested `typeof value === 'object'` on a value
   that is not `null`, which holds of a list as well as an object; the rules corpus pins the
   answers that follow from accepting a list there.
+- **Stored rows.** A voice log row is stored as earlier builds wrote it: the words as
+  `JSON.stringify` wrote them (a whole confidence without a fraction) and absent fields as NULL.
 
 ## Decision
 Every crate takes these semantics from `kchess_domain::js` rather than keeping its own copy:
@@ -56,3 +58,6 @@ change. A new place that needs one of these semantics uses this module.
 - `crates/kchess-domain/tests/rules_corpus.rs`
 - `crates/kchess-contracts/src/check.rs`: `is_object`, `max_chars`, `min_chars` (lengths in
   UTF-16 units)
+- `crates/kchess-domain/src/games/session.rs`: the session documents' `whole` fields
+- `crates/kchess-core-store/src/store/voice_log.rs`: `save_voice_attempt`,
+  `tests::a_saved_phrase_is_stored_as_before`

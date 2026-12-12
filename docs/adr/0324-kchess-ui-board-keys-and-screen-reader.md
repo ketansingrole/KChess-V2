@@ -51,6 +51,13 @@ the automatic queen. Escape lets go of the selection, a picked pocket piece and 
 follow its column, which hangs from the bottom edge for the side at the top, so they swap there
 (`ChessBoard::keyboard`).
 
+The arrows move the board's cursor as the viewer sees the board: Up goes toward the opponent, so on
+a board turned for Black every direction is reversed, and the edge holds the cursor (`step`). The
+cursor starts on the last move's square, or else in front of the viewer's king, e2 for White and e7
+for Black (`start`). The promotion picker shows queen, knight, rook, bishop from the last rank, as
+lila does (`PROMOTION`); in it the arrows move the highlight round the four, Enter or Space takes
+the highlighted piece, Q, R, B or N takes that piece, and Escape cancels (`promotion_key`).
+
 ## Consequences
 The board must never take focus on a press. Anything drawn on the board that tells the player
 what to play must be added to `spoken_summary`. A preview board has no keys and no description.
@@ -60,7 +67,8 @@ board column in `surface::wheel` rather than handling the keys or wheel itself.
 
 ## Where
 - `crates/kchess-ui-board/src/board/view.rs`: `spoken_summary`, `shown_state`, `on_pointer`, `render`, `render_squares`
-- `crates/kchess-ui-board/src/board/keyboard.rs`: `CONTEXT`, `square_name`
+- `crates/kchess-ui-board/src/board/keyboard.rs`: `CONTEXT`, `square_name`, `step`, `start`,
+  `PROMOTION`, `promotion_key`
 - `crates/kchess-ui-board/src/board/input/keys.rs`: `ChessBoard::key`, `ChessBoard::keyboard`, `ChessBoard::activate`, `ChessBoard::press_key`, `ChessBoard::let_go`
 - `crates/kchess-ui-board/src/board/state.rs`: `Arrow::spoken`, `Arrow::solution`, `Arrow::hint`
 - `crates/kchess-ui-board/src/game/surface.rs`: `TakesKeys`, `keys`, `wheel`, `Steps`

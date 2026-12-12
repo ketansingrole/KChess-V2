@@ -1,9 +1,3 @@
-//! A game gone through move by move: the board as large as the page allows,
-//! the players above and below it, and the move panel. It opens at the last move; the arrow keys,
-//! the mouse wheel over the board and the move list step through the moves. A page shows it under
-//! its own toolbar (History's games, a database's) and keeps what goes around it: closing, the
-//! previous and next game.
-
 use gpui_kit::component::v_flex;
 use gpui_kit::*;
 use kchess_domain::variant::Setup;
@@ -22,22 +16,18 @@ use kchess_ui_board::game::view;
 use kchess_ui_board::{FlipBoard, notation};
 use kchess_ui_nav::play_layout::{PANEL_MAX, PANEL_MIN, PlayLayout};
 
-/// A game stepped through, as a view (`GameReplay::new`).
 pub(crate) struct GameReplay {
     setup: Setup,
     moves: Vec<String>,
     sans: Vec<String>,
     ply: usize,
-    /// The side shown at the bottom unless flipped.
     orientation: Color,
     flipped: bool,
-    /// The player at the bottom and their opponent, as the board first shows them.
     player: SharedString,
     opponent: SharedString,
     board: Entity<ChessBoard>,
     layout: PlayLayout,
     focus: FocusHandle,
-    /// The mouse wheel over the board, which steps through the moves.
     wheel: view::Wheel,
 }
 
@@ -48,8 +38,6 @@ impl Focusable for GameReplay {
 }
 
 impl GameReplay {
-    /// `moves` from `setup`, `orientation`'s side at the bottom, named `player`, against
-    /// `opponent`.
     pub(crate) fn new(
         setup: Setup,
         moves: Vec<String>,
@@ -86,7 +74,6 @@ impl GameReplay {
         }
     }
 
-    /// The move shown.
     pub(crate) fn ply(&self) -> usize {
         self.ply
     }
@@ -166,15 +153,13 @@ impl Render for GameReplay {
             .as_ref()
             .is_some_and(|position| position.is_game_over());
         let orientation = self.shown_orientation();
-        // The names stay with their sides when the board turns.
-        let name = |color: Color| {
+        let name_of_side = |color: Color| {
             if color == self.orientation {
                 self.player.clone()
             } else {
                 self.opponent.clone()
             }
         };
-        // A Crazyhouse game shows each side's pocket where the material difference would be.
         let mut pockets = [
             board::pocket(&self.board, Color::White, cx),
             board::pocket(&self.board, Color::Black, cx),
@@ -196,7 +181,7 @@ impl Render for GameReplay {
                         ))
                         .child(widgets::spoken_as(
                             ("player-name", usize::from(color == Color::Black)),
-                            name(color),
+                            name_of_side(color),
                         ))
                         .children(pockets[usize::from(color == Color::Black)].take().or_else(
                             || widgets::material(&fen, color == Color::White, &set, &palette),

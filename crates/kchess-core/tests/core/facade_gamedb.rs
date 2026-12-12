@@ -1,6 +1,3 @@
-//! The game database through the core's methods: checked arguments, an import, a search and a
-//! game, and closing the core while an import runs.
-
 use kchess_core::{Config, Core};
 use serde_json::{Value, json};
 
@@ -16,7 +13,6 @@ fn pgn_file(dir: &std::path::Path, text: &str) -> String {
     path.to_string_lossy().into_owned()
 }
 
-/// A `.zip` or a `.7z` goes through the same method: the core reads the PGN files in it.
 #[tokio::test]
 async fn an_archive_is_imported_through_the_core() {
     use std::io::Write as _;
@@ -39,8 +35,6 @@ async fn an_archive_is_imported_through_the_core() {
         .expect("imports");
     assert_eq!(imported["added"], 2);
     assert_eq!(imported["database"]["name"], "twic1620g");
-    // And a `.7z`, as Lumbra's Gigabase and CCRL publish their games: the core's own fixture,
-    // the unit tests' games forty times (`crates/kchess-core-gamedb/src/gamedb/fixtures/README.md`).
     let path = files.path().join("CCRL-4040.[120].pgn.7z");
     std::fs::write(
         &path,
@@ -89,8 +83,6 @@ async fn a_file_is_imported_searched_and_read_through_the_core() {
         .as_str()
         .expect("an id")
         .to_string();
-    // Games are help a live game withholds: until the core knows no game is live, a search is
-    // refused as an explorer lookup is.
     let withheld = core
         .call("gameDbGame", vec![json!(id), json!(1)])
         .await
@@ -109,7 +101,6 @@ async fn a_file_is_imported_searched_and_read_through_the_core() {
     core.call("resumeOnline", vec![])
         .await
         .expect("no game is live");
-    // The explorer's Database kind: Ana's games with Black, from this computer, never saved.
     let lookup = core
         .call(
             "positionLookup",
@@ -147,10 +138,8 @@ async fn a_file_is_imported_searched_and_read_through_the_core() {
     );
     let status = core.call("gameDbStatus", vec![]).await.expect("status");
     assert_eq!(status["databases"][0]["games"], 2);
-    // The disk's free space, read when asked.
     let free = core.call("freeSpace", vec![]).await.expect("free space");
     assert!(free.as_u64().is_some_and(|free| free > 0), "{free}");
-    // The whole profile, the database just made among it.
     let profile = core
         .call("profileSize", vec![])
         .await
@@ -175,8 +164,6 @@ async fn a_file_is_imported_searched_and_read_through_the_core() {
     core.close().await;
 }
 
-/// The player's synced and played games become "Your games", which every list shows and the
-/// explorer looks positions up in, and which is never deleted while it has games.
 #[tokio::test]
 async fn your_games_are_a_database_the_core_keeps() {
     use kchess_core_store::store::games;
@@ -185,7 +172,6 @@ async fn your_games_are_a_database_the_core_keeps() {
     let profile = tempfile::tempdir().expect("profile");
     let host = support::host();
     let core = Core::open(Config::new(profile.path().to_path_buf()), host.clone()).expect("opens");
-    // The first call starts the core's background work, "Your games" with it.
     let status = core.call("gameDbStatus", vec![]).await.expect("status");
     assert_eq!(status["databases"], json!([]));
     core.call("addAccount", vec![json!("Alice")])

@@ -20,6 +20,10 @@ Until 2026-12-03 the app, finding no service beside it, ran a core of its own an
 whole core to do so; leaving it out took the macOS release app from 87.6 MB to 69.4 MB
 (`docs/shared-core.md`, "Size").
 
+`kchess-client` holds the profile's core as a frontend holds it without depending on the core
+(`docs/shared-core.md`, "Clients"): the crates a frontend is built from depend on it, so a change
+to the core rebuilds only the programs that host it (the app, the command line, the service).
+
 ## Decision
 `tooling/xtask/src/boundaries.rs` reads the shipped code of the frontends (`FRONTENDS`: the app's
 sources, the updater's and the CLI's) and refuses, line by line, each `RULES` needle outside the
@@ -55,3 +59,4 @@ with the reason here. A new frontend crate is added to `FRONTENDS`, or the check
   `a_build_that_embeds_no_core_says_the_service_is_missing`
 - `apps/cli/src/core.rs`
 - `crates/kchess-updater/src/download.rs`
+- `crates/kchess-client/src/lib.rs`: crate root

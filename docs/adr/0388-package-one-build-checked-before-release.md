@@ -37,6 +37,7 @@ A new released package kind is added to `released`.
   `verify_no_dev_build`, `DEV_BUILD_MARKER`, `released`, `check_released`
 - `apps/gpui/src/shell/sidebar.rs`: `dev_build_badge` (compiled only with `debug_assertions`; its
   element id `kchess-dev-build-badge` is what packaging looks for)
-- `apps/gpui/build.rs`
+- `apps/gpui/build.rs`: `main` (reads `KCHESS_PACKAGE_VERSION`, else the workspace version, as
+  `KCHESS_VERSION`)
 - `crates/kchess-client/build.rs`
 - `tooling/xtask/src/package/mac.rs`: compiled for tests on every Unix (`cfg_attr(not(target_os = "macos"), allow(dead_code))`)

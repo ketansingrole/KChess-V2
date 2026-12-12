@@ -29,3 +29,7 @@ it is held.
 - `crates/kchess-core/src/facade.rs`: `Core::before_release`, `Core::shutdown`, whose hooks run
   after the database closes and before the profile's lock is released
 - `crates/kchess-client/src/transport.rs`: `Listener::bind`
+- `crates/kchess-core/tests/core/profile_lock.rs`: test
+  `cleanup_before_release_runs_while_the_profile_is_still_held` (a successor that claimed the
+  profile first could already have written its own files, which a removal after the release took
+  away, 2026-11-23)

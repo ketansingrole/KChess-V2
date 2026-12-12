@@ -18,6 +18,9 @@ otherwise carries the last answer forward. Player insights (`structures_held`) c
 structures by the same rule, for each colour on its own, so a side can have several and both
 sides the same one.
 
+Pieces on given squares have no narrower `changes` predicate: any move can bring a piece to its
+square or take it away, so a deep search asks the test after every move (`Wanted::keeps`).
+
 ## Consequences
 A `changes` predicate must name every move that can change its test's answer, or a pattern
 reached by another move is missed. Changing `HOLD` changes which games every saved search and
@@ -27,3 +30,4 @@ every insights report finds. A pattern reached and given back within four plies 
 - `crates/kchess-domain/src/gamedb/patterns.rs`: `HOLD`, `reaches`, `structures_held`,
   `changes_material`, `changes_pawns`
 - `crates/kchess-core-store/src/store/insights.rs`: `structures_held`
+- `crates/kchess-core-gamedb/src/gamedb/scan.rs`: `Wanted::keeps`

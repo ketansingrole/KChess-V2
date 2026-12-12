@@ -63,6 +63,11 @@ A change to the code that fills or reads these types keeps each meaning, or chan
 in the same change. Profiles saved by an earlier release are read with the same meanings. A new
 Lichess preference value has to be mapped where Settings reads these numbers.
 
+Use my Lichess settings (`adopted`) maps each number to KChess's own choice. Lichess's zen has
+"only in games" (2) besides on (1); both turn KChess's zen mode on, since KChess's zen mode is for
+games anyway. A code Lichess may add later, a piece set or board KChess does not have, and a
+preference Lichess did not send leave the setting as it is.
+
 ## Where
 - `crates/kchess-contracts/src/types/accounts.rs`: `Account`
 - `crates/kchess-contracts/src/types/accounts.rs`: `UsageReport`
@@ -72,4 +77,5 @@ Lichess preference value has to be mapped where Settings reads these numbers.
 - `crates/kchess-core-store/src/store/usage.rs`: `usage_report`
 - `crates/kchess-core-store/src/usage.rs`: `database_bytes`
 - `crates/kchess-core-chesscom/src/chesscom.rs`: `spelled`
-- `crates/kchess-page-settings/src/lichess_prefs.rs`: `promotion`
+- `crates/kchess-page-settings/src/lichess_prefs.rs`: `adopted`, `animation`, `coordinates`,
+  `promotion`, test `what_kchess_lacks_is_left_alone`

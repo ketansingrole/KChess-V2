@@ -1,10 +1,3 @@
-//! Practice → Repertoire → Check → Against your games: your games with the repertoire's side,
-//! followed through it until they left it, and the places they left it listed, the most often
-//! first: a move of yours the repertoire does not play, or your opponent's reply it has no answer
-//! to. Against a player (their database from Player's games): their games with the other side,
-//! and the moves they chose where the repertoire waits for theirs, those it has no answer to
-//! first. A listed move opens on the analysis board, and one the repertoire lacks can join it.
-
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
@@ -24,22 +17,16 @@ use crate::loading::Loading;
 use crate::theme::Palette;
 use crate::widgets;
 
-/// Whose games a check follows.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Whose {
-    /// Yours, in Your games.
     Yours,
-    /// A player's, in their database from Player's games: its id, and their name.
     Player { database: String, name: String },
 }
 
-/// A score in percent from `points` of `decided` games; none without one.
 fn percent(points: f64, decided: u64) -> Option<String> {
     (decided > 0).then(|| widgets::format_percent(points * 100. / decided as f64))
 }
 
-/// Why `gap` is listed: whose move it was, how its games went, the repertoire's move instead when
-/// it was yours or that it has none when it was not, and when it was last played.
 pub(crate) fn reason(gap: &GameDbRepertoireGap, step: &Step, whose: &Whose) -> String {
     let games = text::games_count(text::Count::of(gap.games as f64));
     let decided = gap.won + gap.drawn + gap.lost;
@@ -56,10 +43,10 @@ pub(crate) fn reason(gap: &GameDbRepertoireGap, step: &Step, whose: &Whose) -> S
         }
         Whose::Player { name, .. } => {
             parts.push(text::practice::played_it_in(name, &games));
-            // The results are the repertoire's side's: theirs the other way round.
-            let points = gap.lost as f64 + gap.drawn as f64 / 2.;
-            parts
-                .extend(percent(points, decided).map(|score| text::practice::scored(name, &score)));
+            let player_points = gap.lost as f64 + gap.drawn as f64 / 2.;
+            parts.extend(
+                percent(player_points, decided).map(|score| text::practice::scored(name, &score)),
+            );
         }
     }
     if gap.yours {
@@ -72,7 +59,6 @@ pub(crate) fn reason(gap: &GameDbRepertoireGap, step: &Step, whose: &Whose) -> S
     parts.join(" · ")
 }
 
-/// Checks `steps`, the repertoire of `color`, against `whose` games in a dialog.
 pub(crate) fn open(
     steps: Vec<Step>,
     target: Target,
@@ -95,7 +81,6 @@ pub(crate) fn open(
 }
 
 pub(crate) struct YourGamesCheck {
-    /// The scroll of the list inside it, kept to the list (`widgets::nested_scroll`).
     list_scroll: widgets::NestedScroll,
     steps: Vec<Step>,
     target: Target,
@@ -224,7 +209,6 @@ impl Render for YourGamesCheck {
                     move |_, window, cx| open_line(&step, &uci, window, cx)
                 })
                 .test_support();
-                // A move the repertoire already has needs no adding.
                 let target = self.target.clone();
                 let add = (!gap.prepared).then(|| {
                     add_button(("repertoire-games-add", index), &gap.san).on_click(

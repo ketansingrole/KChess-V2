@@ -1,9 +1,3 @@
-//! How fast the explorer looks a position up in a large game database, with and without filters.
-//! Ignored by default. `KCHESS_GAMEDB_PROFILE` names a profile folder kept between runs: the
-//! first run imports `KCHESS_GAMEDB_SCALE` (a `.pgn` or `.pgn.zst` file) into it, later runs
-//! reuse that database. Run
-//! `cargo test --release -p kchess-core-gamedb --test gamedb gamedb_explore_scale -- --ignored --nocapture`.
-
 use std::time::{Duration, Instant};
 
 use kchess_contracts::types::{DatabaseSource, LookupOptionsFields};
@@ -48,7 +42,6 @@ async fn gamedb_explore_scale() {
     let info = status.databases[0].clone();
     println!("database: {} games", info.games);
 
-    // Reading the matching games' rows alone, without replaying them: what SQLite costs.
     let db = schema::open_read(&profile.join("databases").join(format!("{}.kdb", info.id)))
         .expect("opens");
     for (label, condition) in [
@@ -78,7 +71,6 @@ async fn gamedb_explore_scale() {
         );
     }
 
-    // The position index of a file an older release wrote, built once as it opens.
     drop(db);
     let file = profile.join("databases").join(format!("{}.kdb", info.id));
     rusqlite::Connection::open(&file)
@@ -90,7 +82,6 @@ async fn gamedb_explore_scale() {
     println!("position index built in {}", millis(started.elapsed()));
     let db = schema::open_read(&file).expect("opens");
 
-    // The first lookup opens the file, which upgrades one an older release wrote.
     let started = Instant::now();
     games
         .lookup(
@@ -176,7 +167,6 @@ async fn gamedb_explore_scale() {
             ((*line).to_string(), kchess_domain::rules::make_fen(&pos))
         })
         .collect();
-    // Past the opening tree: positions from the middle and the end of long games in the file.
     let mut long = db
         .prepare(
             "SELECT moves, plies FROM games
@@ -206,8 +196,6 @@ async fn gamedb_explore_scale() {
             ));
         }
     }
-    // The position past the tree that most games reached (two plies past it, of the first
-    // 300,000 games): the most games the position index can hand a lookup to replay.
     let mut seen: std::collections::HashMap<u64, (usize, String)> =
         std::collections::HashMap::new();
     let mut select = db
@@ -259,8 +247,6 @@ async fn gamedb_explore_scale() {
             println!("lookup {line}, {label} ({answer}): {}", millis(best));
         }
     }
-    // The games with a position, a page at a time: the first page finds them, the next reads
-    // the ones found.
     for (line, fen) in &positions {
         for (label, player, min_elo) in [
             ("no filter", None, None),

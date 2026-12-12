@@ -1,16 +1,9 @@
-//! Today's practice: what is due now in each practice that comes back on a schedule, the
-//! repertoires' lines, the mistakes from your games, the endgames and the puzzles you missed,
-//! counted as each counts them, for Home to list.
-
 use shakmaty::Color;
 
 use crate::library::{Drill, Study};
 use crate::training::puzzle::Puzzle;
 use crate::training::repetition::{Card, RepertoireSchedule};
 
-/// What `Today::at` reads: the library's studies, their repertoires' schedule and the mistakes
-/// it keeps; the endgame drills missed (the core's `runSchedule`, each its drill's id and card);
-/// and the puzzles missed (the core's `puzzleSchedule`, soonest first).
 pub struct Due<'a> {
     pub studies: &'a [Study],
     pub schedule: &'a RepertoireSchedule,
@@ -19,7 +12,6 @@ pub struct Due<'a> {
     pub puzzles: Vec<(&'a Puzzle, &'a Card)>,
 }
 
-/// A repertoire with lines due: its study, the study's name and the side drilled.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DueRepertoire {
     pub study: String,
@@ -28,29 +20,21 @@ pub struct DueRepertoire {
     pub due: usize,
 }
 
-/// What is due now.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Today {
-    /// The study repertoires with lines due, most first.
     pub repertoires: Vec<DueRepertoire>,
     pub mistakes: usize,
     pub endgames: usize,
-    /// The missed puzzles due, the one due longest first.
     pub puzzles: Vec<Puzzle>,
 }
 
 impl Today {
-    /// What is due at `now`: of the repertoires drilled from a study still saved, in their
-    /// schedule; of the mistakes kept; of the endgame drills missed that are the app's drills or
-    /// your games' endgames; of the puzzles missed.
     pub fn at(due: &Due<'_>, now: f64) -> Today {
         let mut repertoires: Vec<DueRepertoire> = due
             .schedule
             .0
             .iter()
             .filter_map(|(key, table)| {
-                // A study's repertoire is `studyId:color`; an opening's (`opening:…`) is drilled
-                // from the explorer's replies, so its lines are not known ahead.
                 let (study, color) = key.rsplit_once(':')?;
                 let color = match color {
                     "white" => Color::White,
@@ -76,7 +60,6 @@ impl Today {
                 .iter()
                 .filter(|drill| drill.due_at_ms() <= now)
                 .count(),
-            // A drill the app no longer has (its id from an older one) cannot be practised.
             endgames: due
                 .endgames
                 .iter()
@@ -94,7 +77,6 @@ impl Today {
         }
     }
 
-    /// Nothing is due.
     pub fn is_empty(&self) -> bool {
         self.repertoires.is_empty()
             && self.mistakes == 0

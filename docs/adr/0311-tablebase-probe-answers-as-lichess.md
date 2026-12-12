@@ -22,6 +22,14 @@ the fifty-move rule may spoil is not a sure result.
   `None` when the tables do not cover the position.
 - `verdict`, for a game review, answers only sure results (2, 0, -2) with the best move a lookup
   would rank first; a win or loss the fifty-move rule may spoil is left to the engine.
+- `slips::scan` judges a game only at the player's own moves from five pieces or fewer
+  (`PIECES`). The first position there that `outcome` decides surely (2 won, 0 drawn, -2 lost) is
+  what the game reached (`Scanned::reached`, with its pieces from `material`); a win or loss the
+  fifty-move rule may spoil is not. Each move is judged by the opponent's outcome after it,
+  negated, and a move that turns a sure win into a draw or loss, or a draw into a loss, is a slip.
+  The scan stops at the first slip, since what follows comes of it. Your endgames
+  (`gamedb::endgames`) lists those moves, and Insights (`store::insights`) counts the endgames
+  reached and the slips that match their goal.
 
 ## Consequences
 The offline and online answers of a lookup can be swapped without the player seeing a
@@ -30,6 +38,8 @@ numbers `outcome` returns, so their meaning cannot change without it.
 
 ## Where
 - `crates/kchess-core-store/src/tablebase/mod.rs`: `Tablebases::lookup`, `probe`, `rank`, `category`, `judged`, `outcome`, `verdict`
-- `crates/kchess-core-store/src/tablebase/slips.rs`
+- `crates/kchess-core-store/src/tablebase/slips.rs`: `scan`, `Scanned`, `Slip`, `material`
+- `crates/kchess-core-gamedb/src/gamedb/endgames.rs`
+- `crates/kchess-core-store/src/store/insights.rs`
 - `crates/kchess-core-engine/src/engine/review/scores.rs`: `tablebase_evals`
 - `crates/kchess-core-lichess/src/lichess/lookups.rs`

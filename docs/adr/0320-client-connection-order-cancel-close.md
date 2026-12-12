@@ -34,3 +34,6 @@ Pages that started work on a connection must start it again on `Reconnected`.
 ## Where
 - `crates/kchess-client/src/client.rs`: `Client::call`, `Client::over`, `Unanswered`, `Pending`, `close`, `write_frames`, `read_frames`, `calls_reach_the_core_in_the_order_they_were_made`
 - `crates/kchess-client/src/handle.rs`
+- `crates/kchess-page-analysis/src/follow.rs`: `AnalysisPage::follow_app` (a search on the lost
+  connection ended with it, so `ClientEvent::Reconnected` starts the board's search again with
+  `analyse`)

@@ -1,13 +1,8 @@
-//! Each setting by its stored name (`soundVolume`): what a window's save merges over another's
-//! (the core's `saveDesktopSettings`), and what the app's Undo and Restore defaults work on, one
-//! setting at a time, read and written as its own typed field.
-
 use crate::types::{
     Appearance, CloseAction, CoordinateMode, EngineLevel, PieceAnimation, PromotionMode,
     ReviewAuto, SettingsFields,
 };
 
-/// A setting's value read as a yes/no switch: `Some` only for a switch.
 trait AsSwitch {
     fn as_switch(&self) -> Option<bool> {
         None
@@ -30,27 +25,22 @@ impl AsSwitch for PieceAnimation {}
 impl AsSwitch for PromotionMode {}
 impl AsSwitch for ReviewAuto {}
 
-/// Declares [`SettingKey`]: each setting, its stored name and its field in [`SettingsFields`].
 macro_rules! setting_keys {
     ($($variant:ident = $stored:literal => $part:ident . $field:ident,)+) => {
-        /// A setting, by its field in [`SettingsFields`].
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
         pub enum SettingKey {
             $($variant,)+
         }
 
         impl SettingKey {
-            /// Every setting, in stored order.
             pub const ALL: &[SettingKey] = &[$(SettingKey::$variant),+];
 
-            /// Its name in the stored settings (`soundVolume`).
             pub const fn stored_name(self) -> &'static str {
                 match self {
                     $(SettingKey::$variant => $stored,)+
                 }
             }
 
-            /// The setting stored as `name`.
             pub fn from_stored(name: &str) -> Option<SettingKey> {
                 match name {
                     $($stored => Some(SettingKey::$variant),)+
@@ -58,21 +48,18 @@ macro_rules! setting_keys {
                 }
             }
 
-            /// Whether `a` and `b` hold this setting alike.
             pub fn same(self, a: &SettingsFields, b: &SettingsFields) -> bool {
                 match self {
                     $(SettingKey::$variant => a.$part.$field == b.$part.$field,)+
                 }
             }
 
-            /// `to` with this setting as `from` holds it.
             pub fn copy(self, from: &SettingsFields, to: &mut SettingsFields) {
                 match self {
                     $(SettingKey::$variant => to.$part.$field = from.$part.$field.clone(),)+
                 }
             }
 
-            /// Whether this yes/no setting is on in `settings`; `None` for any other setting.
             pub fn switch(self, settings: &SettingsFields) -> Option<bool> {
                 match self {
                     $(SettingKey::$variant => settings.$part.$field.as_switch(),)+
@@ -137,7 +124,6 @@ setting_keys! {
     ConfirmEveryMove = "confirmEveryMove" => frontend.confirm_every_move,
 }
 
-/// Each setting `after` holds differently from `before`, in stored order.
 pub fn changed(
     before: &SettingsFields,
     after: &SettingsFields,
@@ -152,8 +138,6 @@ pub fn changed(
 mod tests {
     use super::SettingKey;
 
-    /// Every stored setting is one key, by the name it is stored under, in stored order: a
-    /// setting added to the contracts and not here fails.
     #[test]
     fn every_stored_setting_is_one_key_in_stored_order() {
         let defaults = crate::defaults::default_settings();
@@ -179,7 +163,6 @@ mod tests {
         assert_eq!(SettingKey::SoundVolume.switch(&defaults), None);
     }
 
-    /// Copying a setting changes that one alone.
     #[test]
     fn a_copied_setting_changes_alone() {
         let defaults = crate::defaults::default_settings().into_inner();

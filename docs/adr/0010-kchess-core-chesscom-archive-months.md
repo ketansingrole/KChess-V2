@@ -8,6 +8,9 @@ Only the newest games are kept (`MAX_GAMES`). An archive index answered without 
 ## Decision
 `run` walks the months newest first; once enough games are fetched, older months are marked read without being downloaded. `listed_months` and `read_month` fail with "Chess.com sent an answer KChess cannot read." when the `archives` or `games` list is missing; an empty list is read as empty.
 
+`save_archive` writes a month's games and its validators in one transaction, so a month is never
+marked read (or complete) without its games.
+
 ## Consequences
 A missing list must never be treated as an empty one, because ended months are never asked for again once complete.
 
@@ -17,3 +20,4 @@ A missing list must never be treated as an empty one, because ended months are n
 - `crates/kchess-core-chesscom/src/chesscom.rs`: `Chesscom::read_month`
 - `crates/kchess-core-chesscom/tests/chesscom/chesscom_sync.rs`: `a_month_without_its_games_is_asked_again`
 - `crates/kchess-core-chesscom/tests/chesscom/chesscom_sync.rs`: `an_archive_index_without_its_list_is_not_a_sync`
+- `crates/kchess-core-store/src/store/chesscom.rs`: `save_archive`

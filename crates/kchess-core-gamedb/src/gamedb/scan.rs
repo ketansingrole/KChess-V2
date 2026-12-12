@@ -1,8 +1,3 @@
-//! A deep search: the games a search's other filters keep, replayed to keep those played at a
-//! speed (their time control), and those that reach a material balance, a pawn structure or
-//! pieces on given squares and keep it (`kchess_domain::gamedb::patterns`). It runs on every core at once, each over a
-//! stretch of the games in id order, and stops as soon as its caller does.
-
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -19,10 +14,8 @@ use kchess_domain::gamedb::{self};
 use kchess_domain::perf::Speed;
 
 const STOPPED: kchess_contracts::said::Said = kchess_contracts::said::THE_SEARCH_STOPPED;
-/// The games a worker reads between looks at whether to stop.
-const BATCH: usize = 256;
+const GAMES_BETWEEN_LOOKS: usize = 256;
 
-/// Whether `query` needs its games replayed.
 pub(crate) fn deep(query: &GameDbQueryFields) -> bool {
     query.speed.is_some()
         || query.material.is_some()
@@ -30,7 +23,6 @@ pub(crate) fn deep(query: &GameDbQueryFields) -> bool {
         || query.pieces.is_some()
 }
 
-/// What a deep search looks for.
 struct Wanted {
     speed: Option<Speed>,
     material: Option<Material>,
@@ -60,7 +52,6 @@ impl Wanted {
         })
     }
 
-    /// Whether the game starting at `fen` with the encoded `moves` and `extra` is one.
     fn keeps(&self, fen: Option<&str>, moves: &[u8], extra: Option<&[u8]>) -> bool {
         if let Some(speed) = self.speed {
             let played = gamedb::header_of(extra, "TimeControl")
@@ -90,7 +81,6 @@ impl Wanted {
         {
             return false;
         }
-        // Any move can bring a piece to its square or take it away.
         if let Some(pieces) = &self.pieces
             && patterns::reaches(&start, moves, |_| true, |board| pieces.on(board)) != Some(true)
         {
@@ -100,7 +90,6 @@ impl Wanted {
     }
 }
 
-/// Every game the search's columns keep (all but its position and its deep filters), in id order.
 pub(crate) fn candidates(db: &Connection, query: &GameDbQueryFields) -> Result<Vec<Reached>> {
     let (clauses, args) = search::filters(query, search::visible(db)?, search::worded(db)?);
     let mut select = db
@@ -121,7 +110,6 @@ pub(crate) fn candidates(db: &Connection, query: &GameDbQueryFields) -> Result<V
         .sql()
 }
 
-/// Those of `games` (in id order) the deep filters of `query` keep, in the same order.
 pub(crate) fn kept(
     db: &Connection,
     query: &GameDbQueryFields,
@@ -138,8 +126,6 @@ pub(crate) fn kept(
     let parts: Vec<&[Reached]> = games.chunks(chunk).collect();
     let wanted = &wanted;
     let answers: Vec<Result<Vec<bool>>> = match file {
-        // A file on disk is read by each worker on its own connection; one in memory (tests) by
-        // the caller's alone.
         Some(file) if parts.len() > 1 => std::thread::scope(|scope| {
             let running: Vec<_> = parts
                 .iter()
@@ -176,7 +162,6 @@ pub(crate) fn kept(
     Ok(kept)
 }
 
-/// Which of `part` (in id order) `wanted` keeps, read from `db`.
 fn keep(
     db: &Connection,
     part: &[Reached],
@@ -208,7 +193,7 @@ fn keep(
             continue;
         }
         read += 1;
-        if read % BATCH == 0 && stop.load(Ordering::Relaxed) {
+        if read % GAMES_BETWEEN_LOOKS == 0 && stop.load(Ordering::Relaxed) {
             return Err(CoreError::aborted(STOPPED));
         }
         let fen: Option<String> = row.get(1).sql()?;

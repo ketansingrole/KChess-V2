@@ -75,3 +75,7 @@ usernames, as the Following list compares them.
 - `crates/kchess-core-engine/src/engine/review/service.rs`: `Reviews::discard_account_reviews`,
   `Reviews::request_review`
 - `crates/kchess-core-testkit/src/lichess_http.rs`: `MemoryStore`
+- `crates/kchess-core-engine/src/engine/review/store.rs`: `ReviewStore::write_review_if`,
+  `ReviewStore::mark_checked_if` (each reads `current` once the database admits the write, in
+  `Database::write_admitted`'s prepare; when it no longer holds nothing is written, and
+  `write_review_if` answers None, `mark_checked_if` false)

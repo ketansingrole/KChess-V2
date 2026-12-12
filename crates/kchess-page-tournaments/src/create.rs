@@ -1,5 +1,3 @@
-//! Create an arena run by the active account on Lichess, or edit one it made.
-
 use futures::FutureExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
@@ -11,6 +9,9 @@ use kchess_contracts::CoreError;
 use kchess_contracts::Variant;
 use kchess_contracts::calls;
 use kchess_contracts::check::{TournamentId, Username};
+use kchess_domain::misc::constants::{
+    ARENA_CLOCK_MINUTES, ARENA_DURATIONS, ARENA_INCREMENTS, ARENA_WAIT_MINUTES,
+};
 use kchess_contracts::types::{NewArena, NewArenaFields, TournamentDetail, TournamentStatus};
 use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::direction::h_flex;
@@ -26,18 +27,10 @@ use kchess_ui::theme::{Palette, radii};
 use kchess_ui_app::core::AppCore;
 use kchess_ui_board::widgets::{self, Choice};
 
-/// `ARENA_CLOCK_MINUTES` (without 0), `ARENA_INCREMENTS`, `ARENA_DURATIONS`, `ARENA_WAIT_MINUTES`.
-pub(super) const CLOCKS: [f64; 20] = [
-    0.25, 0.5, 0.75, 1., 1.5, 2., 3., 4., 5., 6., 7., 8., 10., 15., 20., 25., 30., 40., 50., 60.,
-];
-pub(super) const INCREMENTS: [f64; 16] = [
-    0., 1., 2., 3., 4., 5., 6., 7., 10., 15., 20., 25., 30., 40., 50., 60.,
-];
-const DURATIONS: [f64; 28] = [
-    20., 25., 30., 35., 40., 45., 50., 55., 60., 70., 80., 90., 100., 110., 120., 150., 180., 210.,
-    240., 270., 300., 330., 360., 420., 480., 540., 600., 720.,
-];
-const WAITS: [f64; 10] = [1., 2., 3., 5., 10., 15., 20., 30., 45., 60.];
+pub(super) fn clocks() -> impl Iterator<Item = f64> {
+    ARENA_CLOCK_MINUTES.iter().copied().filter(|minutes| *minutes > 0.)
+}
+
 const LATER: &str = "later";
 
 fn minutes_label(minutes: f64) -> String {
@@ -52,15 +45,10 @@ fn duration_label(minutes: f64) -> String {
     }
 }
 
-/// A number's choice value ("1.5").
 fn key(value: f64) -> String {
     value.to_string()
 }
 
-/// The first round hour at least an hour of real time after `now`, as a set start reads it:
-/// across a daylight-saving change it is a time the clock shows, never one it skips. Rounding
-/// down instead offered 15:00 at 14:59:50, which passed while the form was being filled in and
-/// left its button refusing the start (Linux CI, 2026-12-01).
 pub(super) fn next_round_hour(now: &jiff::ZonedDateTime) -> String {
     let up = jiff::ZonedDateTimeRound::new()
         .smallest(jiff::Unit::Hour)
@@ -71,15 +59,12 @@ pub(super) fn next_round_hour(now: &jiff::ZonedDateTime) -> String {
         .unwrap_or_default()
 }
 
-/// The arena being edited.
 struct Editing {
     id: String,
-    /// It has begun: its start stays as it is.
     started: bool,
     starts_at: i64,
 }
 
-/// "Club Night" of "Club Night Arena": Lichess adds " Arena" to the name it was given.
 fn given_name(full: &str) -> &str {
     full.strip_suffix(" Arena").unwrap_or(full)
 }
@@ -97,14 +82,12 @@ pub(crate) struct CreateArena {
     password: Entity<InputState>,
     description: Entity<TextareaState>,
     rated: bool,
-    /// The tournament's creation, while Lichess answers.
     creating: kchess_ui_app::loading::Loading,
     editing: Option<Editing>,
     _subscriptions: Vec<Subscription>,
 }
 
 impl CreateArena {
-    /// Edit an arena the account made, its form filled in with the arena's settings.
     pub(crate) fn edit(
         account: String,
         page: WeakEntity<TournamentsPage>,
@@ -147,21 +130,20 @@ impl CreateArena {
         let seconds = |value: &serde_json::Number| value.as_f64().unwrap_or_default();
         let mut select = |items, chosen| form::select(items, chosen, window, cx);
         let clock = select(
-            CLOCKS
-                .iter()
-                .map(|m| Choice::new(key(*m), minutes_label(*m)))
+            clocks()
+                .map(|m| Choice::new(key(m), minutes_label(m)))
                 .collect(),
             summary.map_or(key(3.), |summary| key(seconds(&summary.clock.limit) / 60.)),
         );
         let increment = select(
-            INCREMENTS
+            ARENA_INCREMENTS
                 .iter()
                 .map(|s| Choice::new(key(*s), format!("+{s} s")))
                 .collect(),
             summary.map_or(key(2.), |summary| key(seconds(&summary.clock.increment))),
         );
         let duration = select(
-            DURATIONS
+            ARENA_DURATIONS
                 .iter()
                 .map(|m| Choice::new(key(*m), duration_label(*m)))
                 .collect(),
@@ -170,7 +152,7 @@ impl CreateArena {
                 .map_or(key(60.), |minutes| key(seconds(minutes))),
         );
         let start = select(
-            WAITS
+            ARENA_WAIT_MINUTES
                 .iter()
                 .map(|m| Choice::new(key(*m), text::tournaments::in_min(m)))
                 .chain(std::iter::once(Choice::new(
@@ -178,7 +160,6 @@ impl CreateArena {
                     text::tournaments::AT_A_SET_TIME,
                 )))
                 .collect(),
-            // An arena being edited keeps its start.
             if summary.is_some() {
                 LATER.into()
             } else {
@@ -189,7 +170,6 @@ impl CreateArena {
             form::variants(),
             summary.map_or("standard".into(), |summary| summary.variant.to_string()),
         );
-        // A set start defaults to the next round hour, or an edited arena's own.
         let start_at = form::start_input(summary.map(|summary| summary.starts_at), window, cx);
         let mut subscriptions: Vec<Subscription> = [&clock, &increment, &variant, &start]
             .into_iter()
@@ -250,7 +230,6 @@ impl CreateArena {
             .then_some(text::tournaments::PICK_A_START_TIME_IN_THE.as_str())
     }
 
-    /// Lichess lets third-party apps play only Rapid and Classical arena games.
     fn playable_here(&self, cx: &App) -> bool {
         kchess_domain::records::time_control::can_board_seek(
             Self::number(&self.clock, cx),
@@ -258,7 +237,6 @@ impl CreateArena {
         )
     }
 
-    /// An arena being edited that has begun: its start is not offered.
     fn started(&self) -> bool {
         self.editing.as_ref().is_some_and(|editing| editing.started)
     }
@@ -336,7 +314,6 @@ impl CreateArena {
 }
 
 impl CreateArena {
-    /// What went wrong, Cancel, and Create or Save.
     fn render_footer(
         &self,
         blocked: bool,

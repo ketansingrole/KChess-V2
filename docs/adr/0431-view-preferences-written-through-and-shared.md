@@ -50,3 +50,6 @@ changing the same preference at once keep their own until the next read after bo
 - `crates/kchess-core-store/src/store/view_preferences.rs`: `set`, `integral`, test
   `an_unchanged_value_is_not_written_again`
 - `apps/gpui/src/window_state.rs`: `track` (saves the window's bounds and mode through `prefs::set`)
+- `apps/gpui/src/e2e/settings.rs`: test
+  `an_earlier_releases_window_and_interface_size_move_into_the_core` (the window's place and
+  interface size, once files each app wrote under one temporary name, are kept by the core)

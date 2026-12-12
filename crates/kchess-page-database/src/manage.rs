@@ -1,7 +1,3 @@
-//! The game databases on this computer at a glance: each one's source, games, size on disk and
-//! last update, with its Update, Rename and Delete, and their total, so what the downloads take is never
-//! a surprise.
-
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Sizable as _, WindowExt as _, v_flex};
 use gpui_kit::*;
@@ -19,7 +15,6 @@ use kchess_ui_data::game_db::{GameDbHandle, total_bytes};
 
 use crate::theme::Palette;
 
-/// Where a database's games came from, as the page's buttons name it.
 fn source_label(source: DatabaseSource) -> kchess_ui::text::Message {
     match source {
         DatabaseSource::Imported => text::database::IMPORTED,
@@ -31,7 +26,6 @@ fn source_label(source: DatabaseSource) -> kchess_ui::text::Message {
     }
 }
 
-/// "Player's games · 1,204 games · 3.1 MB · updated Nov 24, 2026".
 fn detail(info: &DatabaseInfo) -> String {
     let mut line = format!(
         "{} · {} · {}",
@@ -49,7 +43,6 @@ fn detail(info: &DatabaseInfo) -> String {
     line
 }
 
-/// Asks, then deletes `info`'s database.
 pub(crate) fn ask_delete(info: DatabaseInfo, window: &mut Window, cx: &mut App) {
     let games = text::games_count(text::Count::of(info.games as f64));
     let size = widgets::format_bytes(info.bytes as f64);
@@ -66,8 +59,6 @@ pub(crate) fn ask_delete(info: DatabaseInfo, window: &mut Window, cx: &mut App) 
     );
 }
 
-/// Asks for a new name for `info`'s database, then renames it; a refused name keeps the dialog
-/// open with the reason.
 pub(crate) fn ask_rename(info: DatabaseInfo, window: &mut Window, cx: &mut App) {
     NameDialog::open(
         text::database::RENAME_DATABASE,
@@ -94,16 +85,12 @@ pub(crate) fn ask_rename(info: DatabaseInfo, window: &mut Window, cx: &mut App) 
     );
 }
 
-/// Whether `info`'s database may be renamed: "Your games" keeps its name.
 pub(crate) fn renamable(info: &DatabaseInfo) -> bool {
     info.source != DatabaseSource::Own
 }
 
-/// What a database's Update button runs.
 type Run = Box<dyn Fn(&mut Window, &mut App)>;
 
-/// What brings `info`'s database up to date, when it has one, with its button's label: the same
-/// download again, or the next month or season.
 fn update(info: &DatabaseInfo) -> Option<(&'static str, Run)> {
     match info.source {
         DatabaseSource::Player => {
@@ -128,12 +115,10 @@ fn update(info: &DatabaseInfo) -> Option<(&'static str, Run)> {
             text::database::UPDATE.as_str(),
             Box::new(crate::install_tcec),
         )),
-        // Your games keep themselves up to date; an imported file has nothing to fetch.
         DatabaseSource::Own | DatabaseSource::Imported => None,
     }
 }
 
-/// Opens the list of game databases.
 pub(crate) fn open(window: &mut Window, cx: &mut App) {
     let view = cx.new(ManageDatabases::new);
     widgets::open_dialog(window, cx, move |dialog_box, _, _| {
@@ -151,7 +136,6 @@ pub(crate) struct ManageDatabases {
 impl ManageDatabases {
     fn new(cx: &mut Context<Self>) -> Self {
         let db = cx.global::<GameDbHandle>().0.clone();
-        // A database deleted or grown shows at once.
         ManageDatabases {
             _subscriptions: vec![cx.observe(&db, |_, _, cx| cx.notify())],
         }
@@ -202,8 +186,6 @@ impl Render for ManageDatabases {
     }
 }
 
-/// One database: its name and what it holds, then its Update, Rename and Delete (not while a download
-/// or import runs, as on the page).
 fn row(index: usize, info: DatabaseInfo, busy: bool, palette: &Palette) -> impl IntoElement {
     let update = update(&info).filter(|_| !busy).map(|(label, run)| {
         Button::new(("manage-update", index))

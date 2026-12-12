@@ -1,12 +1,8 @@
-//! What the player does with the game: new game, takeback, resign, sides, the options dialog
-//! and the questions asked before a game is thrown away.
-
 use super::page::level_choices;
 use super::*;
 use kchess_ui::text;
 
 impl ComputerPage {
-    /// Show the game's level in the picker (a resumed game, or one started from the options).
     pub(crate) fn select_level(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let row = self.levels.iter().position(|id| *id == self.game.level());
         self.level.update(cx, |state, cx| {
@@ -14,7 +10,6 @@ impl ComputerPage {
         });
     }
 
-    /// New game against Stockfish, from the options the player chose.
     pub(crate) fn open_options(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let current = Current {
             setup: self.game.setup().clone(),
@@ -40,8 +35,6 @@ impl ComputerPage {
         options::open(options, window, cx);
     }
 
-    /// Play Stockfish from a position (the board editor's, the analysis board's), as the side to
-    /// move, at the level and clock chosen last.
     #[doc(hidden)]
     pub fn start_from(
         &mut self,
@@ -67,7 +60,6 @@ impl ComputerPage {
         );
     }
 
-    /// Play Stockfish at `level` as `color` from the start, with the clock chosen last.
     pub(crate) fn play_level(
         &mut self,
         level: EngineLevel,
@@ -96,7 +88,6 @@ impl ComputerPage {
         );
     }
 
-    /// Like the page's own New game, a game in progress is only thrown away when confirmed.
     fn start_chosen(&mut self, chosen: Chosen, window: &mut Window, cx: &mut Context<Self>) {
         if self.in_progress() {
             self.pending = Some(chosen);
@@ -119,15 +110,13 @@ impl ComputerPage {
         self.perform(effects, cx);
         self.select_level(window, cx);
         self.changed(cx);
-        // A variant may need the other engine.
         self.check_engine(cx);
     }
-    /// The finished game can be reviewed on the analysis board.
+
     pub(crate) fn can_review(&self) -> bool {
         self.game.result().is_some() && !self.moves().is_empty()
     }
 
-    /// Run an action as its button does, asking first where the button asks.
     pub(crate) fn act(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
         match action {
             Action::TakeBack if self.can_takeback() => self.takeback(cx),
@@ -182,13 +171,11 @@ impl ComputerPage {
         self.new_game(cx);
     }
 
-    /// Turn the board to look at the game from the other side; the sides stay as they are.
     fn flip(&mut self, cx: &mut Context<Self>) {
         self.flipped = !self.flipped;
         self.after_change(cx);
     }
 
-    /// Ask before a game in progress is thrown away; otherwise go ahead.
     pub(crate) fn ask(&mut self, question: Question, window: &mut Window, cx: &mut Context<Self>) {
         let needed = match question {
             Question::NewGame | Question::Options => self.in_progress(),

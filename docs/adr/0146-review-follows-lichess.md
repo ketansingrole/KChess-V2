@@ -24,6 +24,9 @@ score moves the same way Lichess does. Facts about Lichess the code cannot show 
   `analyse` from the scores; its standard start is scored +0.15.
 - `review_from_lichess` keeps entry i's score on the position after move i+1 and its best move and
   line on the position before it, and scores the standard start (`INITIAL_FEN`) +0.15.
+- A review saved under a key that already holds a better one keeps the stored one (its game is
+  still linked): a finished review beats one in progress, and of two equally finished, a Lichess
+  review beats a local one (`rank`).
 
 ## Consequences
 Changing a threshold or the curve changes every stored review's labels and figures, KChess's and
@@ -32,3 +35,5 @@ Lichess's alike, and parts them from what Lichess shows for the same game.
 ## Where
 - `crates/kchess-domain/src/review.rs`: `judge`, `win_chances`, `move_accuracy`, `analyse_moves`, `pgn_review`
 - `crates/kchess-core-lichess/src/lichess/reviews.rs`: `review_from_lichess`, `INITIAL_FEN`
+- `crates/kchess-core-store/src/store/reviews.rs`: `write_review`, `rank`
+- `crates/kchess-core-engine/src/engine/review/store.rs`: `ReviewStore::write_review_if`

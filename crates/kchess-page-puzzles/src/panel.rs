@@ -1,15 +1,10 @@
-//! The status panel beside a puzzle: what to do, how it went, the coach, and the buttons that help.
-//! The Daily tab shows it too.
-
 use super::*;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
 
-/// What the status panel's Next button does.
 pub(crate) type NextPuzzle = Box<dyn Fn(&mut Window, &mut App)>;
 
-/// The puzzle's idea, shown with the hint.
 fn clue(puzzle: &Puzzle) -> Option<AnyElement> {
     let clue = kchess_domain::coach::puzzle_clue(&puzzle.fen, &puzzle.solution)?;
     Some(
@@ -20,13 +15,10 @@ fn clue(puzzle: &Puzzle) -> Option<AnyElement> {
     )
 }
 
-/// Whether a coach may speak: outside help on a puzzle that counts for a rating is cheating, so a
-/// rated attempt has none until it is over.
 pub(super) fn coach_allowed(rated: bool, status: PuzzleStatus) -> bool {
     !rated || status.is_over()
 }
 
-/// What a coach can add: a nudge while solving, why a wrong move fails, why the solution works.
 fn coach_block(
     board_entity: &Entity<PuzzleBoard>,
     puzzle: &Puzzle,
@@ -42,7 +34,6 @@ fn coach_block(
     let shown = board_entity.read(cx);
     let on_board = shown.puzzle()?;
     let solution = &puzzle.solution;
-    // While solving, from where the board stands: a long puzzle may be several moves in.
     let current = (
         on_board.fen().to_string(),
         solution.get(on_board.index()..)?.to_vec(),
@@ -100,7 +91,6 @@ fn coach_block(
     )
 }
 
-/// What to do, how it went, and the buttons that help.
 pub(crate) fn status_panel(
     board_entity: &Entity<PuzzleBoard>,
     themes: &[Theme],
@@ -140,8 +130,6 @@ pub(crate) fn status_panel(
             cx,
             palette,
         ))
-        // Hint, Solution, Flip and Next share the row; once the puzzle is over,
-        // Hint and Solution give way to the analysis board, its wrong tries as side lines.
         .child(widgets::panel_actions(
             !finished && next.is_some(),
             (if finished {
@@ -182,7 +170,6 @@ pub(crate) fn status_panel(
         .into_any_element()
 }
 
-/// The banner's tone, icon and title for how the puzzle stands.
 fn status_look(shown: &PuzzleBoard, player: Color) -> (Tone, Icon, String) {
     let (outcome, feedback, waiting) = (shown.outcome(), shown.feedback(), shown.waiting());
     let color = if player == Color::White {
@@ -233,7 +220,6 @@ fn status_look(shown: &PuzzleBoard, player: Color) -> (Tone, Icon, String) {
     }
 }
 
-/// The finished puzzle's rating and themes.
 fn puzzle_facts(puzzle: &Puzzle, themes: &[Theme], palette: &Palette) -> Div {
     v_flex()
         .gap(space::S)
@@ -272,7 +258,6 @@ fn puzzle_facts(puzzle: &Puzzle, themes: &[Theme], palette: &Palette) -> Div {
         )
 }
 
-/// One of the puzzle's themes; a theme Train offers is a way to train it, as on Lichess.
 fn theme_pill(
     index: usize,
     theme: &str,
@@ -302,7 +287,6 @@ fn theme_pill(
         .child(name)
 }
 
-/// Once over: the analysis board, the wrong tries as side lines.
 fn finished_actions(
     puzzle: &Puzzle,
     wrong: &[kchess_contracts::types::PuzzleWrongMove],
@@ -329,7 +313,6 @@ fn finished_actions(
     ]
 }
 
-/// While playing: Hint and Solution.
 fn playing_actions(
     board_entity: &Entity<PuzzleBoard>,
     hinted: bool,

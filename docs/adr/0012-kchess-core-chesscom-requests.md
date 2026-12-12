@@ -15,3 +15,4 @@ No request to Chess.com may bypass the turn (profile lookups and `player_games` 
 - `crates/kchess-core-chesscom/src/chesscom.rs`: `module`
 - `crates/kchess-core-chesscom/src/chesscom.rs`: `MAX_BODY`
 - `crates/kchess-core-chesscom/src/chesscom.rs`: `Chesscom::turn`
+- `crates/kchess-core-store/src/store/chesscom.rs`: `Archive`, `archives`, `save_archive` (the store keeps each month's ETag, Last-Modified and whether it was read in full)

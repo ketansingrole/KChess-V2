@@ -1,11 +1,7 @@
-//! The showcase account: years of ratings and games, for screenshots of the pages that show them,
-//! and the games a test sets up from a position.
-
 use serde_json::{Value, json};
 
 use super::now_ms;
 
-/// A showcase account: rated in every speed, Blitz climbing.
 pub(super) fn showcase_account(username: &str) -> Value {
     let perf = |games: u32, rating: u32, prog: i32| json!({ "games": games, "rating": rating, "rd": 55, "prog": prog });
     json!({
@@ -25,7 +21,6 @@ pub(super) fn showcase_account(username: &str) -> Value {
     })
 }
 
-/// A pseudo-random walk, the same every run: two years of a rating, ending at `end`.
 fn walk(seed: u64, points: usize, end: i64, spread: i64) -> Vec<i64> {
     let mut state = seed;
     let mut next = move || {
@@ -43,7 +38,6 @@ fn walk(seed: u64, points: usize, end: i64, spread: i64) -> Vec<i64> {
     ratings
 }
 
-/// Lichess's rating history: one series per speed, a point a few days apart.
 pub(super) fn showcase_history() -> Value {
     let today = jiff::Timestamp::now()
         .to_zoned_datetime(jiff::tz::TimeZone::UTC)
@@ -70,9 +64,6 @@ pub(super) fn showcase_history() -> Value {
     ])
 }
 
-/// The account's latest games, newest first: mostly Blitz, a few Rapid, all openings sound.
-/// A finished game of `account`'s against Bob from the set-up position `fen`, as Lichess's export
-/// writes it: with White when `white`, its moves `sans` and its `winner` (none a draw).
 pub fn set_up(
     id: &str,
     account: &str,
@@ -81,11 +72,7 @@ pub fn set_up(
     sans: &str,
     winner: Option<&str>,
 ) -> Value {
-    let result = match winner {
-        Some("white") => "1-0",
-        Some(_) => "0-1",
-        None => "1/2-1/2",
-    };
+    let result = pgn_result(winner);
     let you = json!({ "user": { "name": account, "id": account.to_lowercase() }, "rating": 1500 });
     let bob = json!({ "user": { "name": "Bob", "id": "bob" }, "rating": 1500 });
     let (players, names) = if white {
@@ -93,20 +80,7 @@ pub fn set_up(
     } else {
         (json!({ "white": bob, "black": you }), ("Bob", account))
     };
-    // Numbered as PGN numbers them, from move 1 with the side to move in `fen`.
-    let black_first = fen.contains(" b ");
-    let movetext: Vec<String> = sans
-        .split_whitespace()
-        .enumerate()
-        .map(|(ply, san)| {
-            let ply = ply + usize::from(black_first);
-            match (ply % 2, ply) {
-                (0, _) => format!("{}. {san}", ply / 2 + 1),
-                (_, 1) if black_first => format!("1... {san}"),
-                _ => san.to_string(),
-            }
-        })
-        .collect();
+    let movetext = pgn_movetext(sans, fen.contains(" b "));
     let mut game = json!({
         "id": id, "rated": false, "variant": "fromPosition", "speed": "blitz", "perf": "blitz",
         "createdAt": 1_761_091_200_000_i64, "lastMoveAt": 1_761_091_260_000_i64,
@@ -114,10 +88,9 @@ pub fn set_up(
         "players": players, "initialFen": fen, "moves": sans,
         "pgn": format!(
             "[White \"{}\"]\n[Black \"{}\"]\n[Result \"{result}\"]\n[SetUp \"1\"]\n\
-             [FEN \"{fen}\"]\n\n{} {result}\n",
+             [FEN \"{fen}\"]\n\n{movetext} {result}\n",
             names.0,
             names.1,
-            movetext.join(" ")
         ),
     });
     if let Some(winner) = winner {
@@ -126,7 +99,6 @@ pub fn set_up(
     game
 }
 
-/// The showcase account's opponents, in turn.
 const OPPONENTS: [&str; 12] = [
     "yrod_doma",
     "lore_puli",
@@ -141,7 +113,6 @@ const OPPONENTS: [&str; 12] = [
     "Nadia_R",
     "knightrider77",
 ];
-/// The showcase games' openings: their moves, ECO code and name, in turn.
 const LINES: [(&str, &str, &str); 4] = [
     (
         "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7",
@@ -164,7 +135,6 @@ const LINES: [(&str, &str, &str); 4] = [
         "French Defense: Winawer",
     ),
 ];
-/// The showcase account's 40 games, newest first, against a dozen opponents in four openings.
 pub(super) fn showcase_games(username: &str) -> Vec<Value> {
     let now = now_ms();
     let user = json!({ "name": username, "id": username.to_lowercase() });
@@ -173,7 +143,6 @@ pub(super) fn showcase_games(username: &str) -> Vec<Value> {
         .collect()
 }
 
-/// The showcase account's game `index`, played by `user` some hours before `now`.
 fn showcase_game(user: &Value, index: u64, now: u64) -> Value {
     const HOUR: u64 = 3_600_000;
     let opponent = OPPONENTS[index as usize % OPPONENTS.len()];
@@ -225,33 +194,42 @@ fn showcase_game(user: &Value, index: u64, now: u64) -> Value {
     if let Some(winner) = winner {
         game["winner"] = json!(winner);
     }
-    // `pgnInJson`, as the export sends it: the moves numbered, under the players' tags.
-    let result = match winner {
-        Some("white") => "1-0",
-        Some(_) => "0-1",
-        None => "1/2-1/2",
-    };
+    let result = pgn_result(winner);
     let (white_name, black_name) = if white {
         (user["name"].as_str().unwrap_or_default(), opponent)
     } else {
         (opponent, user["name"].as_str().unwrap_or_default())
     };
-    let movetext: Vec<String> = moves
+    let movetext = pgn_movetext(moves, false);
+    game["pgn"] = json!(format!(
+        "[White \"{white_name}\"]\n[Black \"{black_name}\"]\n[Result \"{result}\"]\n\n\
+         {movetext} {result}\n"
+    ));
+    game
+}
+
+fn pgn_result(winner: Option<&str>) -> &'static str {
+    match winner {
+        Some("white") => "1-0",
+        Some(_) => "0-1",
+        None => "1/2-1/2",
+    }
+}
+
+fn pgn_movetext(sans: &str, black_first: bool) -> String {
+    let movetext: Vec<String> = sans
         .split_whitespace()
         .enumerate()
         .map(|(ply, san)| {
-            if ply % 2 == 0 {
-                format!("{}. {san}", ply / 2 + 1)
-            } else {
-                san.to_string()
+            let ply = ply + usize::from(black_first);
+            match (ply % 2, ply) {
+                (0, _) => format!("{}. {san}", ply / 2 + 1),
+                (_, 1) if black_first => format!("1... {san}"),
+                _ => san.to_string(),
             }
         })
         .collect();
-    game["pgn"] = json!(format!(
-        "[White \"{white_name}\"]\n[Black \"{black_name}\"]\n[Result \"{result}\"]\n\n{} {result}\n",
-        movetext.join(" ")
-    ));
-    game
+    movetext.join(" ")
 }
 
 pub(super) enum Showcase {
@@ -260,7 +238,6 @@ pub(super) enum Showcase {
     Games(String),
 }
 
-/// What a public request asks of a showcase account, if it names one.
 pub(super) fn showcase_public(stand: &super::Stand, path: &str) -> Option<Showcase> {
     let lower = path.to_lowercase();
     let (name, kind) = if let Some(rest) = lower.strip_prefix("/api/games/user/") {

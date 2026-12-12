@@ -1,7 +1,3 @@
-//! The study bar: the board kept as a study and saved as it changes, a study opened from the
-//! library, its chapters added, renamed, duplicated, moved, deleted and brought back, the study
-//! renamed, copied, closed and deleted, and the game's details edited.
-
 use std::sync::{Arc, Mutex};
 
 use kchess_contracts::CoreError;
@@ -13,7 +9,6 @@ use kchess_ui_board::analysis::Open;
 
 use super::{Board, GAME, open_board};
 
-/// The core's studies, as its study commands change them.
 #[derive(Clone, Default)]
 struct Shelf {
     studies: Arc<Mutex<Vec<Study>>>,
@@ -28,7 +23,6 @@ fn chapter(id: &str, name: &str, pgn: &str) -> StudyChapter {
     }
 }
 
-/// "Openings", two chapters: the Italian, then the Sicilian.
 fn openings() -> Study {
     Study {
         id: "openings".into(),
@@ -65,7 +59,6 @@ impl Shelf {
             .expect("the study")
     }
 
-    /// Change the study `id`, as the core does: the answer names `chapter`.
     fn change(
         &self,
         id: &str,
@@ -144,7 +137,6 @@ impl Shelf {
         }
     }
 
-    /// A chapter command's answer.
     fn answer_chapter(&self, command: StudyCommandFields) -> Result<StudyCommandResult, CoreError> {
         match command {
             StudyCommandFields::AddChapter { id, name } => {
@@ -205,7 +197,6 @@ impl Shelf {
     }
 }
 
-/// The board over a core that keeps `studies`, as the library starts with them.
 fn shelved(cx: &mut gpui_kit::TestAppContext, studies: Vec<Study>) -> (Board, Shelf) {
     let shelf = Shelf::holding(studies.clone());
     let core = shelf.clone();
@@ -219,15 +210,12 @@ fn shelved(cx: &mut gpui_kit::TestAppContext, studies: Vec<Study>) -> (Board, Sh
     (board, shelf)
 }
 
-/// The library study `id` opened from another page, as the Studies page opens one.
 fn open_study(board: &mut Board, id: &str) {
     let id = id.to_string();
     board.in_window(move |window, cx| kchess_ui_board::analysis::open(Open::Study(id), window, cx));
     board.after_animations();
 }
 
-/// Save as study asks for a name, the players' when the game has them, and keeps the board as
-/// a new study whose changes are saved to it after a pause.
 #[gpui_kit::test]
 fn the_board_is_saved_as_a_study_and_kept_saved(cx: &mut gpui_kit::TestAppContext) {
     let (mut board, shelf) = shelved(cx, Vec::new());
@@ -244,7 +232,6 @@ fn the_board_is_saved_as_a_study_and_kept_saved(cx: &mut gpui_kit::TestAppContex
     assert!(!board.shows("save-as-study"), "it is a study now");
     assert!(board.shows_label("Study name"));
 
-    // A move played is saved to the chapter once the board settles.
     board.click("analysis-end");
     board.drag_square("f1", "b5", true);
     board.wait(std::time::Duration::from_secs(5));
@@ -273,9 +260,7 @@ fn unsaved_moves_are_saved_as_a_study_before_they_are_replaced(cx: &mut gpui_kit
     assert!(saved[0].chapters[0].pgn.contains("d4"), "{:?}", saved[0]);
     assert!(board.pgn().contains("1. c4"), "{}", board.pgn());
 }
-/// A chapter another window changed refuses the board's save: the board keeps its moves as an
-/// unsaved copy instead of overwriting the other window's, and says so; a save that fails for
-/// another reason keeps the study and says why.
+
 #[gpui_kit::test]
 fn a_save_another_window_overtook_keeps_an_unsaved_copy(cx: &mut gpui_kit::TestAppContext) {
     let (mut board, shelf) = shelved(cx, vec![openings()]);

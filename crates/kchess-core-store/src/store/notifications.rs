@@ -1,6 +1,3 @@
-//! The notification centre's history: the notifications KChess showed, newest first, as one
-//! bounded, versioned document. It keeps at most `MAX_ENTRIES`, none older than `RETENTION`.
-
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
@@ -9,13 +6,9 @@ use crate::host::{Host, Level};
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{NotificationEntry, NotificationInput};
 
-/// The document holding the history.
 const HISTORY: &str = "notifications:history";
-/// The document's shape: a later one is never written over by this release.
 const VERSION: u32 = 1;
-/// The most notifications kept.
 pub(crate) const MAX_ENTRIES: usize = 100;
-/// How long one is kept: 30 days, in milliseconds.
 pub(crate) const RETENTION: f64 = 30. * 24. * 60. * 60. * 1000.;
 const TOO_LARGE: kchess_contracts::said::Said =
     kchess_contracts::said::TOO_MANY_NOTIFICATIONS_ARE_KEPT;
@@ -26,11 +19,8 @@ struct History {
     entries: Vec<NotificationEntry>,
 }
 
-/// The history as stored, or none when this release cannot read it in full (damaged, or from a
-/// newer KChess), so a write never replaces it.
 fn stored(host: &dyn Host, db: &Connection) -> Result<Option<Vec<NotificationEntry>>> {
     let Some(value) = read_document(host, db, HISTORY)? else {
-        // Missing is empty; text that is not JSON is damaged.
         return Ok(read_document_text(db, HISTORY)?.is_none().then(Vec::new));
     };
     Ok(match serde_json::from_value::<History>(value) {
@@ -46,7 +36,6 @@ fn stored(host: &dyn Host, db: &Connection) -> Result<Option<Vec<NotificationEnt
     })
 }
 
-/// What is kept at `now`: newest first, the last 30 days, at most `MAX_ENTRIES`.
 fn kept(mut entries: Vec<NotificationEntry>, now: f64) -> Vec<NotificationEntry> {
     entries.retain(|entry| entry.at >= now - RETENTION);
     entries.sort_by(|a, b| b.at.total_cmp(&a.at));
@@ -54,12 +43,10 @@ fn kept(mut entries: Vec<NotificationEntry>, now: f64) -> Vec<NotificationEntry>
     entries
 }
 
-/// The notifications kept at `now`, newest first. Unreadable, there are none to show.
 pub fn list(host: &dyn Host, db: &Connection, now: f64) -> Result<Vec<NotificationEntry>> {
     Ok(kept(stored(host, db)?.unwrap_or_default(), now))
 }
 
-/// Change the history with `change`, then keep what `now` keeps, and answer it.
 fn change(
     host: &dyn Host,
     db: &Connection,
@@ -85,8 +72,6 @@ fn change(
     Ok(entries)
 }
 
-/// Keep `input`, arrived at `now`, as `id`. One with the key of a kept one replaces it, unless it
-/// says the same, which leaves the kept one as it was (read or not).
 pub fn record(
     host: &dyn Host,
     db: &Connection,
@@ -119,7 +104,6 @@ pub fn record(
     })
 }
 
-/// Mark `id` read, or every notification when `id` is none.
 pub fn mark_read(
     host: &dyn Host,
     db: &Connection,
@@ -135,7 +119,6 @@ pub fn mark_read(
     })
 }
 
-/// Remove `id`, or every notification when `id` is none.
 pub fn clear(
     host: &dyn Host,
     db: &Connection,
@@ -147,7 +130,6 @@ pub fn clear(
     })
 }
 
-/// A history document written by hand, for the tests.
 #[cfg(test)]
 fn write_raw(db: &Connection, value: &serde_json::Value) {
     write_document(db, HISTORY, value, &TOO_LARGE).expect("written");

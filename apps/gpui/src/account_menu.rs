@@ -1,5 +1,3 @@
-//! The sidebar's account menu, in its footer beside Settings.
-
 use crate::theme::icon_size;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
@@ -12,7 +10,6 @@ use kchess_ui::text;
 use crate::assets::icon;
 use crate::theme::Palette;
 
-/// What the menu's button shows: the sidebar is drawn again when one of these changes.
 #[derive(PartialEq)]
 pub(crate) struct MenuInputs {
     online: bool,
@@ -33,9 +30,6 @@ impl MenuInputs {
     }
 }
 
-/// The sidebar's account menu: which account plays (with several), its profile, managing and
-/// connecting accounts, What's new, reporting a problem, and logging out. With no account it is
-/// named Connect Lichess and opens on connecting one.
 pub(crate) fn menu_button(expanded: bool, cx: &App) -> AnyElement {
     let handle = crate::accounts::handle(cx);
     let accounts = handle.read(cx);
@@ -47,8 +41,6 @@ pub(crate) fn menu_button(expanded: bool, cx: &App) -> AnyElement {
         None => (icon("log-in"), text::CONNECT_LICHESS.to_string()),
     };
     let target = handle.downgrade();
-    // A navigation row: the label between the icon and a dimmed up-down chevron; elevated while
-    // its menu is open.
     let palette = cx.global::<Palette>();
     let dimmed = palette.dimmed;
     Button::new("account-menu")
@@ -76,10 +68,7 @@ pub(crate) fn menu_button(expanded: bool, cx: &App) -> AnyElement {
             Some(_) => text::app::account_menu(&label),
             None => label.clone(),
         })
-        // On the rail the icon stands alone: name the account as the footer's other buttons do.
         .when(!expanded, |button| button.tooltip(label.clone()))
-        // Above the button: open, from its left edge across the sidebar; on the rail, centred on
-        // it. At least 192px wide, 8px clear.
         .dropdown_menu_with_anchor(
             if expanded {
                 Anchor::BottomLeft
@@ -98,8 +87,6 @@ pub(crate) fn menu_button(expanded: bool, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-/// The menu's items: the account's pages, connecting, What's new, reporting a problem and
-/// logging out.
 fn account_items(
     mut menu: PopupMenu,
     target: &WeakEntity<crate::accounts::Accounts>,
@@ -107,8 +94,6 @@ fn account_items(
     connected: &[String],
     can_connect: bool,
 ) -> PopupMenu {
-    // Several accounts: which one plays, then the account's pages, then signing out.
-    // One account: the trigger already names it, so the menu opens on its pages.
     let several = connected.len() > 1;
     if let Some(active) = active {
         menu = account_pages(menu, target, active, connected);
@@ -162,7 +147,6 @@ fn account_items(
     menu
 }
 
-/// With an account: which one plays (with several), its profile, and managing accounts.
 fn account_pages(
     mut menu: PopupMenu,
     target: &WeakEntity<crate::accounts::Accounts>,
@@ -186,7 +170,6 @@ fn account_pages(
         menu = menu.separator();
     }
     let profile = active.clone();
-    // The Settings button sits beside this one; the menu goes to its accounts.
     menu = menu
         .item(
             PopupMenuItem::new(text::app::PROFILE)
@@ -209,7 +192,6 @@ fn account_pages(
     menu
 }
 
-/// A menu item's handler that runs `run` on the accounts.
 fn account_action(
     target: &WeakEntity<crate::accounts::Accounts>,
     run: fn(&mut crate::accounts::Accounts, &mut Window, &mut Context<crate::accounts::Accounts>),

@@ -65,6 +65,11 @@ A new request names its `Lane`; a game action must use `Lane::Interactive` or a 
 it would hold up syncs, and a sync must not use it or its 429 would hold up moves. Retrying a
 mutation would need a way to tell whether it happened. A new owned admission resource must give
 itself back on drop. Cooldown tests pause and advance the Tokio clock.
+The test that holds a lookup origin's cooldown to the Tokio clock also sets the lookups' wall
+clock back an hour mid-cooldown and checks the cooldown neither lengthens nor ends, and that the
+opening page's popularity is not asked during it either. Its 429 is answered in the test's
+process by a `Transport` (`RateLimitedOnceInProcess`), never over a socket, so the paused Tokio
+clock moves on only when the test advances it.
 
 Running a broadcast (creating or changing a tournament or round, resetting a round, pushing
 games) is never sent again on its own: a write Lichess may already have taken is the organiser's
@@ -76,3 +81,4 @@ to repeat.
 - `crates/kchess-core-lichess/src/lichess/client.rs`: `http_client_builder`, `Request::body_text`, `Request::heartbeats`, `Request::follow`, `Request::chunks`, `BODY_CEILING`, `MAX_BODY`
 - `crates/kchess-core-lichess/src/lichess/bulk_pairing.rs`: `Lichess::start_game_clocks`
 - `crates/kchess-core-lichess/src/lichess/watch/organise.rs`: `create`, `update`, `create_round`, `update_round`, `reset_round`, `push`
+- `crates/kchess-core-lichess/tests/lichess/lichess_lookups.rs`: `a_lookup_429_pauses_its_origin_for_its_retry_after_on_the_tokio_clock`, `RateLimitedOnceInProcess`

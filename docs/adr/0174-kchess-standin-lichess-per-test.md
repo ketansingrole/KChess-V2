@@ -57,6 +57,14 @@ The stand-in also copies what Lichess does where the app's tests depend on it:
 - A showcase account's game download is public, but the login that downloads it is held by its
   own `hold_games`: several logins may be the showcase player at once, so the hold belongs to
   each sign-in's `Session`, never to the showcase account.
+- The broadcast tour stream (`/api/stream/broadcast/tour/...`) sends every live round at once, and
+  each game names its round in a `BroadcastURL` header, as Lichess's feed does; the spectator reads
+  the round from it (`round_of` in `crates/kchess-core-lichess/src/lichess/watch/spectator.rs`).
+- A player's activity (`/api/user/<name>/activity`) is public and lasts a few weeks, as Lichess
+  sends it, counted in days back from today. The stand-in makes it up from the name, shifting the
+  days and the ratings by it, so the timeline of several followed players merged on the Friends
+  page (`the_timeline` in `apps/gpui/src/e2e/screens.rs`) interleaves and its ratings move both
+  ways.
 
 ## Decision
 `Lichess::start` starts an HTTP/1.1 server of the test's own, on its own port, holding everything
@@ -90,7 +98,7 @@ must go through `signed_in`. Each test pays for a server of its own.
 - `crates/kchess-standin/src/lichess.rs`: `Lichess::start`, `Lichess::session`, `Stand`
 - `crates/kchess-standin/src/lichess.rs`: `serve`, `token`, `login`, `signed_in`, `Session`
 - `crates/kchess-standin/src/lichess/board.rs`: `event_stream`, `board_stream`, `playing`
-- `crates/kchess-standin/src/lichess/account.rs`: `public_accounts`
+- `crates/kchess-standin/src/lichess/account.rs`: `public_accounts`, `activity`, `OLD_LOGIN_SCOPES`
 - `crates/kchess-standin/src/lichess/studies.rs`: `studies_modified`
 - `apps/gpui/src/e2e/mod.rs`: `stand_in`, `Harness::signed_in`
 - `crates/kchess-standin/src/lichess/watch.rs`: `tv`, `watching`, `watched_lists`, `FOLLOWED_PAIR`,
@@ -100,3 +108,4 @@ must go through `signed_in`. Each test pays for a server of its own.
 - `crates/kchess-standin/src/lichess/board.rs`: `own_games`, `wait_for_board_refusal`
 - `crates/kchess-standin/src/lichess/social.rs`: `public_games`, `TRAINED_THEME`
 - `crates/kchess-standin/src/lichess/players.rs`: `FIDE_PLAYER`, `fide`, `public_rankings`
+- `crates/kchess-standin/src/lichess/broadcasts.rs`: `broadcast_public`
