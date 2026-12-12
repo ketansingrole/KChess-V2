@@ -8,6 +8,12 @@ of its download. This computer's clock may run ahead of Lichess's, and an edit m
 Lichess writing the PGN and KChess keeping it, so a local time can hide a change. Lichess sends
 `Last-Modified` with a study's PGN, always as an IMF-fixdate (`Tue, 01 Dec 2026 19:58:03 GMT`).
 
+The time travels on the wire as `modified`, Lichess's `Last-Modified` in milliseconds, absent when
+Lichess sent none: on a study's download (`LichessStudyDownload`), on each study of an export of
+every study of an account (`LichessStudyCopy`), and on the `offline` study command that keeps a
+downloaded study as a local one, as the download that brought its chapters said. It is what a
+later check of the study compares with.
+
 ## Decision
 A study download keeps the `Last-Modified` of its answer (`lichess_study_chapters`).
 `study_modified` asks for the same header with `HEAD`, so nothing is downloaded. An export of
@@ -28,3 +34,4 @@ form from Lichess would read as none.
 ## Where
 - `crates/kchess-core-lichess/src/lichess/studies.rs`: `lichess_study_chapters`, `export_all_studies`, `study_modified`, `http_date_ms`
 - `crates/kchess-page-studies/src/lichess.rs`: `StudiesPage::download`
+- `crates/kchess-contracts/src/types/studies.rs`: `LichessStudyDownload`, `LichessStudyCopy`, `StudyCommandFields::Offline`

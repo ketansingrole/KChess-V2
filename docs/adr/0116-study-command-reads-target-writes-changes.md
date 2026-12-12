@@ -16,6 +16,10 @@ their position changes. A command that changed nothing (an empty rename, a missi
 write lock and runs no transaction: `migrate_studies` has already ensured the marker document.
 The answer of an incremental command carries the changed studies and the whole order.
 
+`StudyCommandResult` carries the study or chapter made or kept (`id`), whether a cloud copy was
+kept apart (`conflict`), the study removed (`removed`), and `studies`: every study, or for an
+incremental command only the changed ones, with every study's id in `order`.
+
 ## Consequences
 `textUnits` must stay true for every row: a size no study can have is damage
 (`DAMAGED_STUDIES`), never summed. A new command must leave `Studies::items` equal to what it read
@@ -24,3 +28,4 @@ when it changes nothing.
 ## Where
 - `crates/kchess-core-store/src/store/studies.rs`: `read_command_studies`, `stored_sizes`, `finish_studies`, `Stored`
 - `crates/kchess-core-store/src/store/library_import.rs`: `read_study_rows`
+- `crates/kchess-contracts/src/types/studies.rs`: `StudyCommandResult`
