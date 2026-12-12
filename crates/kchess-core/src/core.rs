@@ -59,8 +59,7 @@ pub struct Core {
     pub(crate) search: Search,
     pub(crate) analysis: Analysis,
     pub(crate) reviews: Reviews,
-    engine_owners: Arc<dyn EngineHandoff>,
-    _engine_folder: FolderUse,
+    engine_folder: EngineFolder,
     pub(crate) provider: crate::engine::provider::Provider,
     pub(crate) provider_edits: Arc<AsyncMutex<()>>,
     pub(crate) ai: Arc<crate::ai::Ai>,
@@ -128,6 +127,11 @@ fn engine_locations(config: &Config) -> EngineLocations {
     }
 }
 
+struct EngineFolder {
+    owners: Arc<dyn EngineHandoff>,
+    _in_use: FolderUse,
+}
+
 struct Engines {
     battery: Arc<Battery>,
     ctx: EngineContext,
@@ -138,6 +142,20 @@ struct Engines {
 }
 
 impl Engines {
+    fn folder_use(&self) -> EngineFolder {
+        let owners: Arc<dyn EngineHandoff> = Arc::new(EngineOwners {
+            hub: Arc::clone(&self.ctx.hub),
+            search: self.search.clone(),
+            analysis: self.analysis.clone(),
+            reviews: self.reviews.clone(),
+        });
+        let in_use = FolderUse::new(&self.ctx.locations.managed_dir, &owners);
+        EngineFolder {
+            owners,
+            _in_use: in_use,
+        }
+    }
+
     fn start(host: &Arc<dyn Host>, config: &Config, database: &Arc<Database>) -> Engines {
         let battery = Battery::new();
         let scheduler = Arc::new(Scheduler::new(Arc::clone(&battery)));
@@ -248,6 +266,7 @@ impl Core {
         let engines = Engines::start(&host, &config, &database);
         let busy = Arc::new(AtomicBool::new(false));
         let game_stops = engines.game_stops();
+        let engine_folder = engines.folder_use();
         let Engines {
             battery,
             ctx,
@@ -284,17 +303,9 @@ impl Core {
             test.chesscom_origin,
             CancellationToken::new(),
         )?;
-        let data_dir = config.data_dir.clone();
         let route = crate::net::Route::from(host.as_ref());
-        let engine_owners: Arc<dyn EngineHandoff> = Arc::new(EngineOwners {
-            hub: Arc::clone(&ctx.hub),
-            search: search.clone(),
-            analysis: analysis.clone(),
-            reviews: reviews.clone(),
-        });
-        let engine_folder = FolderUse::new(&ctx.locations.managed_dir, &engine_owners);
         Ok(Core {
-            data_dir,
+            data_dir: config.data_dir.clone(),
             connections,
             alert_owner: AtomicU64::new(APP),
             alert_reports: Mutex::new(()),
@@ -316,8 +327,7 @@ impl Core {
             search,
             analysis,
             reviews,
-            engine_owners,
-            _engine_folder: engine_folder,
+            engine_folder,
             provider,
             provider_edits: Arc::new(AsyncMutex::new(())),
             ai: Arc::new(crate::ai::Ai::with_route(
@@ -568,7 +578,7 @@ impl Core {
         if let Some(url) = &overridden.release_url {
             location.release_url = url.clone();
         }
-        location.handoff = Some(Arc::clone(&self.engine_owners));
+        location.handoff = Some(Arc::clone(&self.engine_folder.owners));
         location.cancel = cancel;
         location.meter = self.usage.clone();
         location.keep_alive = Some(self.tracker.token());
