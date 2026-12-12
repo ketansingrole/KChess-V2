@@ -21,6 +21,10 @@ holds its tabs and menus, which a toast there would cover for as long as it show
   `kchess_ui_app::notifications::announce`) and is kept in the notification centre: as read when
   shown inside the window, as unread when shown by the system or held back only because KChess
   was away; not at all when redundant, switched off, or a test.
+- The crates cannot reach the app, so the app names its alert path once with `set_announcer`, and
+  `announce` calls it. Where no app has named one (a test of one crate), `announce` shows nothing,
+  keeps the alert unread and answers `Outcome::Disabled`; `handle` likewise makes an empty
+  notification list on first use where `init` has not run.
 
 ## Consequences
 A new alert path must go through `announce` or it skips Settings, the shared-core check and the
@@ -30,3 +34,4 @@ notification centre. Moving toasts to the top right covers page controls.
 - `apps/gpui/src/notifications/mod.rs`: `decide`, `kind_switched_on`, `alert`, `announce`,
   `kept_read`, `init`
 - `crates/kchess-ui-app/src/core.rs`: `alerts_here`
+- `crates/kchess-ui-app/src/notifications.rs`: `announce`, `set_announcer`, `handle`
