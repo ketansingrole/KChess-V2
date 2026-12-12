@@ -8,6 +8,7 @@ use crate::js;
 use crate::misc::constants::HistoryKind;
 use crate::records::games::GameEnd;
 use crate::result::GameResult;
+use crate::said;
 
 pub const EVENT: &str = "Over the board (KChess)";
 
@@ -180,11 +181,11 @@ impl LocalGame {
         self.state.result = Some(match self.board.timeout_winner(turn) {
             Some(winner) => GameEnd {
                 winner: Some(winner),
-                reason: "Time out".into(),
+                reason: said::TIME_OUT,
             },
             None => GameEnd {
                 winner: None,
-                reason: "Time out, but mate was impossible".into(),
+                reason: said::TIME_OUT_MATE_IMPOSSIBLE,
             },
         });
         true
@@ -301,13 +302,9 @@ impl LocalGame {
         if self.over() {
             return;
         }
-        let side = match color {
-            Color::White => "White",
-            Color::Black => "Black",
-        };
         self.state.result = Some(GameEnd {
             winner: Some(!color),
-            reason: format!("{side} resigned"),
+            reason: said::side_resigned(crate::color::name(color)),
         });
     }
 
@@ -317,7 +314,7 @@ impl LocalGame {
         }
         self.state.result = Some(GameEnd {
             winner: None,
-            reason: "Draw agreed".into(),
+            reason: said::DRAW_AGREED,
         });
     }
 
@@ -375,7 +372,9 @@ impl LocalGame {
             white: "White".into(),
             black: "Black".into(),
             result: GameResult::from(self.outcome()),
-            reason: result.map_or_else(|| "In progress".to_string(), |r| r.reason.clone()),
+            reason: result
+                .map_or(said::IN_PROGRESS, |r| r.reason.clone())
+                .english(),
             time_control,
             clock_summary: None,
         }

@@ -12,56 +12,56 @@ pub const SIGN_IN_SCOPES: [&str; 8] = [
     "study:read",
 ];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct FeatureScope {
     pub name: &'static str,
-    pub lets_kchess: &'static str,
+    pub lets_kchess: kchess_contracts::said::Said,
 }
 
 pub const FEATURE_SCOPES: [FeatureScope; 11] = [
     FeatureScope {
         name: "challenge:bulk",
-        lets_kchess: "schedule bulk pairings",
+        lets_kchess: kchess_contracts::said::SCHEDULE_BULK_PAIRINGS,
     },
     FeatureScope {
         name: "engine:read",
-        lets_kchess: "use the engines registered on your account",
+        lets_kchess: kchess_contracts::said::USE_THE_ENGINES_REGISTERED_ON_YOUR_ACCOUNT,
     },
     FeatureScope {
         name: "engine:write",
-        lets_kchess: "share this computer's engine on Lichess",
+        lets_kchess: kchess_contracts::said::SHARE_THIS_COMPUTERS_ENGINE_ON_LICHESS,
     },
     FeatureScope {
         name: "follow:write",
-        lets_kchess: "follow and block players",
+        lets_kchess: kchess_contracts::said::FOLLOW_AND_BLOCK_PLAYERS,
     },
     FeatureScope {
         name: "msg:write",
-        lets_kchess: "send private messages",
+        lets_kchess: kchess_contracts::said::SEND_PRIVATE_MESSAGES,
     },
     FeatureScope {
         name: "preference:write",
-        lets_kchess: "change your Lichess preferences, such as kid mode",
+        lets_kchess: kchess_contracts::said::CHANGE_YOUR_LICHESS_PREFERENCES_SUCH_AS_KID,
     },
     FeatureScope {
         name: "study:write",
-        lets_kchess: "change your studies on Lichess",
+        lets_kchess: kchess_contracts::said::CHANGE_YOUR_STUDIES_ON_LICHESS,
     },
     FeatureScope {
         name: "team:lead",
-        lets_kchess: "manage the teams you lead",
+        lets_kchess: kchess_contracts::said::MANAGE_THE_TEAMS_YOU_LEAD,
     },
     FeatureScope {
         name: "team:read",
-        lets_kchess: "read your teams' private details",
+        lets_kchess: kchess_contracts::said::READ_YOUR_TEAMS_PRIVATE_DETAILS,
     },
     FeatureScope {
         name: "team:write",
-        lets_kchess: "join and leave teams",
+        lets_kchess: kchess_contracts::said::JOIN_AND_LEAVE_TEAMS,
     },
     FeatureScope {
         name: "tournament:write",
-        lets_kchess: "create and join tournaments",
+        lets_kchess: kchess_contracts::said::CREATE_AND_JOIN_TOURNAMENTS,
     },
 ];
 
@@ -86,7 +86,7 @@ pub fn feature_scopes_named_in(text: &str) -> Vec<FeatureScope> {
     FEATURE_SCOPES
         .iter()
         .filter(|scope| named.contains(scope.name))
-        .copied()
+        .cloned()
         .collect()
 }
 
@@ -137,7 +137,11 @@ mod tests {
     fn no_scope_is_asked_both_at_sign_in_and_by_a_feature() {
         for scope in FEATURE_SCOPES {
             assert!(!SIGN_IN_SCOPES.contains(&scope.name), "{}", scope.name);
-            assert!(!scope.lets_kchess.ends_with('.'), "{}", scope.name);
+            assert!(
+                !scope.lets_kchess.english().ends_with('.'),
+                "{}",
+                scope.name
+            );
         }
         let every = every_scope();
         let unique: BTreeSet<&str> = every.iter().copied().collect();

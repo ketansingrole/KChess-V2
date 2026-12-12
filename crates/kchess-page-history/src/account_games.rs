@@ -5,6 +5,7 @@ use super::*;
 use kchess_contracts::check::LichessId;
 use kchess_contracts::types::UploadedGame;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 /// A list read from Lichess as the active account: the games once read, or why they are not.
@@ -192,9 +193,9 @@ impl HistoryPage {
                 "bookmark"
             }))
             .label(if on == Some(true) {
-                "Bookmarked"
+                text::history::BOOKMARKED
             } else {
-                "Bookmark"
+                text::history::BOOKMARK
             })
             .loading(busy)
             .disabled(on.is_none() || busy || !crate::network::online(cx))
@@ -242,11 +243,10 @@ impl HistoryPage {
                                 .small()
                                 .size(kchess_ui::widgets::ICON_TARGET)
                                 .icon(icon("x"))
-                                .accessibility_label(format!(
-                                    "Remove the bookmark of the game against {}",
-                                    game.opponent
-                                ))
-                                .tooltip("Remove bookmark")
+                                .accessibility_label(
+                                    text::history::remove_the_bookmark_of_the_game(&game.opponent),
+                                )
+                                .tooltip(text::history::REMOVE_BOOKMARK)
                                 .loading(busy)
                                 .disabled(busy)
                                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -261,7 +261,7 @@ impl HistoryPage {
             "bookmarks",
             &self.bookmarks.loading,
             rows,
-            (icon("bookmark"), "No bookmarks"),
+            (icon("bookmark"), text::history::NO_BOOKMARKS.as_str()),
             cx,
             palette,
         )
@@ -279,7 +279,7 @@ impl HistoryPage {
             "imported",
             &self.imported.loading,
             rows,
-            (icon("upload"), "No imported games"),
+            (icon("upload"), text::history::NO_IMPORTED_GAMES.as_str()),
             cx,
             palette,
         )
@@ -306,7 +306,7 @@ impl HistoryPage {
         if !crate::network::online(cx) {
             return card
                 .child(note(
-                    format!("Offline · reconnect to see {what}"),
+                    text::history::offline_reconnect_to_see(what),
                     palette.text_muted,
                 ))
                 .into_any_element();
@@ -315,7 +315,7 @@ impl HistoryPage {
             return card
                 .child(widgets::reconnect_banner(
                     SharedString::from(format!("{what}-reconnect")),
-                    format!("Connect @{account} again to see your {what}"),
+                    text::history::connect_again_to_see_your(&account, what),
                     false,
                 ))
                 .into_any_element();
@@ -329,7 +329,7 @@ impl HistoryPage {
             None => card
                 .child(widgets::loading_rows(
                     SharedString::from(format!("history-{what}-loading")),
-                    "Loading…",
+                    text::history::LOADING,
                     3,
                     palette,
                 ))
@@ -339,8 +339,8 @@ impl HistoryPage {
                 .py(space::XXXL)
                 .child(widgets::empty_state(
                     glyph,
-                    format!("{none} on @{account}"),
-                    "Games you mark on Lichess are listed here.",
+                    text::history::on(none, &account),
+                    text::history::GAMES_YOU_MARK_ON_LICHESS_ARE,
                     palette,
                 ))
                 .into_any_element(),

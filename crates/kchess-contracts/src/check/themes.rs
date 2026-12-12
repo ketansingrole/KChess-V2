@@ -8,8 +8,8 @@ use kchess_domain::misc::patterns;
 use super::*;
 use crate::types::{AppTheme, ThemePalette};
 
-const HEX: &str = "Colours must be hex, like #1a2b3c.";
-const NAME: &str = "A theme needs a \"name\".";
+const HEX: crate::said::Said = crate::said::CHECK_COLOURS_MUST_BE_HEX_LIKE_1A2B3C;
+const NAME: crate::said::Said = crate::said::CHECK_A_THEME_NEEDS_A_NAME;
 
 /// The file as read: every field checked for its own message.
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -79,20 +79,20 @@ impl TryFrom<Value> for ThemeFile {
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
         let sent: SentTheme = decode(value, |keys| match keys {
-            [] => Some("A theme file must be a JSON object."),
-            ["id"] => Some("A theme needs an \"id\"."),
+            [] => Some(crate::said::CHECK_A_THEME_FILE_MUST_BE_A_JSON_OBJECT),
+            ["id"] => Some(crate::said::CHECK_A_THEME_NEEDS_AN_ID),
             ["name"] => Some(NAME),
             ["light" | "dark", _] => Some(HEX),
             _ => None,
         })?;
-        let id = Some("The \"id\" must be 1–32 characters: a–z, 0–9 and dashes.");
+        let id = Some(crate::said::CHECK_THE_ID_MUST_BE_1_32_CHARACTERS_A);
         matches(&sent.id, patterns::theme_id, id, "", "")?;
         let name = js::trim(&sent.name).to_owned();
         min_chars(&name, 1, Some(NAME), "")?;
-        max_chars(&name, 40, Some("The \"name\" is too long."), "")?;
+        max_chars(&name, 40, Some(crate::said::CHECK_THE_NAME_IS_TOO_LONG), "")?;
         let light = sent.light.map(SentPalette::checked).transpose()?;
         let dark = sent.dark.map(SentPalette::checked).transpose()?;
-        let palette = Some("Add a \"dark\" or \"light\" palette.");
+        let palette = Some(crate::said::CHECK_ADD_A_DARK_OR_LIGHT_PALETTE);
         ensure(light.is_some() || dark.is_some(), palette, "", String::new)?;
         Ok(ThemeFile(AppTheme {
             id: sent.id,

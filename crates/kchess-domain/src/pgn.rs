@@ -6,6 +6,26 @@ use crate::js;
 use crate::result::GameResult;
 use crate::rules;
 
+pub mod tag {
+    pub const EVENT: &str = "Event";
+    pub const SITE: &str = "Site";
+    pub const DATE: &str = "Date";
+    pub const ROUND: &str = "Round";
+    pub const WHITE: &str = "White";
+    pub const BLACK: &str = "Black";
+    pub const RESULT: &str = "Result";
+    pub const OPENING: &str = "Opening";
+    pub const VARIANT: &str = "Variant";
+    pub const TERMINATION: &str = "Termination";
+    pub const ANNOTATOR: &str = "Annotator";
+    pub const TIME_CONTROL: &str = "TimeControl";
+    pub const WHITE_TIME_CONTROL: &str = "WhiteTimeControl";
+    pub const BLACK_TIME_CONTROL: &str = "BlackTimeControl";
+}
+
+pub const HISTORY_COMPUTER_EVENT: &str = "KChess computer game";
+pub const HISTORY_OTB_EVENT: &str = "KChess over-the-board game";
+
 #[derive(Clone)]
 pub enum San {
     Inline([u8; 15], u8),

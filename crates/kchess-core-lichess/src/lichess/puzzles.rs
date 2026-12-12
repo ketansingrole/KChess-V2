@@ -109,8 +109,9 @@ pub(crate) fn puzzle_from_api(raw: &Value) -> Option<Puzzle> {
 }
 
 fn readable_puzzle(raw: &Value) -> CoreResult<Puzzle> {
-    puzzle_from_api(raw)
-        .ok_or_else(|| CoreError::new("Lichess sent a puzzle KChess could not read."))
+    puzzle_from_api(raw).ok_or_else(|| {
+        CoreError::new(kchess_contracts::said::LICHESS_SENT_A_PUZZLE_KCHESS_COULD_NOT)
+    })
 }
 
 const DRAW_BATCH: usize = 10;
@@ -356,9 +357,9 @@ pub async fn puzzle_race(lichess: &Lichess, id: &str) -> CoreResult<PuzzleRace> 
         })
         .await
         .map_err(|error| match error.kind {
-            Some(ErrorKind::NotFound) => CoreError::new(
-                "Lichess no longer has this puzzle race: it keeps them for 30 minutes.",
-            ),
+            Some(ErrorKind::NotFound) => {
+                CoreError::new(kchess_contracts::said::LICHESS_NO_LONGER_HAS_THIS_PUZZLE_RACE)
+            }
             _ => error,
         })?;
     let race = raw.0.unwrap_or_default();

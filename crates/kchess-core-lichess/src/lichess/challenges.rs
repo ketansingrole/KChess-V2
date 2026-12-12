@@ -143,10 +143,10 @@ impl ChallengeInbox {
         let shown: ShownChallenge = object(raw).unwrap_or_default();
         let gone = match shown.status.0.as_deref().unwrap_or("") {
             "created" | "offline" => None,
-            "accepted" => Some("That challenge was already accepted."),
-            "declined" => Some("That challenge was declined."),
-            "canceled" => Some("That challenge was withdrawn."),
-            _ => Some("That challenge is no longer open."),
+            "accepted" => Some(kchess_contracts::said::THAT_CHALLENGE_WAS_ALREADY_ACCEPTED),
+            "declined" => Some(kchess_contracts::said::THAT_CHALLENGE_WAS_DECLINED),
+            "canceled" => Some(kchess_contracts::said::THAT_CHALLENGE_WAS_WITHDRAWN),
+            _ => Some(kchess_contracts::said::THAT_CHALLENGE_IS_NO_LONGER_OPEN),
         };
         if let Some(message) = gone {
             return Err(CoreError::new(message));
@@ -159,14 +159,16 @@ impl ChallengeInbox {
         };
         let named = shown.dest_user.is_some();
         if named && !ours(&shown.dest_user) && !ours(&shown.challenger) {
-            return Err(CoreError::new(format!(
-                "That challenge is for another player, not @{account}."
-            )));
+            return Err(CoreError::new(
+                kchess_contracts::said::that_challenge_is_for_another_player_not(
+                    account.to_string(),
+                ),
+            ));
         }
         let event = as_event(raw);
         let Some(read) = read_challenge_event(account, &event, (self.now)()) else {
             return Err(CoreError::new(
-                "Lichess sent a challenge KChess cannot read.",
+                kchess_contracts::said::LICHESS_SENT_A_CHALLENGE_KCHESS_CANNOT_READ,
             ));
         };
         {

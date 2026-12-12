@@ -12,6 +12,7 @@
 use kchess_hack as _;
 use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::text;
 
 use kchess_ui::{dates, theme};
 use kchess_ui_app::{log, played, prefs, quit, settings, timer};
@@ -39,14 +40,14 @@ pub const CLOCK_KEYS: &[PageKey<ClockKey>] = &[
     PageKey {
         action: ClockKey::Press,
         keys: &["space"],
-        shown: "Space",
-        does: "Press the clock",
+        shown: text::local::SPACE,
+        does: text::local::PRESS_THE_CLOCK,
     },
     PageKey {
         action: ClockKey::Pause,
         keys: &["p"],
-        shown: "P",
-        does: "Pause",
+        shown: text::Message::verbatim("P"),
+        does: text::local::PAUSE,
     },
 ];
 
@@ -54,16 +55,16 @@ use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState, Redo, Undo};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::{
-    Disableable as _, IndexPath, Sizable as _, WindowExt as _, h_flex, v_flex,
-};
+use gpui_kit::component::{Disableable as _, IndexPath, Sizable as _, WindowExt as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Level;
 use kchess_contracts::types::{HistoryKind, SessionDocument, SessionKind, Sessions};
 use kchess_domain::games::archive::Snapshot;
 use kchess_domain::games::otb_clock::{Config, OtbClock, Side};
+use kchess_domain::pgn::tag;
 use kchess_domain::result::GameResult;
+use kchess_ui::direction::h_flex;
 use shakmaty::Color;
 
 use crate::board::{BoardEvent, ChessBoard};
@@ -241,8 +242,13 @@ impl LocalPage {
         ];
         let layout_choice: ClockLayout = clock_layout(cx);
         let clock_layout = cx.new(|cx| {
-            SelectState::new(
-                vec!["Side by side".into(), "Stacked".into()],
+            kchess_ui::relabel::select(
+                |_| {
+                    vec![
+                        text::local::SIDE_BY_SIDE.into(),
+                        text::local::STACKED.into(),
+                    ]
+                },
                 Some(IndexPath::new(usize::from(
                     layout_choice == ClockLayout::Vertical,
                 ))),
@@ -639,7 +645,7 @@ impl LocalPage {
         }
         let started = self.game.start(setup, clock, self.now());
         if let Err(cause) = started {
-            crate::log::write(Level::Warn, "local", cause.message());
+            crate::log::write(Level::Warn, "local", &cause.message());
         }
         self.shown = None;
         self.fixed_orientation = Color::White;
@@ -678,17 +684,17 @@ impl LocalPage {
     fn ask_resign(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let color = self.turn();
         let name = if color == Color::White {
-            "White"
+            text::SIDE_WHITE
         } else {
-            "Black"
+            text::SIDE_BLACK
         };
         let page = cx.entity().downgrade();
         crate::widgets::confirm_danger(
             window,
             cx,
-            format!("Resign for {name}?"),
-            "The other side wins. The game stays on the board.",
-            "Resign",
+            text::local::resign_for(name),
+            text::local::THE_OTHER_SIDE_WINS_THE_GAME,
+            text::local::RESIGN,
             move |_, cx| {
                 page.update(cx, |page, cx| page.resign(color, cx)).ok();
             },
@@ -711,7 +717,7 @@ impl LocalPage {
         });
         crate::widgets::open_dialog(window, cx, move |dialog, _, _| {
             dialog
-                .title("New game over the board")
+                .title(text::local::NEW_GAME_OVER_THE_BOARD)
                 .w(DialogSize::Medium)
                 .child(form.clone())
         });
@@ -753,9 +759,9 @@ impl LocalPage {
             window,
             cx,
             ButtonVariant::Primary,
-            "Start a new game?",
-            "The game on the board is still in progress and will be lost.",
-            ("New game", "Cancel"),
+            text::local::START_A_NEW_GAME,
+            text::local::THE_GAME_ON_THE_BOARD_IS,
+            (text::local::NEW_GAME, text::CANCEL),
             move |_, cx| {
                 let (setup, clock) = (chosen.0.clone(), chosen.1);
                 page.update(cx, |page, cx| page.start(setup, clock, cx))
@@ -771,8 +777,8 @@ impl LocalPage {
                 self.setup().clone(),
                 self.moves(),
                 self.orientation(cx),
-                "White",
-                "Black",
+                text::SIDE_WHITE,
+                text::SIDE_BLACK,
             )
         }
     }
@@ -795,18 +801,18 @@ impl LocalPage {
     fn copy_pgn(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let date = crate::dates::today_pgn();
         let headers = [
-            ("Event", local::EVENT),
-            ("Date", date.as_str()),
-            ("White", "White"),
-            ("Black", "Black"),
-            ("Result", GameResult::from(self.game.outcome()).as_str()),
+            (tag::EVENT, local::EVENT),
+            (tag::DATE, date.as_str()),
+            (tag::WHITE, tag::WHITE),
+            (tag::BLACK, tag::BLACK),
+            (tag::RESULT, GameResult::from(self.game.outcome()).as_str()),
         ];
         match crate::game::setup_pgn(self.setup(), &self.moves(), &headers) {
             Some(pgn) => {
                 cx.write_to_clipboard(ClipboardItem::new_string(pgn));
-                window.push_notice("PGN copied", cx);
+                window.push_notice(text::local::PGN_COPIED, cx);
             }
-            _ => window.push_notice("Could not copy the PGN", cx),
+            _ => window.push_notice(text::local::COULD_NOT_COPY_THE_PGN, cx),
         }
     }
 }
@@ -889,22 +895,46 @@ impl kchess_ui_nav::page::PageAction for Action {
     fn info(&self) -> kchess_ui_nav::page::ActionInfo {
         use kchess_ui_nav::page::{ActionInfo, ActionRole};
         match self {
-            Action::TakeBack => ActionInfo::new("local:takeback", "Take back", "undo-2", "undo"),
-            Action::Redo => ActionInfo::new("local:redo", "Redo move", "redo-2", "again forward"),
-            Action::Pause => ActionInfo::new("local:pause", "Pause", "pause", "clock stop"),
-            Action::Resume => ActionInfo::new("local:resume", "Resume", "play", "clock continue"),
-            Action::Draw => ActionInfo::new("local:draw", "Draw", "handshake", "agree"),
-            Action::Resign => ActionInfo::new("local:resign", "Resign", "flag", "give up"),
-            Action::NewGame => ActionInfo::new("local:new-game", "New game", "plus", "restart")
-                .role(ActionRole::New),
+            Action::TakeBack => {
+                ActionInfo::new("local:takeback", text::local::TAKE_BACK, "undo-2", "undo")
+            }
+            Action::Redo => ActionInfo::new(
+                "local:redo",
+                text::local::REDO_MOVE,
+                "redo-2",
+                "again forward",
+            ),
+            Action::Pause => {
+                ActionInfo::new("local:pause", text::local::PAUSE, "pause", "clock stop")
+            }
+            Action::Resume => ActionInfo::new(
+                "local:resume",
+                text::local::RESUME,
+                "play",
+                "clock continue",
+            ),
+            Action::Draw => ActionInfo::new("local:draw", text::local::DRAW, "handshake", "agree"),
+            Action::Resign => {
+                ActionInfo::new("local:resign", text::local::RESIGN, "flag", "give up")
+            }
+            Action::NewGame => {
+                ActionInfo::new("local:new-game", text::local::NEW_GAME, "plus", "restart")
+                    .role(ActionRole::New)
+            }
             Action::Flip => ActionInfo::flip("local:flip"),
-            Action::CopyPgn => {
-                ActionInfo::new("local:copy-pgn", "Copy PGN", "copy", "game moves clipboard")
-                    .role(ActionRole::Copy)
-            }
-            Action::Analyse => {
-                ActionInfo::new("local:analyse", "Analyse", "microscope", "analysis review")
-            }
+            Action::CopyPgn => ActionInfo::new(
+                "local:copy-pgn",
+                text::local::COPY_PGN,
+                "copy",
+                "game moves clipboard",
+            )
+            .role(ActionRole::Copy),
+            Action::Analyse => ActionInfo::new(
+                "local:analyse",
+                text::local::ANALYSE,
+                "microscope",
+                "analysis review",
+            ),
         }
     }
 }

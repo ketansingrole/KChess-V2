@@ -4,15 +4,17 @@
 
 use crate::log::ResultExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::types::{
     EngineStatus, ReviewAuto, ReviewPause, ReviewStatus, SettingsFields,
 };
+use kchess_ui::direction::h_flex;
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::icon_size;
 
@@ -27,10 +29,10 @@ use kchess_ui::icon;
 /// What a Stockfish download takes: an archive of about 50 MB and the program it unpacks.
 const ENGINE_TAKES: u64 = 200 * 1024 * 1024;
 
-const REVIEW_AUTO: [(ReviewAuto, &str); 3] = [
-    (ReviewAuto::Off, "Off"),
-    (ReviewAuto::Recent, "Last 30 days"),
-    (ReviewAuto::All, "All"),
+const REVIEW_AUTO: [(ReviewAuto, kchess_ui::text::Message); 3] = [
+    (ReviewAuto::Off, text::settings::OFF),
+    (ReviewAuto::Recent, text::settings::LAST_30_DAYS),
+    (ReviewAuto::All, text::settings::ALL),
 ];
 
 /// Which Stockfish is in use.
@@ -59,14 +61,14 @@ pub(crate) fn engine_name(status: Option<&EngineStatus>) -> String {
         return String::new();
     };
     if status.bundled {
-        "Bundled Stockfish".into()
+        text::settings::BUNDLED_STOCKFISH.into()
     } else if status.path == status.managed.path {
         match &status.managed.version {
-            Some(version) => format!("Downloaded Stockfish {version}"),
-            None => "Downloaded Stockfish".into(),
+            Some(version) => text::settings::downloaded_stockfish(version),
+            None => text::settings::DOWNLOADED_STOCKFISH_2.into(),
         }
     } else {
-        "Your Stockfish".into()
+        text::settings::YOUR_STOCKFISH.into()
     }
 }
 
@@ -75,26 +77,22 @@ fn review_text(status: &ReviewStatus, auto: ReviewAuto) -> String {
     let waiting = status.waiting;
     if let Some(current) = &status.current {
         let more = if waiting > 0 {
-            format!(" · {waiting} more waiting")
+            text::settings::more_waiting(waiting)
         } else {
             String::new()
         };
-        return format!(
-            "Reviewing a game: {} of {} positions{more}.",
-            current.done, current.total
-        );
+        return text::settings::reviewing_a_game_of_positions(current.done, current.total, &more);
     }
     match status.paused {
-        Some(ReviewPause::Battery) => "Paused while on battery power".into(),
-        Some(ReviewPause::Engine) => "Paused while the engine is in use".into(),
-        Some(ReviewPause::Online) => "Paused during your online game".into(),
-        Some(ReviewPause::Off) => "Games are reviewed when you ask for it".into(),
-        _ if auto == ReviewAuto::Off => "Games are reviewed when you ask for it".into(),
-        _ if waiting > 0 => format!(
-            "{} waiting",
-            crate::widgets::format_counted(waiting as f64, "game", "games")
-        ),
-        _ => "All caught up".into(),
+        Some(ReviewPause::Battery) => text::settings::PAUSED_WHILE_ON_BATTERY_POWER.into(),
+        Some(ReviewPause::Engine) => text::settings::PAUSED_WHILE_THE_ENGINE_IS_IN.into(),
+        Some(ReviewPause::Online) => text::settings::PAUSED_DURING_YOUR_ONLINE_GAME.into(),
+        Some(ReviewPause::Off) => text::settings::GAMES_ARE_REVIEWED_WHEN_YOU_ASK.into(),
+        _ if auto == ReviewAuto::Off => text::settings::GAMES_ARE_REVIEWED_WHEN_YOU_ASK.into(),
+        _ if waiting > 0 => {
+            text::settings::waiting(text::games_count(text::Count::of(waiting as f64)))
+        }
+        _ => text::settings::ALL_CAUGHT_UP.into(),
     }
 }
 
@@ -150,11 +148,7 @@ impl SettingsPage {
                 let ready = status.as_ref().is_some_and(|status| status.ready);
                 this.engine = status;
                 if chosen && !ready {
-                    window.push_notice(
-                        "That file did not start as a chess engine. Choose a UCI engine such as \
-                         Stockfish.",
-                        cx,
-                    );
+                    window.push_notice(text::settings::THAT_FILE_DID_NOT_START_AS, cx);
                 }
                 cx.notify();
             })
@@ -169,7 +163,7 @@ impl SettingsPage {
             files: true,
             directories: false,
             multiple: false,
-            prompt: Some("Choose".into()),
+            prompt: Some(text::settings::CHOOSE.into()),
         });
         cx.spawn_in(window, async move |this, cx| {
             let Ok(Ok(Some(paths))) = chosen.await else {
@@ -203,7 +197,7 @@ impl SettingsPage {
         let this = cx.entity().downgrade();
         crate::room::with_room(
             Some(ENGINE_TAKES),
-            "Download anyway",
+            text::settings::DOWNLOAD_ANYWAY.as_str(),
             window,
             cx,
             move |window, cx| {
@@ -238,7 +232,7 @@ impl SettingsPage {
                     Ok(result) => result,
                     Err(cause) => {
                         kchess_ui_app::notifications::error(
-                            Some("Could not download Stockfish"),
+                            Some(text::settings::COULD_NOT_DOWNLOAD_STOCKFISH.as_str()),
                             kchess_ui_app::loading::failure("engine", &cause),
                             window,
                             cx,
@@ -250,21 +244,21 @@ impl SettingsPage {
                 let version = result.version;
                 if !result.updated {
                     window.push_notice(
-                        SharedString::from(format!(
-                            "You already have the latest Stockfish ({version})"
+                        SharedString::from(text::settings::you_already_have_the_latest_stockfish(
+                            &version,
                         )),
                         cx,
                     );
                     this.refresh_engine(cx);
                 } else if had_download {
                     window.push_notice(
-                        SharedString::from(format!("Stockfish updated to {version}")),
+                        SharedString::from(text::settings::stockfish_updated_to(&version)),
                         cx,
                     );
                     this.refresh_engine(cx);
                 } else {
                     window.push_notice(
-                        SharedString::from(format!("Stockfish {version} downloaded")),
+                        SharedString::from(text::settings::stockfish_downloaded(&version)),
                         cx,
                     );
                     this.set_engine_path(result.path, false, window, cx);
@@ -281,10 +275,9 @@ impl SettingsPage {
         crate::widgets::confirm_danger(
             window,
             cx,
-            "Delete downloaded Stockfish?",
-            "This removes the copy KChess downloaded. The bundled engine and any executable you \
-             chose yourself are not touched, and you can download it again later.",
-            "Delete",
+            text::settings::DELETE_DOWNLOADED_STOCKFISH,
+            text::settings::THIS_REMOVES_THE_COPY_KCHESS_DOWNLOADED,
+            text::settings::DELETE,
             move |window, cx| {
                 page.update(cx, |page, cx| page.delete_engine(window, cx))
                     .ok();
@@ -308,7 +301,7 @@ impl SettingsPage {
                 this.engine_busy = false;
                 if let Err(cause) = result {
                     kchess_ui_app::notifications::error(
-                        Some("Could not delete Stockfish"),
+                        Some(text::settings::COULD_NOT_DELETE_STOCKFISH.as_str()),
                         kchess_ui_app::loading::failure("engine", &cause),
                         window,
                         cx,
@@ -329,7 +322,7 @@ impl SettingsPage {
                 } else {
                     this.refresh_engine(cx);
                 }
-                window.push_notice("Downloaded Stockfish deleted", cx);
+                window.push_notice(text::settings::DOWNLOADED_STOCKFISH_DELETED, cx);
             })
             .ok();
         })
@@ -382,7 +375,7 @@ impl SettingsPage {
         Button::new(id)
             .outline()
             .small()
-            .label("Use")
+            .label(text::settings::USE)
             .disabled(busy)
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.set_engine_path(path.clone(), false, window, cx)
@@ -415,9 +408,9 @@ impl SettingsPage {
                     .small()
                     .icon(icon("download"))
                     .label(if installed {
-                        "Check for update"
+                        text::settings::CHECK_FOR_UPDATE
                     } else {
-                        "Download"
+                        text::settings::DOWNLOAD
                     })
                     .loading(busy)
                     .disabled(busy)
@@ -435,7 +428,7 @@ impl SettingsPage {
                     .ghost()
                     .small()
                     .icon(icon("trash-2"))
-                    .label("Delete")
+                    .label(text::settings::DELETE)
                     .text_color(palette.error)
                     .disabled(busy)
                     .on_click(cx.listener(|this, _, window, cx| this.ask_delete_engine(window, cx)))
@@ -457,8 +450,8 @@ impl SettingsPage {
         let review_rows = self
             .rows()
             .row(
-                "Review my games automatically",
-                Some("Runs in the background after syncing".into()),
+                text::settings::REVIEW_MY_GAMES_AUTOMATICALLY,
+                Some(text::settings::RUNS_IN_THE_BACKGROUND_AFTER_SYNCING.into()),
                 choice(
                     "review-auto",
                     &super::items(&REVIEW_AUTO),
@@ -478,7 +471,7 @@ impl SettingsPage {
             .card_under(
                 Some(
                     info(
-                        "Game review",
+                        text::settings::GAME_REVIEW,
                         Some(review_text(&review, auto).into()),
                         palette,
                     )
@@ -504,18 +497,18 @@ impl SettingsPage {
         let can_download = status.is_some_and(|status| status.can_download);
         let downloaded = match &managed {
             Some(managed) if managed.installed => managed.version.as_ref().map_or_else(
-                || "Installed".to_string(),
-                |version| format!("Version {version}"),
+                || text::settings::INSTALLED.to_string(),
+                text::settings::version,
             ),
             _ if status.is_some() && !can_download => {
-                "No official download is available for this platform".into()
+                text::settings::NO_OFFICIAL_DOWNLOAD_IS_AVAILABLE_FOR.into()
             }
-            _ => "Official native build".into(),
+            _ => text::settings::OFFICIAL_NATIVE_BUILD.into(),
         };
         let custom = if source == Source::Custom {
             settings.core.engine_path.clone()
         } else {
-            "Stockfish executable".into()
+            text::settings::STOCKFISH_EXECUTABLE.into()
         };
         let mut bundled_buttons = Vec::new();
         if source != Source::Bundled {
@@ -528,33 +521,33 @@ impl SettingsPage {
                 .outline()
                 .small()
                 .icon(icon("folder-open"))
-                .label("Choose file…")
+                .label(text::settings::CHOOSE_FILE)
                 .disabled(busy)
                 .on_click(cx.listener(|this, _, window, cx| this.choose_engine(window, cx)))
                 .into_any_element(),
         ];
         let status_badge = if ready {
-            widgets::badge("Ready", Look::Success, palette)
+            widgets::badge(text::settings::READY, Look::Success, palette)
                 .child(icon("circle-check").size(icon_size::SMALL))
         } else {
-            widgets::badge("Not found", Look::Warning, palette)
+            widgets::badge(text::settings::NOT_FOUND, Look::Warning, palette)
                 .child(icon("triangle-alert").size(icon_size::SMALL))
         };
         let mut rows = self.rows().row(
-            "Status",
+            text::settings::STATUS,
             Some(if ready && !name.is_empty() {
                 name.into()
             } else {
-                "Choose an available engine below".into()
+                text::settings::CHOOSE_AN_AVAILABLE_ENGINE_BELOW.into()
             }),
             h_flex().child(status_badge),
             None,
             palette,
         );
         rows.rows.push(self.engine_option(
-            "Bundled Stockfish 19 lite",
-            "Included".into(),
-            (source == Source::Bundled).then_some("In use"),
+            text::settings::BUNDLED_STOCKFISH_19_LITE,
+            text::settings::INCLUDED.into(),
+            (source == Source::Bundled).then_some(text::settings::IN_USE.as_str()),
             bundled_buttons,
             palette,
         ));
@@ -562,16 +555,16 @@ impl SettingsPage {
         // downloading programs, and the sandbox cannot keep a chosen executable across launches.
         if !kchess_host::app_store() {
             rows.rows.push(self.engine_option(
-                "Downloaded Stockfish",
+                text::settings::DOWNLOADED_STOCKFISH_2,
                 downloaded,
-                (source == Source::Downloaded).then_some("In use"),
+                (source == Source::Downloaded).then_some(text::settings::IN_USE.as_str()),
                 downloaded_buttons,
                 palette,
             ));
             rows.rows.push(self.engine_option(
-                "Your own executable",
+                text::settings::YOUR_OWN_EXECUTABLE,
                 custom,
-                (source == Source::Custom).then_some("In use"),
+                (source == Source::Custom).then_some(text::settings::IN_USE.as_str()),
                 custom_buttons,
                 palette,
             ));

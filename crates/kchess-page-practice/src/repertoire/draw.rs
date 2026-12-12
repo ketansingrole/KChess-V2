@@ -10,11 +10,14 @@ use crate::widgets::{self, Pill, Tone};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::popover::Popover;
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::icon;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::font::TextRole as _;
 use kchess_ui_nav::page::Page;
@@ -50,21 +53,23 @@ impl Repertoire {
         Some(
             button
                 .icon(icon("list-tree"))
-                .label("From games")
+                .label(text::practice::FROM_GAMES)
                 .loading(self.making)
                 .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
                     let items = sources.iter().flat_map(|source| {
                         colors.iter().map(move |color| (source.clone(), *color))
                     });
                     items.fold(menu, |menu, ((database, name), color)| {
-                        let whose = name.clone().unwrap_or_else(|| "Your games".to_string());
+                        let whose = name
+                            .clone()
+                            .unwrap_or_else(|| text::PAGE_HISTORY.to_string());
                         let label = if sides {
                             let side = if color == Color::White {
-                                "White"
+                                text::SIDE_WHITE
                             } else {
-                                "Black"
+                                text::SIDE_BLACK
                             };
-                            format!("{whose} as {side}")
+                            text::practice::as_text(&whose, side)
                         } else {
                             whose
                         };
@@ -97,7 +102,7 @@ impl Repertoire {
             .child(
                 Button::new("browse-openings")
                     .primary()
-                    .label("Browse openings")
+                    .label(text::practice::BROWSE_OPENINGS)
                     .on_click(|_, window, cx| {
                         kchess_ui_nav::shell::open(Page::Openings, window, cx)
                     }),
@@ -105,7 +110,7 @@ impl Repertoire {
             .child(
                 Button::new("open-studies")
                     .outline()
-                    .label("Open studies")
+                    .label(text::practice::OPEN_STUDIES)
                     .on_click(|_, window, cx| {
                         kchess_ui_nav::shell::open(Page::Studies, window, cx)
                     }),
@@ -137,19 +142,18 @@ impl Repertoire {
     /// The lines finished, right and wrong, and the share right.
     pub(super) fn tally(&self) -> String {
         let total = self.correct + self.wrong;
-        format!(
-            "Lines finished: {} · correct {} · wrong {}{}",
+        text::practice::lines_finished_correct_wrong(
             self.lines,
             self.correct,
             self.wrong,
-            if total == 0 {
+            &(if total == 0 {
                 String::new()
             } else {
                 format!(
                     " · {}%",
                     (f64::from(self.correct) * 100. / f64::from(total)).round()
                 )
-            }
+            }),
         )
     }
 
@@ -179,8 +183,8 @@ impl Repertoire {
             .px(kchess_ui_nav::play_layout::side_padding(window))
             .pt(space::XL)
             .child(widgets::card(palette).child(Self::empty(
-                "Nothing to drill yet",
-                "Drill an opening, or lines you saved as a study",
+                text::practice::NOTHING_TO_DRILL_YET.as_str(),
+                text::practice::DRILL_AN_OPENING_OR_LINES_YOU.as_str(),
                 from_games,
                 palette,
             )))
@@ -207,7 +211,7 @@ impl Repertoire {
                 },
                 BoardBar {
                     id: "repertoire-voice",
-                    hint: "Say “E four”, “show move” or “restart line”",
+                    hint: text::practice::SAY_E_FOUR_SHOW_MOVE_OR.as_str(),
                     active: your_turn,
                     listening: your_turn,
                     grammar: offered_grammar(&self.voice_offers(cx)),
@@ -221,8 +225,8 @@ impl Repertoire {
                 .children(self.move_box.message(palette))
         } else if !(drills_opening && self.preparing) {
             board_column.child(widgets::card(palette).child(Self::empty(
-                "Choose a repertoire",
-                "Its lines come back for review as they fall due.",
+                text::practice::CHOOSE_A_REPERTOIRE.as_str(),
+                text::practice::ITS_LINES_COME_BACK_FOR_REVIEW.as_str(),
                 None,
                 palette,
             )))
@@ -252,7 +256,7 @@ impl Repertoire {
                 Button::new("show-move")
                     .outline()
                     .icon(icon("lightbulb"))
-                    .label("Show move")
+                    .label(text::practice::SHOW_MOVE)
                     .disabled(!your_turn)
                     .on_click(cx.listener(|this, _, _, cx| this.show_answer(cx))),
             )
@@ -260,7 +264,7 @@ impl Repertoire {
                 Button::new("restart-line")
                     .outline()
                     .icon(icon("rotate-ccw"))
-                    .label("Restart line")
+                    .label(text::practice::RESTART_LINE)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.reviewing = false;
                         this.start_line(cx)
@@ -270,7 +274,7 @@ impl Repertoire {
                 Button::new("review-due")
                     .outline()
                     .icon(icon("calendar-days"))
-                    .label("Review due lines")
+                    .label(text::practice::REVIEW_DUE_LINES)
                     .disabled(due == 0)
                     .on_click(cx.listener(|this, _, _, cx| this.review_due(cx))),
             )
@@ -278,7 +282,7 @@ impl Repertoire {
                 Button::new("forget-mistakes")
                     .ghost()
                     .icon(icon("eraser"))
-                    .label("Forget mistakes")
+                    .label(text::practice::FORGET_MISTAKES)
                     .disabled(!self.has_misses(cx))
                     .on_click(cx.listener(|this, _, window, cx| this.clear_misses(window, cx))),
             )
@@ -289,7 +293,7 @@ impl Repertoire {
                     Button::new("repertoire-check")
                         .ghost()
                         .icon(icon("circle-check"))
-                        .label("Check")
+                        .label(text::practice::CHECK)
                         .disabled(self.roots.is_empty())
                         .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
                             check_items(menu, &page, (yours, databases), &players)
@@ -302,7 +306,7 @@ impl Repertoire {
                     Button::new("save-opening")
                         .ghost()
                         .icon(icon("book-plus"))
-                        .label("Save as study")
+                        .label(text::practice::SAVE_AS_STUDY)
                         .loading(self.saving)
                         .disabled(self.drill.is_none())
                         .on_click(cx.listener(|this, _, window, cx| this.save_opening(window, cx))),
@@ -321,7 +325,7 @@ pub(super) fn panel_head(help: Popover, palette: &Palette, cx: &mut Context<Repe
             div()
                 .text_label()
                 .text_color(palette.highlighted)
-                .child("Repertoire"),
+                .child(text::practice::REPERTOIRE),
         )
         .child(
             h_flex()
@@ -336,12 +340,12 @@ pub(super) fn comment_note(text: String, palette: &Palette) -> Div {
     div()
         .px(space::M)
         .py(space::S_NUDGE)
-        .border_l_2()
+        .border_start(px(2.))
         .border_color(crate::theme::tint(
             palette.primary,
             kchess_ui::theme::Tint::Heavy,
         ))
-        .rounded_r(radii::BOX)
+        .rounded_end(radii::BOX)
         .bg(palette.elevated)
         .text_size(font::BODY)
         .text_color(palette.toned)
@@ -351,9 +355,9 @@ pub(super) fn comment_note(text: String, palette: &Palette) -> Div {
 /// How the trainer picks its replies, behind a help button.
 pub(super) fn help_popover(drills_opening: bool) -> Popover {
     let how = if drills_opening {
-        "After the named line you play the most played move on Lichess, and KChess answers with popular replies. Lines due for review come first; lines you got wrong come up more often."
+        text::practice::AFTER_THE_NAMED_LINE_YOU_PLAY
     } else {
-        "KChess answers with moves from your study. Lines due for review come first; lines you got wrong come up more often."
+        text::practice::KCHESS_ANSWERS_WITH_MOVES_FROM_YOUR
     };
     Popover::new("repertoire-help")
         .anchor(Anchor::TopRight)
@@ -363,7 +367,7 @@ pub(super) fn help_popover(drills_opening: bool) -> Popover {
                 .small()
                 .size(kchess_ui::widgets::ICON_TARGET)
                 .icon(icon("circle-help"))
-                .accessibility_label("How replies are chosen"),
+                .accessibility_label(text::practice::HOW_REPLIES_ARE_CHOSEN),
         )
         .content(move |_, _, _| {
             div()
@@ -382,7 +386,7 @@ pub(super) fn color_pills(
 ) -> impl IntoElement {
     widgets::pills(
         "repertoire-color",
-        ["White", "Black"]
+        [text::SIDE_WHITE, text::SIDE_BLACK]
             .into_iter()
             .map(|label| Pill {
                 icon: None,
@@ -443,7 +447,7 @@ fn check_items(
     let menu = menu
         .when(yours, |menu| {
             menu.item(
-                PopupMenuItem::new("Against your games")
+                PopupMenuItem::new(text::practice::AGAINST_YOUR_GAMES)
                     .icon(icon("user"))
                     .on_click(move |_, window, cx| {
                         mine.update(cx, |this, cx| this.check_against_your_games(window, cx))
@@ -453,7 +457,7 @@ fn check_items(
         })
         .when(databases, |menu| {
             menu.item(
-                PopupMenuItem::new("Against databases")
+                PopupMenuItem::new(text::practice::AGAINST_DATABASES)
                     .icon(icon("database"))
                     .on_click(move |_, window, cx| {
                         theirs
@@ -465,7 +469,7 @@ fn check_items(
     players.iter().fold(menu, |menu, (database, name)| {
         let (page, database, name) = (page.clone(), database.clone(), name.clone());
         menu.item(
-            PopupMenuItem::new(format!("Against {name}"))
+            PopupMenuItem::new(text::practice::against(&name))
                 .icon(icon("user-search"))
                 .on_click(move |_, window, cx| {
                     let (database, name) = (database.clone(), name.clone());

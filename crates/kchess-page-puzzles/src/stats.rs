@@ -1,7 +1,7 @@
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::{Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
@@ -9,8 +9,11 @@ use kchess_contracts::check::{Days, Username};
 use kchess_contracts::types::{
     LichessUser, PuzzleDashboard, RatingSeries, Reply, StormDashboard, StormHighs,
 };
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::locale::Form;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui_app::log::ResultExt as _;
 
@@ -21,16 +24,16 @@ use crate::theme::Palette;
 use crate::widgets::{self, Choice};
 use kchess_ui::icon;
 
-const PERIODS: [(u32, &str); 4] = [
-    (7, "Last 7 days"),
-    (30, "Last 30 days"),
-    (90, "Last 90 days"),
-    (365, "Last year"),
+const PERIODS: [(u32, kchess_ui::text::Message); 4] = [
+    (7, text::puzzles::LAST_7_DAYS),
+    (30, text::puzzles::LAST_30_DAYS),
+    (90, text::puzzles::LAST_90_DAYS),
+    (365, text::puzzles::LAST_YEAR),
 ];
-const SORTS: [(&str, &str); 3] = [
-    ("weak", "Weakest first"),
-    ("strong", "Strongest first"),
-    ("played", "Most played"),
+const SORTS: [(&str, kchess_ui::text::Message); 3] = [
+    ("weak", text::puzzles::WEAKEST_FIRST),
+    ("strong", text::puzzles::STRONGEST_FIRST),
+    ("played", text::puzzles::MOST_PLAYED),
 ];
 const MIN_ATTEMPTS_TO_RANK: u64 = 3;
 const THEME_ACTIONS_WIDTH: f32 = 150.;
@@ -115,33 +118,39 @@ impl PuzzleStats {
     ) -> PuzzleStats {
         crate::prefs::observe(cx, |prefs| prefs.puzzle_dashboard_days);
         let days = crate::prefs::get(cx).puzzle_dashboard_days.unwrap_or(30);
-        let select =
-            |items: Vec<Choice>, chosen: String, window: &mut Window, cx: &mut Context<Self>| {
-                let state = cx.new(|cx| SelectState::new(items, None, window, cx));
-                state.update(cx, |state, cx| {
-                    state.set_selected_value(&SharedString::from(chosen), window, cx)
-                });
-                state
-            };
+        let select = |items: fn() -> Vec<Choice>,
+                      chosen: String,
+                      window: &mut Window,
+                      cx: &mut Context<Self>| {
+            let state = cx.new(|cx| kchess_ui::relabel::select(move |_| items(), None, window, cx));
+            state.update(cx, |state, cx| {
+                state.set_selected_value(&SharedString::from(chosen), window, cx)
+            });
+            state
+        };
         let days_select = select(
-            PERIODS
-                .iter()
-                .map(|(value, label)| Choice::new(value.to_string(), *label))
-                .collect(),
+            || {
+                PERIODS
+                    .iter()
+                    .map(|(value, label)| Choice::new(value.to_string(), *label))
+                    .collect()
+            },
             days.to_string(),
             window,
             cx,
         );
         let sort_select = select(
-            SORTS
-                .iter()
-                .map(|(value, label)| Choice::new(*value, *label))
-                .collect(),
+            || {
+                SORTS
+                    .iter()
+                    .map(|(value, label)| Choice::new(*value, *label))
+                    .collect()
+            },
             "weak".into(),
             window,
             cx,
         );
-        let account_select = select(Vec::new(), String::new(), window, cx);
+        let account_select = select(Vec::new, String::new(), window, cx);
         let subscriptions = vec![
             cx.subscribe(
                 &days_select,
@@ -308,11 +317,7 @@ impl PuzzleStats {
         } else {
             (low - 15., high + 15.)
         };
-        let summary = format!(
-            "Puzzle rating history from {} to {}",
-            low.round(),
-            high.round()
-        );
+        let summary = text::puzzles::puzzle_rating_history_from_to(&low.round(), &high.round());
         self.chart
             .update(cx, |chart, cx| chart.set(chart_points, domain, summary, cx));
         cx.notify();
@@ -371,14 +376,14 @@ pub(crate) fn storm_card(storm: &StormDashboard, profile: &LichessUser, palette:
     let highs = h_flex().flex_wrap().gap(space::L).children(
         [
             (
-                "Today",
+                text::puzzles::TODAY,
                 (|high: &StormHighs| high.day) as fn(&StormHighs) -> Option<i64>,
             ),
-            ("This week", |high| high.week),
-            ("This month", |high| high.month),
-            ("All time", |high| high.all_time),
+            (text::puzzles::THIS_WEEK, |high| high.week),
+            (text::puzzles::THIS_MONTH, |high| high.month),
+            (text::puzzles::ALL_TIME, |high| high.all_time),
         ]
-        .map(|(text, high)| tile(text, high(&storm.high), None)),
+        .map(|(text, high)| tile(text.as_str(), high(&storm.high), None)),
     );
     let best = |text: &str, perf: &str| {
         let perf = profile.perfs.get(perf);
@@ -386,34 +391,37 @@ pub(crate) fn storm_card(storm: &StormDashboard, profile: &LichessUser, palette:
         tile(
             text,
             perf.and_then(|perf| perf.score),
-            Some(format!("{} runs", widgets::format_count(runs)).into_any_element()),
+            Some(text::puzzles::runs(widgets::format_count(runs)).into_any_element()),
         )
     };
     let days = &storm.days[..storm.days.len().min(8)];
     let table = storm_days(days, palette);
     widgets::card(palette)
         .gap(space::M)
-        .child(widgets::heading("Your results on Lichess", palette))
+        .child(widgets::heading(
+            text::puzzles::YOUR_RESULTS_ON_LICHESS,
+            palette,
+        ))
         .child(
             div()
                 .text_size(font::SMALL)
                 .text_color(palette.text_muted)
-                .child("Storm high scores"),
+                .child(text::puzzles::STORM_HIGH_SCORES),
         )
         .child(highs)
         .child(
             h_flex()
                 .flex_wrap()
                 .gap(space::L)
-                .child(best("Storm best", "storm"))
-                .child(best("Streak best", "streak")),
+                .child(best(text::puzzles::STORM_BEST.as_str(), "storm"))
+                .child(best(text::puzzles::STREAK_BEST.as_str(), "streak")),
         )
         .child(table)
 }
 
 fn storm_days(days: &[kchess_contracts::types::StormDay], palette: &Palette) -> AnyElement {
     if days.is_empty() {
-        widgets::hint("No Storm runs on Lichess in the last 30 days", palette).into_any_element()
+        widgets::hint(text::puzzles::NO_STORM_RUNS_ON_LICHESS_IN, palette).into_any_element()
     } else {
         let cell = |text: String, width: f32| div().w(px(width)).child(text);
         v_flex()
@@ -426,9 +434,9 @@ fn storm_days(days: &[kchess_contracts::types::StormDay], palette: &Palette) -> 
                     .text_color(palette.text_muted)
                     .child(cell("DAY".into(), 110.))
                     .child(cell("RUNS".into(), 70.))
-                    .child(cell("BEST SCORE".into(), 100.))
+                    .child(cell(text::puzzles::BEST_SCORE.into(), 100.))
                     .child(cell("ACCURACY".into(), 90.))
-                    .child(cell("BEST COMBO".into(), 100.)),
+                    .child(cell(text::puzzles::BEST_COMBO_2.into(), 100.)),
             )
             .children(days.iter().map(|day| {
                 let tried = day.moves + day.errors;
@@ -476,9 +484,10 @@ impl Render for PuzzleStats {
                     .child(
                         widgets::empty_state(
                             icon("user-plus"),
-                            "No Lichess account connected",
-                            "Your Lichess puzzle rating, Storm and Streak records show here once an account is connected.",
-                            &palette)
+                            text::puzzles::NO_LICHESS_ACCOUNT_CONNECTED,
+                            text::puzzles::YOUR_LICHESS_PUZZLE_RATING_STORM_AND,
+                            &palette,
+                        )
                         .child(
                             h_flex()
                                 .mt(space::M)
@@ -505,9 +514,9 @@ impl Render for PuzzleStats {
                         v_flex()
                             .flex_1()
                             .min_w_0()
-                            .child(widgets::heading("Themes", &palette))
+                            .child(widgets::heading(text::puzzles::THEMES, &palette))
                             .child(widgets::hint(
-                                format!("Where you are strongest and weakest, last {days} days"),
+                                text::puzzles::where_you_are_strongest_and_weakest(days),
                                 &palette,
                             )),
                     )
@@ -515,7 +524,7 @@ impl Render for PuzzleStats {
                         div().w(px(150.)).flex_none().child(
                             Select::new(&self.sort_select)
                                 .small()
-                                .accessibility_label("Sort themes"),
+                                .accessibility_label(text::puzzles::SORT_THEMES),
                         ),
                     ),
             )
@@ -544,14 +553,14 @@ impl Render for PuzzleStats {
 impl PuzzleStats {
     fn render_controls(&self, cx: &Context<Self>) -> Div {
         h_flex()
-            .justify_end()
+            .justify_row_end()
             .gap(space::S)
             .when(self.accounts.len() > 1, |row| {
                 row.child(
                     div().w(px(160.)).child(
                         Select::new(&self.account_select)
                             .small()
-                            .accessibility_label("Account"),
+                            .accessibility_label(text::puzzles::ACCOUNT),
                     ),
                 )
             })
@@ -559,7 +568,7 @@ impl PuzzleStats {
                 div().w(px(140.)).child(
                     Select::new(&self.days_select)
                         .small()
-                        .accessibility_label("Period"),
+                        .accessibility_label(text::puzzles::PERIOD),
                 ),
             )
             .child(
@@ -567,7 +576,7 @@ impl PuzzleStats {
                     .outline()
                     .small()
                     .icon(icon("refresh-cw"))
-                    .label("Refresh")
+                    .label(text::puzzles::REFRESH)
                     .loading(self.loading.busy())
                     .on_click(cx.listener(|this, _, _, cx| this.load(cx))),
             )
@@ -596,7 +605,7 @@ impl PuzzleStats {
             .gap(space::M)
             .child(stat(
                 0,
-                "Puzzle rating",
+                text::puzzles::PUZZLE_RATING_2.as_str(),
                 perf.rating.map_or_else(
                     || "—".into(),
                     |rating| format!("{rating}{}", if perf.prov == Some(true) { "?" } else { "" }),
@@ -604,10 +613,9 @@ impl PuzzleStats {
                 Some(match progress {
                     Some(prog) => div()
                         .text_color(if prog > 0 { palette.win } else { palette.loss })
-                        .child(format!(
-                            "{} {} recently",
+                        .child(text::puzzles::recently(
                             if prog > 0 { "▲" } else { "▼" },
-                            prog.abs()
+                            prog.abs(),
                         ))
                         .into_any_element(),
                     None => div().child(" ").into_any_element(),
@@ -616,7 +624,7 @@ impl PuzzleStats {
             ))
             .child(stat(
                 1,
-                "Puzzles played",
+                text::puzzles::PUZZLES_PLAYED.as_str(),
                 perf.games
                     .map_or_else(|| "—".into(), |games| widgets::format_count(games as f64)),
                 None,
@@ -624,22 +632,26 @@ impl PuzzleStats {
             ))
             .child(stat(
                 2,
-                "Solved first try",
+                text::puzzles::SOLVED_FIRST_TRY.as_str(),
                 first_try.map_or_else(|| "—".into(), |share| format!("{share}%")),
-                Some(div().child(format!("Last {days} days")).into_any_element()),
+                Some(
+                    div()
+                        .child(text::puzzles::last_days(days))
+                        .into_any_element(),
+                ),
                 palette,
             ))
             .child(stat(
                 3,
-                "Performance",
+                text::puzzles::PERFORMANCE.as_str(),
                 global
                     .performance
                     .map_or_else(|| "—".into(), |n| n.to_string()),
                 Some(
                     div()
                         .child(match global.nb {
-                            Some(nb) => widgets::format_counted(nb as f64, "puzzle", "puzzles"),
-                            None => format!("Last {days} days"),
+                            Some(nb) => text::puzzles_count(text::Count::of(nb as f64)),
+                            None => text::puzzles::last_days(days),
                         })
                         .into_any_element(),
                 ),
@@ -652,7 +664,10 @@ impl PuzzleStats {
             .flex_1()
             .min_w(px(300.))
             .gap(space::S)
-            .child(widgets::heading("Puzzle rating history", palette))
+            .child(widgets::heading(
+                text::puzzles::PUZZLE_RATING_HISTORY,
+                palette,
+            ))
             .child(
                 div()
                     .id("puzzle-rating-area")
@@ -665,12 +680,12 @@ impl PuzzleStats {
                         if self.point_count() >= 2 {
                             area.child(self.chart.clone())
                         } else if self.loading.busy() {
-                            area.child(widgets::loading("Loading…", palette))
+                            area.child(widgets::loading(text::puzzles::LOADING, palette))
                         } else {
                             area.child(widgets::empty_state(
                                 icon("chart-line"),
-                                "No rating history yet",
-                                "Each rated puzzle you solve adds a point to this chart.",
+                                text::puzzles::NO_RATING_HISTORY_YET,
+                                text::puzzles::EACH_RATED_PUZZLE_YOU_SOLVE_ADDS,
                                 palette,
                             ))
                         }
@@ -687,8 +702,8 @@ impl PuzzleStats {
         if self.loading.needs_reconnect() {
             widgets::empty_state(
                 icon("key-round"),
-                "Lichess needs your permission",
-                "Reconnect this account to load puzzle statistics",
+                text::puzzles::LICHESS_NEEDS_YOUR_PERMISSION,
+                text::puzzles::RECONNECT_THIS_ACCOUNT_TO_LOAD_PUZZLE,
                 palette,
             )
             .child(
@@ -696,7 +711,7 @@ impl PuzzleStats {
                     Button::new("stats-reconnect")
                         .primary()
                         .icon(icon("log-in"))
-                        .label("Reconnect")
+                        .label(text::puzzles::RECONNECT)
                         .on_click(cx.listener(|_, _, _, cx| cx.emit(StatsEvent::Reconnect))),
                 ),
             )
@@ -708,17 +723,17 @@ impl PuzzleStats {
                 .child(error.clone())
                 .into_any_element()
         } else if self.dashboard.is_none() && self.loading.busy() {
-            widgets::loading("Loading…", palette).into_any_element()
+            widgets::loading(text::puzzles::LOADING, palette).into_any_element()
         } else if rows.is_empty() {
             widgets::empty_state(
                 icon("puzzle"),
-                "Nothing in this period",
-                "Solve some puzzles on Lichess or in rated mode here, then refresh",
+                text::puzzles::NOTHING_IN_THIS_PERIOD,
+                text::puzzles::SOLVE_SOME_PUZZLES_ON_LICHESS_OR,
                 palette,
             )
             .into_any_element()
         } else {
-            let cell = |width: f32| div().w(px(width)).text_right();
+            let cell = |width: f32| div().w(px(width)).text_align_end();
             v_flex()
                 .text_size(font::BODY)
                 .child(
@@ -729,7 +744,7 @@ impl PuzzleStats {
                         .text_color(palette.text_muted)
                         .child(div().flex_1().child("THEME"))
                         .child(cell(60.).child("PLAYED"))
-                        .child(cell(76.).child("FIRST TRY"))
+                        .child(cell(76.).child(text::puzzles::FIRST_TRY))
                         .child(cell(60.).child("PERF"))
                         .child(div().w(px(THEME_ACTIONS_WIDTH))),
                 )
@@ -750,18 +765,17 @@ impl PuzzleStats {
         palette: &Palette,
         cx: &Context<Self>,
     ) -> Div {
-        let cell = |width: f32| div().w(px(width)).text_right();
+        let cell = |width: f32| div().w(px(width)).text_align_end();
         let key = row.key.clone();
         let replay = (row.unfixed > 0).then(|| {
             let theme = row.key.clone();
             Button::new(("stats-replay", index))
                 .ghost()
                 .small()
-                .label(format!("Replay {}", row.unfixed))
-                .accessibility_label(format!(
-                    "Replay {}",
-                    widgets::format_counted(row.unfixed as f64, "failed puzzle", "failed puzzles")
-                ))
+                .label(text::puzzles::replay(row.unfixed))
+                .accessibility_label(text::puzzles::replay_failed(text::Count::of(
+                    row.unfixed as f64,
+                )))
                 .on_click(cx.listener(move |_, _, _, cx| {
                     cx.emit(StatsEvent::Replay {
                         theme: theme.clone(),
@@ -786,13 +800,13 @@ impl PuzzleStats {
             .child(
                 h_flex()
                     .w(px(THEME_ACTIONS_WIDTH))
-                    .justify_end()
+                    .justify_row_end()
                     .children(replay)
                     .child(
                         Button::new(("stats-train", index))
                             .ghost()
                             .small()
-                            .label("Train")
+                            .label(text::NAV_TRAIN)
                             .on_click(cx.listener(move |_, _, _, cx| {
                                 cx.emit(StatsEvent::Train(key.clone()))
                             })),
@@ -807,13 +821,17 @@ impl PuzzleStats {
         if this.account.is_empty() {
             return widgets::card(palette)
                 .gap(space::M)
-                .child(widgets::heading("Your results on Lichess", palette))
+                .child(widgets::heading(
+                    text::puzzles::YOUR_RESULTS_ON_LICHESS,
+                    palette,
+                ))
                 .child(
                     widgets::empty_state(
                         icon("user-plus"),
-                        "No Lichess account connected",
-                        "Your Lichess puzzle rating, Storm and Streak records show here once an account is connected.",
-                        palette)
+                        text::puzzles::NO_LICHESS_ACCOUNT_CONNECTED,
+                        text::puzzles::YOUR_LICHESS_PUZZLE_RATING_STORM_AND,
+                        palette,
+                    )
                     .child(
                         h_flex()
                             .mt(space::S)
@@ -825,8 +843,14 @@ impl PuzzleStats {
         if this.loading.busy() && this.storm.is_none() {
             return widgets::card(palette)
                 .gap(space::M)
-                .child(widgets::heading("Your results on Lichess", palette))
-                .child(crate::widgets::loading("Loading from Lichess…", palette))
+                .child(widgets::heading(
+                    text::puzzles::YOUR_RESULTS_ON_LICHESS,
+                    palette,
+                ))
+                .child(crate::widgets::loading(
+                    text::puzzles::LOADING_FROM_LICHESS,
+                    palette,
+                ))
                 .into_any_element();
         }
         storm_card(

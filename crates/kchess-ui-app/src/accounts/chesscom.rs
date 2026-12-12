@@ -3,6 +3,7 @@
 use gpui_kit::{App, Context, Window};
 use kchess_contracts::calls;
 use kchess_contracts::check::ChesscomUsername;
+use kchess_ui::text;
 
 use super::{Accounts, say};
 use crate::core::AppCore;
@@ -81,7 +82,7 @@ impl Accounts {
                 match result {
                     Ok(players) => {
                         this.chesscom = players;
-                        say(window, cx, "Chess.com games synced");
+                        say(window, cx, text::services::CHESS_COM_GAMES_SYNCED);
                     }
                     Err(cause) => say(window, cx, crate::loading::failure("accounts", &cause)),
                 }
@@ -112,13 +113,17 @@ impl Accounts {
                     Ok(players) => {
                         this.chesscom = players;
                         this.refresh(cx);
-                        say(window, cx, format!("{username} removed. Their Chess.com games were deleted from this device."));
+                        say(
+                            window,
+                            cx,
+                            text::services::removed_their_chess_com_games_were(&username),
+                        );
                     }
                     Err(cause) => say(window, cx, crate::loading::failure("accounts", &cause)),
                 }
                 cx.notify();
             })
-.ok();
+            .ok();
         })
         .detach();
     }

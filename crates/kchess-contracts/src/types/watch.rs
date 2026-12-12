@@ -21,7 +21,7 @@ pub struct WatchState {
     pub session: u64,
     pub phase: WatchPhase,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub message: Option<String>,
+    pub message: Option<crate::said::Said>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kind: Option<crate::ErrorKind>,
 }
@@ -100,7 +100,7 @@ pub struct WatchFrame {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub moves_behind: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub moves_error: Option<String>,
+    pub moves_error: Option<crate::said::Said>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub previous: Option<Vec<TvPastGame>>,
 }
@@ -135,7 +135,7 @@ pub struct BroadcastUpdate {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ended: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
+    pub error: Option<crate::said::Said>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
@@ -164,7 +164,7 @@ pub struct WatchPlayer {
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 pub struct TvChannel {
     pub key: String,
-    pub label: String,
+    pub label: crate::said::Said,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub game_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -318,7 +318,7 @@ pub struct GamesUpdate {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ended: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
+    pub error: Option<crate::said::Said>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]

@@ -348,15 +348,15 @@ impl FenProblem {
         }
     }
 
-    pub const fn message(self) -> &'static str {
+    pub const fn message(self) -> crate::said::Said {
         match self {
-            FenProblem::Fen => "That is not a valid FEN",
-            FenProblem::Empty => "The board is empty",
-            FenProblem::Kings => "Each side needs exactly one king",
-            FenProblem::PawnsOnBackrank => "Pawns can't stand on the first or last rank",
-            FenProblem::TooManyPieces => "Each side can have at most 16 pieces",
-            FenProblem::OppositeCheck => "The side not to move is in check",
-            FenProblem::Illegal => "This position is not legal",
+            FenProblem::Fen => crate::said::FEN_NOT_VALID,
+            FenProblem::Empty => crate::said::FEN_BOARD_EMPTY,
+            FenProblem::Kings => crate::said::FEN_ONE_KING_EACH,
+            FenProblem::PawnsOnBackrank => crate::said::FEN_PAWNS_ON_BACK_RANK,
+            FenProblem::TooManyPieces => crate::said::FEN_TOO_MANY_PIECES,
+            FenProblem::OppositeCheck => crate::said::FEN_SIDE_NOT_TO_MOVE_IN_CHECK,
+            FenProblem::Illegal => crate::said::FEN_NOT_LEGAL,
         }
     }
 }

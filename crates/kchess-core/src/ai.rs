@@ -145,7 +145,7 @@ pub(crate) fn check_id_token(
     nonce: &str,
     now_ms: f64,
 ) -> Result<Identity> {
-    let invalid = || CoreError::new("ChatGPT sign-in could not be verified.");
+    let invalid = || CoreError::new(kchess_contracts::said::CHATGPT_SIGN_IN_COULD_NOT_BE_VERIFIED);
     let payload = id_token.split('.').nth(1).ok_or_else(invalid)?;
     let bytes = URL_SAFE_NO_PAD.decode(payload).map_err(|_| invalid())?;
     let claims: Value = serde_json::from_slice(&bytes).map_err(|_| invalid())?;
@@ -269,8 +269,10 @@ impl Ai {
         lifetime: CancellationToken,
         route: crate::net::Route,
     ) -> Result<Ai> {
-        let client = crate::net::Http::build(http_client_builder(), None, None, route)
-            .map_err(|cause| CoreError::caused_by("Could not start a connection.", cause))?;
+        let client =
+            crate::net::Http::build(http_client_builder(), None, None, route).map_err(|cause| {
+                CoreError::caused_by(kchess_contracts::said::COULD_NOT_START_A_CONNECTION, cause)
+            })?;
         Ok(Ai {
             client,
             callback_port: if origin.is_some() { 0 } else { FIRST_PORT },
@@ -307,7 +309,9 @@ impl Ai {
 
     pub(crate) fn authorize_url(&self, attempt: &Attempt) -> Result<String> {
         let mut url = reqwest::Url::parse(&format!("{}/api/accounts/authorize", self.auth))
-            .map_err(|cause| CoreError::caused_by("Invalid sign-in address.", cause))?;
+            .map_err(|cause| {
+                CoreError::caused_by(kchess_contracts::said::INVALID_SIGN_IN_ADDRESS, cause)
+            })?;
         {
             let mut query = url.query_pairs_mut();
             query.append_pair(
@@ -395,20 +399,22 @@ impl Ai {
                 false,
             )
             .await
-            .map_err(|_| CoreError::new("ChatGPT sign-in failed. Try again."))?;
+            .map_err(|_| {
+                CoreError::new(kchess_contracts::said::CHATGPT_SIGN_IN_FAILED_TRY_AGAIN)
+            })?;
         let scopes = response.scope.as_deref().unwrap_or_default();
         if !scopes.split_whitespace().any(|scope| scope == PLAN_SCOPE) {
-            return Err(CoreError::new("ChatGPT plan use was not allowed."));
+            return Err(CoreError::new(
+                kchess_contracts::said::CHATGPT_PLAN_USE_WAS_NOT_ALLOWED,
+            ));
         }
-        let id_token = response
-            .id_token
-            .as_deref()
-            .ok_or_else(|| CoreError::new("ChatGPT sign-in could not be verified."))?;
+        let id_token = response.id_token.as_deref().ok_or_else(|| {
+            CoreError::new(kchess_contracts::said::CHATGPT_SIGN_IN_COULD_NOT_BE_VERIFIED)
+        })?;
         let identity = check_id_token(id_token, &self.auth, client_id, nonce, now_ms)?;
-        let refresh = response
-            .refresh_token
-            .clone()
-            .ok_or_else(|| CoreError::new("ChatGPT sign-in failed. Try again."))?;
+        let refresh = response.refresh_token.clone().ok_or_else(|| {
+            CoreError::new(kchess_contracts::said::CHATGPT_SIGN_IN_FAILED_TRY_AGAIN)
+        })?;
         Ok(SignedIn {
             tokens: Tokens {
                 expires_at: now_ms + response.expires_in.unwrap_or(3600.0) * 1000.0,

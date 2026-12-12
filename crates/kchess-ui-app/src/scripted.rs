@@ -1,3 +1,4 @@
+use kchess_ui::text;
 use std::any::Any;
 use std::collections::HashMap;
 use std::future::Future;
@@ -50,7 +51,11 @@ impl Script {
 
     pub fn fail<C: CoreCall>(&self, message: &str) -> &Script {
         let message = message.to_string();
-        self.on::<C>(move |_| Err(CoreError::new(message.clone())))
+        self.on::<C>(move |_| {
+            Err(CoreError::new(kchess_contracts::said::Said::data(
+                message.clone(),
+            )))
+        })
     }
 
     pub fn calls<C: CoreCall>(&self) -> Vec<Vec<Value>> {
@@ -127,7 +132,9 @@ impl Script {
                 Some(handler) => handler(call),
                 None => {
                     inner.unscripted.push(C::METHOD);
-                    Err(CoreError::new(format!("{} is not scripted", C::METHOD)))
+                    Err(CoreError::new(kchess_contracts::said::Said::data(
+                        text::services::is_not_scripted(C::METHOD),
+                    )))
                 }
             };
             let held = inner.holding.get_mut(C::METHOD).map(|held| {

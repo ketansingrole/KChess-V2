@@ -160,7 +160,7 @@ impl Lichess {
 
 fn registration_body(registration: &Registration) -> CoreResult<Value> {
     serde_json::to_value(registration)
-        .map_err(|_| CoreError::new("The engine could not be registered."))
+        .map_err(|_| CoreError::new(kchess_contracts::said::THE_ENGINE_COULD_NOT_BE_REGISTERED))
 }
 
 #[derive(Deserialize)]
@@ -201,8 +201,9 @@ impl EngineHost {
         if text.trim().is_empty() {
             return Ok(None);
         }
-        let raw: AcquiredRaw = serde_json::from_str(&text)
-            .map_err(|_| CoreError::new("Lichess sent an analysis request KChess can't read."))?;
+        let raw: AcquiredRaw = serde_json::from_str(&text).map_err(|_| {
+            CoreError::new(kchess_contracts::said::LICHESS_SENT_AN_ANALYSIS_REQUEST_KCHESS_CANT)
+        })?;
         Ok(Some(Acquired {
             id: raw.id,
             work: raw.work,

@@ -1,15 +1,18 @@
 //! The book open: opened, its pages drawn as they scroll near and let go as they leave, its
 //! diagrams outlined on them, and its toolbar and pager.
 
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::font::TextRole as _;
 use std::path::PathBuf;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::direction::h_flex;
 use kchess_ui::icon;
 use kchess_ui_reader::book::{self, Cover, DrawnPage};
 use kchess_ui_reader::picture::Area;
@@ -241,7 +244,7 @@ impl BooksPage {
                         this.arrived(page, window, cx);
                     }
                     None => {
-                        this.problem = Some(format!("Page {} could not be drawn", page + 1).into());
+                        this.problem = Some(text::books::page_could_not_be_drawn(page + 1).into());
                     }
                 }
                 cx.notify();
@@ -340,7 +343,7 @@ impl BooksPage {
                     .small()
                     .ghost()
                     .icon(icon("arrow-left"))
-                    .label("Your books")
+                    .label(text::books::YOUR_BOOKS)
                     .on_click(cx.listener(|this, _, window, cx| this.close(window, cx))),
             )
             .children(title.map(|title| {
@@ -360,8 +363,8 @@ impl BooksPage {
         h_flex()
             .absolute()
             .bottom(px(16.))
-            .left_0()
-            .right_0()
+            .inset_start_0()
+            .inset_end_0()
             .justify_center()
             .child(
                 h_flex()
@@ -381,7 +384,7 @@ impl BooksPage {
                             .size(kchess_ui::widgets::ICON_TARGET)
                             .ghost()
                             .icon(icon("chevron-left"))
-                            .accessibility_label("Previous page")
+                            .accessibility_label(text::PREVIOUS_PAGE)
                             .disabled(self.page == 0)
                             .on_click(cx.listener(|this, _, window, cx| {
                                 if let Some(page) = this.page.checked_sub(1) {
@@ -394,7 +397,7 @@ impl BooksPage {
                             .px(space::XS)
                             .text_size(font::BODY)
                             .text_color(palette.text_muted)
-                            .child(format!("Page {} of {count}", self.page + 1)),
+                            .child(text::books::page_of(self.page + 1, count)),
                     )
                     .child(
                         Button::new("books-next-page")
@@ -402,7 +405,7 @@ impl BooksPage {
                             .size(kchess_ui::widgets::ICON_TARGET)
                             .ghost()
                             .icon(icon("chevron-right"))
-                            .accessibility_label("Next page")
+                            .accessibility_label(text::NEXT_PAGE)
                             .disabled(self.page + 1 >= count)
                             .on_click(cx.listener(|this, _, window, cx| {
                                 let page = this.page + 1;
@@ -465,7 +468,7 @@ impl BooksPage {
             // The diagram's place on the page, and its outline a little outside it.
             div()
                 .absolute()
-                .left(part(area.x, drawn.width))
+                .inset_start(part(area.x, drawn.width))
                 .top(part(area.y, drawn.height))
                 .w(part(area.width, drawn.width))
                 .h(part(area.height, drawn.height))
@@ -494,10 +497,9 @@ impl BooksPage {
                                 .border_color(palette.primary)
                                 .bg(tint(palette.primary, Tint::Faint))
                         })
-                        .aria_label(SharedString::from(format!(
-                            "Diagram {} on page {}",
+                        .aria_label(SharedString::from(text::books::diagram_on_page(
                             index + 1,
-                            page + 1
+                            page + 1,
                         )))
                         .on_click(move |_, window, cx| {
                             this.update(cx, |this, cx| this.choose(page, index, window, cx))

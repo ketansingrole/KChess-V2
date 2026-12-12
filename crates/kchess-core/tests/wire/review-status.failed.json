@@ -1,1 +1,1 @@
-{"waiting":0,"failed":{"key":"716040a6f6c0639c","message":"Stockfish could not be found. Choose one in Settings › Chess engine."}}
+{"waiting":0,"failed":{"key":"716040a6f6c0639c","message":{"id":"core-stockfish-could-not-be-found-choose-one"}}}

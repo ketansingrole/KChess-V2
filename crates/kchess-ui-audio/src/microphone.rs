@@ -1,3 +1,5 @@
+use kchess_ui::text;
+
 use gpui_kit::App;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -136,8 +138,9 @@ fn status() -> Access {
     allow(dead_code, reason = "only Windows keeps these switches")
 )]
 fn windows_access(machine: Option<&str>, user: Option<&str>, desktop: Option<&str>) -> Access {
-    let denies =
-        |value: Option<&str>| value.is_some_and(|value| value.eq_ignore_ascii_case("Deny"));
+    let denies = |value: Option<&str>| {
+        value.is_some_and(|value| value.eq_ignore_ascii_case(text::audio::DENY.as_str()))
+    };
     if denies(machine) {
         Access::Restricted
     } else if denies(user) || denies(desktop) {

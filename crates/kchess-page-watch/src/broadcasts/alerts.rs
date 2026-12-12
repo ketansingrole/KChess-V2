@@ -8,13 +8,16 @@ use crate::widgets::Pressable as _;
 use crate::widgets::{self, KeyboardFocus as _};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
-use gpui_kit::component::{Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, v_flex};
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::LichessId;
 use kchess_contracts::types::{BroadcastAlert, BroadcastTourDetail};
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::icon;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 
@@ -77,7 +80,7 @@ impl WatchPage {
             if let Err(cause) = written.await {
                 // The page may have closed meanwhile.
                 this.update(cx, |this, cx| {
-                    this.broadcasts.alert_error = Some(crate::loading::failure("watch", &cause));
+                    this.broadcasts.alert_error = Some(crate::loading::failed("watch", &cause));
                     cx.notify();
                 })
                 .ok();
@@ -97,9 +100,9 @@ impl WatchPage {
             .size(kchess_ui::widgets::ICON_TARGET)
             .icon(icon(if on { "bell-ring" } else { "bell" }))
             .accessibility_label(if on {
-                "Stop round alerts"
+                text::watch::STOP_ROUND_ALERTS
             } else {
-                "Alert me when a round starts"
+                text::watch::ALERT_ME_WHEN_A_ROUND_STARTS
             })
             .on_click(cx.listener(move |this, _, _, cx| {
                 // The bell sits on the card, which opens the broadcast.
@@ -132,7 +135,7 @@ impl WatchPage {
             .small()
             .size(kchess_ui::widgets::ICON_TARGET)
             .icon(icon(if any { "bell-ring" } else { "bell" }))
-            .accessibility_label("Round alerts")
+            .accessibility_label(text::watch::ROUND_ALERTS)
             .dropdown_menu(move |menu, _, _| {
                 let alert = |round: Option<String>, on: bool| {
                     let (page, tour) = (page.clone(), id.clone());
@@ -144,7 +147,7 @@ impl WatchPage {
                     }
                 };
                 let mut menu = menu.item(
-                    PopupMenuItem::new("Every round")
+                    PopupMenuItem::new(text::watch::EVERY_ROUND)
                         .checked(every)
                         .on_click(alert(None, !every)),
                 );
@@ -188,8 +191,8 @@ impl WatchPage {
                     .flex_none()
                     .gap(space::M)
                     .py(space::S_NUDGE)
-                    .pl(space::M)
-                    .pr(space::S_NUDGE)
+                    .pad_start(space::M)
+                    .pad_end(space::S_NUDGE)
                     .rounded(radii::BOX)
                     .border_1()
                     .border_color(palette.border)
@@ -225,7 +228,7 @@ impl WatchPage {
                                         alert
                                             .round_name
                                             .clone()
-                                            .unwrap_or_else(|| "Every round".into()),
+                                            .unwrap_or_else(|| text::watch::EVERY_ROUND.into()),
                                     ),
                             ),
                     )
@@ -235,7 +238,7 @@ impl WatchPage {
                             .small()
                             .size(kchess_ui::widgets::ICON_TARGET)
                             .icon(icon("x"))
-                            .accessibility_label(format!("Remove alert for {}", alert.tour_name))
+                            .accessibility_label(text::watch::remove_alert_for(&alert.tour_name))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 cx.stop_propagation();
                                 this.set_alert(
@@ -255,7 +258,7 @@ impl WatchPage {
         }
         v_flex()
             .gap(space::M)
-            .child(widgets::heading("Alerts", palette))
+            .child(widgets::heading(text::watch::ALERTS, palette))
             .child(v_flex().gap(ROW_GAP).children(lines))
             .into_any_element()
     }

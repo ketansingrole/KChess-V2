@@ -17,7 +17,8 @@ const VERSION: u32 = 1;
 pub(crate) const MAX_ENTRIES: usize = 100;
 /// How long one is kept: 30 days, in milliseconds.
 pub(crate) const RETENTION: f64 = 30. * 24. * 60. * 60. * 1000.;
-const TOO_LARGE: &str = "Too many notifications are kept.";
+const TOO_LARGE: kchess_contracts::said::Said =
+    kchess_contracts::said::TOO_MANY_NOTIFICATIONS_ARE_KEPT;
 
 #[derive(Serialize, Deserialize)]
 struct History {
@@ -76,9 +77,10 @@ fn change(
             version: VERSION,
             entries: entries.clone(),
         };
-        let value = serde_json::to_value(&history)
-            .map_err(|e| CoreError::caused_by("Could not save the notifications.", e))?;
-        write_document(db, HISTORY, &value, TOO_LARGE)?;
+        let value = serde_json::to_value(&history).map_err(|e| {
+            CoreError::caused_by(kchess_contracts::said::COULD_NOT_SAVE_THE_NOTIFICATIONS, e)
+        })?;
+        write_document(db, HISTORY, &value, &TOO_LARGE)?;
     }
     Ok(entries)
 }
@@ -148,7 +150,7 @@ pub fn clear(
 /// A history document written by hand, for the tests.
 #[cfg(test)]
 fn write_raw(db: &Connection, value: &serde_json::Value) {
-    write_document(db, HISTORY, value, TOO_LARGE).expect("written");
+    write_document(db, HISTORY, value, &TOO_LARGE).expect("written");
 }
 
 #[cfg(test)]
@@ -174,7 +176,7 @@ mod tests {
             write_raw(ctx.db, &json!({ "version": 2, "entries": [] }));
             assert!(list(ctx.host, ctx.db, NOW).unwrap().is_empty());
             let refused = record(ctx.host, ctx.db, input("x"), "a".into(), NOW).unwrap_err();
-            assert_eq!(refused.message, DAMAGED_DOCUMENT);
+            assert_eq!(refused.said, DAMAGED_DOCUMENT);
             assert!(clear(ctx.host, ctx.db, None, NOW).is_err());
         });
     }

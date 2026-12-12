@@ -24,7 +24,7 @@ pub fn save_connection(ctx: &StoreContext, connection: &Value) -> Result<()> {
         ctx.db,
         CONNECTION,
         connection,
-        "The ChatGPT connection is too large.",
+        &kchess_contracts::said::THE_CHATGPT_CONNECTION_IS_TOO_LARGE,
     )
     .map(|_| ())
 }
@@ -73,7 +73,7 @@ pub fn save_explanation(ctx: &StoreContext, key: Value, text: Value) -> Result<(
         ctx.db,
         EXPLANATIONS,
         &Value::Array(list),
-        "Explanations are too large.",
+        &kchess_contracts::said::EXPLANATIONS_ARE_TOO_LARGE,
     )
     .map(|_| ())
 }

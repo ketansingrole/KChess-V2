@@ -264,7 +264,7 @@ impl Session<'_> {
             return Ok(());
         };
         game.set_color(color);
-        let effects = game.start(None, None, &host)?;
+        let effects = game.start(None, None, &host).map_err(|e| e.message())?;
         self.computer_effects(effects).await;
         self.persist().await;
         Ok(())
@@ -295,10 +295,11 @@ impl Session<'_> {
         match &mut self.game {
             Game::Local(game) => {
                 let clock = game.clock();
-                game.start(setup, clock, now)?;
+                game.start(setup, clock, now).map_err(|e| e.message())?;
             }
             Game::Computer(game) => {
-                game.start(Some(setup), None, &host)?;
+                game.start(Some(setup), None, &host)
+                    .map_err(|e| e.message())?;
             }
         }
         self.persist().await;
@@ -388,7 +389,7 @@ impl Session<'_> {
                         let Game::Computer(game) = &mut self.game else {
                             return Ok(false);
                         };
-                        game.start(None, None, &host)?
+                        game.start(None, None, &host).map_err(|e| e.message())?
                     }
                     _ => {
                         let (legal, effects) = game.play(&typed, &host);
@@ -420,7 +421,7 @@ impl Session<'_> {
                         return Ok(false);
                     };
                     let (setup, clock) = (game.state().setup.clone(), game.clock());
-                    game.start(setup, clock, now)?;
+                    game.start(setup, clock, now).map_err(|e| e.message())?;
                 }
                 _ => {
                     let (san, _) = game.play(&typed, now);
@@ -568,7 +569,9 @@ async fn computer_game(
         allowed: true,
         ready: true,
     };
-    Ok(Game::Computer(ComputerGame::resume(saved, &host)?))
+    Ok(Game::Computer(
+        ComputerGame::resume(saved, &host).map_err(|e| e.message())?,
+    ))
 }
 
 /// What a typed line asks of the game loop.
@@ -662,10 +665,10 @@ pub async fn interactive(
     let game = if computer {
         computer_game(core, sessions.computer.take(), level, variant).await?
     } else {
-        Game::Local(LocalGame::resume(
-            sessions.local.take().map(local::Saved::from),
-            0.0,
-        )?)
+        Game::Local(
+            LocalGame::resume(sessions.local.take().map(local::Saved::from), 0.0)
+                .map_err(|e| e.message())?,
+        )
     };
     let kind = if computer {
         HistoryKind::Computer

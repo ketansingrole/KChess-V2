@@ -2,11 +2,14 @@ use crate::loading::Loading;
 use futures::FutureExt as _;
 use kchess_contracts::calls;
 use kchess_contracts::check::LichessId;
+use kchess_contracts::said::Said;
 use kchess_contracts::types::{
     BroadcastGame, BroadcastSection, BroadcastSummary, BroadcastTourDetail, BroadcastUpdate,
     GameResult,
 };
 use kchess_domain::variant::Setup;
+use kchess_ui::relabel::Placeholder as _;
+use kchess_ui::text;
 use kchess_ui_app::live::Live;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -15,9 +18,10 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::direction::h_flex;
 use shakmaty::Color;
 
 use super::WatchPage;
@@ -97,21 +101,21 @@ fn want_covers(items: &[BroadcastSummary], cx: &mut App) {
 
 fn timing(item: &BroadcastSummary, now: f64) -> String {
     if item.ongoing {
-        return "Live".into();
+        return text::watch::LIVE.into();
     }
     if item.section == BroadcastSection::Past {
-        return "Finished".into();
+        return text::watch::FINISHED.into();
     }
     let Some(starts) = item.starts_at.map(|at| at as f64) else {
-        return "Upcoming".into();
+        return text::watch::UPCOMING.into();
     };
     let minutes = ((starts - now) / 60_000.).ceil();
     if minutes <= 0. {
-        "Starting soon".into()
+        text::watch::STARTING_SOON.into()
     } else if minutes < 60. {
-        format!("in {minutes} min")
+        text::watch::in_min(&minutes)
     } else if minutes < 24. * 60. {
-        format!("in {} hours", (minutes / 60.).ceil())
+        text::watch::in_hours(&((minutes / 60.).ceil()))
     } else {
         crate::dates::local_format(starts, kchess_ui::locale::Form::DayTime)
     }
@@ -126,11 +130,11 @@ fn status_line(
 ) -> Option<(&'static str, bool)> {
     let waiting = search_busy || load_busy;
     if search_busy {
-        Some(("Searching…", waiting))
+        Some((text::watch::SEARCHING.as_str(), waiting))
     } else if !searching && load_busy {
-        Some(("Loading broadcasts…", waiting))
+        Some((text::watch::LOADING_BROADCASTS.as_str(), waiting))
     } else if searching && no_results && !search_failed {
-        Some(("No broadcasts found", waiting))
+        Some((text::watch::NO_BROADCASTS_FOUND.as_str(), waiting))
     } else {
         None
     }
@@ -138,7 +142,7 @@ fn status_line(
 
 type Section = (
     Option<BroadcastSection>,
-    &'static str,
+    kchess_ui::text::Message,
     Vec<BroadcastSummary>,
 );
 
@@ -155,12 +159,12 @@ fn shows_load_error(searching: bool, load_failed: bool) -> bool {
 
 fn result_text(game: &BroadcastGame) -> String {
     if game.ongoing {
-        return "Live".into();
+        return text::watch::LIVE.into();
     }
     match game.result {
-        GameResult::WhiteWins => "White won · 1–0".into(),
-        GameResult::BlackWins => "Black won · 0–1".into(),
-        GameResult::Draw => "Draw · ½–½".into(),
+        GameResult::WhiteWins => text::watch::WHITE_WON_10.into(),
+        GameResult::BlackWins => text::watch::BLACK_WON_01.into(),
+        GameResult::Draw => text::watch::DRAW_1212.into(),
         GameResult::Unknown => GameResult::Unknown.to_string(),
     }
 }
@@ -177,7 +181,7 @@ pub(crate) struct Broadcasts {
     searching: Loading,
     pub(super) tour: Option<BroadcastTourDetail>,
     pub(super) alerts: Entity<Live<calls::BroadcastAlerts>>,
-    alert_error: Option<String>,
+    alert_error: Option<Said>,
     _alerts_seen: Subscription,
     round: String,
     round_select: Entity<SelectState<Vec<Choice>>>,
@@ -200,7 +204,11 @@ pub(crate) struct Broadcasts {
 impl Broadcasts {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<WatchPage>) -> Broadcasts {
         let query = cx.new(|cx| {
-            InputState::new(window, cx).placeholder("Search broadcasts, or @name for a creator's")
+            InputState::new(window, cx).placeholder_in_language(
+                text::watch::SEARCH_BROADCASTS_OR_NAME_FOR_A,
+                window,
+                cx,
+            )
         });
         let round_select = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
         let alerts = Live::new(calls::BroadcastAlerts {}, "watch", cx);
@@ -276,7 +284,7 @@ impl Broadcasts {
         self.games.iter().find(|game| game.id == self.selected)
     }
 
-    pub(crate) fn update(&mut self, update: &BroadcastUpdate) -> Option<String> {
+    pub(crate) fn update(&mut self, update: &BroadcastUpdate) -> Option<Said> {
         let ended = update.ended == Some(true);
         for game in &update.games {
             let id = game.id.clone();

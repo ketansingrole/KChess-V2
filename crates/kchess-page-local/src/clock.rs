@@ -2,6 +2,7 @@
 
 use super::*;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::font::TextRole as _;
 
@@ -11,10 +12,10 @@ impl LocalPage {
             source: HistoryKind::Clock,
             setup: Setup::standard(),
             moves: Vec::new(),
-            white: "Bottom player".into(),
-            black: "Top player".into(),
+            white: text::local::BOTTOM_PLAYER.into(),
+            black: text::local::TOP_PLAYER.into(),
             result: kchess_domain::result::GameResult::Unknown,
-            reason: self.clock.reason(),
+            reason: self.clock.reason().english(),
             time_control: self.clock.time_control(),
             clock_summary: Some(self.clock.summary()),
         }
@@ -181,10 +182,10 @@ impl LocalPage {
         }
         let turned = (rotation != 0).then(|| {
             let lines = [
-                (format!("Player {index}"), 14., true, 0.75),
+                (text::local::player(index), 14., true, 0.75),
                 (time.clone(), 120., true, 1.),
                 (
-                    crate::widgets::format_counted(moves as f64, "move", "moves"),
+                    text::local::moves_count(text::Count::of(moves as f64)),
                     14.,
                     false,
                     0.75,
@@ -200,18 +201,14 @@ impl LocalPage {
                 div()
                     .text_label()
                     .opacity(kchess_ui::theme::fade::SUBDUED)
-                    .child(format!("Player {index}")),
+                    .child(text::local::player(index)),
             )
             .child(crate::widgets::timer(time.clone(), digits))
             .child(
                 div()
                     .text_size(font::LARGE)
                     .opacity(kchess_ui::theme::fade::SUBDUED)
-                    .child(crate::widgets::format_counted(
-                        moves as f64,
-                        "move",
-                        "moves",
-                    )),
+                    .child(text::local::moves_count(text::Count::of(moves as f64))),
             )
             .child(
                 div()
@@ -238,8 +235,8 @@ impl LocalPage {
             .text_color(foreground)
             .cursor_pointer()
             .on_click(cx.listener(move |this, _, _, cx| this.press(side, cx)))
-            .aria_label(format!(
-                "Player {index} clock, {time}. Press after your move."
+            .aria_label(text::local::player_clock_press_after_your_move(
+                index, &time,
             ))
             .map(|face| match turned.flatten() {
                 Some(image) => face.child(image),
@@ -304,22 +301,16 @@ impl LocalPage {
         palette: &Palette,
         cx: &Context<Self>,
     ) -> impl IntoElement + use<> {
-        let [top_minutes, bottom_minutes, increment] = &self.clock_inputs;
-        let number = |input: &Entity<InputState>, name: &'static str, unit: &'static str| {
-            h_flex()
-                .gap(space::S_NUDGE)
-                .text_size(font::BODY)
-                .text_color(palette.text_muted)
-                .child(
-                    div()
-                        .w(px(64.))
-                        .child(Input::new(input).small().aria_label(name)),
-                )
-                .child(unit)
+        use kchess_ui::text::local::{
+            CLOCK_LAYOUT, INCREMENT, INCREMENT_IN_SECONDS, LAYOUT, MINUTES_UNIT, PAUSE, PLAYER_1,
+            PLAYER_1_MINUTES, PLAYER_2, PLAYER_2_MINUTES, RESET, ROTATE, SECONDS_UNIT,
+            SPACE_SWITCHES_TURNS_P_PAUSES, START,
         };
-        let row = |title: &'static str, control: AnyElement| {
+        let number = |input, name, unit| number_field(input, name, unit, palette);
+        let row = |title: text::Message, control: AnyElement| {
             widgets::setting_row(widgets::setting_info(title, None, palette), control)
         };
+        let [top_minutes, bottom_minutes, increment] = &self.clock_inputs;
         let rotate = h_flex()
             .gap(space::S)
             .children(
@@ -330,8 +321,8 @@ impl LocalPage {
                         .outline()
                         .icon(icon("rotate-cw"))
                         .label(format!("{index} · {degrees}°"))
-                        .accessibility_label(format!(
-                            "Rotate Player {index} clock, currently {degrees} degrees"
+                        .accessibility_label(text::local::rotate_player_clock_currently_degrees(
+                            index, degrees,
                         ))
                         .on_click(cx.listener(move |_, _, _, cx| {
                             Self::rotate(side, cx);
@@ -351,29 +342,29 @@ impl LocalPage {
             .child(widgets::setting_list(
                 [
                     row(
-                        "Player 1",
-                        number(top_minutes, "Player 1 minutes", "min").into_any_element(),
+                        PLAYER_1,
+                        number(top_minutes, PLAYER_1_MINUTES, MINUTES_UNIT).into_any_element(),
                     ),
                     row(
-                        "Player 2",
-                        number(bottom_minutes, "Player 2 minutes", "min").into_any_element(),
+                        PLAYER_2,
+                        number(bottom_minutes, PLAYER_2_MINUTES, MINUTES_UNIT).into_any_element(),
                     ),
                     row(
-                        "Increment",
-                        number(increment, "Increment in seconds", "s").into_any_element(),
+                        INCREMENT,
+                        number(increment, INCREMENT_IN_SECONDS, SECONDS_UNIT).into_any_element(),
                     ),
                     row(
-                        "Layout",
+                        LAYOUT,
                         div()
                             .w(px(160.))
                             .child(
                                 Select::new(&self.clock_layout)
                                     .small()
-                                    .accessibility_label("Clock layout"),
+                                    .accessibility_label(CLOCK_LAYOUT),
                             )
                             .into_any_element(),
                     ),
-                    row("Rotate", rotate.into_any_element()),
+                    row(ROTATE, rotate.into_any_element()),
                 ],
                 palette,
             ))
@@ -389,7 +380,7 @@ impl LocalPage {
                             .outline()
                             .flex_1()
                             .icon(icon("rotate-ccw"))
-                            .label("Reset")
+                            .label(RESET)
                             .on_click(cx.listener(|this, _, _, cx| this.reset_clock(cx))),
                     )
                     .child(
@@ -397,8 +388,8 @@ impl LocalPage {
                             .primary()
                             .flex_1()
                             .icon(if running { icon("pause") } else { icon("play") })
-                            .label(if running { "Pause" } else { "Start" })
-                            .tooltip("Space switches turns · P pauses")
+                            .label(if running { PAUSE } else { START })
+                            .tooltip(SPACE_SWITCHES_TURNS_P_PAUSES)
                             .on_click(cx.listener(|this, _, _, cx| this.start_or_pause(cx))),
                     ),
             )
@@ -488,13 +479,13 @@ fn digit_size(face: Size<Pixels>) -> Pixels {
 /// What a face says under its time.
 fn face_state(clock: &OtbClock, side: Side) -> &'static str {
     if clock.flagged == Some(side) {
-        "Time up"
+        text::local::TIME_UP.as_str()
     } else if clock.running == Some(side) {
-        "Your turn"
+        text::local::YOUR_TURN.as_str()
     } else if clock.running.is_some() {
-        "Waiting"
+        text::local::WAITING.as_str()
     } else {
-        "Ready"
+        text::local::READY.as_str()
     }
 }
 
@@ -517,6 +508,24 @@ fn face_tone(clock: &OtbClock, side: Side, time: &str) -> FaceTone {
     } else {
         FaceTone::Idle
     }
+}
+
+fn number_field(
+    input: &Entity<InputState>,
+    name: text::Message,
+    unit: text::Message,
+    palette: &Palette,
+) -> Div {
+    h_flex()
+        .gap(space::S_NUDGE)
+        .text_size(font::BODY)
+        .text_color(palette.text_muted)
+        .child(
+            div()
+                .w(px(64.))
+                .child(Input::new(input).small().aria_label(name)),
+        )
+        .child(unit)
 }
 
 #[cfg(test)]

@@ -1,5 +1,6 @@
 use crate::log::ResultExt as _;
 use kchess_contracts::calls;
+use kchess_ui::text;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -15,7 +16,7 @@ use crate::core::{Answer, AppCore, Reads};
 use crate::quit::{BoxedSave, Saved};
 use crate::writer::{Store, Writer};
 
-const CLOSED: &str = "The study library is closed";
+const CLOSED: kchess_ui::text::Message = text::services::THE_STUDY_LIBRARY_IS_CLOSED;
 
 pub const MAX_STUDIES: usize = 50;
 pub const MAX_CHAPTERS: usize = 64;
@@ -39,7 +40,7 @@ pub fn is_stale(cause: &CoreError) -> bool {
 
 pub struct StudyLibrary {
     items: Rc<Vec<Study>>,
-    pub error: Option<String>,
+    pub error: Option<kchess_contracts::said::Said>,
     writes: Writer<Write>,
     reads: Reads,
 }
@@ -60,7 +61,7 @@ pub fn init(library: &Library, cx: &mut App) {
         bases: Bases::new(),
         answers,
     };
-    let writes = Writer::start(saving, CLOSED, cx);
+    let writes = Writer::start(saving, CLOSED.as_str(), cx);
     let entity = cx.new(|_| StudyLibrary {
         items: Rc::new(items),
         error,
@@ -230,7 +231,7 @@ impl Store for Saving {
             }
         }
         match self.unsaved.values().next() {
-            Some((_, cause)) => Err(format!("A study could not be saved: {cause}")),
+            Some((_, cause)) => Err(text::services::a_study_could_not_be_saved(cause)),
             None => Ok(()),
         }
     }
@@ -253,7 +254,7 @@ fn show_answers(
                             this.error = None;
                         }
                         Err(cause) => {
-                            this.error = Some(crate::loading::failure("studies", &cause));
+                            this.error = Some(crate::loading::failed("studies", &cause));
                             this.reload(cx);
                         }
                     }
@@ -326,10 +327,11 @@ impl StudyLibrary {
     pub fn command(
         &self,
         command: StudyCommandFields,
-    ) -> impl std::future::Future<Output = Result<StudyCommandResult, String>> + 'static + use<>
-    {
+    ) -> impl std::future::Future<Output = Result<StudyCommandResult, kchess_contracts::said::Said>>
+    + 'static
+    + use<> {
         let answer = self.command_answer(command);
-        async move { answer.await.map_err(|cause| cause.message) }
+        async move { answer.await.map_err(|cause| cause.said) }
     }
 
     pub fn command_answer(
@@ -401,9 +403,9 @@ impl StudyLibrary {
 }
 
 pub fn ask_name(
-    title: &'static str,
+    title: kchess_ui::text::Message,
     current: &str,
-    confirm: &'static str,
+    confirm: kchess_ui::text::Message,
     window: &mut gpui_kit::Window,
     cx: &mut App,
     command: impl Fn(String) -> StudyCommandFields + 'static,
@@ -430,7 +432,9 @@ pub fn ask_name(
                             });
                             window.close_dialog(cx);
                         }
-                        Err(cause) => dialog.update(cx, |dialog, cx| dialog.fail(cause, cx)),
+                        Err(cause) => dialog.update(cx, |dialog, cx| {
+                            dialog.fail(kchess_ui::text::said(&cause), cx)
+                        }),
                     })
                     .ok();
                 })
@@ -462,7 +466,9 @@ mod tests {
         let saving = Saving {
             send: Box::new(move |call| {
                 let result = if *refuse.lock().unwrap() {
-                    Err(CoreError::new("disk full"))
+                    Err(CoreError::new(kchess_contracts::said::Said::data(
+                        "disk full",
+                    )))
                 } else {
                     if let StudyCommandFields::Save { pgn, .. } = &*call.command {
                         saved.lock().unwrap().push(pgn.clone());
@@ -475,7 +481,7 @@ mod tests {
             bases: Bases::new(),
             answers,
         };
-        let (writes, queue) = Writer::queued(CLOSED);
+        let (writes, queue) = Writer::queued(CLOSED.as_str());
         pool.spawner()
             .spawn_local(write_in_order(saving, queue))
             .unwrap();
@@ -493,7 +499,10 @@ mod tests {
         let (refuse, saved) = (Arc::new(Mutex::new(true)), Arc::default());
         let library = refusing_library(&pool, &refuse, &saved);
         let save = library.command(chapter_save(Some("a"), Some("c"), "1. e4 *"));
-        assert_eq!(pool.run_until(save), Err("disk full".to_string()));
+        assert_eq!(
+            pool.run_until(save),
+            Err(kchess_contracts::said::Said::data("disk full"))
+        );
         assert!(pool.run_until(library.writes.written()).is_err());
         let quit = pool.run_until(library.flushed());
         assert!(quit.unwrap_err().contains("disk full"));
@@ -548,7 +557,7 @@ mod tests {
 
     #[test]
     fn a_reopened_chapter_takes_its_base_after_the_saves_queued_before() {
-        let (writes, mut queue) = Writer::queued(CLOSED);
+        let (writes, mut queue) = Writer::queued(CLOSED.as_str());
         let library = StudyLibrary {
             items: Rc::new(vec![study("a", "A", &[("c", "C", "1. d4 *")])]),
             error: None,

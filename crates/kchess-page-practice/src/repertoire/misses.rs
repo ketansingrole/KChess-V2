@@ -10,6 +10,7 @@ use kchess_contracts::types::{Keyed, Library, RepertoireMisses};
 use kchess_contracts::{Level, calls};
 use kchess_ui::notice::Notice;
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::text;
 
 impl Repertoire {
     /// The missed moves, as the core keeps them.
@@ -87,7 +88,7 @@ impl Repertoire {
                 fen: Position::new(fen)?,
             })
         }));
-        self.keep_misses(saved, "saving a repertoire miss", cx);
+        self.keep_misses(saved, text::practice::SAVING_A_REPERTOIRE_MISS.as_str(), cx);
     }
 
     /// Whether this repertoire and side has misses to forget.
@@ -159,9 +160,9 @@ impl Repertoire {
         let page = cx.entity().downgrade();
         window.push_notice(
             widgets::action_notification(
-                Notice::new().title("Mistakes forgotten"),
+                Notice::new().title(text::practice::MISTAKES_FORGOTTEN),
                 "undo-forget-mistakes",
-                "Undo",
+                text::practice::UNDO.as_str(),
                 move |_, cx| {
                     let (key, forgotten) = (key.clone(), forgotten.clone());
                     page.update(cx, |page, cx| {
@@ -171,7 +172,11 @@ impl Repertoire {
                                 misses: MissCounts::new(forgotten)?,
                             })
                         }));
-                        page.keep_misses(saved, "restoring repertoire misses", cx);
+                        page.keep_misses(
+                            saved,
+                            text::practice::RESTORING_REPERTOIRE_MISSES.as_str(),
+                            cx,
+                        );
                     })
                     .ok();
                 },

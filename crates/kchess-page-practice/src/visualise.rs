@@ -1,14 +1,17 @@
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use std::sync::OnceLock;
 use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::{Disableable as _, IndexPath, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, IndexPath, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{CoordinateMode, RunKind};
 use kchess_domain::training::visualise::{self, Answer, LEVEL_PLIES, Question, Round};
+use kchess_ui::direction::h_flex;
 use shakmaty::uci::UciMove;
 use shakmaty::variant::VariantPosition;
 use shakmaty::{CastlingMode, Chess, Color, Move, Position as _, Square};
@@ -27,12 +30,12 @@ const DEFAULT_SECONDS: u32 = 120;
 const PLAYBACK_STEP: Duration = Duration::from_millis(500);
 const REAL_POSITION_HOLD: Duration = Duration::from_millis(1500);
 
-const LEVELS: [(&str, &str); LEVEL_PLIES.len()] = [
-    ("level-1", "Level 1 · 2 moves"),
-    ("level-2", "Level 2 · 3 moves"),
-    ("level-3", "Level 3 · 4 moves"),
-    ("level-4", "Level 4 · 6 moves"),
-    ("level-5", "Level 5 · 8 moves"),
+const LEVELS: [(&str, kchess_ui::text::Message); LEVEL_PLIES.len()] = [
+    ("level-1", text::practice::LEVEL_1_2_MOVES),
+    ("level-2", text::practice::LEVEL_2_3_MOVES),
+    ("level-3", text::practice::LEVEL_3_4_MOVES),
+    ("level-4", text::practice::LEVEL_4_6_MOVES),
+    ("level-5", text::practice::LEVEL_5_8_MOVES),
 ];
 
 fn classic_game_moves() -> &'static [Vec<Move>] {
@@ -92,11 +95,13 @@ impl Visualise {
         crate::prefs::observe(cx, |prefs| prefs.visualise_length);
         let board = cx.new(|_| ChessBoard::new(BoardState::start()));
         let level_select = cx.new(|cx| {
-            SelectState::new(
-                LEVELS
-                    .iter()
-                    .map(|(_, label)| SharedString::new_static(label))
-                    .collect(),
+            kchess_ui::relabel::select(
+                |_| {
+                    LEVELS
+                        .iter()
+                        .map(|(_, label)| SharedString::new_static(label.as_str()))
+                        .collect()
+                },
                 Some(IndexPath::new(0)),
                 window,
                 cx,
@@ -383,20 +388,25 @@ impl Visualise {
             let shows_right = answered.is_some() && choice == round.answer;
             let key = if yes_no {
                 if choice == Answer::Yes(true) {
-                    "Press Y"
+                    text::practice::PRESS_Y
                 } else {
-                    "Press N"
+                    text::practice::PRESS_N
                 }
             } else {
-                ["Press 1", "Press 2", "Press 3", "Press 4"][index.min(3)]
+                [
+                    text::practice::PRESS_1,
+                    text::practice::PRESS_2,
+                    text::practice::PRESS_3,
+                    text::practice::PRESS_4,
+                ][index.min(3)]
             };
             Button::new(("visualise-choice", index))
                 .when(shows_right, |button| button.primary())
                 .when(!shows_right, |button| button.outline())
                 .when(!yes_no, |button| button.w_full())
                 .when(yes_no, |button| button.flex_1())
-                .label(choice.label())
-                .tooltip(SharedString::new_static(key))
+                .label(text::said(&choice.label()))
+                .tooltip(SharedString::new_static(key.as_str()))
                 .disabled(answered.is_some())
                 .on_click(cx.listener(move |this, _, _, cx| this.answer(choice, cx)))
         });
@@ -486,7 +496,7 @@ impl Visualise {
         palette: &Palette,
         cx: &mut Context<Self>,
     ) -> E {
-        let prompt = round.question.prompt();
+        let prompt = text::said(&round.question.prompt());
         panel = panel
             .child(run::hud(
                 &self.run.clock,
@@ -513,16 +523,20 @@ impl Visualise {
                     widgets::StatusBanner::new(
                         if right { Tone::Win } else { Tone::Loss },
                         if right { icon("check") } else { icon("x") },
-                        SharedString::new_static(if right { "Correct" } else { "Wrong" }),
+                        SharedString::new_static(if right {
+                            text::practice::CORRECT_2.as_str()
+                        } else {
+                            text::practice::WRONG.as_str()
+                        }),
                     )
                     .announce()
-                    .detail(round.answer.label().into()),
+                    .detail(text::said(&round.answer.label()).into()),
                 )
                 .child(
                     Button::new("visualise-next")
                         .primary()
                         .icon(icon("arrow-right"))
-                        .label("Next")
+                        .label(text::practice::NEXT)
                         .on_click(cx.listener(|this, _, _, cx| this.next_after_answer(cx))),
                 );
         }
@@ -530,7 +544,7 @@ impl Visualise {
             Button::new("visualise-end")
                 .ghost()
                 .icon(icon("flag"))
-                .label("End run")
+                .label(text::practice::END_RUN)
                 .on_click(cx.listener(|this, _, _, cx| this.finish(cx))),
         );
         panel
@@ -544,12 +558,12 @@ impl Visualise {
         cx: &mut Context<Self>,
     ) -> E {
         panel = panel
-            .child(h_flex().justify_end().child(widgets::view_toggles(cx)))
+            .child(h_flex().justify_row_end().child(widgets::view_toggles(cx)))
             .child(run::field(
-                "Level",
+                text::practice::LEVEL.as_str(),
                 Select::new(&self.level_select)
                     .small()
-                    .accessibility_label("Level"),
+                    .accessibility_label(text::practice::LEVEL),
                 palette,
             ))
             .child(run::length_picker(
@@ -576,35 +590,27 @@ impl Visualise {
                     } else {
                         icon("timer")
                     },
-                    format!(
-                        "{} correct · {}% accuracy",
-                        self.tally.score,
-                        self.tally.accuracy()
-                    )
-                    .into(),
+                    text::practice::correct_accuracy(self.tally.score, self.tally.accuracy())
+                        .into(),
                 )
                 .announce()
                 .detail(
                     if self.run.clock.untimed {
-                        format!("in {}", self.run.clock.text())
+                        text::practice::in_text(self.run.clock.text())
                     } else if is_best {
-                        "New personal best".to_string()
+                        text::practice::NEW_PERSONAL_BEST.to_string()
                     } else {
-                        format!(
-                            "Best so far: {}",
-                            best.unwrap_or(f64::from(self.tally.score))
-                        )
+                        text::practice::best_so_far(&best.unwrap_or(f64::from(self.tally.score)))
                     }
                     .into(),
                 ),
             );
         } else if length != 0 {
             panel = panel.child(widgets::caption(
-                format!(
-                    "Best ({}, {}): {}",
+                text::practice::best_2(
                     LEVELS[self.level].1,
                     run::length_label(length),
-                    best.map_or_else(|| "—".to_string(), |best| best.to_string())
+                    best.map_or_else(|| "—".to_string(), |best| best.to_string()),
                 ),
                 palette,
             ));
@@ -616,9 +622,9 @@ impl Visualise {
                 .w_full()
                 .icon(icon("play"))
                 .label(if self.run.stage == Stage::Over {
-                    "Play again"
+                    text::practice::PLAY_AGAIN
                 } else {
-                    "Start"
+                    text::practice::START
                 })
                 .on_click(cx.listener(|this, _, window, cx| {
                     this.square_box.clear(window, cx);

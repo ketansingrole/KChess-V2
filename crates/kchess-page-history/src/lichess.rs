@@ -6,7 +6,7 @@ use crate::loading::{Epoch, Loading};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
@@ -16,7 +16,10 @@ use kchess_contracts::types::{
     ReviewSummary,
 };
 use kchess_domain::variant::Setup;
+use kchess_ui::direction::h_flex;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui_app::log::ResultExt as _;
 use serde_json::Number;
@@ -34,16 +37,16 @@ use kchess_ui_board::analysis::Opening;
 use kchess_ui_board::game_rows::{RowDetail, game_row, result_of};
 use kchess_ui_nav::page::Page;
 
-const RESULTS: [(&str, &str); 4] = [
-    ("all", "All"),
-    ("win", "Wins"),
-    ("loss", "Losses"),
-    ("draw", "Draws"),
+const RESULTS: [(&str, kchess_ui::text::Message); 4] = [
+    ("all", text::history::ALL),
+    ("win", text::history::WINS),
+    ("loss", text::history::LOSSES),
+    ("draw", text::history::DRAWS),
 ];
-const RATED: [(&str, &str); 3] = [
-    ("all", "Rated & casual"),
-    ("rated", "Rated"),
-    ("casual", "Casual"),
+const RATED: [(&str, kchess_ui::text::Message); 3] = [
+    ("all", text::history::RATED_CASUAL),
+    ("rated", text::history::RATED),
+    ("casual", text::history::CASUAL),
 ];
 const PAGE_SIZES: [usize; 5] = [10, 20, 30, 40, 50];
 
@@ -108,21 +111,21 @@ pub(crate) fn new_tab(
     window: &mut Window,
     cx: &mut Context<HistoryPage>,
 ) -> (LichessTab, Vec<Subscription>) {
-    let choices = |items: &[(&str, &str)]| -> Vec<Choice> {
-        items
+    use kchess_ui::text::history::{ALL_ACCOUNTS, OPPONENT_OR_OPENING};
+    let account_select =
+        cx.new(|cx| SelectState::new(vec![Choice::new("all", ALL_ACCOUNTS)], None, window, cx));
+    let rated_select =
+        cx.new(|cx| kchess_ui::relabel::select(|_| choices(&RATED), None, window, cx));
+    let sizes = |_: &App| -> Vec<Choice> {
+        PAGE_SIZES
             .iter()
-            .map(|(value, label)| Choice::new(*value, *label))
+            .map(|size| Choice::new(size.to_string(), text::history::per_page(size)))
             .collect()
     };
-    let account_select =
-        cx.new(|cx| SelectState::new(vec![Choice::new("all", "All accounts")], None, window, cx));
-    let rated_select = cx.new(|cx| SelectState::new(choices(&RATED), None, window, cx));
-    let sizes: Vec<Choice> = PAGE_SIZES
-        .iter()
-        .map(|size| Choice::new(size.to_string(), format!("{size} per page")))
-        .collect();
-    let size_select = cx.new(|cx| SelectState::new(sizes, None, window, cx));
-    let search_input = cx.new(|cx| InputState::new(window, cx).placeholder("Opponent or opening"));
+    let size_select = cx.new(|cx| kchess_ui::relabel::select(sizes, None, window, cx));
+    let search_input = cx.new(|cx| {
+        InputState::new(window, cx).placeholder_in_language(OPPONENT_OR_OPENING, window, cx)
+    });
     for (select, value) in [
         (&account_select, "all".to_string()),
         (&rated_select, "all".to_string()),
@@ -359,7 +362,7 @@ impl HistoryPage {
                     return;
                 }
                 let Some((setup, moves)) = pgn.as_deref().and_then(line_of) else {
-                    this.message = Some("That game could not be read".into());
+                    this.message = Some(text::history::THAT_GAME_COULD_NOT_BE_READ.into());
                     cx.notify();
                     return;
                 };
@@ -418,7 +421,7 @@ impl HistoryPage {
     /// The accounts the filter offers, kept up to date with the account store (as it changes).
     pub(super) fn sync_account_choices(&self, window: &mut Window, cx: &mut Context<Self>) {
         let accounts = crate::accounts::handle(cx).read(cx).with_chesscom();
-        let mut choices = vec![Choice::new("all", "All accounts")];
+        let mut choices = vec![Choice::new("all", text::history::ALL_ACCOUNTS)];
         choices.extend(crate::accounts::account_choices(&accounts));
         crate::accounts::fill_account_select(
             &self.lichess.account_select,
@@ -433,7 +436,7 @@ impl HistoryPage {
         self.side_of(game).map(|side| {
             let mut parts = Vec::new();
             if let Some(accuracy) = side.accuracy.as_ref().and_then(Number::as_f64) {
-                parts.push(format!("{accuracy}% accuracy"));
+                parts.push(text::history::accuracy_2(&accuracy));
             }
             parts.extend(
                 crate::reviews::judgment_counts(&side)
@@ -474,7 +477,7 @@ impl HistoryPage {
                             .ghost()
                             .small()
                             .icon(icon("arrow-left"))
-                            .label("All games")
+                            .label(text::history::ALL_GAMES)
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.close_lichess(window, cx)),
                             ),
@@ -485,8 +488,8 @@ impl HistoryPage {
                             .small()
                             .size(kchess_ui::widgets::ICON_TARGET)
                             .icon(icon("chevron-left"))
-                            .tooltip("Previous game")
-                            .accessibility_label("Previous game")
+                            .tooltip(text::history::PREVIOUS_GAME)
+                            .accessibility_label(text::history::PREVIOUS_GAME)
                             .disabled(self.lichess_neighbour(-1).is_none())
                             .on_click(
                                 cx.listener(|this, _, window, cx| {
@@ -500,8 +503,8 @@ impl HistoryPage {
                             .small()
                             .size(kchess_ui::widgets::ICON_TARGET)
                             .icon(icon("chevron-right"))
-                            .tooltip("Next game")
-                            .accessibility_label("Next game")
+                            .tooltip(text::history::NEXT_GAME)
+                            .accessibility_label(text::history::NEXT_GAME)
                             .disabled(self.lichess_neighbour(1).is_none())
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.step_lichess(1, window, cx)),
@@ -513,7 +516,7 @@ impl HistoryPage {
                             .gap(space::XS)
                             .text_size(font::LARGE)
                             .child(div().font_weight(FontWeight::MEDIUM).child(account))
-                            .child("vs")
+                            .child(text::history::VS)
                             .child(div().font_weight(FontWeight::MEDIUM).child(opponent))
                             .child(div().text_color(palette.text_muted).child(match opening {
                                 Some(opening) => format!("· {date} · {opening}"),
@@ -533,7 +536,7 @@ impl HistoryPage {
                             .small()
                             .disabled(!crate::game::pgn_analysable(pgn))
                             .icon(icon("chart-line"))
-                            .label("Review")
+                            .label(text::NAV_REVIEW)
                             .on_click(move |_, window, cx| {
                                 let ply = replay_handle.read(cx).ply();
                                 open_review(reviewed.clone(), ply, window, cx);
@@ -562,7 +565,7 @@ impl HistoryPage {
         let sync = Button::new("lichess-sync")
             .outline()
             .icon(icon("refresh-cw"))
-            .label("Sync games")
+            .label(text::SYNC_GAMES)
             .loading(busy)
             .disabled(busy)
             .on_click(cx.listener(|this, _, window, cx| this.sync_lichess(window, cx)));
@@ -643,28 +646,24 @@ impl HistoryPage {
             .flex_wrap()
             .gap(space::S)
             .when(several, |row| {
-                row.child(
-                    div()
-                        .w(px(180.))
-                        .child(Select::new(&tab.account_select).accessibility_label("Account")),
-                )
+                row.child(div().w(px(180.)).child(
+                    Select::new(&tab.account_select).accessibility_label(text::history::ACCOUNT),
+                ))
             })
             .child(results)
-            .child(
-                div()
-                    .w(px(160.))
-                    .child(Select::new(&tab.rated_select).accessibility_label("Rated or casual")),
-            )
+            .child(div().w(px(160.)).child(
+                Select::new(&tab.rated_select).accessibility_label(text::history::RATED_OR_CASUAL),
+            ))
             .child(div().w(px(200.)).child(widgets::search_input(
                 &tab.search_input,
-                "Search by opponent or opening",
+                text::history::SEARCH_BY_OPPONENT_OR_OPENING,
             )))
             .when(filtered, |row| {
                 row.child(
                     Button::new("lichess-clear")
                         .ghost()
                         .icon(icon("x"))
-                        .label("Clear filters")
+                        .label(text::history::CLEAR_FILTERS)
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.clear_lichess_filters(window, cx)
                         })),
@@ -682,7 +681,7 @@ impl HistoryPage {
                 .p(space::XXL)
                 .child(widgets::loading_rows(
                     "history-games-loading",
-                    "Loading games…",
+                    text::history::LOADING_GAMES,
                     6,
                     palette,
                 ))
@@ -696,15 +695,15 @@ impl HistoryPage {
         } else if tab.games.is_empty() {
             widgets::empty_state(
                 icon("search"),
-                "No games match these filters",
-                "Clear a filter or choose a longer period to see more games.",
+                text::history::NO_GAMES_MATCH_THESE_FILTERS,
+                text::history::CLEAR_A_FILTER_OR_CHOOSE_A,
                 palette,
             )
             .child(
                 h_flex().mt(space::S).child(
                     Button::new("lichess-clear-empty")
                         .outline()
-                        .label("Clear filters")
+                        .label(text::history::CLEAR_FILTERS)
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.clear_lichess_filters(window, cx)
                         })),
@@ -768,16 +767,16 @@ fn lichess_empty(has_accounts: bool, sync: Button, palette: &Palette) -> Div {
     if has_accounts {
         widgets::empty_state(
             icon("history"),
-            "No saved online games",
-            "Sync games to get started",
+            text::history::NO_SAVED_ONLINE_GAMES,
+            text::history::SYNC_GAMES_TO_GET_STARTED,
             palette,
         )
         .child(h_flex().mt(space::M).child(sync))
     } else {
         widgets::empty_state(
             icon("history"),
-            "No saved online games",
-            "Follow a Lichess player, or add your Chess.com username",
+            text::history::NO_SAVED_ONLINE_GAMES,
+            text::history::FOLLOW_A_LICHESS_PLAYER_OR_ADD,
             palette,
         )
         .child(
@@ -788,7 +787,7 @@ fn lichess_empty(has_accounts: bool, sync: Button, palette: &Palette) -> Div {
                     Button::new("lichess-follow")
                         .primary()
                         .icon(icon("user-plus"))
-                        .label("Follow a player")
+                        .label(text::history::FOLLOW_A_PLAYER)
                         .on_click(|_, window, cx| {
                             kchess_ui_nav::shell::open(Page::Friends, window, cx)
                         }),
@@ -796,7 +795,7 @@ fn lichess_empty(has_accounts: bool, sync: Button, palette: &Palette) -> Div {
                 .child(
                     Button::new("history-chesscom")
                         .outline()
-                        .label("Add Chess.com")
+                        .label(text::history::ADD_CHESS_COM)
                         .on_click(|_, window, cx| {
                             kchess_ui_nav::shell::open_settings(
                                 kchess_ui_nav::sections::Section::Accounts,
@@ -808,7 +807,7 @@ fn lichess_empty(has_accounts: bool, sync: Button, palette: &Palette) -> Div {
                 .child(
                     Button::new("lichess-analyse")
                         .outline()
-                        .label("Analyse a PGN")
+                        .label(text::history::ANALYSE_A_PGN)
                         .on_click(|_, window, cx| {
                             kchess_ui_nav::shell::open(Page::Analysis, window, cx)
                         }),
@@ -838,6 +837,13 @@ pub(super) fn open_review(game: LichessGame, ply: usize, window: &mut Window, cx
         window,
         cx,
     );
+}
+
+fn choices(items: &[(&str, text::Message)]) -> Vec<Choice> {
+    items
+        .iter()
+        .map(|(value, label)| Choice::new(*value, label.text()))
+        .collect()
 }
 
 #[cfg(test)]

@@ -1,9 +1,10 @@
 use serde_json::{Map, Value};
 
+use kchess_domain::said::{self, Said};
 use kchess_domain::{js, rules};
 
-const UNREADABLE: &str = "Lichess sent an unreadable game event. Reconnect to refresh the board.";
-const INVALID_MOVES: &str = "Lichess sent an invalid move list.";
+const UNREADABLE: Said = said::LICHESS_SENT_AN_UNREADABLE_GAME_EVENT;
+const INVALID_MOVES: Said = said::LICHESS_SENT_AN_INVALID_MOVE_LIST;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EventKind {
@@ -225,7 +226,7 @@ fn check(value: &Value, schema: &Check) -> Option<Value> {
     }
 }
 
-pub fn validate(raw: &Value) -> Result<Option<Value>, String> {
+pub fn validate(raw: &Value) -> Result<Option<Value>, Said> {
     let Value::Object(map) = raw else {
         return Ok(None);
     };
@@ -239,8 +240,8 @@ pub fn validate(raw: &Value) -> Result<Option<Value>, String> {
         .as_str()
         .and_then(EventKind::from_key)
         .map(entries_of_type)
-        .ok_or_else(|| UNREADABLE.to_string())?;
-    let event = object(raw, fields).ok_or_else(|| UNREADABLE.to_string())?;
+        .ok_or(UNREADABLE)?;
+    let event = object(raw, fields).ok_or(UNREADABLE)?;
     let moves = match kind.as_str() {
         Some("gameState") => event.get("moves"),
         Some("gameFull") => event.get("state").and_then(|state| state.get("moves")),
@@ -251,7 +252,7 @@ pub fn validate(raw: &Value) -> Result<Option<Value>, String> {
         .filter(|moves| !moves.is_empty())
         && !moves_are_valid(moves)
     {
-        return Err(INVALID_MOVES.to_string());
+        return Err(INVALID_MOVES);
     }
     Ok(Some(Value::Object(event)))
 }

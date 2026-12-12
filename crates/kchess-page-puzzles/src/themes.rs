@@ -1,5 +1,6 @@
 //! The puzzle themes as the Train tab, the history and the stats name them, and the opening an
 //! opening page asked puzzles of.
+use kchess_ui::text;
 
 use super::*;
 
@@ -12,7 +13,7 @@ pub(super) fn theme_groups() -> Vec<kchess_domain::puzzle::ThemeGroup> {
 fn mix() -> Theme {
     Theme {
         key: "mix".into(),
-        name: "Healthy mix".into(),
+        name: text::puzzles::HEALTHY_MIX.into(),
     }
 }
 

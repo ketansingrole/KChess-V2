@@ -68,14 +68,16 @@ struct Findings {
 
 fn every_page_at(app: &mut Harness, sizes: &[(f32, f32)]) -> Findings {
     let mut findings = Findings::default();
-    let pages: Vec<(Page, &'static str)> =
-        Page::all().map(|page| (page, page.info().label)).collect();
+    let pages: Vec<(Page, gpui_kit::SharedString)> = Page::all()
+        .map(|page| (page, page.info().label.text()))
+        .collect();
     for &(width, height) in sizes {
         app.cx
             .simulate_window_resize(app.window, size(px(width), px(height)));
         let (across, zoom) =
             app.with_window(|window, _| (window.viewport_size().width.as_f32(), window.zoom()));
-        for &(page, label) in &pages {
+        for (page, label) in &pages {
+            let page = *page;
             app.with_window(|window, cx| crate::shell::open(page, window, cx));
             app.settle();
             let controls = app.with_window(|window, _| in_front(window.elements()));
@@ -173,6 +175,199 @@ fn every_page_lays_out_its_controls_at_the_largest_interface_sizes(
             "the page keeps the smallest window's room at {largest}%: {viewport:?}"
         );
         assert_no_findings(&findings);
+    }
+}
+
+#[gpui_kit::test]
+fn the_translated_pages_hold_their_place_when_their_words_grow(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_ui::text::Language;
+    let findings = every_page_in(Language::Pseudo, cx, |label| label.contains('['));
+    assert_no_findings(&findings);
+}
+
+#[gpui_kit::test]
+fn the_pages_hold_their_place_when_they_read_right_to_left(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_ui::text::{Language, RIGHT_TO_LEFT_MARK};
+    let findings = every_page_in(Language::PseudoRightToLeft, cx, |label| {
+        label.starts_with(RIGHT_TO_LEFT_MARK)
+    });
+    assert_no_findings(&findings);
+}
+
+#[gpui_kit::test]
+fn the_pages_hold_their_place_in_german(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_ui::text::Language;
+    let german = written_only_in(Language::German);
+    let findings = every_page_in(Language::German, cx, |label| german.contains(label));
+    assert_no_findings(&findings);
+}
+
+#[gpui_kit::test]
+fn the_pages_hold_their_place_in_arabic(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_ui::text::Language;
+    let findings = every_page_in(Language::Arabic, cx, |label| {
+        label
+            .chars()
+            .any(|letter| ('\u{0600}'..='\u{06FF}').contains(&letter))
+    });
+    assert_no_findings(&findings);
+}
+
+fn written_only_in(language: kchess_ui::text::Language) -> std::collections::HashSet<String> {
+    differing_from_english(language, false)
+}
+
+fn differing_from_english(
+    language: kchess_ui::text::Language,
+    english_side: bool,
+) -> std::collections::HashSet<String> {
+    use kchess_ui::text::{AREAS, Language, language_on_this_thread, use_language_on_this_thread};
+    let labels_in = |language| {
+        let before = language_on_this_thread();
+        use_language_on_this_thread(Some(language));
+        let labels: Vec<String> = AREAS
+            .iter()
+            .flat_map(|area| area.labels)
+            .map(|label| label.text().to_string())
+            .collect();
+        use_language_on_this_thread(before);
+        labels
+    };
+    let english = labels_in(Language::English);
+    let translated = labels_in(language);
+    english
+        .into_iter()
+        .zip(translated)
+        .filter(|(english, translated)| english != translated)
+        .map(|(english, translated)| if english_side { english } else { translated })
+        .collect()
+}
+
+#[gpui_kit::test]
+fn every_page_relabels_itself_when_the_language_changes(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_ui::text::{Language, use_language_on_this_thread};
+    use_language_on_this_thread(Some(Language::English));
+    let german = differing_from_english(Language::German, false);
+    let english_only: std::collections::HashSet<String> =
+        differing_from_english(Language::German, true)
+            .into_iter()
+            .filter(|english| !german.contains(english))
+            .collect();
+    let mut app = Harness::start(cx);
+    let pages: Vec<Page> = Page::all().collect();
+    for page in &pages {
+        let page = *page;
+        app.with_window(|window, cx| crate::shell::open(page, window, cx));
+        app.settle();
+    }
+    app.with_window(|_, cx| kchess_ui_app::interface_language::choose(Some(Language::German), cx));
+    app.settle();
+    let mut left = Vec::new();
+    for page in &pages {
+        let page = *page;
+        app.with_window(|window, cx| crate::shell::open(page, window, cx));
+        app.settle();
+        let elements = app.with_window(|window, _| in_front(window.elements()));
+        let name = page.info().label.text();
+        left.extend(
+            elements
+                .iter()
+                .filter(|element| element.visible())
+                .flat_map(|element| [element.label(), element.value(), element.placeholder()])
+                .flatten()
+                .filter(|label| english_only.contains(*label))
+                .map(|label| format!("{name}: {label}")),
+        );
+    }
+    app.with_window(|_, cx| kchess_ui_app::interface_language::choose(None, cx));
+    app.settle();
+    use_language_on_this_thread(None);
+    left.sort();
+    left.dedup();
+    assert!(
+        left.is_empty(),
+        "still in English after the switch:\n{}",
+        left.join("\n")
+    );
+}
+
+fn every_page_in(
+    language: kchess_ui::text::Language,
+    cx: &mut gpui_kit::TestAppContext,
+    translated: impl Fn(&str) -> bool,
+) -> Findings {
+    use kchess_ui::text::use_language_on_this_thread;
+    let mut app = Harness::start(cx);
+    use_language_on_this_thread(Some(language));
+    app.with_window(|_, cx| kchess_ui::direction::follow_language(cx));
+    let home = Page::Dashboard.info().label.text();
+    assert!(translated(&home), "{home}");
+    let pages: Vec<(Page, gpui_kit::SharedString)> = Page::all()
+        .map(|page| (page, page.info().label.text()))
+        .collect();
+    let mut findings = Findings::default();
+    for &(width, height) in &SIZES {
+        app.cx
+            .simulate_window_resize(app.window, size(px(width), px(height)));
+        let across = app.with_window(|window, _| window.viewport_size().width.as_f32());
+        for (page, label) in &pages {
+            let page = *page;
+            app.with_window(|window, cx| crate::shell::open(page, window, cx));
+            app.settle();
+            let elements = app.with_window(|window, _| in_front(window.elements()));
+            let place = format!("{label} at {width}×{height}");
+            assert!(
+                elements
+                    .iter()
+                    .filter_map(ElementSnapshot::label)
+                    .any(&translated),
+                "{place}: no name in {language:?}"
+            );
+            check(&place, across, &elements, &mut findings);
+            named_inside(&place, across, &elements, &mut findings);
+            starts_on_its_side(&place, across, &home, language, &elements, &mut findings);
+        }
+    }
+    use_language_on_this_thread(None);
+    app.with_window(|_, cx| kchess_ui::direction::follow_language(cx));
+    findings
+}
+
+fn starts_on_its_side(
+    place: &str,
+    across: f32,
+    home: &str,
+    language: kchess_ui::text::Language,
+    elements: &[ElementSnapshot],
+    findings: &mut Findings,
+) {
+    let centres: Vec<f32> = elements
+        .iter()
+        .filter(|element| element.visible() && element.label() == Some(home))
+        .map(|element| f32::from(element.bounds().center().x))
+        .collect();
+    let on_its_side = |centre: &f32| (*centre > across / 2.) == language.is_right_to_left();
+    if !centres.is_empty() && !centres.iter().any(on_its_side) {
+        findings.problems.push(format!(
+            "{place}: {home} is at {centres:?} of {across}, on the wrong side for {language:?}"
+        ));
+    }
+}
+
+fn named_inside(page: &str, width: f32, elements: &[ElementSnapshot], findings: &mut Findings) {
+    for element in elements {
+        let named = element.label().is_some_and(|label| !label.is_empty());
+        let bounds = element.bounds();
+        if element.visible()
+            && named
+            && element.role().is_some()
+            && (f32::from(bounds.left()) < -0.5 || f32::from(bounds.right()) > width + 0.5)
+        {
+            findings.problems.push(format!(
+                "{page}: {} runs past the window ({bounds:?})",
+                describe(element)
+            ));
+        }
     }
 }
 
@@ -305,7 +500,7 @@ fn every_page_reads_its_headings_and_text_to_a_screen_reader(cx: &mut gpui_kit::
     let mut missing = Vec::new();
     let mut sections = 0;
     for page in Page::all().filter(|page| *page != Page::Settings) {
-        let label = page.info().label;
+        let label = page.info().label.text();
         app.with_window(|window, cx| crate::shell::open(page, window, cx));
         app.settle();
         let nodes = spoken_tree(&mut app);
@@ -315,9 +510,9 @@ fn every_page_reads_its_headings_and_text_to_a_screen_reader(cx: &mut gpui_kit::
                 .filter(move |(role, _, _, at)| role == "Heading" && *at == Some(level))
         };
         let names_page = |name: &String| {
-            name == label
+            *name == *label
                 || name
-                    .strip_prefix(label)
+                    .strip_prefix(&*label)
                     .is_some_and(|tab| tab.starts_with(" › "))
         };
         if !headings(1).any(|(_, name, _, _)| names_page(name)) {

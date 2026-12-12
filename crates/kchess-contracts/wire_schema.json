@@ -6006,7 +6006,7 @@
       "$ref": "#/$defs/Assistance"
     },
     "online:error": {
-      "type": "string"
+      "$ref": "#/$defs/Said"
     },
     "online:event": {
       "$ref": "#/$defs/ServerEvent"
@@ -6193,7 +6193,7 @@
           "$ref": "#/$defs/ActivityKind"
         },
         "text": {
-          "type": "string"
+          "$ref": "#/$defs/Said"
         },
         "username": {
           "type": [
@@ -6612,9 +6612,13 @@
           "type": "string"
         },
         "error": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Said"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       },
@@ -6701,6 +6705,20 @@
       ]
     },
     "ArchivedGame": {},
+    "Arg": {
+      "anyOf": [
+        {
+          "type": "number",
+          "format": "double"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/Said"
+        }
+      ]
+    },
     "Assistance": {
       "oneOf": [
         {
@@ -6727,7 +6745,7 @@
       "type": "object",
       "properties": {
         "label": {
-          "type": "string"
+          "$ref": "#/$defs/Said"
         },
         "record": {
           "$ref": "#/$defs/GameRecord"
@@ -7532,9 +7550,13 @@
           ]
         },
         "error": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Said"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       },
@@ -7819,9 +7841,13 @@
           "type": "boolean"
         },
         "problem": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Said"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "receivedAt": {
@@ -8438,7 +8464,7 @@
         "problems": {
           "type": "array",
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/Said"
           }
         }
       },
@@ -9271,7 +9297,7 @@
           "type": "string"
         },
         "message": {
-          "type": "string"
+          "$ref": "#/$defs/Said"
         },
         "needsReconnect": {
           "type": "boolean"
@@ -9807,10 +9833,20 @@
           "format": "uint64",
           "minimum": 0
         },
-        "message": {
+        "month": {
           "type": [
             "string",
             "null"
+          ]
+        },
+        "message": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Said"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       },
@@ -10887,9 +10923,13 @@
           ]
         },
         "error": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Said"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       },
@@ -11366,9 +11406,13 @@
           }
         },
         "studyError": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Said"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       },
@@ -12019,9 +12063,13 @@
           "$ref": "#/$defs/OnlinePhase"
         },
         "message": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Said"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       },
@@ -13147,9 +13195,13 @@
           "$ref": "#/$defs/OnlinePhase"
         },
         "message": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Said"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "kind": {
@@ -14138,9 +14190,13 @@
           "type": "boolean"
         },
         "message": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Said"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       },
@@ -14583,9 +14639,13 @@
           "minimum": 0
         },
         "message": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Said"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       },
@@ -15271,7 +15331,7 @@
           "type": "string"
         },
         "message": {
-          "type": "string"
+          "$ref": "#/$defs/Said"
         }
       },
       "required": [
@@ -15636,6 +15696,23 @@
         "best",
         "recent",
         "total"
+      ]
+    },
+    "Said": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "args": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Arg"
+          }
+        }
+      },
+      "required": [
+        "id"
       ]
     },
     "SampleRate": {
@@ -17148,9 +17225,13 @@
           "minimum": 0
         },
         "message": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Said"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       },
@@ -17821,9 +17902,13 @@
           "type": "boolean"
         },
         "problem": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Said"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "perf": {
@@ -18063,7 +18148,7 @@
         "problems": {
           "type": "array",
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/Said"
           }
         },
         "ledTeams": {
@@ -18330,9 +18415,13 @@
           "type": "boolean"
         },
         "problem": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Said"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "perf": {
@@ -18419,7 +18508,7 @@
           "type": "string"
         },
         "label": {
-          "type": "string"
+          "$ref": "#/$defs/Said"
         },
         "game_id": {
           "type": [
@@ -18847,6 +18936,25 @@
               "format": "uint16",
               "minimum": 0,
               "maximum": 65535
+            }
+          },
+          "required": [
+            "key",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "const": "kchess:interface-language"
+            },
+            "value": {
+              "type": [
+                "string",
+                "null"
+              ]
             }
           },
           "required": [
@@ -20432,6 +20540,12 @@
           "minimum": 0,
           "maximum": 65535
         },
+        "kchess:interface-language": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "kchess:whats-new-seen": {
           "type": [
             "string",
@@ -21435,9 +21549,13 @@
           "minimum": 0
         },
         "movesError": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Said"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "previous": {
@@ -21514,9 +21632,13 @@
           "$ref": "#/$defs/WatchPhase"
         },
         "message": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Said"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "kind": {
@@ -23576,6 +23698,12 @@
             "format": "uint16",
             "minimum": 0,
             "maximum": 65535
+          },
+          "kchess:interface-language": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "kchess:whats-new-seen": {
             "type": [

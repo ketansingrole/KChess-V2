@@ -1,0 +1,76 @@
+use super::{Argument, Message, arguments, format};
+
+labels! {
+    START_A_NEW_GAME = "computer-start-a-new-game";
+    YOUR_CURRENT_GAME_IS_STILL_IN = "computer-your-current-game-is-still-in";
+    NEW_GAME = "computer-new-game";
+    YOUR_COMPUTER_GAME_IS_STILL_IN = "computer-your-computer-game-is-still-in";
+    RESIGN_THIS_GAME = "computer-resign-this-game";
+    STOCKFISH_WINS_THE_GAME_STAYS_ON = "computer-stockfish-wins-the-game-stays-on";
+    RESIGN = "computer-resign";
+    YOUR_CURRENT_GAME_IS_STILL_IN_2 = "computer-your-current-game-is-still-in-2";
+    SWITCHING_SIDES_STARTS_A_NEW_GAME = "computer-switching-sides-starts-a-new-game";
+    TAKE_BACK = "computer-take-back";
+    REDO_MOVES = "computer-redo-moves";
+    SWITCH_SIDES = "computer-switch-sides";
+    COPY_PGN = "computer-copy-pgn";
+    REVIEW_GAME = "computer-review-game";
+    STOCKFISH_IS_THINKING = "computer-stockfish-is-thinking";
+    STOCKFISHS_MOVE = "computer-stockfishs-move";
+    THEIR_MOVE = "computer-their-move";
+    CHECK = "computer-check";
+    CHECK_AGAIN = "computer-check-again";
+    TO_PLAY = "computer-to-play";
+    FAIRY_STOCKFISH_NOT_FOUND = "computer-fairy-stockfish-not-found";
+    OUT_OF_THEIR_GAMES = "computer-out-of-their-games";
+    THEIR_OPENINGS = "computer-their-openings";
+    DIFFICULTY = "computer-difficulty";
+    GAME_OPTIONS = "computer-game-options";
+    SAY_E_FOUR_KNIGHT_F_THREE = "computer-say-e-four-knight-f-three";
+    YOU = "computer-you";
+    MOVES = "computer-moves";
+    NO_MOVES_YET = "computer-no-moves-yet";
+    VARIANT = "computer-variant";
+    PASTE_A_FEN_OR_SET_UP = "computer-paste-a-fen-or-set-up";
+    ENTER_A_NUMBER_FROM_0_TO = "computer-enter-a-number-from-0-to";
+    START_FROM = "computer-start-from";
+    STANDARD = "computer-standard";
+    CHESS960 = "computer-chess960";
+    A_POSITION = "computer-a-position";
+    CLOCK = "computer-clock";
+    YOU_PLAY = "computer-you-play";
+    VARIANT_START = "computer-variant-start";
+    STOCKFISH = "computer-stockfish";
+    OPPONENT = "computer-opponent";
+    STOCKFISH_STRENGTH = "computer-stockfish-strength";
+    START_GAME = "computer-start-game";
+    NEW_GAME_AGAINST_STOCKFISH = "computer-new-game-against-stockfish";
+    THE_GAME_IS_OVER_SAY_NEW = "computer-the-game-is-over-say-new";
+    GO_TO_THE_LAST_MOVE_TO = "computer-go-to-the-last-move-to";
+    WAIT_FOR_STOCKFISH_THEN_SAY_YOUR = "computer-wait-for-stockfish-then-say-your";
+    DONE = "computer-done";
+    CANCELLED = "computer-cancelled";
+    EXPECTED_CONFIRM_OR_CANCEL = "computer-expected-confirm-or-cancel";
+    SAY_CONFIRM_OR_CANCEL = "computer-say-confirm-or-cancel";
+    TOOK_BACK_YOUR_LAST_MOVE = "computer-took-back-your-last-move";
+    START_A_NEW_GAME_SAY_CONFIRM = "computer-start-a-new-game-say-confirm";
+    RESIGN_THIS_GAME_SAY_CONFIRM_OR = "computer-resign-this-game-say-confirm-or";
+    SWITCH_SIDES_AND_RESTART_SAY_CONFIRM = "computer-switch-sides-and-restart-say-confirm";
+    PLAY_AS_WHITE = "computer-play-as-white";
+    PLAY_AS_BLACK = "computer-play-as-black";
+}
+
+messages! {
+    fn is_thinking(player: impl Argument) = "computer-is-thinking";
+    fn are_thinking(band: impl Argument) = "computer-are-thinking";
+    fn s_move(player: impl Argument) = "computer-s-move";
+    fn start(label: impl Argument) = "computer-start";
+    fn the_saved_game_could_not_be(cause: impl Argument) = "computer-the-saved-game-could-not-be";
+    fn the_game_could_not_be_kept(cause: impl Argument) = "computer-the-game-could-not-be-kept";
+    fn as_text(level: impl Argument, player: impl Argument) = "computer-as";
+    fn moved(opponent_name: impl Argument) = "computer-moved";
+    fn your_move(san: impl Argument) = "computer-your-move";
+    fn engine_operation_failed(message: impl Argument) = "computer-engine-operation-failed";
+    fn switch_sides_play_2(other: impl Argument) = "computer-switch-sides-play-2";
+    fn stockfish_3(level: impl Argument) = "computer-stockfish-3";
+}

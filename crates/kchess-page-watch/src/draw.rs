@@ -2,6 +2,7 @@
 
 use super::*;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 
@@ -13,9 +14,9 @@ impl WatchPage {
                 widgets::StatusBanner::new(
                     widgets::Tone::Alert,
                     icon("swords"),
-                    "You are in a game".into(),
+                    text::watch::YOU_ARE_IN_A_GAME.into(),
                 )
-                .detail("Watching is paused while your game uses the connection".into())
+                .detail(text::watch::WATCHING_IS_PAUSED_WHILE_YOUR_GAME.into())
                 .into_any_element(),
             );
         }
@@ -38,7 +39,7 @@ impl WatchPage {
             cx.listener(move |this, _: &ClickEvent, _, cx| this.watch(target.clone(), cx))
         });
         // Try again goes beside what went wrong, as on every card that failed to load.
-        match (self.error.clone(), retry) {
+        match (self.error.as_ref().map(text::said), retry) {
             (Some(error), Some(retry)) => notices.push(
                 widgets::retry_line("watch-retry", error, palette.error, retry)
                     .id("watch-error")
@@ -136,15 +137,16 @@ impl WatchPage {
     fn tv_error(&self, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
         let message = self
             .error
-            .clone()
-            .or_else(|| self.channels_error.clone())
+            .as_ref()
+            .or(self.channels_error.as_ref())
+            .map(text::said)
             .unwrap_or_default();
         widgets::card(palette)
             .child(
                 widgets::empty_state(
                     icon("triangle-alert"),
                     message,
-                    "Lichess TV needs a connection. Try again once you are back online.",
+                    text::watch::LICHESS_TV_NEEDS_A_CONNECTION_TRY,
                     palette,
                 )
                 .child(h_flex().justify_center().mt(space::S).child(
@@ -169,7 +171,7 @@ impl WatchPage {
 
 /// The page's badge for a live game.
 pub(crate) fn live_badge(palette: &Palette) -> Div {
-    widgets::badge("Live", Look::Error, palette)
+    widgets::badge(text::watch::LIVE, Look::Error, palette)
         .gap(space::XS)
         .child(icon("radio").size(icon_size::TINY))
 }

@@ -16,7 +16,7 @@ pub struct Live<C: CoreCall> {
     call: C,
     log_area: &'static str,
     value: Option<C::Answer>,
-    error: Option<SharedString>,
+    error: Option<kchess_contracts::said::Said>,
     busy: bool,
     reads: Reads,
     work: Option<Task<()>>,
@@ -78,8 +78,10 @@ where
         self.value.as_ref()
     }
 
-    pub fn error(&self) -> Option<&SharedString> {
-        self.error.as_ref()
+    pub fn error(&self) -> Option<SharedString> {
+        self.error
+            .as_ref()
+            .map(|error| kchess_ui::text::said(error).into())
     }
 
     #[cfg(any(test, feature = "test-support"))]
@@ -118,7 +120,7 @@ where
                     self.value = Some(value);
                 }
             }
-            Err(cause) => self.error = Some(crate::loading::failure(self.log_area, &cause).into()),
+            Err(cause) => self.error = Some(crate::loading::failed(self.log_area, &cause)),
         }
         cx.notify();
     }

@@ -9,20 +9,21 @@ use super::*;
 /// A field for a secret (an entry code), masked until its eye button shows it. GPUI Kit's own
 /// `mask_toggle` draws that button 12 px square, too small a target, so this draws a small kit
 /// button in the field instead. `state` starts masked (`InputState::masked(true)`).
-pub fn secret_input(state: &Entity<InputState>, label: &'static str, cx: &App) -> Input {
+pub fn secret_input(state: &Entity<InputState>, label: impl Into<SharedString>, cx: &App) -> Input {
+    let label = label.into();
     let masked = state.read(cx).presentation().is_masked();
     let field = state.clone();
-    Input::new(state).aria_label(label).suffix(
+    Input::new(state).aria_label(label.clone()).suffix(
         Button::new("reveal")
             .ghost()
             // gpui-lints: allow(small_icon_button) it sits inside a field 32 px tall
             .small()
             .icon(icon(if masked { "eye" } else { "eye-off" }))
-            .accessibility_label(format!(
-                "{} {}",
-                if masked { "Show" } else { "Hide" },
-                label.to_lowercase()
-            ))
+            .accessibility_label(if masked {
+                text::show_secret(&label.to_lowercase())
+            } else {
+                text::hide_secret(&label.to_lowercase())
+            })
             .tab_stop(false)
             .on_click(move |_, window, cx| {
                 field.update(cx, |field, cx| field.toggle_masked(window, cx))

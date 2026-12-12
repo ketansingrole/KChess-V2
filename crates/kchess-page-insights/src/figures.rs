@@ -1,4 +1,5 @@
 use super::*;
+use kchess_ui::text;
 
 pub(crate) fn record(record: &GameRecord) -> (f64, f64, f64) {
     (record.win as f64, record.draw as f64, record.loss as f64)
@@ -41,8 +42,8 @@ pub(crate) fn by_clock(time: Option<&TimeUseReport>) -> Vec<(String, (f64, f64, 
         return Vec::new();
     };
     [
-        ("Short of time", time.trouble),
-        ("Time to spare", time.spare),
+        (text::insights::SHORT_OF_TIME, time.trouble),
+        (text::insights::TIME_TO_SPARE, time.spare),
     ]
     .into_iter()
     .filter(|(_, part)| part.total > 0)
@@ -52,11 +53,15 @@ pub(crate) fn by_clock(time: Option<&TimeUseReport>) -> Vec<(String, (f64, f64, 
 
 pub(crate) fn seconds(value: f64) -> String {
     if value < 60. {
-        format!("{value:.1} s")
+        format!("{} s", kchess_ui::locale::decimal(value, 1))
     } else {
         let whole = value.round() as i64;
-        format!("{} min {} s", whole / 60, whole % 60)
+        text::insights::min_s(whole / 60, whole % 60)
     }
+}
+
+pub(crate) fn spare_line(rate: f64) -> String {
+    text::insights::with_time_to_spare(kchess_ui::locale::decimal(rate, 1))
 }
 
 pub(crate) fn blunder_rate(entry: &Blunders) -> Option<f64> {
@@ -93,37 +98,40 @@ pub(crate) fn columns(width: Pixels) -> usize {
     ((f32::from(width) + 16.) / 316.).floor().clamp(1., 3.) as usize
 }
 
-pub(crate) fn result_parts(report: &InsightsReport) -> Vec<(&'static str, Rows)> {
+pub(crate) fn result_parts(report: &InsightsReport) -> Vec<(text::Message, Rows)> {
     let bands = |bands: &[kchess_contracts::types::BandRecord]| -> Rows {
         bands
             .iter()
-            .map(|band| (band.label.clone(), record(&band.record)))
+            .map(|band| (text::said(&band.label), record(&band.record)))
             .collect()
     };
     vec![
         (
-            "By colour",
+            text::insights::BY_COLOUR,
             vec![
-                ("White".into(), record(&report.by_color.white)),
-                ("Black".into(), record(&report.by_color.black)),
+                (text::SIDE_WHITE.into(), record(&report.by_color.white)),
+                (text::SIDE_BLACK.into(), record(&report.by_color.black)),
             ],
         ),
         (
-            "By speed",
+            text::insights::BY_SPEED,
             report
                 .by_speed
                 .iter()
                 .map(|entry| {
-                    let name = entry.speed.label();
+                    let name = text::speed_text(entry.speed.label());
                     (name.to_string(), record(&entry.record))
                 })
                 .collect(),
         ),
-        ("By opponent rating", bands(&report.by_opponent)),
-        ("By game length", bands(&report.by_length)),
-        ("By clock", by_clock(report.time_use.as_ref())),
         (
-            "By day",
+            text::insights::BY_OPPONENT_RATING,
+            bands(&report.by_opponent),
+        ),
+        (text::insights::BY_GAME_LENGTH, bands(&report.by_length)),
+        (text::insights::BY_CLOCK, by_clock(report.time_use.as_ref())),
+        (
+            text::insights::BY_DAY,
             report
                 .by_weekday
                 .iter()
@@ -131,15 +139,15 @@ pub(crate) fn result_parts(report: &InsightsReport) -> Vec<(&'static str, Rows)>
                 .map(|(day, entry)| (kchess_ui::dates::weekday_from_sunday(day), record(entry)))
                 .collect(),
         ),
-        ("By time of day", by_time(&report.by_hour)),
+        (text::insights::BY_TIME_OF_DAY, by_time(&report.by_hour)),
         (
-            "How games ended",
+            text::insights::HOW_GAMES_ENDED,
             report
                 .endings
                 .iter()
                 .map(|entry| {
                     (
-                        kchess_domain::records::games::status_label(&entry.status).to_string(),
+                        text::said(&kchess_domain::records::games::status_label(&entry.status)),
                         record(&entry.record),
                     )
                 })

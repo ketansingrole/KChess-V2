@@ -4,13 +4,16 @@
 //! their report.
 
 use gpui_kit::base::TestSupportExt as _;
-use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{WindowExt as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseId, GameDbGameId};
 use kchess_contracts::types::{GameDbEventPlayer, GameDbEventReport, GameDbEventResult};
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 use crate::DatabasePage;
@@ -85,16 +88,10 @@ fn summary(report: &GameDbEventReport) -> String {
     [
         report.site.clone(),
         dates,
-        Some(widgets::format_counted(
-            report.games as f64,
-            "game",
-            "games",
-        )),
-        Some(widgets::format_counted(
+        Some(text::games_count(text::Count::of(report.games as f64))),
+        Some(text::database::players_count(text::Count::of(
             report.players.len() as f64,
-            "player",
-            "players",
-        )),
+        ))),
     ]
     .into_iter()
     .flatten()
@@ -229,13 +226,18 @@ impl EventTable {
         let muted = palette.text_muted;
         let count = report.players.len();
         let grid = crosstable(count);
-        let number = |text: SharedString| div().w(NUMBER).flex_none().text_right().child(text);
+        let number = |text: SharedString| div().w(NUMBER).flex_none().text_align_end().child(text);
         let header = h_flex()
             .gap(GAP)
             .px(space::XS)
             .text_color(muted)
-            .child(div().w(PLACE + NAME).flex_none().child("Player"))
-            .child(number(SharedString::new_static("Rating")))
+            .child(
+                div()
+                    .w(PLACE + NAME)
+                    .flex_none()
+                    .child(text::database::PLAYER),
+            )
+            .child(number(text::database::RATING.text()))
             .when(grid, |row| {
                 row.child(div().w(APART).flex_none())
                     .children((1..=count).map(|column| {
@@ -246,21 +248,20 @@ impl EventTable {
                             .child(column.to_string())
                     }))
             })
-            .child(number(SharedString::new_static("Points")))
+            .child(number(text::database::POINTS.text()))
             .when(!grid, |row| {
                 row.child(number(SharedString::new_static("W–D–L")))
             })
             .child(number(SharedString::new_static("SB")))
-            .child(number(SharedString::new_static("Perf.")));
+            .child(number(text::database::PERF.text()));
         let rows = report.players.iter().enumerate().map(|(place, player)| {
-            let label = format!(
-                "{}. {}, {} points, won {}, drew {}, lost {}",
+            let label = text::database::points_won_drew_lost(
                 place + 1,
-                player.name,
+                &player.name,
                 points(player.half_points),
                 player.wins,
                 player.draws,
-                player.losses
+                player.losses,
             );
             let optional = |value: Option<u32>| -> SharedString {
                 value
@@ -325,17 +326,13 @@ impl EventTable {
                     (other.clone(), player.name.clone())
                 };
                 let game = result.game;
-                let label = format!(
-                    "{} against {}{}: {}",
-                    player.name,
-                    other,
-                    result
-                        .round
-                        .as_deref()
-                        .map(|round| format!(", round {round}"))
-                        .unwrap_or_default(),
-                    points(u32::from(result.half_points))
-                );
+                let score = points(u32::from(result.half_points));
+                let label = match result.round.as_deref() {
+                    Some(round) => {
+                        text::database::against_in_round(&player.name, &other, round, &score)
+                    }
+                    None => text::database::against(&player.name, &other, &score),
+                };
                 div()
                     .id(SharedString::from(format!("event-result-{place}-{game}")))
                     .test_support()
@@ -364,7 +361,9 @@ impl Render for EventTable {
                     .text_color(palette.error)
                     .child(error.clone())
                     .into_any_element(),
-                None => widgets::loading("Reading the event…", &palette).into_any_element(),
+                None => {
+                    widgets::loading(text::database::READING_THE_EVENT, &palette).into_any_element()
+                }
             };
             return v_flex().gap(space::M).child(body);
         };

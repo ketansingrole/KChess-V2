@@ -3,14 +3,19 @@
 use super::*;
 use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 /// Why an import was refused.
-pub(super) const INVALID_IMPORT: &str = "Paste valid PGN with up to 64 chapters";
-pub(super) const VARIANT_IMPORT: &str = "A chapter is in a variant KChess doesn't play";
+pub(super) const INVALID_IMPORT: kchess_ui::text::Message =
+    text::studies::PASTE_VALID_PGN_WITH_UP_TO;
+pub(super) const VARIANT_IMPORT: kchess_ui::text::Message =
+    text::studies::A_CHAPTER_IS_IN_A_VARIANT;
 
 /// An import's chapters: each game named by its `ChapterName`, or numbered.
-pub(super) fn import_chapters(text: &str) -> Result<Vec<(String, String)>, &'static str> {
+pub(super) fn import_chapters(
+    text: &str,
+) -> Result<Vec<(String, String)>, kchess_ui::text::Message> {
     let chapters: Vec<(String, String)> = kchess_domain::position::pgn_games(text)
         .into_iter()
         .enumerate()
@@ -20,7 +25,7 @@ pub(super) fn import_chapters(text: &str) -> Result<Vec<(String, String)>, &'sta
                 .iter()
                 .find(|(name, _)| name == "ChapterName")
                 .map_or_else(
-                    || format!("Chapter {}", index + 1),
+                    || text::studies::chapter(index + 1),
                     |(_, value)| value.clone(),
                 );
             (name, game.pgn)
@@ -53,9 +58,12 @@ pub(super) fn import_name(first: &str) -> Option<String> {
             .filter(|value| !value.is_empty() && *value != "?")
             .map(str::to_string)
     };
-    match (header("White"), header("Black")) {
+    match (
+        header(text::SIDE_WHITE.as_str()),
+        header(text::SIDE_BLACK.as_str()),
+    ) {
         (Some(white), Some(black)) => Some(format!("{white} – {black}")),
-        _ => header("Event"),
+        _ => header(text::studies::EVENT.as_str()),
     }
 }
 
@@ -77,7 +85,7 @@ impl StudiesPage {
         }
         crate::widgets::open_dialog(window, cx, move |dialog, _, _| {
             dialog
-                .title("Import a study")
+                .title(text::studies::IMPORT_A_STUDY)
                 .w(DialogSize::Medium)
                 .child(import.clone())
         });
@@ -88,7 +96,7 @@ impl StudiesPage {
 pub(super) struct ImportStudy {
     name: Entity<InputState>,
     text: Entity<TextareaState>,
-    error: Option<SharedString>,
+    error: Option<kchess_contracts::said::Said>,
     /// The study is being saved: Import again would save it a second time.
     saving: bool,
     _subscription: Subscription,
@@ -97,7 +105,11 @@ pub(super) struct ImportStudy {
 impl ImportStudy {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> ImportStudy {
         let name = cx.new(|cx| {
-            InputState::new(window, cx).placeholder("Name (optional: taken from the PGN)")
+            InputState::new(window, cx).placeholder_in_language(
+                text::studies::NAME_OPTIONAL_TAKEN_FROM_THE_PGN,
+                window,
+                cx,
+            )
         });
         let text = cx.new(|cx| {
             TextareaState::new(window, cx)
@@ -130,8 +142,11 @@ impl ImportStudy {
         let library = StudiesPage::library(cx);
         let given = self.name.read(cx).value().trim().to_string();
         let name = if given.is_empty() {
-            import_name(&chapters[0].1)
-                .unwrap_or_else(|| library.read(cx).fresh_name("Imported study"))
+            import_name(&chapters[0].1).unwrap_or_else(|| {
+                library
+                    .read(cx)
+                    .fresh_name(text::studies::IMPORTED_STUDY.as_str())
+            })
         } else {
             given
         };
@@ -162,9 +177,9 @@ impl ImportStudy {
                     let id = result.id.unwrap_or_default();
                     window.push_notice(
                         widgets::action_notification(
-                            Notice::success("Study imported"),
+                            Notice::success(text::studies::STUDY_IMPORTED),
                             "open-imported",
-                            "Open",
+                            text::DROP_TO_OPEN.as_str(),
                             move |window, cx| StudiesPage::open(id.clone(), window, cx),
                         ),
                         cx,
@@ -173,7 +188,7 @@ impl ImportStudy {
                 Err(cause) => {
                     crate::log::write(Level::Warn, "studies", &format!("Import failed: {cause}"));
                     this.saving = false;
-                    this.error = Some(cause.into());
+                    this.error = Some(cause);
                     cx.notify();
                 }
             })
@@ -193,24 +208,24 @@ impl Render for ImportStudy {
                 div()
                     .text_size(font::LARGE)
                     .text_color(palette.text_muted)
-                    .child("Paste PGN chapters"),
+                    .child(text::studies::PASTE_PGN_CHAPTERS),
             )
-            .child(Input::new(&self.name).aria_label("Study name"))
+            .child(Input::new(&self.name).aria_label(text::studies::STUDY_NAME))
             .child(Textarea::new(&self.text).aria_label("PGN"))
             .child(widgets::dialog_footer(
                 self.error
-                    .clone()
-                    .map(|error| ("import-study-error", error)),
+                    .as_ref()
+                    .map(|error| ("import-study-error", text::said(error).into())),
                 None,
                 [
                     Button::new("import-cancel")
                         .ghost()
-                        .label("Cancel")
+                        .label(text::CANCEL)
                         .on_click(|_, window, cx| window.close_dialog(cx))
                         .into_any_element(),
                     Button::new("import-run")
                         .primary()
-                        .label("Import")
+                        .label(text::studies::IMPORT)
                         .disabled(empty || self.saving)
                         .on_click(cx.listener(|this, _, window, cx| this.run(window, cx)))
                         .into_any_element(),

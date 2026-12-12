@@ -197,11 +197,12 @@ fn start_and_open_every_page_over_a_full_profile(cx: &mut TestAppContext) {
     let mut app = Harness::start(cx);
     fill(&mut app);
     let mut starts: Vec<[f64; 3]> = Vec::new();
-    let mut pages: Vec<(Page, &'static str)> =
-        Page::all().map(|page| (page, page.info().label)).collect();
+    let mut pages: Vec<(Page, gpui_kit::SharedString)> = Page::all()
+        .map(|page| (page, page.info().label.text()))
+        .collect();
     // `KCHESS_PERF_PAGES=Studies,Game history`: those pages alone, to profile their openings.
     if let Some(only) = kchess_host::env::var("KCHESS_PERF_PAGES") {
-        pages.retain(|(_, label)| only.split(',').any(|name| name == *label));
+        pages.retain(|(_, label)| only.split(',').any(|name| *name == **label));
     }
     let mut first: Vec<Vec<f64>> = vec![Vec::new(); pages.len()];
     let mut again: Vec<Vec<f64>> = vec![Vec::new(); pages.len()];

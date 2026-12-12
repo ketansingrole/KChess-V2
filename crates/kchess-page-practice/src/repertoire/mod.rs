@@ -3,6 +3,7 @@ use kchess_contracts::types::{
     Keyed, RepertoireChapter, RepertoireMisses, RepertoireSchedule, RepertoireStudy, Study,
 };
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use std::time::Duration;
 
@@ -95,9 +96,9 @@ fn player_names(players: &[(&str, &str, &str)]) -> Vec<(String, String)> {
 
 fn expected_text(expected: &[&str]) -> String {
     if expected.is_empty() {
-        "Expected nothing (line ended)".to_string()
+        text::practice::EXPECTED_NOTHING_LINE_ENDED.to_string()
     } else {
-        format!("Expected {}", expected.join(" or "))
+        text::practice::expected(expected.join(text::practice::OR.as_str()))
     }
 }
 
@@ -324,29 +325,32 @@ impl Render for Repertoire {
             .gap(space::M)
             .child(panel_head(help, &palette, cx))
             .child(run::field(
-                "Lines from",
+                text::practice::LINES_FROM.as_str(),
                 Select::new(&self.study_select)
                     .small()
-                    .placeholder("Choose an opening or study")
-                    .accessibility_label("Lines from"),
+                    .placeholder(text::practice::CHOOSE_AN_OPENING_OR_STUDY)
+                    .accessibility_label(text::practice::LINES_FROM),
                 &palette,
             ))
             .when(!drills_opening && chapters > 1, |panel| {
                 panel.child(run::field(
-                    "Chapter",
+                    text::practice::CHAPTER.as_str(),
                     Select::new(&self.chapter_select)
                         .small()
-                        .accessibility_label("Chapter"),
+                        .accessibility_label(text::practice::CHAPTER),
                     &palette,
                 ))
             })
             .child(run::field(
-                "You play",
+                text::practice::YOU_PLAY.as_str(),
                 color_pills(color, &palette, cx),
                 &palette,
             ))
             .when(drills_opening && self.preparing, |panel| {
-                panel.child(widgets::loading("Loading popular replies…", &palette))
+                panel.child(widgets::loading(
+                    text::practice::LOADING_POPULAR_REPLIES,
+                    &palette,
+                ))
             })
             .children(self.opening_note(drills_opening, &palette))
             .children(

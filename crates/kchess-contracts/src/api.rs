@@ -59,7 +59,7 @@ pub fn build<C: CoreCall>(make: impl FnOnce() -> Result<C, CoreError>) -> Result
 pub fn decode<C: CoreCall>(answer: Value) -> Result<C::Answer, CoreError> {
     serde_json::from_value(answer).map_err(|cause| {
         CoreError::wrap(
-            format!("The core's answer to {} could not be read.", C::METHOD),
+            crate::said::the_cores_answer_to_could_not_be(C::METHOD.to_string()),
             cause,
         )
     })
@@ -78,7 +78,7 @@ pub fn arg(method: &str, value: impl Serialize) -> Result<Value, CoreError> {
 
 fn unwritten(method: &str, cause: impl std::fmt::Display) -> CoreError {
     CoreError::wrap(
-        format!("An argument of {method} could not be written."),
+        crate::said::an_argument_of_could_not_be_written(method.to_string()),
         cause,
     )
 }
@@ -118,54 +118,57 @@ impl Assist {
         CoreError::new(self.refusal(why)).with_kind(ErrorKind::Withheld)
     }
 
-    pub(crate) fn refusal(self, why: Assistance) -> &'static str {
+    pub(crate) fn refusal(self, why: Assistance) -> crate::said::Said {
         match (self, why) {
             (Assist::Engine, Assistance::Unverified) => {
-                "Engine assistance is unavailable until your Lichess game status is verified."
+                crate::said::ENGINE_ASSISTANCE_IS_UNAVAILABLE_UNTIL_YOUR_LICHESS
             }
             (Assist::Engine, Assistance::Arena) => {
-                "Engine assistance is unavailable while you play in a Lichess arena."
+                crate::said::ENGINE_ASSISTANCE_IS_UNAVAILABLE_WHILE_YOU_PLAY
             }
-            (Assist::Engine, _) => "Engine assistance is unavailable during a live Lichess game.",
+            (Assist::Engine, _) => crate::said::ENGINE_ASSISTANCE_IS_UNAVAILABLE_DURING_A_LIVE,
             (Assist::Analysis, Assistance::Unverified) => {
-                "Analysis is unavailable until your Lichess game status is verified."
+                crate::said::ANALYSIS_IS_UNAVAILABLE_UNTIL_YOUR_LICHESS_GAME
             }
             (Assist::Analysis, Assistance::Arena) => {
-                "Analysis is unavailable while you play in a Lichess arena."
+                crate::said::ANALYSIS_IS_UNAVAILABLE_WHILE_YOU_PLAY_IN
             }
-            (Assist::Analysis, _) => "Analysis is unavailable during a live Lichess game.",
+            (Assist::Analysis, _) => crate::said::ANALYSIS_IS_UNAVAILABLE_DURING_A_LIVE_LICHESS,
             (Assist::Review, Assistance::Unverified) => {
-                "Review is unavailable until your Lichess game status is verified."
+                crate::said::REVIEW_IS_UNAVAILABLE_UNTIL_YOUR_LICHESS_GAME
             }
             (Assist::Review, Assistance::Arena) => {
-                "Review is unavailable while you play in a Lichess arena."
+                crate::said::REVIEW_IS_UNAVAILABLE_WHILE_YOU_PLAY_IN
             }
-            (Assist::Review, _) => "Review is unavailable during a live Lichess game.",
+            (Assist::Review, _) => crate::said::REVIEW_IS_UNAVAILABLE_DURING_A_LIVE_LICHESS,
             (Assist::Lookups, Assistance::Unverified) => {
-                "Position lookups are unavailable until your Lichess game status is verified."
+                crate::said::POSITION_LOOKUPS_ARE_UNAVAILABLE_UNTIL_YOUR_LICHESS
             }
             (Assist::Lookups, Assistance::Arena) => {
-                "Position lookups are unavailable while you play in a Lichess arena."
+                crate::said::POSITION_LOOKUPS_ARE_UNAVAILABLE_WHILE_YOU_PLAY
             }
-            (Assist::Lookups, _) => "Position lookups are unavailable during a live Lichess game.",
+            (Assist::Lookups, _) => crate::said::POSITION_LOOKUPS_ARE_UNAVAILABLE_DURING_A_LIVE,
             (Assist::Explain, Assistance::Unverified) => {
-                "Explanations are unavailable until your Lichess game status is verified."
+                crate::said::EXPLANATIONS_ARE_UNAVAILABLE_UNTIL_YOUR_LICHESS_GAME
             }
             (Assist::Explain, Assistance::Arena) => {
-                "Explanations are unavailable while you play in a Lichess arena."
+                crate::said::EXPLANATIONS_ARE_UNAVAILABLE_WHILE_YOU_PLAY_IN
             }
-            (Assist::Explain, _) => "Explanations are unavailable during a live Lichess game.",
+            (Assist::Explain, _) => crate::said::EXPLANATIONS_ARE_UNAVAILABLE_DURING_A_LIVE_LICHESS,
         }
     }
 }
 
 #[doc(hidden)]
-pub(crate) fn count_error(method: &str) -> String {
-    format!("Invalid argument count for {method}.")
+pub(crate) fn count_error(method: &str) -> crate::said::Said {
+    crate::said::check_invalid_argument_count(method)
 }
 
 #[doc(hidden)]
-pub(crate) fn typed<T: DeserializeOwned>(args: &[Value], at: usize) -> Result<T, String> {
+pub(crate) fn typed<T: DeserializeOwned>(
+    args: &[Value],
+    at: usize,
+) -> Result<T, crate::said::Said> {
     crate::check::check(args.get(at).cloned().unwrap_or(Value::Null))
 }
 
@@ -177,7 +180,7 @@ pub(crate) fn listed(value: &impl Serialize) -> Result<Value, String> {
 #[doc(hidden)]
 pub(crate) fn answer(value: impl Serialize) -> Result<Value, CoreError> {
     serde_json::to_value(value)
-        .map_err(|cause| CoreError::wrap("Could not send the answer.", cause))
+        .map_err(|cause| CoreError::wrap(crate::said::COULD_NOT_SEND_THE_ANSWER, cause))
 }
 
 /// and the answer. An argument is checked by its type's `Deserialize`. `#[check(f)]` checks
@@ -263,7 +266,7 @@ macro_rules! core_api {
                 pub(super) fn $fn(
                     method: &str,
                     args: &[Value],
-                ) -> Result<($($ty,)* $($($opt_ty,)+)?), String> {
+                ) -> Result<($($ty,)* $($($opt_ty,)+)?), crate::said::Said> {
                     let required = core_api!(@count $($arg)*);
                     let total = required $(+ core_api!(@count $($opt)+))?;
                     if args.len() < required || args.len() > total {
@@ -311,7 +314,7 @@ macro_rules! core_api {
                     let ($($arg,)* $($($opt,)+)?) = match checked {
                         Ok(checked) => checked,
                         Err(cause) => {
-                            api.refused_arguments($method, &cause);
+                            api.refused_arguments($method, &cause.english());
                             return Err(CoreError::new(cause));
                         }
                     };
@@ -363,7 +366,7 @@ macro_rules! core_api {
                     ) -> impl ::std::future::Future<Output = Result<$answer, CoreError>> + Send {
                         ::std::future::ready(self.answer_method($method).and_then(|answer| {
                             serde_json::from_value(answer).map_err(|cause| {
-                                CoreError::caused_by(format!("Invalid answer of {}.", $method), cause)
+                                CoreError::caused_by(crate::said::invalid_answer_of($method.to_string()), cause)
                             })
                         }))
                     }
@@ -414,7 +417,7 @@ macro_rules! core_api {
         pub fn check_arguments(method: &str, args: Vec<Value>) -> Option<Result<Vec<Value>, String>> {
             Some(match method {
                 $($(
-                    $method => arguments::$fn(method, &args).and_then(
+                    $method => arguments::$fn(method, &args).map_err(|cause| cause.english()).and_then(
                         |($($arg,)* $($($opt,)+)?)| {
                             Ok(vec![
                                 $(crate::api::listed(&$arg)?,)*
@@ -449,7 +452,7 @@ macro_rules! core_api {
                 $($(
                     $method => answer(runs::$fn(api, args).await?),
                 )*)*
-                _ => Err(CoreError::new(format!("Unknown core method {method}."))),
+                _ => Err(CoreError::new(crate::said::unknown_core_method(method.to_string()))),
             }
         }
     };

@@ -6,6 +6,7 @@ use gpui_kit::*;
 use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::notice::Notice;
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::text;
 
 use super::StudyBar;
 use super::details::GameDetails;
@@ -43,8 +44,8 @@ impl StudyBar {
                     this.name
                         .update(cx, |input, cx| input.set_value(current, window, cx));
                     kchess_ui_app::notifications::error(
-                        Some("Could not rename the study"),
-                        cause,
+                        Some(text::analysis::COULD_NOT_RENAME_THE_STUDY.as_str()),
+                        text::said(&cause),
                         window,
                         cx,
                     );
@@ -65,15 +66,15 @@ impl StudyBar {
             .database_game()
             .map(|game| game.database.clone());
         let ask = kchess_ui_data::database_target::Ask {
-            title: "Save to a database",
+            title: text::analysis::SAVE_TO_A_DATABASE.as_str(),
             choices: kchess_ui_data::database_target::targets(
                 cx.global::<GameDbHandle>().0.read(cx).databases(cx),
                 None,
             ),
-            kind: "Database",
+            kind: text::PAGE_DATABASE_SHORT.as_str(),
             first,
-            name: "Saved games".to_string(),
-            confirm: "Save".to_string(),
+            name: text::analysis::SAVED_GAMES.to_string(),
+            confirm: text::analysis::SAVE.to_string(),
             glyph: "save",
         };
         kchess_ui_data::database_target::open(ask, window, cx, move |into, name, window, cx| {
@@ -100,14 +101,15 @@ impl StudyBar {
         let Some(analysis) = self.analysis.upgrade() else {
             return;
         };
-        let name = analysis
-            .read(cx)
-            .players()
-            .unwrap_or_else(|| Self::library(cx).read(cx).fresh_name("Untitled study"));
+        let name = analysis.read(cx).players().unwrap_or_else(|| {
+            Self::library(cx)
+                .read(cx)
+                .fresh_name(text::analysis::UNTITLED_STUDY.as_str())
+        });
         NameDialog::open(
-            "Save as study",
+            text::analysis::SAVE_AS_STUDY,
             &name,
-            "Save study",
+            text::analysis::SAVE_STUDY,
             window,
             cx,
             move |name, dialog, window, cx| {
@@ -119,14 +121,14 @@ impl StudyBar {
                             Ok(_) => {
                                 window.close_dialog(cx);
                                 window.push_notice(
-                                    Notice::success(
-                                        "Changes on the board are now saved to it automatically",
-                                    )
-                                    .title("Study saved"),
+                                    Notice::success(text::analysis::CHANGES_ON_THE_BOARD_ARE_NOW)
+                                        .title(text::analysis::STUDY_SAVED),
                                     cx,
                                 );
                             }
-                            Err(cause) => dialog.update(cx, |dialog, cx| dialog.fail(cause, cx)),
+                            Err(cause) => {
+                                dialog.update(cx, |dialog, cx| dialog.fail(text::said(&cause), cx))
+                            }
                         })
                         .ok();
                     })
@@ -140,7 +142,7 @@ impl StudyBar {
             return;
         };
         let name: String = study.name.chars().take(113).collect();
-        let copy = format!("{name} (copy)");
+        let copy = text::analysis::copy(&name);
         let saved = analysis.update(cx, |analysis, cx| analysis.save_as_study(copy.clone(), cx));
         window
             .spawn(cx, async move |cx| {
@@ -149,13 +151,18 @@ impl StudyBar {
                     // The board now edits the copy; say so, since the original stops changing.
                     match saved {
                         Ok(_) => window.push_notice(
-                            Notice::success(format!(
-                                "Now editing “{copy}”. The original is unchanged."
+                            Notice::success(text::analysis::now_editing_the_original_is_unchanged(
+                                &copy,
                             ))
-                            .title("Saved a copy"),
+                            .title(text::analysis::SAVED_A_COPY),
                             cx,
                         ),
-                        Err(cause) => kchess_ui_app::notifications::error(None, cause, window, cx),
+                        Err(cause) => kchess_ui_app::notifications::error(
+                            None,
+                            text::said(&cause),
+                            window,
+                            cx,
+                        ),
                     }
                 })
                 .ok();
@@ -196,7 +203,12 @@ impl StudyBar {
                             result.removed
                         }
                         Err(cause) => {
-                            kchess_ui_app::notifications::error(None, cause, window, cx);
+                            kchess_ui_app::notifications::error(
+                                None,
+                                text::said(&cause),
+                                window,
+                                cx,
+                            );
                             return;
                         }
                     };
@@ -209,10 +221,10 @@ impl StudyBar {
                     window.push_notice(
                         crate::widgets::action_notification(
                             Notice::new()
-                                .title(format!("Deleted “{name}”"))
-                                .message("The board keeps its moves"),
+                                .title(text::analysis::deleted(&name))
+                                .message(text::analysis::THE_BOARD_KEEPS_ITS_MOVES),
                             "undo-delete-study",
-                            "Undo",
+                            text::analysis::UNDO.as_str(),
                             move |window, cx| {
                                 restore(
                                     &library,
@@ -239,7 +251,7 @@ impl StudyBar {
         let details = cx.new(|cx| GameDetails::new(analysis, window, cx));
         crate::widgets::open_dialog(window, cx, move |dialog, _, _| {
             dialog
-                .title("Game details")
+                .title(text::analysis::GAME_DETAILS)
                 .w(DialogSize::Medium)
                 .child(details.clone())
         });
@@ -272,7 +284,9 @@ fn restore(
                         analysis.relink(id, chapter, navigation, cx)
                     });
                 }
-                Err(cause) => kchess_ui_app::notifications::error(None, cause, window, cx),
+                Err(cause) => {
+                    kchess_ui_app::notifications::error(None, text::said(&cause), window, cx)
+                }
             })
             .ok();
         })
@@ -315,12 +329,12 @@ pub fn save_game(
                         })
                         .ok();
                     window.push_notice(
-                        Notice::success(format!("Saved to {}", saved.database.name)),
+                        Notice::success(text::analysis::saved_to(&saved.database.name)),
                         cx,
                     );
                 }
                 Err(cause) => kchess_ui_app::notifications::error(
-                    Some("Could not save the game"),
+                    Some(text::analysis::COULD_NOT_SAVE_THE_GAME.as_str()),
                     crate::loading::failure("game-db", &cause),
                     window,
                     cx,

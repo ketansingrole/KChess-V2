@@ -8,7 +8,7 @@ use kchess_domain::{js, replay};
 use super::*;
 use crate::types::{ReviewRequest, ReviewRequestFields};
 
-const HISTORY: &str = "Invalid game position or move history.";
+const HISTORY: crate::said::Said = crate::said::CHECK_INVALID_GAME_POSITION_OR_MOVE_HISTORY;
 
 /// Up to one history page of Lichess game ids.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
@@ -20,13 +20,19 @@ impl TryFrom<Value> for GameIds {
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
         let ids: Vec<String> = decode(value, |keys| match keys {
-            [] => Some("Invalid game list."),
-            _ => Some("Invalid game id."),
+            [] => Some(crate::said::CHECK_INVALID_GAME_LIST),
+            _ => Some(crate::said::CHECK_INVALID_GAME_ID),
         })?;
         for id in &ids {
-            matches(id, patterns::game_id, Some("Invalid game id."), "", "")?;
+            matches(
+                id,
+                patterns::game_id,
+                Some(crate::said::CHECK_INVALID_GAME_ID),
+                "",
+                "",
+            )?;
         }
-        max_items(&ids, 100, Some("Too many games."), "")?;
+        max_items(&ids, 100, Some(crate::said::CHECK_TOO_MANY_GAMES), "")?;
         Ok(GameIds(ids))
     }
 }
@@ -36,16 +42,32 @@ impl TryFrom<Value> for GameIds {
 pub(crate) fn review_request(mut request: ReviewRequestFields) -> Result<ReviewRequest, Refusal> {
     let variant = other_variant(request.variant);
     match variant {
-        Some(_) => max_chars(&request.fen, 120, Some("Invalid position."), "fen")?,
+        Some(_) => max_chars(
+            &request.fen,
+            120,
+            Some(crate::said::CHECK_INVALID_POSITION),
+            "fen",
+        )?,
         None => {
             request.variant = None;
-            fen(&request.fen, None, Some("Invalid position."), "fen")?;
+            fen(
+                &request.fen,
+                None,
+                Some(crate::said::CHECK_INVALID_POSITION),
+                "fen",
+            )?;
             engine_position(&request.fen)?;
         }
     }
     move_list(&request.moves)?;
     if let Some(id) = &request.game_id {
-        matches(id, patterns::game_id, Some("Invalid game id."), "", "")?;
+        matches(
+            id,
+            patterns::game_id,
+            Some(crate::said::CHECK_INVALID_GAME_ID),
+            "",
+            "",
+        )?;
     }
     if let Some(account) = &request.account {
         let trimmed = js::trim(account);
@@ -76,12 +98,12 @@ impl TryFrom<Value> for ReviewRequest {
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
         let request = decode(value, |keys| match keys {
-            ["fen"] => Some("Invalid position."),
+            ["fen"] => Some(crate::said::CHECK_INVALID_POSITION),
             ["moves", rest @ ..] => move_list_messages(rest),
-            ["gameId"] => Some("Invalid game id."),
+            ["gameId"] => Some(crate::said::CHECK_INVALID_GAME_ID),
             ["account"] => Some(USERNAME),
-            ["variant"] => Some("Invalid variant."),
-            _ => Some("Invalid review request."),
+            ["variant"] => Some(crate::said::CHECK_INVALID_VARIANT),
+            _ => Some(crate::said::CHECK_INVALID_REVIEW_REQUEST),
         })?;
         review_request(request)
     }
@@ -121,7 +143,7 @@ mod tests {
     fn a_review_of_moves_that_do_not_replay_is_refused() {
         let start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
         let asked = (Fen(start.into()), Moves::new(["e2e5"]).unwrap(), None);
-        assert_eq!(review_get(&asked), Err(HISTORY.into()));
+        assert_eq!(review_get(&asked), Err(HISTORY));
         let asked = (
             Fen(start.into()),
             Moves::new(["e2e4"]).unwrap(),

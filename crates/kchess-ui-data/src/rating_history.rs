@@ -1,12 +1,14 @@
 use kchess_ui::locale::Form;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use std::rc::Rc;
 
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::{Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::direction::h_flex;
 
 use crate::chart::{ChartPoint, LineChart};
 use crate::theme::Palette;
@@ -15,15 +17,24 @@ use kchess_contracts::types::RatingSeries;
 use kchess_domain::records::ratings::merge_rating_series;
 use kchess_ui::icon;
 
-const MODES: [(&str, &str); 6] = [
-    ("bullet", "Bullet"),
-    ("blitz", "Blitz"),
-    ("rapid", "Rapid"),
-    ("classical", "Classical"),
-    ("correspondence", "Correspondence"),
-    ("puzzle", "Puzzle"),
+const MODES: [(&str, text::Message); 6] = [
+    ("bullet", text::SPEED_BULLET),
+    ("blitz", text::SPEED_BLITZ),
+    ("rapid", text::SPEED_RAPID),
+    ("classical", text::SPEED_CLASSICAL),
+    ("correspondence", text::SPEED_CORRESPONDENCE),
+    ("puzzle", text::data::PUZZLE),
 ];
-const RANGES: [&str; 6] = ["1M", "3M", "6M", "YTD", "1Y", "All"];
+const ALL_TIME: &str = "all";
+const RANGES: [&str; 6] = ["1M", "3M", "6M", "YTD", "1Y", ALL_TIME];
+
+fn range_label(range: &str) -> String {
+    if range == ALL_TIME {
+        text::data::ALL.to_string()
+    } else {
+        range.to_string()
+    }
+}
 
 fn fit_select(label: &str) -> Pixels {
     px(label.chars().count() as f32 * 7. + 40.)
@@ -137,16 +148,16 @@ impl RatingHistory {
         cx: &mut Context<Self>,
     ) -> RatingHistory {
         let mode_select = cx.new(|cx| {
-            SelectState::new(
-                choices(MODES.map(|(value, label)| (value.to_string(), label.to_string()))),
+            kchess_ui::relabel::select(
+                |_| choices(MODES.map(|(value, label)| (value.to_string(), label.to_string()))),
                 None,
                 window,
                 cx,
             )
         });
         let range_select = cx.new(|cx| {
-            SelectState::new(
-                choices(RANGES.map(|range| (range.to_string(), range.to_string()))),
+            kchess_ui::relabel::select(
+                |_| choices(RANGES.map(|range| (range.to_string(), range_label(range)))),
                 None,
                 window,
                 cx,
@@ -156,7 +167,7 @@ impl RatingHistory {
             state.set_selected_value(&SharedString::from("blitz"), window, cx)
         });
         range_select.update(cx, |state, cx| {
-            state.set_selected_value(&SharedString::from("All"), window, cx)
+            state.set_selected_value(&SharedString::from(ALL_TIME), window, cx)
         });
         let subscriptions = vec![
             cx.subscribe(
@@ -176,7 +187,7 @@ impl RatingHistory {
                             .iter()
                             .find(|range| **range == value.as_ref())
                             .copied()
-                            .unwrap_or("All");
+                            .unwrap_or(ALL_TIME);
                         this.draw(cx);
                     }
                 },
@@ -187,7 +198,7 @@ impl RatingHistory {
             fallback: Vec::new(),
             mode: "blitz".into(),
             mode_picker: true,
-            range: "All",
+            range: ALL_TIME,
             chart: cx.new(|_| LineChart::new(CHART_HEIGHT, |rating| format!("{}", rating.round()))),
             mode_select,
             range_select,
@@ -288,11 +299,7 @@ impl RatingHistory {
             .iter()
             .find(|(mode, _)| *mode == self.mode)
             .map_or(self.mode.clone(), |(_, label)| label.to_string());
-        let summary = format!(
-            "{label} rating history from {} to {}",
-            low.round(),
-            high.round()
-        );
+        let summary = text::data::rating_history_from_to(&label, &low.round(), &high.round());
         self.chart
             .update(cx, |chart, cx| chart.set(chart_points, domain, summary, cx));
         cx.notify();
@@ -305,6 +312,15 @@ impl RatingHistory {
             .filter(|(date, _)| *date >= start)
             .map(|(_, rating)| rating)
             .collect()
+    }
+}
+
+impl RatingHistory {
+    fn mode_label(&self) -> String {
+        MODES
+            .iter()
+            .find(|(value, _)| *value == self.mode)
+            .map_or(String::new(), |(_, label)| label.to_string())
     }
 }
 
@@ -326,15 +342,9 @@ impl Render for RatingHistory {
                         v_flex()
                             .child(widgets::heading(
                                 if self.mode_picker {
-                                    "Rating history".to_string()
+                                    text::data::RATING_HISTORY.to_string()
                                 } else {
-                                    format!(
-                                        "{} rating history",
-                                        MODES
-                                            .iter()
-                                            .find(|(value, _)| *value == self.mode)
-                                            .map_or("", |(_, label)| label)
-                                    )
+                                    text::data::rating_history_2(self.mode_label())
                                 },
                                 &palette,
                             ))
@@ -354,25 +364,18 @@ impl Render for RatingHistory {
                             .gap(space::S)
                             .when(self.mode_picker, |selects| {
                                 selects.child(
-                                    div()
-                                        .w(fit_select(
-                                            MODES
-                                                .iter()
-                                                .find(|(value, _)| *value == self.mode)
-                                                .map_or("", |(_, label)| label),
-                                        ))
-                                        .child(
-                                            Select::new(&self.mode_select)
-                                                .small()
-                                                .accessibility_label("Speed"),
-                                        ),
+                                    div().w(fit_select(&self.mode_label())).child(
+                                        Select::new(&self.mode_select)
+                                            .small()
+                                            .accessibility_label(text::data::SPEED),
+                                    ),
                                 )
                             })
                             .child(
-                                div().w(fit_select(self.range)).child(
+                                div().w(fit_select(&range_label(self.range))).child(
                                     Select::new(&self.range_select)
                                         .small()
-                                        .accessibility_label("Period"),
+                                        .accessibility_label(text::data::PERIOD),
                                 ),
                             ),
                     ),
@@ -391,8 +394,8 @@ impl Render for RatingHistory {
                         } else {
                             area.child(widgets::empty_state(
                                 icon("chart-line"),
-                                "No rating points",
-                                "Try another mode or date range",
+                                text::data::NO_RATING_POINTS,
+                                text::data::TRY_ANOTHER_MODE_OR_DATE_RANGE,
                                 &palette,
                             ))
                         }
@@ -408,7 +411,7 @@ const CHART_HEIGHT: Pixels = px(240.);
 
 fn change_line(change: f64, now: f64, palette: &Palette) -> [AnyElement; 3] {
     [
-        div().child(format!("{now} now ·")).into_any_element(),
+        div().child(text::data::rating_now(&now)).into_any_element(),
         div()
             .text_color(if change >= 0. {
                 palette.success
@@ -421,7 +424,7 @@ fn change_line(change: f64, now: f64, palette: &Palette) -> [AnyElement; 3] {
                 format!("{change}")
             })
             .into_any_element(),
-        div().child("over range").into_any_element(),
+        div().child(text::data::OVER_RANGE).into_any_element(),
     ]
 }
 

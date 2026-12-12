@@ -1,7 +1,9 @@
 use super::position::{game_over, result_of};
 use super::*;
 use crate::prefs::ViewPreference;
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui_nav::link::{Link, follow};
 
@@ -10,12 +12,20 @@ impl AnalysisPage {
         widgets::pill_tabs(
             "analysis-tools",
             vec![
-                (Tool::Moves, Some(icon("list-tree")), "Moves".into()),
-                (Tool::Review, Some(icon("chart-line")), "Review".into()),
+                (
+                    Tool::Moves,
+                    Some(icon("list-tree")),
+                    text::analysis::MOVES.into(),
+                ),
+                (
+                    Tool::Review,
+                    Some(icon("chart-line")),
+                    text::NAV_REVIEW.into(),
+                ),
                 (
                     Tool::Explorer,
                     Some(icon("book-database")),
-                    "Explorer".into(),
+                    text::analysis::EXPLORER.into(),
                 ),
             ],
             tool,
@@ -31,8 +41,8 @@ impl AnalysisPage {
                 .py(space::XXXL)
                 .child(widgets::empty_state(
                     icon("list-tree"),
-                    "No moves yet",
-                    "Make a move on the board, or import a game.",
+                    text::analysis::NO_MOVES_YET,
+                    text::analysis::MAKE_A_MOVE_ON_THE_BOARD,
                     palette,
                 ))
                 .into_any_element();
@@ -144,20 +154,40 @@ impl AnalysisPage {
             .justify_center()
             .gap(space::XS)
             .child(
-                step("analysis-start", "skip-back", "Go to start", at_start)
-                    .on_click(cx.listener(|this, _, _, cx| this.go_to_start(cx))),
+                step(
+                    "analysis-start",
+                    "skip-back",
+                    text::analysis::GO_TO_START.as_str(),
+                    at_start,
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.go_to_start(cx))),
             )
             .child(
-                step("analysis-back", "chevron-left", "Previous move", at_start)
-                    .on_click(cx.listener(|this, _, _, cx| this.back(cx))),
+                step(
+                    "analysis-back",
+                    "chevron-left",
+                    text::analysis::PREVIOUS_MOVE.as_str(),
+                    at_start,
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.back(cx))),
             )
             .child(
-                step("analysis-forward", "chevron-right", "Next move", at_end)
-                    .on_click(cx.listener(|this, _, _, cx| this.forward(cx))),
+                step(
+                    "analysis-forward",
+                    "chevron-right",
+                    text::analysis::NEXT_MOVE.as_str(),
+                    at_end,
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.forward(cx))),
             )
             .child(
-                step("analysis-end", "skip-forward", "Go to end of line", at_end)
-                    .on_click(cx.listener(|this, _, _, cx| this.go_to_end(cx))),
+                step(
+                    "analysis-end",
+                    "skip-forward",
+                    text::analysis::GO_TO_END_OF_LINE.as_str(),
+                    at_end,
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.go_to_end(cx))),
             )
             .child(
                 Button::new("analysis-flip")
@@ -165,8 +195,8 @@ impl AnalysisPage {
                     .small()
                     .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("arrow-up-down"))
-                    .tooltip_with_action("Flip board", &kchess_ui_board::FlipBoard, None)
-                    .accessibility_label("Flip board")
+                    .tooltip_with_action(text::FLIP_BOARD, &kchess_ui_board::FlipBoard, None)
+                    .accessibility_label(text::FLIP_BOARD)
                     .on_click(cx.listener(|this, _, _, cx| this.flip(cx))),
             )
             .child(crate::export::export_menu(
@@ -183,8 +213,8 @@ impl AnalysisPage {
                     .small()
                     .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("import"))
-                    .tooltip("Import a PGN or FEN")
-                    .accessibility_label("Import")
+                    .tooltip(text::analysis::IMPORT_A_PGN_OR_FEN)
+                    .accessibility_label(text::analysis::IMPORT)
                     .on_click(cx.listener(|this, _, window, cx| this.open_import(window, cx))),
             )
             .child(
@@ -193,7 +223,7 @@ impl AnalysisPage {
                     .small()
                     .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("ellipsis"))
-                    .accessibility_label("More analysis actions")
+                    .accessibility_label(text::analysis::MORE_ANALYSIS_ACTIONS)
                     .dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, _, _| {
                         let menu = edit_items(menu, &page, state);
                         leave_items(menu, &page, state)
@@ -217,14 +247,14 @@ struct MenuState {
 
 fn edit_items(menu: PopupMenu, page: &WeakEntity<AnalysisPage>, state: MenuState) -> PopupMenu {
     menu.item(
-        PopupMenuItem::new("Undo")
+        PopupMenuItem::new(text::analysis::UNDO)
             .icon(icon("undo-2"))
             .action(Box::new(gpui_kit::component::input::Undo))
             .disabled(!state.can_undo)
             .on_click(page_action(page, |page, window, cx| page.undo(window, cx))),
     )
     .item(
-        PopupMenuItem::new("Redo")
+        PopupMenuItem::new(text::analysis::REDO)
             .icon(icon("redo-2"))
             .action(Box::new(gpui_kit::component::input::Redo))
             .disabled(!state.can_redo)
@@ -232,14 +262,14 @@ fn edit_items(menu: PopupMenu, page: &WeakEntity<AnalysisPage>, state: MenuState
     )
     .separator()
     .item(
-        PopupMenuItem::new("Copy FEN")
+        PopupMenuItem::new(text::analysis::COPY_FEN)
             .icon(icon("copy"))
             .on_click(page_action(page, |page, window, cx| {
                 page.copy_fen(window, cx)
             })),
     )
     .item(
-        PopupMenuItem::new("Copy PGN")
+        PopupMenuItem::new(text::analysis::COPY_PGN)
             .icon(icon("file-text"))
             .action(Box::new(gpui_kit::component::input::Copy))
             .on_click(page_action(page, |page, window, cx| {
@@ -247,7 +277,7 @@ fn edit_items(menu: PopupMenu, page: &WeakEntity<AnalysisPage>, state: MenuState
             })),
     )
     .item(
-        PopupMenuItem::new("Copy line")
+        PopupMenuItem::new(text::analysis::COPY_LINE)
             .icon(icon("list-tree"))
             .disabled(state.at_start)
             .on_click(page_action(page, |page, window, cx| {
@@ -256,7 +286,7 @@ fn edit_items(menu: PopupMenu, page: &WeakEntity<AnalysisPage>, state: MenuState
             })),
     )
     .item(
-        PopupMenuItem::new("Import a position or game…")
+        PopupMenuItem::new(text::analysis::IMPORT_A_POSITION_OR_GAME_2)
             .icon(icon("import"))
             .on_click(page_action(page, |page, window, cx| {
                 page.open_import(window, cx)
@@ -264,19 +294,19 @@ fn edit_items(menu: PopupMenu, page: &WeakEntity<AnalysisPage>, state: MenuState
     )
     .separator()
     .item(
-        PopupMenuItem::new("Make main line")
+        PopupMenuItem::new(text::analysis::MAKE_MAIN_LINE)
             .icon(icon("upload"))
             .disabled(!state.on_variation)
             .on_click(page_action(page, |page, _, cx| page.promote(cx))),
     )
     .item(
-        PopupMenuItem::new("Promote variation")
+        PopupMenuItem::new(text::analysis::PROMOTE_VARIATION)
             .icon(icon("chevron-up"))
             .disabled(!state.on_variation)
             .on_click(page_action(page, |page, _, cx| page.promote_one_level(cx))),
     )
     .item(
-        PopupMenuItem::new("Delete from here")
+        PopupMenuItem::new(text::analysis::DELETE_FROM_HERE)
             .icon(icon("scissors"))
             .disabled(state.at_start)
             .on_click(page_action(page, |page, window, cx| {
@@ -288,7 +318,7 @@ fn edit_items(menu: PopupMenu, page: &WeakEntity<AnalysisPage>, state: MenuState
 fn leave_items(menu: PopupMenu, page: &WeakEntity<AnalysisPage>, state: MenuState) -> PopupMenu {
     menu.separator()
         .item(
-            PopupMenuItem::new("Edit this position")
+            PopupMenuItem::new(text::analysis::EDIT_THIS_POSITION)
                 .icon(icon("pencil-ruler"))
                 .on_click(leave_page(page, |setup, orientation, window, cx| {
                     follow(Link::EditPosition { setup, orientation }, window, cx)
@@ -296,7 +326,7 @@ fn leave_items(menu: PopupMenu, page: &WeakEntity<AnalysisPage>, state: MenuStat
         )
         .when(state.searchable, |menu| {
             menu.item(
-                PopupMenuItem::new("Games with this position")
+                PopupMenuItem::new(text::analysis::GAMES_WITH_THIS_POSITION)
                     .icon(icon("database"))
                     .on_click(play_from(page, |setup, window, cx| {
                         follow(Link::GamesAt(setup.fen), window, cx)
@@ -305,7 +335,7 @@ fn leave_items(menu: PopupMenu, page: &WeakEntity<AnalysisPage>, state: MenuStat
         })
         .when(state.searchable && state.assisted, |menu| {
             menu.item(
-                PopupMenuItem::new("Opening report")
+                PopupMenuItem::new(text::analysis::OPENING_REPORT)
                     .icon(icon("book-marked"))
                     .on_click(page_action(page, |page, window, cx| {
                         page.open_opening_report(window, cx)
@@ -314,7 +344,7 @@ fn leave_items(menu: PopupMenu, page: &WeakEntity<AnalysisPage>, state: MenuStat
         })
         .when(state.standard, |menu| {
             menu.item(
-                PopupMenuItem::new("Practice with the computer")
+                PopupMenuItem::new(text::analysis::PRACTICE_WITH_THE_COMPUTER)
                     .icon(icon("bot"))
                     .disabled(!state.practisable)
                     .on_click(page_action(page, |page, _, cx| {
@@ -323,7 +353,7 @@ fn leave_items(menu: PopupMenu, page: &WeakEntity<AnalysisPage>, state: MenuStat
             )
         })
         .item(
-            PopupMenuItem::new("Play Stockfish from here")
+            PopupMenuItem::new(text::analysis::PLAY_STOCKFISH_FROM_HERE)
                 .icon(icon("cpu"))
                 .disabled(state.over)
                 .on_click(play_from(page, |setup, window, cx| {
@@ -331,7 +361,7 @@ fn leave_items(menu: PopupMenu, page: &WeakEntity<AnalysisPage>, state: MenuStat
                 })),
         )
         .item(
-            PopupMenuItem::new("Play a friend from here")
+            PopupMenuItem::new(text::analysis::PLAY_A_FRIEND_FROM_HERE)
                 .icon(icon("users"))
                 .disabled(state.over)
                 .on_click(play_from(page, |setup, window, cx| {
@@ -340,7 +370,7 @@ fn leave_items(menu: PopupMenu, page: &WeakEntity<AnalysisPage>, state: MenuStat
         )
         .separator()
         .item(
-            PopupMenuItem::new("New analysis")
+            PopupMenuItem::new(text::analysis::NEW_ANALYSIS)
                 .icon(icon("rotate-ccw"))
                 .on_click(page_action(page, |page, _, cx| page.load(None, cx))),
         )
@@ -408,7 +438,7 @@ impl AnalysisPage {
                         move |menu, _, _| {
                             let page = page.clone();
                             menu.item(
-                                PopupMenuItem::new("Copy PGN")
+                                PopupMenuItem::new(text::analysis::COPY_PGN)
                                     .icon(icon("file-text"))
                                     .on_click(move |_, window, cx| {
                                         page.update(cx, |page, cx| {
@@ -440,8 +470,8 @@ impl AnalysisPage {
                 .py(space::XXXL)
                 .child(widgets::empty_state(
                     icon("chart-line"),
-                    "Nothing to review yet",
-                    "Make some moves or import a game to review it.",
+                    text::analysis::NOTHING_TO_REVIEW_YET,
+                    text::analysis::MAKE_SOME_MOVES_OR_IMPORT_A,
                     palette,
                 ))
                 .into_any_element()
@@ -473,9 +503,9 @@ impl AnalysisPage {
                     .text_center()
                     .text_color(palette.text_muted)
                     .child(if self.computer.is_some() {
-                        "Hidden while you practise"
+                        text::analysis::HIDDEN_WHILE_YOU_PRACTISE
                     } else {
-                        "Shown once you find the move"
+                        text::analysis::SHOWN_ONCE_YOU_FIND_THE_MOVE
                     })
                     .into_any_element(),
             )
@@ -571,7 +601,7 @@ impl AnalysisPage {
             },
             BoardBar {
                 id: "analysis-voice",
-                hint: "Say a move like “Knight F three”, or “back”, “next”, “best move”",
+                hint: text::analysis::SAY_A_MOVE_LIKE_KNIGHT_F.as_str(),
                 active: true,
                 listening: true,
                 grammar: kchess_domain::voice::grammar(kchess_domain::voice::Grammar::Analysis)
@@ -590,7 +620,7 @@ impl AnalysisPage {
         cx: &Context<Self>,
     ) -> Div {
         v_flex()
-            .pl(EVAL_BAR + EVAL_GAP)
+            .pad_start(EVAL_BAR + EVAL_GAP)
             .gap(space::XS)
             .child(
                 h_flex()
@@ -636,7 +666,7 @@ impl Render for AnalysisPage {
         let (voice, voice_line) = self.voice_bar(cx);
         let pocket = |color: Color| {
             crate::board::pocket(&self.board, color, cx)
-                .map(|pocket| div().pl(EVAL_BAR + EVAL_GAP).child(pocket))
+                .map(|pocket| div().pad_start(EVAL_BAR + EVAL_GAP).child(pocket))
         };
         let (top_pocket, bottom_pocket) = (pocket(!self.orientation), pocket(self.orientation));
         let fen = self.node().fen.clone();
@@ -652,7 +682,7 @@ impl Render for AnalysisPage {
             .child(
                 h_flex()
                     .h(MATERIAL_ROW)
-                    .pl(EVAL_BAR + EVAL_GAP)
+                    .pad_start(EVAL_BAR + EVAL_GAP)
                     .children(material(!self.orientation, "analysis-material-far")),
             )
             .children(top_pocket)
@@ -669,7 +699,7 @@ impl Render for AnalysisPage {
                             ),
                         ))
                     })
-                    .when(!show_bar, |row| row.pl(EVAL_BAR + EVAL_GAP))
+                    .when(!show_bar, |row| row.pad_start(EVAL_BAR + EVAL_GAP))
                     .child(
                         crate::game::surface::wheel(div().id("analysis-board").test_support(), cx)
                             .w(board_size)

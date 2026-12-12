@@ -12,6 +12,7 @@
 use kchess_hack as _;
 use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::text;
 use kchess_ui_app::log::ResultExt as _;
 
 use kchess_contracts::calls;
@@ -30,7 +31,7 @@ use gpui_kit::component::searchable_list::{
     SearchableGroup, SearchableListDelegate as _, SearchableVec,
 };
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::{Disableable as _, Icon, IndexPath, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Icon, IndexPath, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Level;
@@ -39,6 +40,7 @@ use kchess_contracts::types::{
     PuzzleProgressQuery, PuzzleProgressQueryFields, PuzzleTrainMode,
 };
 use kchess_domain::records::accounts::{ListedAccount, connected_account_index};
+use kchess_ui::direction::h_flex;
 use shakmaty::Color;
 
 use crate::core::AppCore;
@@ -79,33 +81,38 @@ impl PageTab<PuzzlesPage> for Tab {
     fn info(self) -> TabInfo {
         let (label, title, icon, keywords) = match self {
             Tab::Train => (
-                "Train",
-                "Puzzle training",
+                text::NAV_TRAIN,
+                text::puzzles::PUZZLE_TRAINING,
                 "puzzle",
                 "tactics solve themes motifs mate patterns",
             ),
-            Tab::Daily => ("Daily", "Daily puzzle", "calendar-days", "today"),
+            Tab::Daily => (
+                text::puzzles::DAILY,
+                text::puzzles::DAILY_PUZZLE,
+                "calendar-days",
+                "today",
+            ),
             Tab::Rush => (
-                "Storm · Streak · Rush",
-                "Puzzle Storm, Streak and Rush",
+                text::puzzles::STORM_STREAK_RUSH,
+                text::puzzles::PUZZLE_STORM_STREAK_AND_RUSH,
                 "zap",
                 "timed race survival",
             ),
             Tab::Stats => (
-                "Lichess stats",
-                "Puzzle stats",
+                text::puzzles::LICHESS_STATS,
+                text::puzzles::PUZZLE_STATS,
                 "chart-column",
                 "rating progress",
             ),
             Tab::History => (
-                "Past puzzles",
-                "Past puzzles",
+                text::puzzles::PAST_PUZZLES,
+                text::puzzles::PAST_PUZZLES,
                 "history",
                 "solved attempts puzzle history",
             ),
         };
         TabInfo {
-            label,
+            label: label.as_str(),
             title,
             icon,
             keywords,
@@ -115,29 +122,29 @@ impl PageTab<PuzzlesPage> for Tab {
 
 const AUTO_NEXT_DELAY: Duration = Duration::from_millis(800);
 
-const MODES: [(PuzzleTrainMode, &str); 3] = [
-    (PuzzleTrainMode::Practice, "Practice"),
-    (PuzzleTrainMode::Offline, "Downloaded"),
-    (PuzzleTrainMode::Rated, "Rated"),
+const MODES: [(PuzzleTrainMode, kchess_ui::text::Message); 3] = [
+    (PuzzleTrainMode::Practice, text::PAGE_PRACTICE),
+    (PuzzleTrainMode::Offline, text::puzzles::DOWNLOADED),
+    (PuzzleTrainMode::Rated, text::puzzles::RATED),
 ];
-const DIFFICULTIES: [(PuzzleDifficulty, &str); 5] = [
-    (PuzzleDifficulty::Easiest, "Easiest"),
-    (PuzzleDifficulty::Easier, "Easier"),
-    (PuzzleDifficulty::Normal, "Normal"),
-    (PuzzleDifficulty::Harder, "Harder"),
-    (PuzzleDifficulty::Hardest, "Hardest"),
+const DIFFICULTIES: [(PuzzleDifficulty, kchess_ui::text::Message); 5] = [
+    (PuzzleDifficulty::Easiest, text::puzzles::EASIEST),
+    (PuzzleDifficulty::Easier, text::puzzles::EASIER),
+    (PuzzleDifficulty::Normal, text::puzzles::NORMAL),
+    (PuzzleDifficulty::Harder, text::puzzles::HARDER),
+    (PuzzleDifficulty::Hardest, text::puzzles::HARDEST),
 ];
-const COLORS: [(PuzzleColor, &str); 3] = [
-    (PuzzleColor::Random, "Random"),
-    (PuzzleColor::White, "White"),
-    (PuzzleColor::Black, "Black"),
+const COLORS: [(PuzzleColor, kchess_ui::text::Message); 3] = [
+    (PuzzleColor::Random, text::puzzles::RANDOM),
+    (PuzzleColor::White, text::SIDE_WHITE),
+    (PuzzleColor::Black, text::SIDE_BLACK),
 ];
 
 fn mode_hint(mode: PuzzleTrainMode) -> &'static str {
     match mode {
-        PuzzleTrainMode::Offline => "Puzzles downloaded to this computer",
-        PuzzleTrainMode::Rated => "Results affect your Lichess rating",
-        PuzzleTrainMode::Practice => "Lichess puzzles, unrated",
+        PuzzleTrainMode::Offline => text::puzzles::PUZZLES_DOWNLOADED_TO_THIS_COMPUTER.as_str(),
+        PuzzleTrainMode::Rated => text::puzzles::RESULTS_AFFECT_YOUR_LICHESS_RATING.as_str(),
+        PuzzleTrainMode::Practice => text::puzzles::LICHESS_PUZZLES_UNRATED.as_str(),
     }
 }
 
@@ -168,20 +175,20 @@ pub const KEYS: &[kchess_ui_nav::page::PageKey<Action>] = &[
     kchess_ui_nav::page::PageKey {
         action: Action::Hint,
         keys: &["h"],
-        shown: "H",
-        does: "Hint",
+        shown: kchess_ui::text::Message::verbatim("H"),
+        does: text::puzzles::HINT,
     },
     kchess_ui_nav::page::PageKey {
         action: Action::Solution,
         keys: &["s"],
-        shown: "S",
-        does: "Solution",
+        shown: kchess_ui::text::Message::verbatim("S"),
+        does: text::puzzles::SOLUTION,
     },
     kchess_ui_nav::page::PageKey {
         action: Action::Analyse,
         keys: &["a"],
-        shown: "A",
-        does: "Analyse a finished puzzle",
+        shown: kchess_ui::text::Message::verbatim("A"),
+        does: text::puzzles::ANALYSE_A_FINISHED_PUZZLE,
     },
 ];
 
@@ -217,12 +224,14 @@ impl Focusable for PuzzlesPage {
 }
 
 fn select_of(
-    items: Vec<SharedString>,
+    items: fn() -> Vec<SharedString>,
     chosen: Option<usize>,
     window: &mut Window,
     cx: &mut Context<PuzzlesPage>,
 ) -> Entity<SelectState<Vec<SharedString>>> {
-    cx.new(|cx| SelectState::new(items, chosen.map(IndexPath::new), window, cx))
+    cx.new(|cx| {
+        kchess_ui::relabel::select(move |_| items(), chosen.map(IndexPath::new), window, cx)
+    })
 }
 
 type LabelSelect = Entity<SelectState<Vec<SharedString>>>;
@@ -231,19 +240,23 @@ fn level_selects(window: &mut Window, cx: &mut Context<PuzzlesPage>) -> (LabelSe
     let difficulty = difficulty(cx);
     let color = color(cx);
     let difficulty_select = select_of(
-        DIFFICULTIES
-            .iter()
-            .map(|(_, label)| SharedString::from(*label))
-            .collect(),
+        || {
+            DIFFICULTIES
+                .iter()
+                .map(|(_, label)| SharedString::from(*label))
+                .collect()
+        },
         DIFFICULTIES.iter().position(|(key, _)| *key == difficulty),
         window,
         cx,
     );
     let color_select = select_of(
-        COLORS
-            .iter()
-            .map(|(_, label)| SharedString::from(*label))
-            .collect(),
+        || {
+            COLORS
+                .iter()
+                .map(|(_, label)| SharedString::from(*label))
+                .collect()
+        },
         COLORS.iter().position(|(key, _)| *key == color),
         window,
         cx,
@@ -365,7 +378,7 @@ impl PuzzlesPage {
             let chosen = choices
                 .position(&SharedString::from(angle.clone()))
                 .or(Some(IndexPath::default()));
-            SelectState::new(choices, chosen, window, cx).searchable(true)
+            kchess_ui::relabel::select(theme_choices, chosen, window, cx).searchable(true)
         });
         let (difficulty_select, color_select) = level_selects(window, cx);
         let puzzle = cx.new(|cx| {
@@ -680,7 +693,7 @@ impl PuzzlesPage {
             return;
         };
         cx.write_to_clipboard(ClipboardItem::new_string(fen));
-        window.push_notice("FEN copied", cx);
+        window.push_notice(text::puzzles::FEN_COPIED, cx);
     }
 
     pub(crate) fn analyse(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -798,13 +811,18 @@ impl kchess_ui_nav::page::PageAction for Action {
     fn info(&self) -> kchess_ui_nav::page::ActionInfo {
         use kchess_ui_nav::page::ActionInfo;
         let (id, label, glyph, keywords) = match self {
-            Action::Hint => ("hint", "Hint", "lightbulb", "clue help"),
-            Action::Solution => ("solution", "Solution", "eye", "show answer give up"),
+            Action::Hint => ("hint", text::puzzles::HINT, "lightbulb", "clue help"),
+            Action::Solution => (
+                "solution",
+                text::puzzles::SOLUTION,
+                "eye",
+                "show answer give up",
+            ),
             Action::Flip => return ActionInfo::flip("puzzle:flip"),
             Action::CopyFen => {
                 return ActionInfo::new(
                     "puzzle:copy-fen",
-                    "Copy FEN",
+                    text::puzzles::COPY_FEN,
                     "copy",
                     "position clipboard",
                 )
@@ -812,17 +830,47 @@ impl kchess_ui_nav::page::PageAction for Action {
             }
             Action::Analyse => (
                 "analyse",
-                "Analysis board",
+                text::PAGE_ANALYSIS,
                 "microscope",
                 "analyse study review",
             ),
-            Action::Next => ("next", "Next puzzle", "arrow-right", "another skip"),
+            Action::Next => (
+                "next",
+                text::puzzles::NEXT_PUZZLE,
+                "arrow-right",
+                "another skip",
+            ),
             Action::Rush(action) => match action {
-                RushAction::Start => ("rush-start", "Start run", "play", "storm streak rush begin"),
-                RushAction::Skip => ("rush-skip", "Skip puzzle", "skip-forward", "pass"),
-                RushAction::End => ("rush-end", "End run", "flag", "stop finish quit"),
-                RushAction::Again => ("rush-again", "Play again", "rotate-ccw", "restart retry"),
-                RushAction::Back => ("rush-back", "Back to modes", "arrow-left", "menu"),
+                RushAction::Start => (
+                    "rush-start",
+                    text::puzzles::START_RUN,
+                    "play",
+                    "storm streak rush begin",
+                ),
+                RushAction::Skip => (
+                    "rush-skip",
+                    text::puzzles::SKIP_PUZZLE,
+                    "skip-forward",
+                    "pass",
+                ),
+                RushAction::End => (
+                    "rush-end",
+                    text::puzzles::END_RUN,
+                    "flag",
+                    "stop finish quit",
+                ),
+                RushAction::Again => (
+                    "rush-again",
+                    text::puzzles::PLAY_AGAIN,
+                    "rotate-ccw",
+                    "restart retry",
+                ),
+                RushAction::Back => (
+                    "rush-back",
+                    text::puzzles::BACK_TO_MODES,
+                    "arrow-left",
+                    "menu",
+                ),
             },
         };
         ActionInfo::new(format!("puzzle:{id}"), label, glyph, keywords)
@@ -919,7 +967,7 @@ pub fn open_race(id: String, window: &mut Window, cx: &mut App) {
         let results = cx.new(|cx| race::RaceResults::new(id, cx));
         crate::widgets::open_dialog(window, cx, move |modal, _, _| {
             modal
-                .title("Puzzle race")
+                .title(text::puzzles::PUZZLE_RACE)
                 .w(DialogSize::Small)
                 .child(results.clone())
         });

@@ -71,7 +71,7 @@ pub fn confirm_danger(
         gpui_kit::component::button::ButtonVariant::Danger,
         title,
         description,
-        (ok, "Cancel"),
+        (ok, text::CANCEL),
         act,
     );
 }
@@ -84,7 +84,7 @@ pub fn confirm(
     variant: gpui_kit::component::button::ButtonVariant,
     title: impl Into<SharedString>,
     description: impl Into<SharedString>,
-    (ok, cancel): (impl Into<SharedString>, &'static str),
+    (ok, cancel): (impl Into<SharedString>, impl Into<SharedString>),
     act: impl Fn(&mut Window, &mut App) + 'static,
 ) {
     ask(

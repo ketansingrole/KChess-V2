@@ -469,7 +469,9 @@ async fn analyze(
         .await,
     );
     match failed {
-        Some(error) => Err(error.unwrap_or_else(|| "The analysis failed.".into())),
+        Some(error) => {
+            Err(error.map_or_else(|| "The analysis failed.".into(), |said| said.english()))
+        }
         None => Ok(()),
     }
 }
@@ -612,7 +614,7 @@ async fn watch_frames(
             Next::Event(CoreEvent::WatchFrame(frame)) => print_json(&frame),
             Next::Event(CoreEvent::WatchBroadcast(update)) => {
                 if let Some(error) = update.error {
-                    return Err(error);
+                    return Err(error.english());
                 }
                 print_json(&update);
                 if update.ended == Some(true) {
@@ -620,13 +622,15 @@ async fn watch_frames(
                 }
             }
             Next::Event(CoreEvent::WatchState(state)) if state.phase == WatchPhase::Error => {
-                return Err(state.message.unwrap_or_else(|| "Watching failed.".into()));
+                return Err(state
+                    .message
+                    .map_or_else(|| "Watching failed.".into(), |said| said.english()));
             }
             Next::Event(CoreEvent::WatchState(state))
                 if state.session == session && state.phase == WatchPhase::Ended =>
             {
                 return match state.message {
-                    Some(message) => Err(message),
+                    Some(message) => Err(message.english()),
                     None => Ok(()),
                 };
             }

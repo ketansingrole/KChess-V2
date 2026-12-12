@@ -4,6 +4,7 @@
 
 use kchess_hack as _;
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::text;
 
 mod draw;
 mod fen;
@@ -45,11 +46,11 @@ const ROLES: [Role; 6] = [
     Role::Knight,
     Role::Pawn,
 ];
-const CASTLING: [(&str, &str); 4] = [
-    ("K", "White O-O"),
-    ("Q", "White O-O-O"),
-    ("k", "Black O-O"),
-    ("q", "Black O-O-O"),
+const CASTLING: [(&str, text::Message); 4] = [
+    ("K", text::editor::WHITE_O_O),
+    ("Q", text::editor::WHITE_O_O_O),
+    ("k", text::editor::BLACK_O_O),
+    ("q", text::editor::BLACK_O_O_O),
 ];
 
 const PRESET_START: &str = "start";
@@ -72,10 +73,10 @@ fn presets() -> Presets {
     SearchableVec::new(
         [
             SearchableGroup::new("").items([
-                Choice::new(PRESET_START, "Starting position"),
-                Choice::new(PRESET_EMPTY, "Empty board"),
+                Choice::new(PRESET_START, text::editor::STARTING_POSITION),
+                Choice::new(PRESET_EMPTY, text::editor::EMPTY_BOARD),
             ]),
-            SearchableGroup::new("Openings").items(
+            SearchableGroup::new(text::PAGE_OPENINGS).items(
                 kchess_domain::training::openings::popular_positions()
                     .into_iter()
                     .map(|(name, fen)| Choice::new(fen, name)),
@@ -109,7 +110,7 @@ pub struct EditorPage {
     tool: EditTool,
     board: Entity<ChessBoard>,
     fen_input: Entity<InputState>,
-    fen_error: Option<SharedString>,
+    fen_error: Option<kchess_contracts::said::Said>,
     ep_select: Entity<SelectState<Vec<SharedString>>>,
     ep_squares: Vec<String>,
     layout: PlayLayout,
@@ -180,11 +181,13 @@ impl EditorPage {
         let fen_input = cx.new(|cx| InputState::new(window, cx));
         let ep_select = cx.new(|cx| SelectState::new(Vec::<SharedString>::new(), None, window, cx));
         let variant_select = cx.new(|cx| {
-            SelectState::new(
-                Variant::ALL
-                    .iter()
-                    .map(|variant| SharedString::from(variant.label()))
-                    .collect(),
+            kchess_ui::relabel::select(
+                |_| {
+                    Variant::ALL
+                        .iter()
+                        .map(|variant| SharedString::from(text::variant_named(*variant).as_str()))
+                        .collect()
+                },
                 Some(IndexPath::new(0)),
                 window,
                 cx,
@@ -335,11 +338,11 @@ impl EditorPage {
     fn problem(&self) -> Option<String> {
         let fen = self.fen();
         if self.variant.standard_rules() {
-            return position_problem(&fen).map(str::to_string);
+            return position_problem(&fen).map(|problem| text::said(&problem));
         }
         kchess_domain::rules::setup_start(self.variant, &fen)
             .is_none()
-            .then(|| format!("Not a legal {} position", self.variant.label()))
+            .then(|| text::editor::not_a_legal_position(text::variant_named(self.variant).as_str()))
     }
 
     fn put_piece(&mut self, square: &str, piece: Option<(&str, &str)>, cx: &mut Context<Self>) {
@@ -450,7 +453,7 @@ impl EditorPage {
             return;
         }
         if !self.take_fen(&text, cx) {
-            self.fen_error = Some("That is not a valid FEN".into());
+            self.fen_error = Some(text::editor::THAT_IS_NOT_A_VALID_FEN.into());
             cx.notify();
         }
     }
@@ -482,7 +485,7 @@ impl EditorPage {
         self.fen_input
             .update(cx, |input, cx| input.set_value(fen, window, cx));
         self.ep_squares = editor::en_passant_squares(&self.setup.board, self.setup.turn);
-        let items: Vec<SharedString> = std::iter::once(SharedString::from("None"))
+        let items: Vec<SharedString> = std::iter::once(SharedString::from(text::editor::NONE))
             .chain(self.ep_squares.iter().map(|square| square.clone().into()))
             .collect();
         let row = Variant::ALL
@@ -568,7 +571,7 @@ impl EditorPage {
 
     fn copy_fen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         cx.write_to_clipboard(ClipboardItem::new_string(self.fen()));
-        window.push_notice("FEN copied", cx);
+        window.push_notice(text::editor::FEN_COPIED, cx);
     }
 
     fn start_position(&mut self, cx: &mut Context<Self>) {
@@ -619,27 +622,38 @@ impl EditorPage {
 impl PageAction for Action {
     fn info(&self) -> ActionInfo {
         match self {
-            Action::StartPosition => {
-                ActionInfo::new("editor:start", "Starting position", "rotate-ccw", "reset")
+            Action::StartPosition => ActionInfo::new(
+                "editor:start",
+                text::editor::STARTING_POSITION,
+                "rotate-ccw",
+                "reset",
+            ),
+            Action::ClearBoard => {
+                ActionInfo::new("editor:clear", text::editor::CLEAR_BOARD, "eraser", "empty")
             }
-            Action::ClearBoard => ActionInfo::new("editor:clear", "Clear board", "eraser", "empty"),
             Action::Flip => ActionInfo::flip("editor:flip"),
-            Action::CopyFen => {
-                ActionInfo::new("editor:copy-fen", "Copy FEN", "copy", "position clipboard")
-                    .role(ActionRole::Copy)
-            }
+            Action::CopyFen => ActionInfo::new(
+                "editor:copy-fen",
+                text::editor::COPY_FEN,
+                "copy",
+                "position clipboard",
+            )
+            .role(ActionRole::Copy),
             Action::Analyse => ActionInfo::new(
                 "editor:analyse",
-                "Analyse this position",
+                text::editor::ANALYSE_THIS_POSITION,
                 "microscope",
                 "analysis",
             ),
-            Action::PlayStockfish => {
-                ActionInfo::new("editor:stockfish", "Play Stockfish", "cpu", "computer")
-            }
+            Action::PlayStockfish => ActionInfo::new(
+                "editor:stockfish",
+                text::editor::PLAY_STOCKFISH,
+                "cpu",
+                "computer",
+            ),
             Action::PlayFriend => ActionInfo::new(
                 "editor:friend",
-                "Play a friend here",
+                text::editor::PLAY_A_FRIEND_HERE,
                 "users",
                 "over the board local",
             ),

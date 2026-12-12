@@ -4,10 +4,8 @@ use super::puzzle_progress::{Outcome, Verdict, classify, moves};
 use crate::color::Color;
 use crate::js;
 use crate::misc::constants::ErrorKind;
+use crate::said::Said;
 use crate::training::puzzle::{Puzzle, PuzzleColor, PuzzleDifficulty, PuzzleTrainMode};
-
-const OFFLINE_TEXT: &str = "You're offline. Choose Downloaded to use puzzles on this device, or reconnect for online puzzles.";
-const REJECTED_TEXT: &str = "Lichess did not accept the result: reconnect your account.";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -53,8 +51,12 @@ pub struct Report {
     pub win: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rating_diff: Option<f64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub failed: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::said::some_or_text"
+    )]
+    pub failed: Option<Said>,
 }
 
 crate::union!(
@@ -78,7 +80,8 @@ pub struct State {
     pub current: Option<Puzzle>,
     pub puzzle_key: u64,
     pub is_retry: bool,
-    pub train_error: String,
+    #[serde(default, deserialize_with = "crate::said::some_or_text")]
+    pub train_error: Option<Said>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rating: Option<f64>,
     pub session: Tally,
@@ -291,7 +294,7 @@ fn initial_state() -> State {
         current: None,
         puzzle_key: 0,
         is_retry: false,
-        train_error: String::new(),
+        train_error: None,
         rating: None,
         session: Tally::default(),
         last_report: None,
@@ -368,7 +371,7 @@ pub type Reply = Result<Answer, Failure>;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Failure {
-    pub message: String,
+    pub message: Said,
     pub kind: Option<ErrorKind>,
 }
 
@@ -411,12 +414,12 @@ impl Session<'_> {
         self.state.phase = Phase::Exhausted;
     }
 
-    fn fail(&mut self, selection: &Selection, message: &str, kind: Option<ErrorKind>) {
+    fn fail(&mut self, selection: &Selection, message: Said, kind: Option<ErrorKind>) {
         self.warn = true;
         if selection.mode == PuzzleTrainMode::Offline && kind == Some(ErrorKind::NoPuzzleDatabase) {
             self.state.phase = Phase::NoDatabase;
         } else {
-            self.state.train_error = message.into();
+            self.state.train_error = Some(message);
             self.state.phase = Phase::Error;
         }
     }
@@ -426,7 +429,7 @@ impl Session<'_> {
         self.internal.load_gen += 1;
         let generation = self.internal.load_gen;
         self.state.phase = Phase::Loading;
-        self.state.train_error = String::new();
+        self.state.train_error = None;
         self.state.last_report = None;
         self.state.is_retry = false;
         if let Some(replay) = &self.state.replay {
@@ -435,7 +438,11 @@ impl Session<'_> {
                 return;
             }
             if !online {
-                self.fail(selection, OFFLINE_TEXT, Some(ErrorKind::Offline));
+                self.fail(
+                    selection,
+                    crate::said::YOU_ARE_OFFLINE_CHOOSE_DOWNLOADED,
+                    Some(ErrorKind::Offline),
+                );
                 return;
             }
             let request = if !replay.listed {
@@ -478,7 +485,11 @@ impl Session<'_> {
             return;
         }
         if !online {
-            self.fail(selection, OFFLINE_TEXT, Some(ErrorKind::Offline));
+            self.fail(
+                selection,
+                crate::said::YOU_ARE_OFFLINE_CHOOSE_DOWNLOADED,
+                Some(ErrorKind::Offline),
+            );
             return;
         }
         self.call = Some(Call {
@@ -494,7 +505,7 @@ impl Session<'_> {
         let selection = token.selection.clone();
         let answer = match reply {
             Ok(answer) => answer,
-            Err(failure) => return self.fail(&selection, &failure.message, failure.kind),
+            Err(failure) => return self.fail(&selection, failure.message, failure.kind),
         };
         match token.stage {
             Stage::Offline => match answer {
@@ -710,7 +721,7 @@ impl Session<'_> {
             self.state.last_report = Some(Report {
                 win,
                 rating_diff: None,
-                failed: Some(REJECTED_TEXT.into()),
+                failed: Some(crate::said::LICHESS_DID_NOT_ACCEPT_THE_RESULT),
             });
             return;
         }
@@ -954,12 +965,10 @@ mod tests {
     #[test]
     fn a_missing_database_is_told_by_its_kind_not_its_words() {
         let failed = |message: &str, kind| {
+            let message = Said::data(message);
             let mut session = PuzzleSession::new();
             let call = session.load_begin(&selection(), true, "").call.unwrap();
-            let failure = Failure {
-                message: message.into(),
-                kind,
-            };
+            let failure = Failure { message, kind };
             session.load_settled(call.resume, Err(failure), &selection(), "");
             session.phase()
         };

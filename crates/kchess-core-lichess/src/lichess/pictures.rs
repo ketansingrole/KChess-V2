@@ -63,7 +63,7 @@ pub struct Pictures {
 
 fn unavailable(url: &Url, why: impl std::fmt::Display) -> CoreError {
     CoreError::wrap(
-        "Lichess did not send this picture.",
+        kchess_contracts::said::LICHESS_DID_NOT_SEND_THIS_PICTURE,
         format_args!("{url}: {why}"),
     )
     .with_kind(ErrorKind::Unavailable)
@@ -98,7 +98,8 @@ impl Pictures {
 
     pub async fn fetch(&self, address: &str) -> Result<LichessPicture> {
         let mut url = Url::parse(address).ok().filter(on_lichess).ok_or_else(|| {
-            CoreError::new("Not a picture on Lichess.").with_kind(ErrorKind::Refused)
+            CoreError::new(kchess_contracts::said::NOT_A_PICTURE_ON_LICHESS)
+                .with_kind(ErrorKind::Refused)
         })?;
         let usage = self.policy.usage("", UsageKind::Watch);
         let cancel = self.policy.lifetime().clone();
@@ -108,7 +109,9 @@ impl Pictures {
                 .http()
                 .get(self.routed(&url))
                 .build()
-                .map_err(|cause| CoreError::caused_by("Invalid Lichess request.", cause))?;
+                .map_err(|cause| {
+                    CoreError::caused_by(kchess_contracts::said::INVALID_LICHESS_REQUEST, cause)
+                })?;
             let Admitted { response, hold } = self
                 .policy
                 .send(request, Lane::Background, &usage, &cancel)

@@ -9,6 +9,7 @@ use crate::log::ResultExt as _;
 use gpui_kit::App;
 use kchess_contracts::types::{NotificationKind, NotificationLink, SettingsFields};
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::text;
 use kchess_ui_app::notifications::Announcement;
 
 use crate::pages::Page;
@@ -52,7 +53,7 @@ fn bundled() -> bool {
 pub(crate) const APP_ID: &str = "com.kchess.app";
 
 pub(crate) fn identify(cx: &mut App) {
-    cx.set_app_identity(APP_ID, "KChess");
+    cx.set_app_identity(APP_ID, text::app::KCHESS.as_str());
     cx.on_system_notification_response(|response, cx| {
         open_from(&response.tag, response.action_id.as_deref(), cx)
     });
@@ -107,7 +108,7 @@ pub(crate) fn broadcast_round(
     let announcement = Announcement {
         kind: NotificationKind::Broadcast,
         title: started.tour_name.clone(),
-        body: format!("{} has started", started.round_name),
+        body: text::app::has_started(&started.round_name),
         link: NotificationLink::BroadcastRound {
             round: started.round_id.clone(),
             game: String::new(),
@@ -153,7 +154,7 @@ pub(crate) fn followed_game(
     let tag = format!("{FOLLOWING_TAG}{}", started.game_id);
     let announcement = Announcement {
         kind: NotificationKind::Following,
-        title: format!("{} started a game", started.username),
+        title: text::app::started_a_game(&started.username),
         body: String::new(),
         link: NotificationLink::Watch {
             game: started.game_id.clone(),
@@ -162,7 +163,7 @@ pub(crate) fn followed_game(
     };
     alert(
         announcement,
-        Some((tag, vec![button("watch", "Watch")])),
+        Some((tag, vec![button("watch", text::PAGE_WATCH.as_str())])),
         cx,
     )
 }
@@ -201,8 +202,8 @@ const MOVE_INPUT: &str = "input:move";
 
 fn move_actions() -> Vec<gpui_kit::SystemNotificationAction> {
     vec![
-        button(MOVE_INPUT, "Play\tYour move, such as Nf3"),
-        button("open", "Go to board"),
+        button(MOVE_INPUT, text::app::PLAY_YOUR_MOVE_SUCH_AS_NF3.as_str()),
+        button("open", text::app::GO_TO_BOARD.as_str()),
     ]
 }
 
@@ -212,8 +213,8 @@ pub(crate) fn your_move(game: &kchess_contracts::types::OngoingGame, cx: &mut Ap
     let opponent = &game.opponent.name;
     let announcement = Announcement {
         kind: NotificationKind::OpponentMove,
-        title: format!("Your move against {opponent}"),
-        body: format!("Correspondence game · @{account}"),
+        title: text::app::your_move_against_2(opponent),
+        body: text::app::correspondence_game(account),
         link: NotificationLink::Correspondence {
             account: account.clone(),
             game: id.clone(),
@@ -254,9 +255,9 @@ fn answer_move(game: &str, action: Option<&str>, cx: &mut App) {
     let Some(listed) = listed.filter(|listed| listed.is_my_turn) else {
         return post_tagged(
             format!("{MOVE_TAG}{game}"),
-            "That game has moved on",
-            "Open it to see where it stands",
-            vec![button("open", "Go to board")],
+            text::app::THAT_GAME_HAS_MOVED_ON.as_str(),
+            text::app::OPEN_IT_TO_SEE_WHERE_IT.as_str(),
+            vec![button("open", text::app::GO_TO_BOARD.as_str())],
             false,
             cx,
         );
@@ -273,8 +274,8 @@ fn answer_move(game: &str, action: Option<&str>, cx: &mut App) {
         }
         None => post_tagged(
             format!("{MOVE_TAG}{game}"),
-            &format!("{text} is not a legal move"),
-            &format!("Your move against {}", listed.opponent.name),
+            &text::app::is_not_a_legal_move(text),
+            &text::app::your_move_against(&listed.opponent.name),
             move_actions(),
             false,
             cx,
@@ -293,9 +294,9 @@ fn confirm_reply(
         Err(why) => {
             return post_tagged(
                 format!("{MOVE_TAG}{game}"),
-                &format!("{} was not played", reply.san),
+                &text::app::was_not_played(&reply.san),
                 &why,
-                vec![button("open", "Go to board")],
+                vec![button("open", text::app::GO_TO_BOARD.as_str())],
                 false,
                 cx,
             );
@@ -304,16 +305,16 @@ fn confirm_reply(
     reply.plies = plies;
     let tag = format!("{CONFIRM_TAG}{game}");
     let (title, body) = (
-        format!("Play {} against {}?", reply.san, reply.opponent),
-        format!("Correspondence game · @{}", reply.account),
+        text::app::play_against(&reply.san, &reply.opponent),
+        text::app::correspondence_game(&reply.account),
     );
-    let play = button("play", &format!("Play {}", reply.san));
+    let play = button("play", &text::app::play(&reply.san));
     move_reply::hold(&tag, reply, cx);
     post_tagged(
         tag,
         &title,
         &body,
-        vec![play, button("cancel", "Cancel")],
+        vec![play, button("cancel", text::CANCEL.as_str())],
         false,
         cx,
     );
@@ -330,12 +331,12 @@ fn confirm_move(tag: &str, game: &str, action: Option<&str>, cx: &mut App) {
             cx.spawn(async move |cx| {
                 let answer = sending.await;
                 cx.update(|cx| {
-                    let body = format!("Correspondence game · @{}", reply.account);
+                    let body = text::app::correspondence_game(&reply.account);
                     match answer {
                         Ok(_) => {
                             post_tagged(
                                 tag,
-                                &format!("Played {} against {}", reply.san, reply.opponent),
+                                &text::app::played_against(&reply.san, &reply.opponent),
                                 &body,
                                 Vec::new(),
                                 false,
@@ -346,9 +347,9 @@ fn confirm_move(tag: &str, game: &str, action: Option<&str>, cx: &mut App) {
                         }
                         Err(why) => post_tagged(
                             tag,
-                            &format!("{} was not played", reply.san),
+                            &text::app::was_not_played(&reply.san),
                             &why,
-                            vec![button("open", "Go to board")],
+                            vec![button("open", text::app::GO_TO_BOARD.as_str())],
                             false,
                             cx,
                         ),
@@ -393,7 +394,7 @@ fn button(id: &str, label: &str) -> gpui_kit::SystemNotificationAction {
 
 pub(crate) fn post(kind: NotificationKind, title: &str, body: &str, sound: bool, cx: &mut App) {
     let actions = game_page(kind)
-        .map(|_| button("open", "Go to board"))
+        .map(|_| button("open", text::app::GO_TO_BOARD.as_str()))
         .into_iter()
         .collect();
     post_tagged(kind.as_str().to_string(), title, body, actions, sound, cx);
@@ -401,7 +402,10 @@ pub(crate) fn post(kind: NotificationKind, title: &str, body: &str, sound: bool,
 
 pub(crate) fn challenge(id: &str, title: &str, body: &str, cx: &mut App) -> Outcome {
     let tag = format!("{CHALLENGE_TAG}{id}");
-    let actions = vec![button("accept", "Accept"), button("decline", "Decline")];
+    let actions = vec![
+        button("accept", text::app::ACCEPT.as_str()),
+        button("decline", text::app::DECLINE.as_str()),
+    ];
     let announcement = Announcement {
         kind: NotificationKind::Challenge,
         title: title.to_string(),
@@ -584,9 +588,12 @@ fn in_app(link: &NotificationLink, title: &str, body: &str, cx: &mut App) {
     };
     let game = game.clone();
     let note = kchess_ui::notice::Notice::new().title(text);
-    let note = crate::widgets::action_notification(note, WATCH, "Watch", move |window, cx| {
-        crate::pages::watch::watch_game(&game, window, cx)
-    });
+    let note = crate::widgets::action_notification(
+        note,
+        WATCH,
+        text::PAGE_WATCH.as_str(),
+        move |window, cx| crate::pages::watch::watch_game(&game, window, cx),
+    );
     window
         .update(cx, |_, window, cx| window.push_notice(note, cx))
         .ok();

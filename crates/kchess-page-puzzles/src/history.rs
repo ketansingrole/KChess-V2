@@ -2,7 +2,7 @@ use crate::loading::Loading;
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Icon, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
@@ -11,8 +11,10 @@ use kchess_contracts::types::{
     Puzzle, PuzzleActivityEntry, PuzzleAttempt, PuzzleProgress, PuzzleProgressQuery,
     PuzzleProgressQueryFields, PuzzleWrongMove, Reply,
 };
+use kchess_ui::direction::h_flex;
 use kchess_ui::locale::Form;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 use kchess_ui_app::log::ResultExt as _;
@@ -32,12 +34,12 @@ fn shown_mode(filter: PuzzleHistoryFilter) -> &'static str {
     }
 }
 
-const FILTERS: [(PuzzleHistoryFilter, &str); 5] = [
-    (PuzzleHistoryFilter::All, "All"),
-    (PuzzleHistoryFilter::Practice, "Practice"),
-    (PuzzleHistoryFilter::Offline, "Downloaded"),
-    (PuzzleHistoryFilter::Rated, "Rated"),
-    (PuzzleHistoryFilter::Lichess, "Lichess"),
+const FILTERS: [(PuzzleHistoryFilter, kchess_ui::text::Message); 5] = [
+    (PuzzleHistoryFilter::All, text::puzzles::ALL),
+    (PuzzleHistoryFilter::Practice, text::PAGE_PRACTICE),
+    (PuzzleHistoryFilter::Offline, text::puzzles::DOWNLOADED),
+    (PuzzleHistoryFilter::Rated, text::puzzles::RATED),
+    (PuzzleHistoryFilter::Lichess, text::NAV_LICHESS),
 ];
 const COLUMNS_WIDTH: f32 = 96. + 120. + 130. + 56. + 110. + 120. + 6. * 12. + 24. + 160.;
 const CARD_PADDING: f32 = 40.;
@@ -70,33 +72,41 @@ struct Row {
 
 fn badge_of(outcome: &str) -> (&'static str, Look) {
     match outcome {
-        "solved" => ("Solved", Look::Success),
-        "hinted" => ("With hint", Look::Success),
-        "partial" => ("Partial", Look::Info),
-        "missed" => ("Missed", Look::Error),
-        _ => ("Revealed", Look::NeutralSubtle),
+        "solved" => (text::puzzles::SOLVED.as_str(), Look::Success),
+        "hinted" => (text::puzzles::WITH_HINT.as_str(), Look::Success),
+        "partial" => (text::puzzles::PARTIAL.as_str(), Look::Info),
+        "missed" => (text::puzzles::MISSED.as_str(), Look::Error),
+        _ => (text::puzzles::REVEALED.as_str(), Look::NeutralSubtle),
     }
 }
 
 fn mode_look(mode: &str) -> (&'static str, Icon, &'static str) {
     match mode {
         "offline" => (
-            "Downloaded",
+            text::puzzles::DOWNLOADED.as_str(),
             icon("hard-drive"),
-            "From the puzzle database on this computer",
+            text::puzzles::FROM_THE_PUZZLE_DATABASE_ON_THIS.as_str(),
         ),
         "rated" => (
-            "Rated",
+            text::puzzles::RATED.as_str(),
             icon("cloud-upload"),
-            "Counted in your Lichess puzzle rating",
+            text::puzzles::COUNTED_IN_YOUR_LICHESS_PUZZLE_RATING.as_str(),
         ),
-        "retry" => ("Retried", icon("rotate-ccw"), "Tried again: not counted"),
+        "retry" => (
+            text::puzzles::RETRIED.as_str(),
+            icon("rotate-ccw"),
+            text::puzzles::TRIED_AGAIN_NOT_COUNTED.as_str(),
+        ),
         "lichess" => (
-            "Lichess",
+            text::NAV_LICHESS.as_str(),
             icon("cloud-download"),
-            "Recorded by Lichess: only the result is known",
+            text::puzzles::RECORDED_BY_LICHESS_ONLY_THE_RESULT.as_str(),
         ),
-        _ => ("Practice", icon("dumbbell"), "Lichess puzzle, unrated"),
+        _ => (
+            text::PAGE_PRACTICE.as_str(),
+            icon("dumbbell"),
+            text::puzzles::LICHESS_PUZZLE_UNRATED.as_str(),
+        ),
     }
 }
 
@@ -105,16 +115,11 @@ fn rows_of(local: &[PuzzleAttempt], lichess: &[PuzzleActivityEntry]) -> Vec<Row>
         .iter()
         .map(|attempt| {
             let wrong = attempt.wrong;
-            let moves = format!(
-                "{}/{} moves{}",
-                attempt.found,
-                attempt.total,
-                if wrong > 0 {
-                    format!(" · {wrong} wrong")
-                } else {
-                    String::new()
-                }
-            );
+            let moves = if wrong > 0 {
+                text::puzzles::moves_found_wrong(attempt.found, attempt.total, wrong)
+            } else {
+                text::puzzles::moves_found(attempt.found, attempt.total)
+            };
             let mode = attempt.mode.as_str();
             let outcome = attempt.outcome.as_str();
             Row {
@@ -166,7 +171,7 @@ fn played_text(at: f64, now: &jiff::ZonedDateTime) -> String {
     if played.date() == today {
         format(Form::Time)
     } else if today.yesterday().ok() == Some(played.date()) {
-        format!("Yesterday {}", format(Form::Time))
+        text::puzzles::yesterday(format(Form::Time))
     } else if played.year() == now.year() {
         format(Form::MonthDay)
     } else {
@@ -201,11 +206,13 @@ impl PuzzleHistory {
             .puzzle_history_filter
             .unwrap_or(PuzzleHistoryFilter::All);
         let filter = cx.new(|cx| {
-            SelectState::new(
-                FILTERS
-                    .iter()
-                    .map(|(value, label)| Choice::new(value.as_str(), *label))
-                    .collect(),
+            kchess_ui::relabel::select(
+                |_| {
+                    FILTERS
+                        .iter()
+                        .map(|(value, label)| Choice::new(value.as_str(), *label))
+                        .collect()
+                },
                 None,
                 window,
                 cx,
@@ -329,40 +336,35 @@ impl PuzzleHistory {
                 .flex_wrap()
                 .gap(space::M)
                 .child(card(
-                    "Today",
+                    text::puzzles::TODAY.as_str(),
                     widgets::format_count(today.attempts as f64),
-                    format!(
-                        "{} solved · {}/{} moves",
+                    text::puzzles::solved_moves(
                         today.solved + today.hinted,
                         today.moves_found,
-                        today.moves_tried
+                        today.moves_tried,
                     ),
                 ))
                 .child(card(
-                    "All time",
+                    text::puzzles::ALL_TIME.as_str(),
                     widgets::format_count(attempts),
                     if partial > 0. {
-                        format!(
-                            "{solved_share}% solved · {} partial",
-                            widgets::format_count(partial)
-                        )
+                        text::puzzles::solved_partial(&solved_share, widgets::format_count(partial))
                     } else {
-                        format!("{solved_share}% solved")
+                        text::puzzles::solved_2(&solved_share)
                     },
                 ))
                 .child(card(
-                    "Move accuracy",
+                    text::puzzles::MOVE_ACCURACY.as_str(),
                     accuracy.map_or_else(|| "—".into(), |accuracy| format!("{accuracy}%")),
-                    format!(
-                        "{} of {} moves right",
+                    text::puzzles::of_moves_right(
                         widgets::format_count(found),
-                        widgets::format_count(tried)
+                        widgets::format_count(tried),
                     ),
                 ))
                 .child(card(
-                    "Days in a row",
+                    text::puzzles::DAYS_IN_A_ROW.as_str(),
                     format!("{}", self.progress.day_streak),
-                    format!("Best {}", self.progress.best_day_streak),
+                    text::puzzles::best(self.progress.best_day_streak),
                 )),
         )
     }
@@ -383,7 +385,7 @@ impl Render for PuzzleHistory {
                     .pt(space::XL)
                     .child(crate::widgets::loading_rows(
                         "puzzles-history-loading",
-                        "Loading puzzles…",
+                        text::puzzles::LOADING_PUZZLES,
                         6,
                         &palette,
                     )),
@@ -413,7 +415,7 @@ impl Render for PuzzleHistory {
         let body: AnyElement = if shows_loading(self.loading.busy(), rows.is_empty()) {
             crate::widgets::loading_rows(
                 "puzzles-lichess-loading",
-                "Loading from Lichess…",
+                text::puzzles::LOADING_FROM_LICHESS,
                 6,
                 &palette,
             )
@@ -422,20 +424,20 @@ impl Render for PuzzleHistory {
             div()
                 .text_size(font::BODY)
                 .text_color(palette.text_muted)
-                .child("Every one solved")
+                .child(text::puzzles::EVERY_ONE_SOLVED)
                 .into_any_element()
         } else if any && rows.is_empty() {
             let label = mode_look(shown_mode(filter)).0;
             div()
                 .text_size(font::BODY)
                 .text_color(palette.text_muted)
-                .child(format!("No {label} puzzles yet"))
+                .child(text::puzzles::no_puzzles_yet(label))
                 .into_any_element()
         } else if rows.is_empty() {
             widgets::empty_state(
                 icon("puzzle"),
-                "No puzzles yet",
-                "Each puzzle you solve or miss is kept here, so you can try the missed ones again.",
+                text::puzzles::NO_PUZZLES_YET_2,
+                text::puzzles::EACH_PUZZLE_YOU_SOLVE_OR_MISS,
                 &palette,
             )
             .child(
@@ -443,7 +445,7 @@ impl Render for PuzzleHistory {
                     Button::new("puzzle-history-train")
                         .primary()
                         .icon(icon("puzzle"))
-                        .label("Train")
+                        .label(text::NAV_TRAIN)
                         .on_click(cx.listener(|_, _, _, cx| cx.emit(HistoryEvent::Train))),
                 ),
             )
@@ -486,7 +488,10 @@ impl PuzzleHistory {
                     .gap(space::M)
                     .flex_wrap()
                     .child(div().w(px(160.)).when(pills.is_some(), |slot| {
-                        slot.child(Select::new(&self.filter).accessibility_label("Puzzle mode"))
+                        slot.child(
+                            Select::new(&self.filter)
+                                .accessibility_label(text::puzzles::PUZZLE_MODE),
+                        )
                     }))
                     .children(pills),
             )
@@ -495,8 +500,8 @@ impl PuzzleHistory {
                     Button::new("puzzle-history-refresh")
                         .outline()
                         .icon(icon("refresh-cw"))
-                        .label("Refresh")
-                        .tooltip("Load the latest puzzle history from Lichess")
+                        .label(text::puzzles::REFRESH)
+                        .tooltip(text::puzzles::LOAD_THE_LATEST_PUZZLE_HISTORY_FROM)
                         .loading(self.loading.busy())
                         .on_click(cx.listener(|this, _, _, cx| this.load_activity(true, cx))),
                 )
@@ -635,31 +640,27 @@ impl PuzzleHistory {
                         div()
                             .text_size(font::BODY)
                             .text_color(palette.text_muted)
-                            .child("Lichess needs your permission to show its puzzle history"),
+                            .child(text::puzzles::LICHESS_NEEDS_YOUR_PERMISSION_TO_SHOW),
                     )
                     .child(
                         Button::new("puzzle-history-reconnect")
                             .outline()
                             .small()
                             .icon(icon("log-in"))
-                            .label("Reconnect")
+                            .label(text::puzzles::RECONNECT)
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(HistoryEvent::Reconnect))),
                     )
                     .into_any_element(),
             )
         } else {
-            self.loading
-                .error()
-                .cloned()
-                .filter(|_| has_account)
-                .map(|error| {
-                    div()
-                        .mb(space::S)
-                        .text_size(font::BODY)
-                        .text_color(palette.error)
-                        .child(error)
-                        .into_any_element()
-                })
+            self.loading.error().filter(|_| has_account).map(|error| {
+                div()
+                    .mb(space::S)
+                    .text_size(font::BODY)
+                    .text_color(palette.error)
+                    .child(error)
+                    .into_any_element()
+            })
         }
     }
 }
@@ -674,7 +675,7 @@ fn row_actions(index: usize, row: &Row, cx: &Context<PuzzleHistory>) -> Div {
             Button::new(("puzzle-retry", index))
                 .outline()
                 .small()
-                .label("Try again")
+                .label(text::TRY_AGAIN)
                 .on_click(
                     cx.listener(move |_, _, _, cx| cx.emit(HistoryEvent::Retry(retry.clone()))),
                 ),
@@ -685,8 +686,8 @@ fn row_actions(index: usize, row: &Row, cx: &Context<PuzzleHistory>) -> Div {
                 .small()
                 .size(kchess_ui::widgets::ICON_TARGET)
                 .icon(icon("microscope"))
-                .tooltip("Analysis board")
-                .accessibility_label("Open on the analysis board")
+                .tooltip(text::PAGE_ANALYSIS)
+                .accessibility_label(text::puzzles::OPEN_ON_THE_ANALYSIS_BOARD)
                 .on_click(cx.listener(move |_, _, _, cx| {
                     cx.emit(HistoryEvent::Analyse(analysed.clone(), wrong.clone()))
                 })),
@@ -705,13 +706,13 @@ fn result_pills(
         vec![
             Pill {
                 icon: None,
-                label: "All".into(),
+                label: text::puzzles::ALL.into(),
                 badge: Some(shown_count.to_string().into()),
                 disabled: false,
             },
             Pill {
                 icon: None,
-                label: "Not solved".into(),
+                label: text::puzzles::NOT_SOLVED.into(),
                 badge: Some(unsolved.to_string().into()),
                 disabled: empty_and_not_chosen,
             },

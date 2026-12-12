@@ -1,8 +1,10 @@
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::popover::Popover;
-use gpui_kit::component::{Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, v_flex};
 use gpui_kit::*;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 use kchess_ui_data::game_db::GameDbHandle;
@@ -60,12 +62,13 @@ fn open_engine(window: &mut Window, cx: &mut App) {
 
 fn review_label(done: usize, total: usize, waiting: usize) -> String {
     let mut label = if total > 0 {
-        format!("Reviewing a game · move {} of {total}", done.min(total))
+        text::activity_reviewing_move(done.min(total), total)
     } else {
-        "Reviewing a game…".to_string()
+        text::ACTIVITY_REVIEWING.to_string()
     };
     if waiting > 0 {
-        label.push_str(&format!(" · {waiting} waiting"));
+        label.push_str(" · ");
+        label.push_str(&text::activity_waiting(waiting));
     }
     label
 }
@@ -88,11 +91,11 @@ pub(crate) fn running(cx: &App) -> Vec<Activity> {
     if let Some(handle) = cx.try_global::<crate::puzzle_db::PuzzleDbHandle>() {
         let db = handle.0.read(cx);
         if db.busy(cx) {
-            let (share, text) = db.progress_line();
+            let (share, progress) = db.progress_line();
             list.push(Activity {
                 id: "activity-puzzles",
                 icon: "puzzle",
-                label: format!("Puzzles · {text}"),
+                label: text::activity_puzzles(progress),
                 share,
                 open: open_storage,
             });
@@ -119,7 +122,7 @@ pub(crate) fn running(cx: &App) -> Vec<Activity> {
             list.push(Activity {
                 id: "activity-sync",
                 icon: "refresh-cw",
-                label: "Syncing your games…".to_string(),
+                label: text::ACTIVITY_SYNCING_GAMES.to_string(),
                 share: None,
                 open: open_accounts,
             });
@@ -128,7 +131,7 @@ pub(crate) fn running(cx: &App) -> Vec<Activity> {
             list.push(Activity {
                 id: "activity-account",
                 icon: "user",
-                label: "Updating your Lichess account…".to_string(),
+                label: text::ACTIVITY_UPDATING_ACCOUNT.to_string(),
                 share: None,
                 open: open_accounts,
             });
@@ -137,9 +140,9 @@ pub(crate) fn running(cx: &App) -> Vec<Activity> {
     let online = crate::online::handle(cx).read(cx);
     if online.busy {
         let label = if online.phase == crate::online::Phase::Seeking {
-            "Finding an opponent…"
+            text::ACTIVITY_FINDING_OPPONENT
         } else {
-            "Waiting for Lichess…"
+            text::ACTIVITY_WAITING_FOR_LICHESS
         };
         list.push(Activity {
             id: "activity-online",
@@ -156,7 +159,7 @@ pub(crate) fn item(activities: Vec<Activity>, palette: &Palette) -> impl IntoEle
     let first = activities[0].label.clone();
     let more = activities.len() - 1;
     let label = if more > 0 {
-        format!("{first} · {more} more")
+        text::activity_more(first, more)
     } else {
         first
     };
@@ -172,8 +175,8 @@ pub(crate) fn item(activities: Vec<Activity>, palette: &Palette) -> impl IntoEle
                 .loading(true)
                 .label(label)
                 .max_w(px(280.))
-                .accessibility_label(format!("Activity: {spoken}"))
-                .tooltip("Show what is running"),
+                .accessibility_label(text::activity_named(spoken))
+                .tooltip(text::ACTIVITY_SHOW_RUNNING),
         )
         .content(move |_, _, cx| panel(activities.clone(), palette, cx))
 }
@@ -187,7 +190,7 @@ fn panel(
         .id("activity-panel")
         .test_support()
         .role(Role::List)
-        .aria_label("Activity")
+        .aria_label(text::ACTIVITY)
         .w(px(340.))
         .gap(space::M)
         .children(activities.into_iter().enumerate().map(|(index, activity)| {
@@ -217,7 +220,7 @@ fn panel(
                             Button::new(("activity-show", index))
                                 .ghost()
                                 .small()
-                                .label("Show")
+                                .label(text::ACTIVITY_SHOW)
                                 .on_click(cx.listener(move |state, _, window, cx| {
                                     state.dismiss(window, cx);
                                     open(window, cx);
@@ -238,7 +241,7 @@ pub(crate) fn downloads(downloads: &kchess_ui_data::downloads::Downloads) -> Vec
         list.push(Activity {
             id: "activity-tablebases",
             icon: "chess-king",
-            label: format!("Endgame tablebases · {line}"),
+            label: text::app::endgame_tablebases_line(line),
             share,
             open: open_storage,
         });
@@ -247,7 +250,7 @@ pub(crate) fn downloads(downloads: &kchess_ui_data::downloads::Downloads) -> Vec
         list.push(Activity {
             id: "activity-speech",
             icon: "mic",
-            label: format!("Speech model · {line}"),
+            label: text::app::speech_model_line(line),
             share,
             open: open_storage,
         });
@@ -256,7 +259,7 @@ pub(crate) fn downloads(downloads: &kchess_ui_data::downloads::Downloads) -> Vec
         list.push(Activity {
             id: "activity-stockfish",
             icon: "cpu",
-            label: "Downloading Stockfish…".to_string(),
+            label: text::app::DOWNLOADING_STOCKFISH.to_string(),
             share: None,
             open: open_engine,
         });

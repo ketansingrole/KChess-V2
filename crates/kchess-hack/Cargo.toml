@@ -77,7 +77,7 @@ slab = { version = "0.4" }
 smallvec = { version = "1", default-features = false, features = ["const_new", "union"] }
 stable_deref_trait = { version = "1", default-features = false, features = ["alloc"] }
 syn-7b89eefb6aaa9bf3 = { package = "syn", version = "3", features = ["extra-traits", "fold", "full", "visit", "visit-mut"] }
-tinystr = { version = "0.8", default-features = false, features = ["alloc", "zerovec"] }
+tinystr = { version = "0.8", features = ["zerovec"] }
 tokio = { version = "1", features = ["fs", "io-std", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "test-util"] }
 tokio-util = { version = "0.7", features = ["codec", "io", "rt"] }
 uuid = { version = "1", features = ["serde", "v4"] }

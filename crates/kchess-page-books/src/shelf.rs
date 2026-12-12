@@ -2,12 +2,14 @@
 //! in the view preferences; and choosing a book's file, or finding one that moved.
 
 use kchess_ui::space;
+use kchess_ui::text;
 use std::path::{Path, PathBuf};
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
-use gpui_kit::component::{Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, v_flex};
 use gpui_kit::*;
+use kchess_ui::direction::h_flex;
 use kchess_ui::icon;
 use kchess_ui_reader::book::{self, Cover};
 
@@ -70,7 +72,7 @@ impl BooksPage {
             files: true,
             directories: false,
             multiple: false,
-            prompt: Some("Open".into()),
+            prompt: Some(text::DROP_TO_OPEN.into()),
         });
         cx.spawn_in(window, async move |this, cx| {
             let Ok(Ok(Some(paths))) = chosen.await else {
@@ -91,7 +93,7 @@ impl BooksPage {
             files: true,
             directories: false,
             multiple: false,
-            prompt: Some("Open".into()),
+            prompt: Some(text::DROP_TO_OPEN.into()),
         });
         cx.spawn_in(window, async move |this, cx| {
             let Ok(Ok(Some(paths))) = chosen.await else {
@@ -220,14 +222,14 @@ impl BooksPage {
         let open = Button::new("books-open-empty")
             .primary()
             .icon(icon("folder-open"))
-            .label("Open book")
+            .label(text::books::OPEN_BOOK)
             .on_click(cx.listener(|this, _, window, cx| this.choose_book(window, cx)));
         if self.opening.is_some() {
             return v_flex()
                 .size_full()
                 .items_center()
                 .justify_center()
-                .child(widgets::hint("Opening…", palette))
+                .child(widgets::hint(text::books::OPENING, palette))
                 .into_any_element();
         }
         let books = listed(cx);
@@ -240,8 +242,8 @@ impl BooksPage {
                 .p(space::XXL)
                 .child(widgets::empty_state(
                     icon("book-open"),
-                    "Open a chess book",
-                    "Open a PDF book; its diagrams become boards you can analyse.",
+                    text::books::OPEN_A_CHESS_BOOK,
+                    text::books::OPEN_A_PDF_BOOK_ITS_DIAGRAMS,
                     palette,
                 ))
                 .child(open)
@@ -250,7 +252,7 @@ impl BooksPage {
         let now = kchess_games::now_ms() as f64;
         let add = widgets::add_card(
             "books-add",
-            "Open book",
+            text::books::OPEN_BOOK.as_str(),
             CARD_WIDTH,
             palette,
             cx.listener(|this, _, window, cx| this.choose_book(window, cx)),
@@ -266,7 +268,7 @@ impl BooksPage {
             .overflow_y_scroll()
             .p(space::XXL)
             .gap(space::L)
-            .child(widgets::heading("Your books", palette))
+            .child(widgets::heading(text::books::YOUR_BOOKS, palette))
             .child(
                 // Stretched, so the last card is as tall as the books beside it.
                 h_flex()
@@ -292,10 +294,10 @@ impl BooksPage {
         let cover = self.covers.get(&listed.path);
         let lost = matches!(cover, Some(Cover::Missing | Cover::Unreadable));
         let location = match cover {
-            Some(Cover::Missing) => "File not found".to_string(),
-            Some(Cover::Unreadable) => "Could not be read".to_string(),
-            _ if listed.pages > 0 => format!("Page {} of {}", listed.page + 1, listed.pages),
-            _ => format!("Page {}", listed.page + 1),
+            Some(Cover::Missing) => text::books::FILE_NOT_FOUND.to_string(),
+            Some(Cover::Unreadable) => text::books::COULD_NOT_BE_READ.to_string(),
+            _ if listed.pages > 0 => text::books::page_of_2(listed.page + 1, listed.pages),
+            _ => text::books::page(listed.page + 1),
         };
         let page = cx.entity().downgrade();
         let path = listed.path.clone();
@@ -306,8 +308,8 @@ impl BooksPage {
                 .small()
                 .w_full()
                 .icon(icon("search"))
-                .label("Locate…")
-                .accessibility_label(format!("Locate {name}"))
+                .label(text::books::LOCATE)
+                .accessibility_label(text::books::locate_2(&name))
                 .on_click(move |_, window, cx| {
                     page.update(cx, |page, cx| page.locate(path.clone(), window, cx))
                         .ok();
@@ -319,8 +321,8 @@ impl BooksPage {
                 .small()
                 .w_full()
                 .icon(icon("book-open"))
-                .label("Continue")
-                .accessibility_label(format!("Continue {name}"))
+                .label(text::CONTINUE)
+                .accessibility_label(text::books::continue_text(&name))
                 .on_click(move |_, window, cx| {
                     page.update(cx, |page, cx| {
                         page.open_listed(PathBuf::from(&path), window, cx)
@@ -335,11 +337,11 @@ impl BooksPage {
                 .small()
                 .size(kchess_ui::widgets::ICON_TARGET)
                 .icon(icon("ellipsis-vertical"))
-                .accessibility_label(format!("Actions for {name}"))
+                .accessibility_label(text::books::actions_for(&name))
                 .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
                     let (page, path) = (page.clone(), path.clone());
                     menu.item(
-                        PopupMenuItem::new("Remove from list")
+                        PopupMenuItem::new(text::books::REMOVE_FROM_LIST)
                             .icon(icon("x"))
                             .on_click(move |_, window, cx| {
                                 page.update(cx, |page, cx| page.forget(&path, window, cx))
@@ -357,7 +359,7 @@ impl BooksPage {
             },
             location,
             description: (listed.opened > 0.)
-                .then(|| format!("Opened {}", widgets::time_ago(listed.opened, now))),
+                .then(|| text::books::opened(widgets::time_ago(listed.opened, now))),
             edited: None,
             rows: 2,
             menu: Some(menu.into_any_element()),

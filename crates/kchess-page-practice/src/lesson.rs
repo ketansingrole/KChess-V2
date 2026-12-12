@@ -1,15 +1,17 @@
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use std::time::Duration;
 
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Level;
 use kchess_contracts::types::{RunKind, RunSummary};
 use kchess_domain::training::lessons::{self, Goal, Reason, Status};
+use kchess_ui::direction::h_flex;
 use kchess_ui_app::runs::Records;
 use shakmaty::Color;
 
@@ -32,25 +34,25 @@ use kchess_ui_nav::play_layout::{LAYOUT_GAP, PANEL_MAX, PANEL_MIN};
 const CHAPTERS_WIDTH: Pixels = px(250.);
 const REPLY_DELAY: Duration = Duration::from_millis(450);
 
-fn reason_title(reason: Reason) -> &'static str {
+fn reason_title(reason: Reason) -> kchess_ui::text::Message {
     match reason {
-        Reason::Read => "",
-        Reason::LineDone => "Well done",
-        Reason::Visited => "Every square reached",
-        Reason::Checkmate => "Checkmate",
-        Reason::Mated => "You were checkmated",
-        Reason::Stalemate => "Stalemate",
-        Reason::Insufficient => "Insufficient material",
-        Reason::Repetition => "Threefold repetition",
-        Reason::FiftyMoves => "Fifty-move rule",
-        Reason::Promoted => "Promoted — the rest is technique",
-        Reason::BareKing => "Only a bare king is left",
-        Reason::Reached => "Key square reached",
-        Reason::Confined => "The king is boxed in",
-        Reason::Held => "Draw held",
-        Reason::OutOfMoves => "Out of moves",
-        Reason::MaterialLost => "Material lost",
-        Reason::Lost => "The position slipped away",
+        Reason::Read => kchess_ui::text::Message::verbatim(""),
+        Reason::LineDone => text::practice::WELL_DONE,
+        Reason::Visited => text::practice::EVERY_SQUARE_REACHED,
+        Reason::Checkmate => text::practice::CHECKMATE,
+        Reason::Mated => text::practice::YOU_WERE_CHECKMATED,
+        Reason::Stalemate => text::practice::STALEMATE,
+        Reason::Insufficient => text::practice::INSUFFICIENT_MATERIAL,
+        Reason::Repetition => text::practice::THREEFOLD_REPETITION,
+        Reason::FiftyMoves => text::practice::FIFTY_MOVE_RULE,
+        Reason::Promoted => text::practice::PROMOTED_THE_REST_IS_TECHNIQUE,
+        Reason::BareKing => text::practice::ONLY_A_BARE_KING_IS_LEFT,
+        Reason::Reached => text::practice::KEY_SQUARE_REACHED,
+        Reason::Confined => text::practice::THE_KING_IS_BOXED_IN,
+        Reason::Held => text::practice::DRAW_HELD,
+        Reason::OutOfMoves => text::practice::OUT_OF_MOVES,
+        Reason::MaterialLost => text::practice::MATERIAL_LOST,
+        Reason::Lost => text::practice::THE_POSITION_SLIPPED_AWAY,
     }
 }
 
@@ -58,37 +60,35 @@ fn outcome(status: &Status) -> String {
     let Some(reason) = status.reason.filter(|_| status.over) else {
         return String::new();
     };
-    let title = reason_title(reason);
-    if status.success == Some(true)
-        && matches!(
-            reason,
-            Reason::Stalemate | Reason::Insufficient | Reason::Repetition | Reason::FiftyMoves
-        )
-    {
-        format!("Draw held — {}", title.to_lowercase())
-    } else {
-        title.to_string()
+    let held = status.success == Some(true);
+    match reason {
+        Reason::Stalemate if held => text::practice::DRAW_HELD_BY_STALEMATE,
+        Reason::Insufficient if held => text::practice::DRAW_HELD_BY_INSUFFICIENT_MATERIAL,
+        Reason::Repetition if held => text::practice::DRAW_HELD_BY_THREEFOLD_REPETITION,
+        Reason::FiftyMoves if held => text::practice::DRAW_HELD_BY_THE_FIFTY_MOVE_RULE,
+        _ => reason_title(reason),
     }
+    .to_string()
 }
 
 fn goal(task: &lessons::Task, side: &str) -> String {
-    let moves = |within: u32| widgets::format_counted(f64::from(within), "move", "moves");
+    let moves = |within: u32| text::practice::moves_count(text::Count::of(f64::from(within)));
     match task {
         lessons::Task::Read => String::new(),
-        lessons::Task::Line { .. } => format!("Find the best move for {side}"),
-        lessons::Task::Mate { within: 1 } => "Checkmate in one move".into(),
-        lessons::Task::Mate { within } => format!("Checkmate in {within} moves"),
+        lessons::Task::Line { .. } => text::practice::find_the_best_move_for(side),
+        lessons::Task::Mate { within: 1 } => text::practice::CHECKMATE_IN_ONE_MOVE.into(),
+        lessons::Task::Mate { within } => text::practice::checkmate_in_moves(within),
         lessons::Task::Visit { within, .. } => {
-            format!("Land on every marked square within {}", moves(*within))
+            text::practice::land_on_every_marked_square_within(moves(*within))
         }
         lessons::Task::Play { goal, within, .. } => {
             let moves = moves(*within);
             match goal {
-                Goal::Mate => format!("Checkmate the engine within {moves}"),
-                Goal::Win => format!("Win against the engine within {moves}"),
-                Goal::Draw => format!("Hold the draw for {moves}"),
-                Goal::Reach => format!("Bring your king to a marked square within {moves}"),
-                Goal::Confine => format!("Box the king into the marked area within {moves}"),
+                Goal::Mate => text::practice::checkmate_the_engine_within(&moves),
+                Goal::Win => text::practice::win_against_the_engine_within(&moves),
+                Goal::Draw => text::practice::hold_the_draw_for(&moves),
+                Goal::Reach => text::practice::bring_your_king_to_a_marked(&moves),
+                Goal::Confine => text::practice::box_the_king_into_the_marked(&moves),
             }
         }
     }
@@ -166,7 +166,7 @@ impl PlaysOut for Lesson {
         let played = match lessons::try_move(&step.fen, &step.task, &self.moves, uci) {
             Ok(verdict) => verdict.uci.filter(|_| verdict.accepted),
             Err(cause) => {
-                warn(cause.message());
+                warn(&cause.message());
                 None
             }
         };
@@ -231,15 +231,15 @@ impl PlaysOut for Lesson {
     fn voice_heard(&mut self, event: &crate::voice::VoiceEvent, cx: &mut Context<Self>) {
         let setup = self.setup();
         let idle = if !self.playable() {
-            Some("Say “next” for the next step")
+            Some(text::practice::SAY_NEXT_FOR_THE_NEXT_STEP)
         } else if self.status().over {
-            Some("Say “next” or “retry”")
+            Some(text::practice::SAY_NEXT_OR_RETRY)
         } else {
             None
         };
         let turn = Turn {
             taking: self.your_turn(),
-            idle,
+            idle: idle.map(kchess_ui::text::Message::as_str),
             immediate: false,
         };
         let offers = self.voice_offers();
@@ -315,7 +315,7 @@ impl Lesson {
     fn status_after(&self, moves: &[String]) -> Status {
         let step = self.step();
         lessons::status(&step.fen, &step.task, moves).unwrap_or_else(|cause| {
-            warn(cause.message());
+            warn(&cause.message());
             unreadable()
         })
     }
@@ -469,33 +469,33 @@ impl Lesson {
             PuzzleCommand::Next,
             has(LessonAction::Next) || has(LessonAction::NextChapter),
             if self.last_step() {
-                "Next chapter"
+                text::practice::NEXT_CHAPTER.as_str()
             } else {
-                "Next step"
+                text::practice::NEXT_STEP.as_str()
             },
-            "This is the last step",
+            text::practice::THIS_IS_THE_LAST_STEP.as_str(),
         )];
         if self.playable() {
             offers.extend([
                 Offer::new(
                     PuzzleCommand::Retry,
                     has(LessonAction::Retry),
-                    "Step restarted",
-                    "Nothing to retry yet",
+                    text::practice::STEP_RESTARTED.as_str(),
+                    text::practice::NOTHING_TO_RETRY_YET.as_str(),
                 ),
                 Offer::new(
                     PuzzleCommand::Hint,
                     has(LessonAction::Hint),
-                    "Hint shown",
-                    "No hint now",
+                    text::practice::HINT_SHOWN.as_str(),
+                    text::practice::NO_HINT_NOW.as_str(),
                 ),
             ]);
         }
         offers.push(Offer::new(
             PuzzleCommand::Back,
             has(LessonAction::Previous),
-            "Previous step",
-            "This is the first step",
+            text::practice::PREVIOUS_STEP.as_str(),
+            text::practice::THIS_IS_THE_FIRST_STEP.as_str(),
         ));
         offers
     }
@@ -563,7 +563,7 @@ impl Lesson {
         }
         let step = self.step();
         let known = lessons::hint(&step.fen, &step.task, &self.moves).unwrap_or_else(|cause| {
-            warn(cause.message());
+            warn(&cause.message());
             None
         });
         if let Some(known) = known {
@@ -665,7 +665,7 @@ impl Lesson {
                             .small()
                             .size(kchess_ui::widgets::ICON_TARGET)
                             .icon(icon("chevron-left"))
-                            .accessibility_label("All courses")
+                            .accessibility_label(text::practice::ALL_COURSES)
                             .on_click(cx.listener(|this, _, _, cx| this.back(cx))),
                     )
                     .child(widgets::heading(self.course.title.clone(), palette).truncate()),
@@ -697,11 +697,15 @@ impl Lesson {
         let your_turn = self.your_turn();
         let missing = self.engine.ready == Some(false);
         let side = if self.player() == Color::White {
-            "White"
+            text::SIDE_WHITE
         } else {
-            "Black"
+            text::SIDE_BLACK
         };
-        let other = if side == "White" { "Black" } else { "White" };
+        let other = if side == text::SIDE_WHITE {
+            text::SIDE_BLACK
+        } else {
+            text::SIDE_WHITE
+        };
         let step = self.step();
         let mut busy = false;
         let (tone, glyph, title, detail) = if over {
@@ -716,7 +720,7 @@ impl Lesson {
                 None,
             )
         } else if status.engine && missing {
-            engine_missing("to play this out")
+            engine_missing(text::practice::TO_PLAY_THIS_OUT.as_str())
         } else if your_turn {
             (
                 if self.wrong { Tone::Alert } else { Tone::Plain },
@@ -726,13 +730,13 @@ impl Lesson {
                     icon("mouse-pointer-click")
                 },
                 if self.wrong && matches!(step.task, lessons::Task::Visit { .. }) {
-                    "That move gives check — try another".to_string()
+                    text::practice::THAT_MOVE_GIVES_CHECK_TRY_ANOTHER.to_string()
                 } else if self.wrong {
-                    "Not the move — try again".to_string()
+                    text::practice::NOT_THE_MOVE_TRY_AGAIN.to_string()
                 } else {
-                    "Your turn".to_string()
+                    text::practice::YOUR_TURN.to_string()
                 },
-                Some(goal(&step.task, side)),
+                Some(goal(&step.task, side.as_str())),
             )
         } else {
             busy = thinking;
@@ -740,9 +744,9 @@ impl Lesson {
                 Tone::Plain,
                 icon("mouse-pointer-click"),
                 if thinking {
-                    "Stockfish is thinking…".to_string()
+                    text::practice::STOCKFISH_IS_THINKING.to_string()
                 } else {
-                    format!("{other} to move")
+                    text::practice::to_move(other)
                 },
                 None,
             )
@@ -799,7 +803,7 @@ impl Lesson {
                     Button::new("lesson-previous")
                         .outline()
                         .icon(icon("chevron-left"))
-                        .accessibility_label("Previous step")
+                        .accessibility_label(text::practice::PREVIOUS_STEP)
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.open_step(this.step - 1, this.chapter, cx)
                         })),
@@ -814,9 +818,9 @@ impl Lesson {
                                 .when(over && success, |button| button.primary())
                                 .when(!(over && success), |button| button.outline()),
                             if self.last_step() {
-                                "Next chapter"
+                                text::practice::NEXT_CHAPTER
                             } else {
-                                "Next"
+                                text::practice::NEXT
                             },
                             "chevron-right",
                         )
@@ -903,7 +907,10 @@ impl Render for Lesson {
                 .board_and_panel_beside(beside, widgets::MOVE_BOX_ROW, window, cx);
         let voice = voice_bar(
             &self.play.voice,
-            ("lesson-voice", "Say “E four”, “hint” or “next”"),
+            (
+                "lesson-voice",
+                text::practice::SAY_E_FOUR_HINT_OR_NEXT.as_str(),
+            ),
             self.voice_listening(),
             offered_grammar(&self.voice_offers()),
             cx,

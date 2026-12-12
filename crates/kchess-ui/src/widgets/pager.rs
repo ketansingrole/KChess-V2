@@ -53,16 +53,11 @@ pub(crate) fn pager_slots(current: usize, pages: usize) -> Vec<PagerSlot> {
 /// Which items a page shows: "21–40 of 4,512 games", or "0 games".
 pub(crate) fn page_range(page: usize, page_size: usize, total: usize) -> String {
     if total == 0 || page_size == 0 {
-        return format_counted(total as f64, "game", "games");
+        return text::games_count(total.into());
     }
     let from = page.saturating_mul(page_size).saturating_add(1).min(total);
     let to = from.saturating_add(page_size - 1).min(total);
-    format!(
-        "{}–{} of {}",
-        format_count(from as f64),
-        format_count(to as f64),
-        format_counted(total as f64, "game", "games")
-    )
+    text::page_range(from, to, total)
 }
 
 /// What choosing a page runs, with the page's index from 0.
@@ -115,7 +110,7 @@ impl Pager {
                 .child(
                     Select::new(sizes)
                         .small()
-                        .accessibility_label("Games per page"),
+                        .accessibility_label(text::GAMES_PER_PAGE),
                 )
                 .into_any_element(),
         );
@@ -152,7 +147,7 @@ impl RenderOnce for Pager {
                 current == 0,
                 false,
             )
-            .accessibility_label("Previous page"),
+            .accessibility_label(text::PREVIOUS_PAGE),
         );
         for slot in pager_slots(current, pages) {
             buttons = match slot {
@@ -172,7 +167,7 @@ impl RenderOnce for Pager {
                 current + 1 >= pages,
                 false,
             )
-            .accessibility_label("Next page"),
+            .accessibility_label(text::NEXT_PAGE),
         );
         let framed = range.is_some() || page_size.is_some();
         h_flex()

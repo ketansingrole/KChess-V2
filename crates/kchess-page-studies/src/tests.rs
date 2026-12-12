@@ -113,7 +113,7 @@ impl Core {
             studies
                 .iter()
                 .position(|study| study.id == id)
-                .ok_or_else(|| CoreError::new("No such study"))
+                .ok_or_else(|| CoreError::new(kchess_contracts::said::Said::data("No such study")))
         };
         match command {
             StudyCommandFields::Rename { id, name } => {
@@ -216,7 +216,12 @@ impl Core {
                 });
                 result.id = Some(id);
             }
-            other => return Err(CoreError::new(format!("{} is not scripted", other.op()))),
+            other => {
+                return Err(CoreError::new(kchess_contracts::said::Said::data(format!(
+                    "{} is not scripted",
+                    other.op()
+                ))));
+            }
         }
         result.studies = studies.clone();
         *lock(&self.studies) = studies;
@@ -354,7 +359,7 @@ fn open_with(
         .answer::<calls::LichessStudies>(Reply::Done(Vec::new()));
     let library = Library {
         studies,
-        study_error: error.map(str::to_string),
+        study_error: error.map(kchess_contracts::said::Said::data),
         ..Default::default()
     };
     let board = app.with_window(|_, cx| {

@@ -1,12 +1,13 @@
 use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use std::collections::HashSet;
 use std::future::Future;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::CoreError;
@@ -15,6 +16,7 @@ use kchess_contracts::check::{Bounded, OptionalAccount, TeamId, Username};
 use kchess_contracts::types::{
     LichessTeam, Reply, TeamJoinRequest, TeamMember, TeamUpdatePage, TournamentSummary,
 };
+use kchess_ui::direction::h_flex;
 
 use super::dialogs::{JoinDialog, MessageMembersDialog};
 use super::{TeamsPage, ago, members, update_row};
@@ -283,8 +285,8 @@ impl TeamsPage {
                     Ok(Reply::Done(_)) => this.joined(false, window, cx),
                     Ok(_) => {}
                     Err(cause) => {
-                        let error = crate::loading::failure("teams", &cause);
-                        this.open_join(team, account, Some(error.into()), window, cx);
+                        let error = crate::loading::failed("teams", &cause);
+                        this.open_join(team, account, Some(error), window, cx);
                     }
                 }
                 cx.notify();
@@ -300,7 +302,7 @@ impl TeamsPage {
         &mut self,
         team: LichessTeam,
         account: String,
-        error: Option<SharedString>,
+        error: Option<kchess_contracts::said::Said>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -309,7 +311,7 @@ impl TeamsPage {
         let dialog = cx.new(|cx| JoinDialog::new(page, account, team, error, window, cx));
         crate::widgets::open_dialog(window, cx, move |modal, _, _| {
             modal
-                .title(format!("Join {name}"))
+                .title(text::teams::join_3(&name))
                 .w(DialogSize::Small)
                 .child(dialog.clone())
         });
@@ -321,10 +323,10 @@ impl TeamsPage {
         };
         let note = if requested {
             team.requested = Some(true);
-            format!("Request sent to {}", team.name)
+            text::teams::request_sent_to(&team.name)
         } else {
             team.joined = Some(true);
-            format!("You joined {}", team.name)
+            text::teams::you_joined(&team.name)
         };
         window.push_notice(note, cx);
         if let Some(id) = self.view.id.clone() {
@@ -341,9 +343,9 @@ impl TeamsPage {
         widgets::confirm_danger(
             window,
             cx,
-            format!("Leave {}?", team.name),
-            format!("@{account} leaves the team on Lichess."),
-            "Leave",
+            text::teams::leave(&team.name),
+            text::teams::leaves_the_team_on_lichess(&account),
+            text::teams::LEAVE_2,
             move |window, cx| {
                 page.update(cx, |page, cx| page.leave(window, cx)).ok();
             },
@@ -368,7 +370,7 @@ impl TeamsPage {
             move |this, _, window, cx| {
                 if let Some(team) = &mut this.view.team {
                     team.joined = Some(false);
-                    window.push_notice(format!("You left {}", team.name), cx);
+                    window.push_notice(text::teams::you_left(&team.name), cx);
                 }
                 this.load_team(&id, cx);
             },
@@ -412,9 +414,9 @@ impl TeamsPage {
         widgets::confirm_danger(
             window,
             cx,
-            format!("Remove @{name}?"),
-            format!("@{name} leaves {} on Lichess.", team.name),
-            "Remove",
+            text::teams::remove(&name),
+            text::teams::leaves_on_lichess(&name, &team.name),
+            text::teams::REMOVE_2,
             move |window, cx| {
                 let name = name.clone();
                 page.update(cx, |page, cx| page.kick(name, window, cx)).ok();
@@ -452,7 +454,7 @@ impl TeamsPage {
         let field = dialog.read(cx).text.clone();
         crate::widgets::open_dialog(window, cx, move |modal, _, _| {
             modal
-                .title("Message members")
+                .title(text::teams::MESSAGE_MEMBERS)
                 .w(DialogSize::Small)
                 .child(dialog.clone())
         });
@@ -471,16 +473,15 @@ impl TeamsPage {
             Button::new("teams-back")
                 .ghost()
                 .icon(icon("arrow-left"))
-                .label("All teams")
+                .label(text::teams::ALL_TEAMS)
                 .on_click(cx.listener(|this, _, _, cx| this.close_team(cx))),
         );
         let account = Self::account(cx);
         let reconnect = self.view.needs_reconnect().then(|| {
             crate::widgets::reconnect_banner(
                 "teams-reconnect",
-                format!(
-                    "Connect @{} again to allow taking part in teams",
-                    account.as_deref().unwrap_or_default()
+                text::teams::connect_again_to_allow_taking_part(
+                    account.as_deref().unwrap_or_default(),
                 ),
                 false,
             )
@@ -502,7 +503,7 @@ impl TeamsPage {
                 None => widgets::card(palette)
                     .child(widgets::loading_rows(
                         "teams-team-loading",
-                        "Loading…",
+                        text::teams::LOADING,
                         4,
                         palette,
                     ))
@@ -540,7 +541,7 @@ impl TeamsPage {
         let mut facts = vec![members(team.nb_members)];
         if !team.leaders.is_empty() {
             let names: Vec<String> = team.leaders.iter().map(|name| format!("@{name}")).collect();
-            facts.push(format!("Led by {}", names.join(", ")));
+            facts.push(text::teams::led_by(names.join(", ")));
         }
         let mut actions = Vec::new();
         if account.is_some() {
@@ -549,7 +550,7 @@ impl TeamsPage {
                     Button::new("teams-leave")
                         .outline()
                         .icon(icon("log-out"))
-                        .label("Leave")
+                        .label(text::teams::LEAVE_2)
                         .loading(self.view.pending.contains("leave"))
                         .on_click(cx.listener(|this, _, window, cx| this.ask_leave(window, cx)))
                         .into_any_element(),
@@ -559,8 +560,12 @@ impl TeamsPage {
                     div()
                         .id("teams-requested")
                         .test_support()
-                        .aria_label("Request sent")
-                        .child(widgets::badge("Request sent", Look::Primary, palette))
+                        .aria_label(text::teams::REQUEST_SENT)
+                        .child(widgets::badge(
+                            text::teams::REQUEST_SENT,
+                            Look::Primary,
+                            palette,
+                        ))
                         .into_any_element(),
                 );
             } else {
@@ -568,7 +573,7 @@ impl TeamsPage {
                     Button::new("teams-join")
                         .primary()
                         .icon(icon("log-in"))
-                        .label("Join")
+                        .label(text::teams::JOIN)
                         .loading(self.view.pending.contains("join"))
                         .disabled(self.view.pending.contains("join"))
                         .on_click(cx.listener(|this, _, window, cx| this.join(window, cx)))
@@ -581,7 +586,7 @@ impl TeamsPage {
                 Button::new("teams-message")
                     .outline()
                     .icon(icon("send"))
-                    .label("Message members")
+                    .label(text::teams::MESSAGE_MEMBERS)
                     .on_click(cx.listener(|this, _, window, cx| this.open_message(window, cx)))
                     .into_any_element(),
             );
@@ -620,7 +625,7 @@ impl TeamsPage {
     fn requests_card(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
         let card = widgets::card(palette)
             .gap(space::S)
-            .child(widgets::heading("Join requests", palette));
+            .child(widgets::heading(text::teams::JOIN_REQUESTS, palette));
         widgets::loaded_list(
             card,
             (
@@ -631,11 +636,12 @@ impl TeamsPage {
                 "teams-requests-retry",
                 cx.listener(|this, _, _, cx| this.load_member_parts(cx)),
             ),
-            self.view
-                .requests_loading
-                .busy()
-                .then(|| widgets::loading_rows("teams-requests-loading", "Loading…", 2, palette)),
-            ("No requests", |requests| requests.is_empty()),
+            self.view.requests_loading.busy().then(|| {
+                widgets::loading_rows("teams-requests-loading", text::teams::LOADING, 2, palette)
+            }),
+            (text::teams::NO_REQUESTS.as_str(), |requests| {
+                requests.is_empty()
+            }),
             |card, requests| {
                 card.child(
                     v_flex().gap(space::XS).children(
@@ -684,7 +690,7 @@ impl TeamsPage {
                             .small()
                             .primary()
                             .icon(icon("check"))
-                            .label("Accept")
+                            .label(text::teams::ACCEPT)
                             .disabled(waiting)
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.answer_request(accept.clone(), true, window, cx)
@@ -695,7 +701,7 @@ impl TeamsPage {
                             .small()
                             .ghost()
                             .icon(icon("x"))
-                            .label("Decline")
+                            .label(text::teams::DECLINE)
                             .disabled(waiting)
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.answer_request(decline.clone(), false, window, cx)
@@ -714,7 +720,7 @@ impl TeamsPage {
     fn team_updates_card(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
         let card = widgets::card(palette)
             .gap(space::S)
-            .child(widgets::heading("Messages", palette));
+            .child(widgets::heading(text::teams::MESSAGES_HEADING, palette));
         widgets::loaded_list(
             card,
             (
@@ -726,9 +732,16 @@ impl TeamsPage {
                 cx.listener(|this, _, _, cx| this.load_team_updates(this.view.updates_page, cx)),
             ),
             self.view.updates_loading.busy().then(|| {
-                widgets::loading_rows("teams-team-updates-loading", "Loading…", 2, palette)
+                widgets::loading_rows(
+                    "teams-team-updates-loading",
+                    text::teams::LOADING,
+                    2,
+                    palette,
+                )
             }),
-            ("No messages", |updates| updates.updates.is_empty()),
+            (text::NO_MESSAGES.as_str(), |updates| {
+                updates.updates.is_empty()
+            }),
             |card, updates| {
                 card.child(v_flex().children(updates.updates.iter().enumerate().map(
                     |(index, update)| update_row(("teams-team-update", index), update, palette),
@@ -749,7 +762,7 @@ impl TeamsPage {
     fn events_card(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
         let card = widgets::card(palette)
             .gap(space::S)
-            .child(widgets::heading("Tournaments", palette));
+            .child(widgets::heading(text::PAGE_TOURNAMENTS, palette));
         widgets::loaded_list(
             card,
             (self.view.events.as_ref(), self.view.events_loading.error()),
@@ -763,11 +776,13 @@ impl TeamsPage {
             ),
             Some(widgets::loading_rows(
                 "teams-events-loading",
-                "Loading…",
+                text::teams::LOADING,
                 2,
                 palette,
             )),
-            ("No tournaments", |events| events.is_empty()),
+            (text::teams::NO_TOURNAMENTS.as_str(), |events| {
+                events.is_empty()
+            }),
             |card, events| {
                 card.child(
                     v_flex().children(events.iter().enumerate().map(|(index, event)| {
@@ -798,7 +813,7 @@ impl TeamsPage {
     ) -> Div {
         let card = widgets::card(palette)
             .gap(space::S)
-            .child(widgets::heading("Members", palette));
+            .child(widgets::heading(text::teams::MEMBERS, palette));
         widgets::loaded_list(
             card,
             (
@@ -811,11 +826,13 @@ impl TeamsPage {
             ),
             Some(widgets::loading_rows(
                 "teams-members-loading",
-                "Loading…",
+                text::teams::LOADING,
                 4,
                 palette,
             )),
-            ("No members to show", |list| list.is_empty()),
+            (text::teams::NO_MEMBERS_TO_SHOW.as_str(), |list| {
+                list.is_empty()
+            }),
             |card, list| {
                 let pages = list.len().div_ceil(MEMBERS_PAGE);
                 let page = self.view.members_page.min(pages.saturating_sub(1));
@@ -873,7 +890,7 @@ impl TeamsPage {
                     .text_size(font::SMALL)
                     .text_color(palette.text_muted)
                     .truncate()
-                    .children(member.joined_at.map(|at| format!("Joined {}", ago(at)))),
+                    .children(member.joined_at.map(|at| text::teams::joined(ago(at)))),
             )
             .when(removable, |row| {
                 row.child(
@@ -882,7 +899,7 @@ impl TeamsPage {
                         .size(kchess_ui::widgets::ICON_TARGET)
                         .ghost()
                         .icon(icon("user-x"))
-                        .accessibility_label(format!("Remove @{name}"))
+                        .accessibility_label(text::teams::remove_3(&name))
                         .disabled(waiting)
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.ask_kick(name.clone(), window, cx)

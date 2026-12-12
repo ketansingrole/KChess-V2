@@ -41,14 +41,14 @@ pub fn info(level: EngineLevel) -> &'static EngineLevelInfo {
         .unwrap_or_else(|| panic!("the built-in engine ladder has no {}", level.as_str()))
 }
 
-/// "Grandmaster · ~2550", "Stockfish Max · Full strength".
-pub fn label(level: EngineLevel) -> String {
+pub fn label(level: EngineLevel) -> crate::said::Said {
     let entry = info(level);
-    let strength = match entry.elo {
-        Some(elo) => format!("~{}", js::number_to_string(elo)),
-        None => "Full strength".into(),
-    };
-    format!("{} · {strength}", entry.label)
+    match entry.elo {
+        Some(elo) => {
+            crate::said::engine_level_rated(entry.label.as_str(), js::number_to_string(elo))
+        }
+        None => crate::said::engine_level_full_strength(entry.label.as_str()),
+    }
 }
 
 /// The levels of `levels`, in ladder order; the default levels when there are none.

@@ -1,3 +1,4 @@
+use kchess_ui::text;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::Duration;
@@ -43,11 +44,11 @@ pub enum CaptureError {
 impl CaptureError {
     pub fn message(&self) -> String {
         match self {
-            CaptureError::Missing => "No microphone was found. Connect one and try again.".into(),
-            CaptureError::Denied => "KChess isn't allowed to use the microphone. Allow it in your system privacy settings, then try again.".into(),
-            CaptureError::Busy(detail) => format!(
-                "The microphone could not start. Another app may be using it, or the system hasn't granted access yet. ({detail})"
-            ),
+            CaptureError::Missing => text::audio::NO_MICROPHONE_WAS_FOUND_CONNECT_ONE.into(),
+            CaptureError::Denied => text::audio::KCHESS_ISNT_ALLOWED_TO_USE_THE.into(),
+            CaptureError::Busy(detail) => {
+                text::audio::the_microphone_could_not_start_another(detail)
+            }
         }
     }
 }
@@ -109,7 +110,7 @@ pub fn start(cx: &gpui_kit::App) -> Opening {
         match read_wav(&path) {
             Ok((samples, rate)) => {
                 std::thread::spawn(move || play_file(samples, rate, sender, &stopped));
-                let _ = ready.send(Ok((f64::from(rate), "Test audio".into())));
+                let _ = ready.send(Ok((f64::from(rate), text::audio::TEST_AUDIO.into())));
             }
             Err(cause) => {
                 let _ = ready.send(Err(CaptureError::Busy(cause)));
@@ -177,9 +178,9 @@ fn listen(ready: &Sender<Opened>, sender: mpsc::UnboundedSender<Chunk>, stopped:
             None,
         ),
         format => {
-            let _ = ready.send(Err(CaptureError::Busy(format!(
-                "unsupported sample format {format:?}"
-            ))));
+            let _ = ready.send(Err(CaptureError::Busy(
+                text::audio::unsupported_sample_format(format!("{format:?}")),
+            )));
             return;
         }
     };
@@ -208,9 +209,11 @@ fn listen(ready: &Sender<Opened>, sender: mpsc::UnboundedSender<Chunk>, stopped:
 const OPEN_TIMEOUT: Duration = Duration::from_secs(10);
 
 fn await_open(opened: &Receiver<Opened>, timeout: Duration) -> Opened {
-    opened
-        .recv_timeout(timeout)
-        .unwrap_or_else(|_| Err(CaptureError::Busy("the microphone did not answer".into())))
+    opened.recv_timeout(timeout).unwrap_or_else(|_| {
+        Err(CaptureError::Busy(
+            text::audio::THE_MICROPHONE_DID_NOT_ANSWER.into(),
+        ))
+    })
 }
 
 fn classify(cause: &cpal::Error) -> CaptureError {
@@ -258,7 +261,7 @@ pub(crate) fn read_wav(path: &std::path::Path) -> Result<(Vec<f32>, u32), String
 }
 
 fn parse_wav(bytes: &[u8]) -> Result<(Vec<f32>, u32), String> {
-    let invalid = || "Not a 16-bit PCM WAV file".to_string();
+    let invalid = || text::audio::NOT_A_16_BIT_PCM_WAV.to_string();
     if bytes.len() < 12 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
         return Err(invalid());
     }
@@ -346,17 +349,13 @@ pub fn heard(loudest: f32, chunks: usize) -> Option<Heard> {
 impl Heard {
     pub fn message(self, device: &str) -> String {
         let device = if device.is_empty() {
-            "The microphone"
+            text::audio::THE_MICROPHONE.as_str()
         } else {
             device
         };
         match self {
-            Heard::Nothing => {
-                format!("No sound from {device}. Check that it's plugged in and not muted.")
-            }
-            Heard::Quiet => format!(
-                "{device} sounds quiet. Speak up, or raise its input level in your system sound settings."
-            ),
+            Heard::Nothing => text::audio::no_sound_from_check_that_its(device),
+            Heard::Quiet => text::audio::sounds_quiet_speak_up_or_raise(device),
         }
     }
 }

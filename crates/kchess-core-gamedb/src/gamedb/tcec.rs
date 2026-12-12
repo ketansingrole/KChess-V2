@@ -21,9 +21,9 @@ const MAX_ASSET: u64 = 512 * 1024 * 1024;
 const MAX_RELEASE: u64 = 1024 * 1024;
 const RELEASE_TIMEOUT: Duration = Duration::from_secs(60);
 
-const WORDING: download::Wording = download::Wording {
-    what: "the engine games",
-    from: "GitHub",
+static WORDING: download::Wording = download::Wording {
+    what: kchess_contracts::said::THE_ENGINE_GAMES,
+    from: kchess_contracts::said::GITHUB,
 };
 
 #[derive(Deserialize)]
@@ -47,12 +47,13 @@ struct Latest {
 }
 
 fn latest(text: &str) -> Result<Latest> {
-    let release: Release = serde_json::from_str(text)
-        .map_err(|_| CoreError::new("GitHub's list of engine games could not be read."))?;
+    let release: Release = serde_json::from_str(text).map_err(|_| {
+        CoreError::new(kchess_contracts::said::GITHUBS_LIST_OF_ENGINE_GAMES_COULD_NOT)
+    })?;
     let tag = release.tag_name;
     if !is_plain_name(&tag) {
         return Err(CoreError::new(
-            "GitHub's list of engine games could not be read.",
+            kchess_contracts::said::GITHUBS_LIST_OF_ENGINE_GAMES_COULD_NOT,
         ));
     }
     let sha256 = release
@@ -63,7 +64,7 @@ fn latest(text: &str) -> Result<Latest> {
         .filter(|digest| digest.len() == 64 && digest.bytes().all(|b| b.is_ascii_hexdigit()))
         .map(str::to_ascii_lowercase)
         .ok_or_else(|| {
-            CoreError::new("TCEC's latest games are not ready to download yet. Try again later.")
+            CoreError::new(kchess_contracts::said::TCECS_LATEST_GAMES_ARE_NOT_READY_TO)
         })?;
     Ok(Latest { tag, sha256 })
 }
@@ -121,14 +122,18 @@ impl GameDbService {
         if file.is_file() && inner.reader(ID)?.run(installed).await?.contains(&label) {
             return Ok(import::Count::default());
         }
-        std::fs::create_dir_all(&inner.dir)
-            .map_err(|e| CoreError::caused_by("Could not create the databases folder.", e))?;
+        std::fs::create_dir_all(&inner.dir).map_err(|e| {
+            CoreError::caused_by(
+                kchess_contracts::said::COULD_NOT_CREATE_THE_DATABASES_FOLDER,
+                e,
+            )
+        })?;
         let partial = Partial(inner.dir.join(format!("{ID}-{}.zip.partial", release.tag)));
         let expected = Expected {
             sha256: &release.sha256,
             max_bytes: MAX_ASSET,
             wording: &WORDING,
-            broken: "The engine games did not arrive intact. Try again.".to_string(),
+            broken: kchess_contracts::said::THE_ENGINE_GAMES_DID_NOT_ARRIVE_INTACT,
         };
         let url = format!("{downloads}{}/{ASSET}", release.tag);
         fetch_file(
@@ -184,7 +189,7 @@ async fn release_text(
         .bytes()
         .await?;
     String::from_utf8(body)
-        .map_err(|_| CoreError::new("GitHub's list of engine games could not be read."))
+        .map_err(|_| CoreError::new(kchess_contracts::said::GITHUBS_LIST_OF_ENGINE_GAMES_COULD_NOT))
 }
 
 #[cfg(test)]

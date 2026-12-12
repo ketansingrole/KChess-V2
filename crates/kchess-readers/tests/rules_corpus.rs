@@ -17,7 +17,9 @@ fn dispatch(method: &str, args: &[Value]) -> Result<Value, String> {
     match method {
         "validateOnlineEvent" => match arg(args, 0) {
             None => Ok(Value::Null),
-            Some(raw) => events::validate(raw).map(|event| event.unwrap_or(Value::Null)),
+            Some(raw) => events::validate(raw)
+                .map(|event| event.unwrap_or(Value::Null))
+                .map_err(|said| said.english()),
         },
         "lichessError" => match arg(args, 0).and_then(|response| response.get("status")) {
             Some(status) => Ok(json!({

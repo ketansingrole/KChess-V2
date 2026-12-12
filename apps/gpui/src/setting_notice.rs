@@ -6,6 +6,7 @@ use gpui_kit::{App, Window};
 
 use crate::pages::settings::defaults;
 use crate::settings::Edit;
+use kchess_ui::text;
 
 // The notice itself, which the pages show too (`crates/kchess-ui-app`).
 pub(crate) use kchess_ui_app::setting_notice::{offer, switched};
@@ -30,15 +31,15 @@ fn title(edit: &Edit) -> String {
             .iter()
             .all(|change| defaults::is_default(change.key, &change.after));
         return if restored {
-            "Defaults restored"
+            text::app::DEFAULTS_RESTORED
         } else {
-            "Settings changed"
+            text::app::SETTINGS_CHANGED
         }
         .into();
     };
     match defaults::name(change.key) {
         Some((name, true)) => switched(name, change.switched_on() == Some(true)),
-        Some((name, false)) => format!("{name} changed"),
-        None => "Setting changed".into(),
+        Some((name, false)) => text::app::changed(name),
+        None => text::app::SETTING_CHANGED.into(),
     }
 }

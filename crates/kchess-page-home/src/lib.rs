@@ -10,11 +10,13 @@
 )]
 
 use kchess_hack as _;
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::theme::font;
 use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::icon_size;
 
+use kchess_ui::text::{self, Message};
 use kchess_ui::{dates, theme};
 use kchess_ui_app::live::Live;
 use kchess_ui_app::{accounts, core, loading, log, network, played, settings};
@@ -22,13 +24,14 @@ use kchess_ui_board::{board, game, widgets};
 use kchess_ui_data::rating_history;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Icon, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Variant;
 use kchess_contracts::calls;
 use kchess_contracts::types::{ComputerSession, HistoryKind, PlayedGame, SessionDocument};
 use kchess_domain::variant::Setup;
+use kchess_ui::direction::h_flex;
 use kchess_ui_nav::page::PageView;
 use shakmaty::{Color, Position as _};
 
@@ -54,10 +57,12 @@ use kchess_ui_nav::play_layout::{Measured, PAGE_BOTTOM, PAGE_TOP, column_width, 
 mod lichess;
 
 fn variant_of(game: &PlayedGame) -> Option<String> {
-    (game.setup.variant != Variant::Standard).then(|| game.setup.variant.label().to_string())
+    (game.setup.variant != Variant::Standard)
+        .then(|| text::variant_named(game.setup.variant).as_str().to_string())
 }
 
 const RECENT: usize = 6;
+const PUZZLE_DATABASE_BYTES: f64 = 300. * 1024. * 1024.;
 const TILE: Pixels = px(200.);
 const TILE_HEIGHT: Pixels = px(56.);
 const BOARD: Pixels = px(300.);
@@ -102,32 +107,32 @@ fn continue_line(session: &ComputerSession) -> Option<Unfinished> {
     if moves.is_empty() || game.over() {
         return None;
     }
-    let side = if game.color() == Color::Black {
-        "Black"
+    let you_play = if game.color() == Color::Black {
+        text::YOU_PLAY_BLACK
     } else {
-        "White"
+        text::YOU_PLAY_WHITE
     };
     let (to_move, number) = turn_and_move_number_reached(game.setup(), moves);
     let level = kchess_domain::training::engine_levels::info(game.level());
     let name = level.label.as_str();
     let strength = Some(match level.elo {
         Some(elo) => format!("~{}", kchess_domain::js::number_to_string(elo)),
-        None => "Full strength".to_string(),
+        None => text::FULL_STRENGTH.to_string(),
     });
     let variant = Some(game.setup().variant)
         .filter(|variant| *variant != kchess_domain::variant::Variant::Standard)
-        .map(|variant| variant.label().to_string());
+        .map(|variant| text::variant_named(variant).as_str().to_string());
     Some(Unfinished {
-        opponent: (format!("Stockfish · {name}"), strength),
+        opponent: (text::stockfish_level(name), strength),
         state: variant
             .into_iter()
             .chain([
-                format!("Move {number}"),
-                format!("You play {side}"),
+                text::move_number(number),
+                you_play.to_string(),
                 if to_move == game.color() {
-                    "Your move"
+                    text::YOUR_MOVE
                 } else {
-                    "Stockfish to move"
+                    text::STOCKFISH_TO_MOVE
                 }
                 .to_string(),
             ])
@@ -327,7 +332,7 @@ impl HomePage {
         let unfinished = self.continue_game.is_some();
         let side_length = if stacked { BOARD_SMALL } else { BOARD };
         let board_label = title.as_ref().map_or_else(
-            || "Play the computer".into(),
+            || text::PLAY_THE_COMPUTER.to_string(),
             |(name, strength)| match strength {
                 Some(strength) => format!("{name} · {strength}"),
                 None => name.clone(),
@@ -354,7 +359,7 @@ impl HomePage {
         let review = opens.map(|id| {
             Button::new("home-review")
                 .outline()
-                .label("Review")
+                .label(text::REVIEW)
                 .on_click(move |_, window, cx| {
                     kchess_ui_nav::link::follow(Link::PlayedGame(id.clone()), window, cx)
                 })
@@ -610,7 +615,7 @@ fn arrangement(width: Pixels) -> (bool, usize) {
 fn tile(
     id: &'static str,
     glyph: Icon,
-    label: &'static str,
+    label: Message,
     page: Page,
     palette: &Palette,
 ) -> impl IntoElement {
@@ -718,7 +723,7 @@ fn tiles(per_row: usize, palette: &Palette) -> Div {
         tile(
             "home-puzzles",
             icon("puzzle"),
-            "Puzzles",
+            text::PUZZLES,
             Page::Puzzles,
             palette,
         )
@@ -726,7 +731,7 @@ fn tiles(per_row: usize, palette: &Palette) -> Div {
         tile(
             "home-analysis",
             icon("microscope"),
-            "Analysis board",
+            text::ANALYSIS_BOARD,
             Page::Analysis,
             palette,
         )
@@ -734,7 +739,7 @@ fn tiles(per_row: usize, palette: &Palette) -> Div {
         tile(
             "home-local",
             icon("swords"),
-            "Over the board",
+            text::OVER_THE_BOARD,
             Page::Local,
             palette,
         )
@@ -742,7 +747,7 @@ fn tiles(per_row: usize, palette: &Palette) -> Div {
         tile(
             "home-online",
             icon("globe"),
-            "Play on Lichess",
+            text::PLAY_ON_LICHESS,
             Page::Online,
             palette,
         )
@@ -759,9 +764,9 @@ fn tiles(per_row: usize, palette: &Palette) -> Div {
 type Opens = Box<dyn Fn(&mut Window, &mut App)>;
 
 fn game_label(game: &PlayedGame) -> String {
-    let names = format!("{} vs {}", game.white, game.black);
+    let names = text::game_players(&game.white, &game.black);
     match variant_of(game) {
-        Some(variant) => format!("{names}, {variant}"),
+        Some(variant) => text::game_in_variant(names, &variant),
         None => names,
     }
 }
@@ -809,14 +814,14 @@ fn today_card(today: &Today, palette: &Palette) -> Div {
     let repertoires = today.repertoires.iter().enumerate().map(|(index, due)| {
         let (study, color) = (due.study.clone(), due.color);
         let side = if color == Color::White {
-            "White"
+            text::SIDE_WHITE
         } else {
-            "Black"
+            text::SIDE_BLACK
         };
         row(
             ("home-due-repertoire", index).into(),
             format!("{} · {side}", due.name),
-            widgets::format_counted(due.due as f64, "line", "lines"),
+            text::lines_count(text::Count(due.due as u64)),
             Box::new(move |window, cx| {
                 kchess_ui_nav::link::follow(
                     Link::ReviewStudy {
@@ -832,16 +837,16 @@ fn today_card(today: &Today, palette: &Palette) -> Div {
     let mistakes = (today.mistakes > 0).then(|| {
         row(
             "home-due-mistakes".into(),
-            "Your mistakes".into(),
-            widgets::format_counted(today.mistakes as f64, "position", "positions"),
+            text::YOUR_MISTAKES.to_string(),
+            text::positions_count(text::Count(today.mistakes as u64)),
             Box::new(|window, cx| kchess_ui_nav::link::follow(Link::Mistakes, window, cx)),
         )
     });
     let endgames = (today.endgames > 0).then(|| {
         row(
             "home-due-endgames".into(),
-            "Missed endgames".into(),
-            widgets::format_counted(today.endgames as f64, "endgame", "endgames"),
+            text::MISSED_ENDGAMES.to_string(),
+            text::endgames_count(text::Count(today.endgames as u64)),
             Box::new(|window, cx| kchess_ui_nav::link::follow(Link::MissedEndgames, window, cx)),
         )
     });
@@ -849,8 +854,8 @@ fn today_card(today: &Today, palette: &Palette) -> Div {
         let due = today.puzzles.clone();
         row(
             "home-due-puzzles".into(),
-            "Missed puzzles".into(),
-            widgets::format_counted(due.len() as f64, "puzzle", "puzzles"),
+            text::MISSED_PUZZLES.to_string(),
+            text::puzzles_count(due.len().into()),
             Box::new(move |window, cx| {
                 kchess_ui_nav::link::follow(Link::ReviewPuzzles(due.clone()), window, cx)
             }),
@@ -862,7 +867,7 @@ fn today_card(today: &Today, palette: &Palette) -> Div {
         .child(
             div()
                 .mb(space::XS)
-                .child(widgets::heading("Today's practice", palette)),
+                .child(widgets::heading(text::TODAYS_PRACTICE, palette)),
         )
         .child(
             v_flex()
@@ -883,7 +888,7 @@ fn recent_card(games: Vec<PlayedGame>, palette: &Palette) -> Div {
             h_flex()
                 .justify_between()
                 .mb(space::XS)
-                .child(widgets::heading("Your games", palette))
+                .child(widgets::heading(text::YOUR_GAMES, palette))
                 .child(view_all("home-view-all").on_click(|_, window, cx| {
                     kchess_ui_nav::shell::open(Page::History, window, cx)
                 })),
@@ -931,7 +936,7 @@ fn recent_card(games: Vec<PlayedGame>, palette: &Palette) -> Div {
                         .child(
                             div()
                                 .flex_none()
-                                .text_right()
+                                .text_align_end()
                                 .text_color(palette.text_muted)
                                 .child(game_detail(&game)),
                         )
@@ -939,7 +944,7 @@ fn recent_card(games: Vec<PlayedGame>, palette: &Palette) -> Div {
                             div()
                                 .w(px(52.))
                                 .flex_none()
-                                .text_right()
+                                .text_align_end()
                                 .text_color(palette.text_muted)
                                 .child(short_date(game.started_at)),
                         )
@@ -952,7 +957,7 @@ fn no_recent_games(palette: &Palette) -> Div {
         .flex_1()
         .min_w_0()
         .gap(space::XS)
-        .child(widgets::heading("Recent games", palette))
+        .child(widgets::heading(text::RECENT_GAMES, palette))
         .child(
             v_flex()
                 .flex_1()
@@ -960,15 +965,15 @@ fn no_recent_games(palette: &Palette) -> Div {
                 .py(space::XXL)
                 .child(widgets::empty_state(
                     icon("history"),
-                    "No games yet",
-                    "The games you play here are listed with their results.",
+                    text::NO_GAMES_YET,
+                    text::NO_GAMES_YET_DETAIL,
                     palette,
                 )),
         )
 }
 
 fn start_card(cx: &App, palette: &Palette) -> Div {
-    let row = |glyph: &'static str, title: &'static str, line: &'static str, action: AnyElement| {
+    let row = |glyph: &'static str, title: SharedString, line: SharedString, action: AnyElement| {
         h_flex()
             .flex_wrap()
             .items_center()
@@ -989,7 +994,7 @@ fn start_card(cx: &App, palette: &Palette) -> Div {
             )
             .child(action)
     };
-    let open = |id: &'static str, label: &'static str, page: Page| {
+    let open = |id: &'static str, label: Message, page: Page| {
         Button::new(id)
             .outline()
             .small()
@@ -1004,24 +1009,24 @@ fn start_card(cx: &App, palette: &Palette) -> Div {
         .child(
             div()
                 .mb(space::XS)
-                .child(widgets::heading("Start here", palette)),
+                .child(widgets::heading(text::START_HERE, palette)),
         )
         .child(row(
             "cpu",
-            "Play the computer",
-            "Any strength, with no account or connection.",
-            open("home-start-computer", "Play", Page::Computer),
+            text::PLAY_THE_COMPUTER.text(),
+            text::START_COMPUTER_DETAIL.text(),
+            open("home-start-computer", text::PLAY, Page::Computer),
         ))
         .child(row(
             "puzzle",
-            "Solve puzzles",
-            "Offline, once the puzzle database is downloaded (about 300 MB).",
-            open("home-start-puzzles", "Puzzles", Page::Puzzles),
+            text::SOLVE_PUZZLES.text(),
+            text::solve_puzzles_detail(widgets::format_bytes(PUZZLE_DATABASE_BYTES)).into(),
+            open("home-start-puzzles", text::PUZZLES, Page::Puzzles),
         ))
         .child(row(
             "globe",
-            "Connect Lichess",
-            "To play people online, join tournaments, and sync your games and ratings.",
+            text::CONNECT_LICHESS.text(),
+            text::CONNECT_LICHESS_DETAIL.text(),
             widgets::connect_lichess("home-connect", cx)
                 .outline()
                 .small()
@@ -1054,12 +1059,12 @@ fn connect_card(cx: &App, palette: &Palette) -> Div {
                 v_flex()
                     .flex_1()
                     .min_w(px(200.))
-                    .child(widgets::heading("Lichess", palette))
+                    .child(widgets::heading(text::LICHESS, palette))
                     .child(
                         div()
                             .text_size(font::BODY)
                             .text_color(palette.text_muted)
-                            .child("Play people online, and sync your ratings and games"),
+                            .child(text::LICHESS_DETAIL),
                     ),
             )
             .child(widgets::connect_lichess("home-connect", cx).outline()),
@@ -1071,7 +1076,7 @@ impl kchess_ui_nav::page::PageAction for Action {
         match self {
             Action::Review => kchess_ui_nav::page::ActionInfo::new(
                 "home:review",
-                "Review last game",
+                text::REVIEW_LAST_GAME,
                 "microscope",
                 "analyse recent",
             ),
@@ -1106,14 +1111,14 @@ impl PageView for HomePage {
 }
 
 pub(crate) fn view_all(id: impl Into<ElementId>) -> gpui_kit::component::button::Button {
-    widgets::trailing_icon(widgets::text_button(id), "Show all", "arrow-right")
+    widgets::trailing_icon(widgets::text_button(id), text::SHOW_ALL, "arrow-right")
 }
 
 fn play_button(unfinished: bool) -> Button {
     let (id, glyph, label) = if unfinished {
-        ("home-continue", "play", "Continue")
+        ("home-continue", "play", text::CONTINUE)
     } else {
-        ("home-play", "bot", "Play the computer")
+        ("home-play", "bot", text::PLAY_THE_COMPUTER)
     };
     Button::new(id)
         .primary()

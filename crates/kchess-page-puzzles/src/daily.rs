@@ -10,7 +10,9 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::types::Puzzle;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
+use kchess_ui::text;
 
 use super::{Theme, status_panel};
 use crate::core::AppCore;
@@ -29,7 +31,7 @@ impl EventEmitter<DailyEvent> for DailyPuzzle {}
 
 pub(crate) struct DailyPuzzle {
     puzzle: Option<Puzzle>,
-    error: Option<String>,
+    error: Option<kchess_contracts::said::Said>,
     pub(crate) loading: bool,
     /// The UTC day the puzzle was fetched on.
     day: String,
@@ -178,7 +180,7 @@ impl DailyPuzzle {
                             "puzzles",
                             &format!("loading a puzzle failed: {}", cause.message),
                         );
-                        this.error = Some(cause.message);
+                        this.error = Some(cause.said);
                     }
                 }
                 cx.notify();
@@ -206,21 +208,21 @@ impl Render for DailyPuzzle {
                 Some(error) => widgets::empty_state(
                     icon("triangle-alert"),
                     if self.linked.is_some() {
-                        "Could not get the puzzle"
+                        text::puzzles::COULD_NOT_GET_THE_PUZZLE
                     } else {
-                        "Could not get the daily puzzle"
+                        text::puzzles::COULD_NOT_GET_THE_DAILY_PUZZLE
                     },
-                    error.clone(),
+                    text::said(error),
                     &palette,
                 )
                 .child(
-                    gpui_kit::component::h_flex()
+                    h_flex()
                         .mt(space::M)
                         .gap(space::S)
                         .child(
                             Button::new("daily-downloaded")
                                 .outline()
-                                .label("Use downloaded puzzles")
+                                .label(text::puzzles::USE_DOWNLOADED_PUZZLES)
                                 .on_click(
                                     cx.listener(|_, _, _, cx| cx.emit(DailyEvent::UseDownloaded)),
                                 ),
@@ -231,16 +233,16 @@ impl Render for DailyPuzzle {
                         ),
                 )
                 .into_any_element(),
-                None => gpui_kit::component::h_flex()
+                None => h_flex()
                     .gap(space::S)
                     .text_color(palette.text_muted)
                     .child(crate::widgets::spinner(
                         crate::widgets::SpinnerSize::BesideText,
                     ))
                     .child(if self.linked.is_some() {
-                        "Fetching the puzzle…"
+                        text::puzzles::FETCHING_THE_PUZZLE
                     } else {
-                        "Fetching today's puzzle…"
+                        text::puzzles::FETCHING_TODAYS_PUZZLE
                     })
                     .into_any_element(),
             };
@@ -272,7 +274,7 @@ impl Render for DailyPuzzle {
                         .ghost()
                         .small()
                         .icon(icon("calendar-days"))
-                        .label("Today's puzzle")
+                        .label(text::puzzles::TODAYS_PUZZLE)
                         .on_click(cx.listener(|this, _, _, cx| this.today(cx))),
                 )
             })

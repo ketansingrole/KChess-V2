@@ -3,6 +3,7 @@
 
 use gpui_kit::component::Icon;
 use kchess_ui::icon;
+use kchess_ui::text;
 
 pub use kchess_contracts::types::SettingsSection as Section;
 
@@ -27,11 +28,11 @@ impl SectionGroup {
 
     pub fn heading(self) -> &'static str {
         match self {
-            SectionGroup::Interface => "Interface",
-            SectionGroup::Play => "Play",
-            SectionGroup::Analysis => "Analysis",
-            SectionGroup::Lichess => "Lichess",
-            SectionGroup::System => "System",
+            SectionGroup::Interface => text::nav::INTERFACE.as_str(),
+            SectionGroup::Play => text::NAV_PLAY.as_str(),
+            SectionGroup::Analysis => text::nav::ANALYSIS.as_str(),
+            SectionGroup::Lichess => text::NAV_LICHESS.as_str(),
+            SectionGroup::System => text::nav::SYSTEM.as_str(),
         }
     }
 
@@ -52,7 +53,23 @@ pub trait SectionExt {
 
 impl SectionExt for Section {
     fn label(self) -> &'static str {
-        self.as_str()
+        match self {
+            Section::Appearance => text::nav::APPEARANCE,
+            Section::Themes => text::nav::THEMES,
+            Section::Sound => text::nav::SOUND,
+            Section::Notifications => text::nav::NOTIFICATIONS,
+            Section::Gameplay => text::nav::GAMEPLAY,
+            Section::Gestures => text::nav::GESTURES,
+            Section::Voice => text::nav::VOICE_INPUT,
+            Section::Engine => text::nav::CHESS_ENGINE,
+            Section::Analysis => text::nav::CLOUD_EVALUATION,
+            Section::Ai => text::nav::AI,
+            Section::Accounts => text::nav::ACCOUNTS,
+            Section::Online => text::nav::ONLINE_PLAY,
+            Section::Storage => text::nav::STORAGE,
+            Section::Updates => text::nav::UPDATES,
+        }
+        .as_str()
     }
 
     fn icon(self) -> Icon {

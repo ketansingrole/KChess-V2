@@ -153,7 +153,7 @@ impl StudiesApi for Core {
         // Each request sends the position to Lichess, so it needs the setting turned on.
         if !self.get_settings().await?.core.cloud_eval {
             return Err(CoreError::new(
-                "Cloud evaluation is off. Turn it on in Settings › Cloud evaluation first.",
+                kchess_contracts::said::CLOUD_EVALUATION_IS_OFF_TURN_IT_ON,
             ));
         }
         // A game starting while settings loaded still blocks, as `bestMove` rechecks.

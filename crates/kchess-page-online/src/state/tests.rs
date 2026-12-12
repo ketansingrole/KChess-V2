@@ -199,7 +199,10 @@ mod scripted {
             (online.phase, online.model.online_status.clone())
         });
         assert_eq!(phase, Phase::Disconnected);
-        assert!(status.contains("could not be confirmed"), "{status}");
+        assert_eq!(
+            status,
+            Some(kchess_contracts::said::THE_MOVE_COULD_NOT_BE_CONFIRMED)
+        );
         assert_eq!(notices(&mut app), before + 1);
         // Time passes, and nothing sends it again.
         app.cx()
@@ -219,7 +222,10 @@ mod scripted {
         let (status, busy) = read(&mut app, &online, |online| {
             (online.model.online_status.clone(), online.busy)
         });
-        assert_eq!((status.as_str(), busy), ("Reconnecting…", false));
+        assert_eq!(
+            (status, busy),
+            (Some(kchess_contracts::said::RECONNECTING), false)
+        );
         assert_eq!(script.count::<calls::PlayOnline>(), 1);
     }
 

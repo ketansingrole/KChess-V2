@@ -3,6 +3,7 @@
 
 use super::*;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 /// What the status panel's Next button does.
@@ -11,7 +12,12 @@ pub(crate) type NextPuzzle = Box<dyn Fn(&mut Window, &mut App)>;
 /// The puzzle's idea, shown with the hint.
 fn clue(puzzle: &Puzzle) -> Option<AnyElement> {
     let clue = kchess_domain::coach::puzzle_clue(&puzzle.fen, &puzzle.solution)?;
-    Some(div().text_size(font::BODY).child(clue).into_any_element())
+    Some(
+        div()
+            .text_size(font::BODY)
+            .child(text::said(&clue))
+            .into_any_element(),
+    )
 }
 
 /// Whether a coach may speak: outside help on a puzzle that counts for a rating is cheating, so a
@@ -57,7 +63,7 @@ fn coach_block(
         if let (true, Some(wrong)) = (playing, shown.last_wrong()) {
             (
                 "puzzle-wrong",
-                "Why not?",
+                text::puzzles::WHY_NOT,
                 merged(&current, AiKind::Wrong, Some(wrong)),
                 None,
             )
@@ -68,14 +74,14 @@ fn coach_block(
             });
             (
                 "puzzle-nudge",
-                "Nudge · not counted",
+                text::puzzles::NUDGE_NOT_COUNTED,
                 merged(&current, AiKind::Nudge, None),
                 Some(nudged),
             )
         } else if status.is_over() {
             (
                 "puzzle-why",
-                "Explain",
+                text::puzzles::EXPLAIN,
                 merged(&whole, AiKind::Solution, None),
                 None,
             )
@@ -84,7 +90,7 @@ fn coach_block(
         };
     crate::ai::explain_block(
         id,
-        label,
+        label.as_str(),
         shown.explainer(),
         request,
         shown.orientation(),
@@ -120,7 +126,10 @@ pub(crate) fn status_panel(
         .child(widgets::StatusBanner::new(tone, glyph, title.into()).announce())
         .children(hinted.then(|| clue(&puzzle)).flatten())
         .when(rated && playing && shown.hint_used(), |panel| {
-            panel.child(widgets::caption("Unrated: a hint was used", palette))
+            panel.child(widgets::caption(
+                text::puzzles::UNRATED_A_HINT_WAS_USED,
+                palette,
+            ))
         })
         .children(coach_block(
             board_entity,
@@ -146,8 +155,8 @@ pub(crate) fn status_panel(
                 Button::new("puzzle-flip")
                     .ghost()
                     .icon(icon("arrow-up-down"))
-                    .tooltip_with_action("Flip board", &kchess_ui_board::FlipBoard, None)
-                    .accessibility_label("Flip board")
+                    .tooltip_with_action(text::FLIP_BOARD, &kchess_ui_board::FlipBoard, None)
+                    .accessibility_label(text::FLIP_BOARD)
                     .on_click({
                         let board = board_entity.downgrade();
                         move |_, _, cx| {
@@ -161,7 +170,7 @@ pub(crate) fn status_panel(
                         .w_full()
                         .when(finished, |button| button.primary())
                         .when(!finished, |button| button.outline()),
-                    "Next",
+                    text::puzzles::NEXT,
                     "arrow-right",
                 )
                 .on_click(move |_, window, cx| next(window, cx))
@@ -177,43 +186,49 @@ pub(crate) fn status_panel(
 fn status_look(shown: &PuzzleBoard, player: Color) -> (Tone, Icon, String) {
     let (outcome, feedback, waiting) = (shown.outcome(), shown.feedback(), shown.waiting());
     let color = if player == Color::White {
-        "White"
+        text::SIDE_WHITE
     } else {
-        "Black"
+        text::SIDE_BLACK
     };
     match shown.status() {
         PuzzleStatus::Revealed => (
             Tone::Loss,
             icon("eye"),
-            "Solution shown — not counted as solved".to_string(),
+            text::puzzles::SOLUTION_SHOWN_NOT_COUNTED_AS_SOLVED.to_string(),
         ),
-        PuzzleStatus::Solved if outcome == Some(true) => {
-            (Tone::Win, icon("trophy"), "Puzzle solved".to_string())
-        }
+        PuzzleStatus::Solved if outcome == Some(true) => (
+            Tone::Win,
+            icon("trophy"),
+            text::puzzles::PUZZLE_SOLVED.to_string(),
+        ),
         PuzzleStatus::Solved => (
             Tone::Plain,
             icon("check"),
             if shown.was_nudged() {
-                "Solved with a nudge — not counted".to_string()
+                text::puzzles::SOLVED_WITH_A_NUDGE_NOT_COUNTED.to_string()
             } else {
-                "Solved after a mistake — not counted".to_string()
+                text::puzzles::SOLVED_AFTER_A_MISTAKE_NOT_COUNTED.to_string()
             },
         ),
         PuzzleStatus::Failed => (
             Tone::Loss,
             icon("x"),
-            "Not the move — puzzle over".to_string(),
+            text::puzzles::NOT_THE_MOVE_PUZZLE_OVER.to_string(),
         ),
         _ if feedback == Feedback::Wrong => (
             Tone::Loss,
             icon("x"),
-            "That's not the move — try again".to_string(),
+            text::puzzles::THATS_NOT_THE_MOVE_TRY_AGAIN.to_string(),
         ),
-        _ if waiting => (Tone::Plain, icon("hourglass"), "Good move…".to_string()),
+        _ if waiting => (
+            Tone::Plain,
+            icon("hourglass"),
+            text::puzzles::GOOD_MOVE.to_string(),
+        ),
         _ => (
             Tone::Plain,
             icon("mouse-pointer-click"),
-            format!("Find the best move for {color}"),
+            text::puzzles::find_the_best_move_for(color),
         ),
     }
 }
@@ -230,7 +245,7 @@ fn puzzle_facts(puzzle: &Puzzle, themes: &[Theme], palette: &Palette) -> Div {
                     div()
                         .w(px(64.))
                         .text_color(palette.text_muted)
-                        .child("Rating"),
+                        .child(text::puzzles::RATING),
                 )
                 .child(format!("{}", puzzle.rating)),
         )
@@ -242,7 +257,7 @@ fn puzzle_facts(puzzle: &Puzzle, themes: &[Theme], palette: &Palette) -> Div {
                     div()
                         .w(px(64.))
                         .text_color(palette.text_muted)
-                        .child("Themes"),
+                        .child(text::puzzles::THEMES),
                 )
                 .child(
                     h_flex().flex_1().flex_wrap().gap(space::XS).children(
@@ -279,7 +294,7 @@ fn theme_pill(
         .text_size(font::SMALL)
         .when(trainable, |pill| {
             pill.role(gpui_kit::Role::Button)
-                .aria_label(format!("Train {name}"))
+                .aria_label(text::puzzles::train(&name))
                 .cursor_pointer()
                 .pressable(palette)
                 .on_click(move |_, window, cx| train_theme(key.clone(), window, cx))
@@ -298,8 +313,8 @@ fn finished_actions(
             .w_full()
             .outline()
             .icon(icon("microscope"))
-            .label("Analyse")
-            .tooltip("Analysis board")
+            .label(text::puzzles::ANALYSE)
+            .tooltip(text::PAGE_ANALYSIS)
             .on_click(move |_, window, cx| {
                 kchess_ui_board::analysis::open(
                     kchess_ui_board::analysis::Open::Puzzle {
@@ -327,8 +342,10 @@ fn playing_actions(
             .when(hinted, |button| button.primary())
             .when(!hinted, |button| button.outline())
             .icon(icon("lightbulb"))
-            .label("Hint")
-            .when(rated, |button| button.tooltip("Makes this puzzle unrated"))
+            .label(text::puzzles::HINT)
+            .when(rated, |button| {
+                button.tooltip(text::puzzles::MAKES_THIS_PUZZLE_UNRATED)
+            })
             .disabled(!playing)
             .on_click({
                 let board = board_entity.downgrade();
@@ -341,7 +358,7 @@ fn playing_actions(
             .w_full()
             .outline()
             .icon(icon("eye"))
-            .label("Solution")
+            .label(text::puzzles::SOLUTION)
             .disabled(!playing)
             .on_click({
                 let board = board_entity.downgrade();
