@@ -16,7 +16,14 @@ wire schema").
   `kchess_contracts::wire::SCHEMA`.
 - `crates/kchess-contracts/tests/wire_schema.rs` fails when the types make another schema than the
   file holds, so a wire change shows up in review; `cargo xtask wire-schema` writes the file again
-  on purpose.
+  on purpose, running the test with `KCHESS_WRITE_WIRE_SCHEMA=1`, which writes the file instead of
+  comparing it. A change to the wire is meant only when it is written this way and its diff read.
+- The test reads the file with CRLF line endings made LF, as a Windows checkout may give it, and
+  checks that the compiled `SCHEMA`, read the same way, is the file's (ADR 0342).
+- Each type in the schema has a name of its own. `schemars` tells two types of one name apart by
+  a number in the order it meets them, so adding a method could renumber them and make the file's
+  diff say a type changed that did not. `no_two_types_share_a_name` fails on any numbered name;
+  name one of them with `#[schemars(rename = "…")]`.
 - The protocol fingerprint (`crates/kchess-client/src/protocol.rs`) includes `SCHEMA`, so two
   builds whose wire differs never share a core: a client that meets another build's service
   takes the version path instead.
@@ -34,4 +41,5 @@ must look under `written` for the serialized form of a type and fall back to the
 - `crates/kchess-contracts/src/wire.rs`: `SCHEMA`, `generate`, `written_unlike_read`, `contract`,
   `shape`
 - `crates/kchess-contracts/wire_schema.json`
-- `crates/kchess-contracts/tests/wire_schema.rs`
+- `crates/kchess-contracts/tests/wire_schema.rs`: `the_wire_schema_is_what_the_types_make`,
+  `no_two_types_share_a_name`

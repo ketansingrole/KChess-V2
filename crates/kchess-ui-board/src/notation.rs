@@ -1,15 +1,9 @@
-//! How moves are written on screen: SAN with letters (Nf3), or with figurines, the piece drawn in
-//! place of its letter, as Lichess's piece notation setting offers. Only what is shown changes:
-//! accessible names, copied PGN and typed moves keep the letters.
-
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui::space;
 
-/// How figurines are drawn, or `None` while moves are written with letters.
 pub type Figurine = Option<Figurines>;
 
-/// A piece set's silhouettes, in the colour of the text they stand in.
 #[derive(Clone)]
 pub struct Figurines {
     set: SharedString,
@@ -17,7 +11,6 @@ pub struct Figurines {
 }
 
 impl Figurines {
-    /// The same figurines in another text colour.
     pub(crate) fn in_color(&self, color: Hsla) -> Figurines {
         Figurines {
             set: self.set.clone(),
@@ -26,8 +19,6 @@ impl Figurines {
     }
 }
 
-/// How moves are shown now: the board's piece set in the body text's colour, when figurines are
-/// on.
 pub fn figurine(cx: &App) -> Figurine {
     let frontend = &crate::settings::frontend(cx);
     frontend.figurine_notation.then(|| Figurines {
@@ -38,18 +29,15 @@ pub fn figurine(cx: &App) -> Figurine {
     })
 }
 
-/// A figurine's side: the height of a capital letter at the move list's text sizes.
-const FIGURINE: Pixels = px(15.);
+const FIGURINE_SIDE: Pixels = px(15.);
 
-/// `san` as shown: as written, or with each piece letter drawn as that piece (a promotion's and a
-/// drop's too, "e8=♕", "♘@f7"), a silhouette in the text's colour.
 pub fn shown(san: &str, figurine: &Figurine) -> AnyElement {
     let Some(Figurines { set, color }) = figurine else {
         return san.to_string().into_any_element();
     };
     let mut parts: Vec<AnyElement> = Vec::new();
     let mut text = String::new();
-    for part in split(san) {
+    for part in split_piece_letters(san) {
         match part {
             Part::Text(c) => text.push(c),
             Part::Piece(letter) => {
@@ -60,7 +48,7 @@ pub fn shown(san: &str, figurine: &Figurine) -> AnyElement {
                     svg()
                         .path(SharedString::from(format!("pieces/{set}/b{letter}.svg")))
                         .flex_none()
-                        .size(FIGURINE)
+                        .size(FIGURINE_SIDE)
                         .text_color(*color)
                         .into_any_element(),
                 );
@@ -86,8 +74,7 @@ enum Part {
     Piece(char),
 }
 
-/// A move's characters, its piece letters told apart from the rest (squares, captures, checks).
-fn split(san: &str) -> Vec<Part> {
+fn split_piece_letters(san: &str) -> Vec<Part> {
     san.chars()
         .map(|c| match c {
             'K' | 'Q' | 'R' | 'B' | 'N' => Part::Piece(c),

@@ -1,7 +1,3 @@
-//! The position-lookup cache table. The cache keeps
-//! the newest 256 entries. Decoding a cached entry and the explorer requests are
-//! `crate::lichess::lookups`'s.
-
 use rusqlite::{Connection, OptionalExtension, params, types::Value as Sql};
 use serde::Deserialize;
 use serde_json::Value;
@@ -12,11 +8,9 @@ use super::sql::Sql as _;
 use kchess_contracts::error::Result;
 use kchess_domain::js::utf16_len;
 
-/// Stored entries beyond this size are not read back (`row.data.length > 512_000`).
 const MAX_READ_LENGTH: usize = 512_000;
 const MAX_ENTRIES: i64 = 256;
 
-/// The stored JSON text of an entry, or null when it is missing or too large to read.
 pub fn read(db: &Connection, key: &str) -> Result<Value> {
     let data: Option<String> = db
         .query_row(
@@ -32,7 +26,6 @@ pub fn read(db: &Connection, key: &str) -> Result<Value> {
     })
 }
 
-/// The connected account the explorer request is signed with: the first by name, or null.
 pub fn explorer_account(db: &Connection) -> Result<Value> {
     let username: Option<String> = db
         .query_row(
@@ -45,20 +38,15 @@ pub fn explorer_account(db: &Connection) -> Result<Value> {
     Ok(username.map_or(Value::Null, Value::String))
 }
 
-/// When a cached entry was fetched: any value, bound as a number or NULL (`sql::number`).
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 struct Fetched {
     fetched_at: Option<Value>,
 }
 
-/// Store an entry as its JSON text, keyed by `key`, and keep only the newest entries. The entry
-/// is the lookups' own document, stored whole.
 pub fn write(db: &Connection, key: &str, value: &Value) -> Result<Value> {
     let fetched = object::<Fetched>(value).unwrap_or_default();
     let fetched_at = match super::sql::number(fetched.fetched_at.as_ref()) {
-        // Missing or malformed timestamps sort first under `ORDER BY fetchedAt DESC`
-        // (SQLite NULLs first on DESC) and would evict good rows first; coerce to 0.
         Sql::Null => Sql::Integer(0),
         number => number,
     };

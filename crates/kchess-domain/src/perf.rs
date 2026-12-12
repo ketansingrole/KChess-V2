@@ -1,6 +1,3 @@
-//! Lichess rating categories (perfs): a game speed, or a variant other than standard chess. The
-//! one list every rule, check and label reads its keys from.
-
 use crate::named::{Named, WireKey};
 use crate::variant::Variant;
 
@@ -27,7 +24,6 @@ impl Speed {
 }
 
 impl Named<Speed> {
-    /// Its label; a key KChess does not know reads as itself.
     pub fn label(&self) -> &str {
         match self.known() {
             Some(speed) => speed.label(),
@@ -37,7 +33,6 @@ impl Named<Speed> {
 }
 
 impl Named<Perf> {
-    /// Its label; a key KChess does not know reads as itself.
     pub fn label(&self) -> &str {
         match self.known() {
             Some(perf) => perf.label(),
@@ -45,7 +40,6 @@ impl Named<Perf> {
         }
     }
 
-    /// The speed it rates, when it is one.
     pub fn speed(&self) -> Option<Speed> {
         match self.known()? {
             Perf::Speed(speed) => Some(speed),
@@ -54,16 +48,13 @@ impl Named<Perf> {
     }
 }
 
-/// A Lichess rating category, by its key on the wire.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Perf {
     Speed(Speed),
-    /// A variant other than standard chess, rated on its own at every speed.
     Variant(Variant),
 }
 
 impl Perf {
-    /// The speeds, then the variants in `Variant::ALL`'s order.
     pub const ALL: [Perf; 14] = [
         Perf::Speed(Speed::UltraBullet),
         Perf::Speed(Speed::Bullet),
@@ -95,7 +86,6 @@ impl Perf {
         }
     }
 
-    /// The perf a key names; `None` for any other key (`standard` is not a perf).
     pub fn from_key(key: &str) -> Option<Perf> {
         Perf::ALL.into_iter().find(|perf| perf.key() == key)
     }
@@ -124,7 +114,6 @@ impl<'de> serde::Deserialize<'de> for Perf {
     }
 }
 
-/// Its schema: one of `PERF_KEYS`.
 impl schemars::JsonSchema for Perf {
     fn schema_name() -> std::borrow::Cow<'static, str> {
         "Perf".into()
@@ -135,7 +124,6 @@ impl schemars::JsonSchema for Perf {
     }
 }
 
-/// Every perf's key, in `Perf::ALL`'s order.
 pub(crate) const PERF_KEYS: [&str; 14] = {
     let mut keys = [""; 14];
     let mut i = 0;

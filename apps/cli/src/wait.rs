@@ -1,7 +1,3 @@
-//! What a command waits on while it runs: the core's events, Ctrl-C, and for the interactive
-//! ones typed lines and a clock tick. Every command ends the same way on Ctrl-C and on the core
-//! closing; each decides what that means for it.
-
 use std::future::Future;
 use std::pin::Pin;
 use std::time::Duration;
@@ -12,17 +8,12 @@ use tokio::time::Interval;
 
 use crate::core::{ClientEvent, CoreEvent};
 
-/// What came next.
 pub enum Next {
     Event(CoreEvent),
-    /// A typed line, trimmed.
     Line(String),
     Tick,
-    /// Ctrl-C.
     Interrupted,
-    /// The core closed.
     Closed,
-    /// Standard input ended, or could not be read.
     InputEnded,
 }
 
@@ -35,7 +26,6 @@ pub struct Wait<'a> {
 }
 
 impl<'a> Wait<'a> {
-    /// The core's events and Ctrl-C.
     pub fn new(events: &'a mut UnboundedReceiver<ClientEvent>) -> Wait<'a> {
         Wait {
             events,
@@ -46,13 +36,11 @@ impl<'a> Wait<'a> {
         }
     }
 
-    /// Also the lines typed on standard input.
     pub fn typed(mut self) -> Self {
         self.lines = Some(BufReader::new(tokio::io::stdin()).lines());
         self
     }
 
-    /// Also a tick every `period`.
     pub fn ticking(mut self, period: Duration) -> Self {
         self.ticks = Some(tokio::time::interval(period));
         self

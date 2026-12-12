@@ -714,6 +714,9 @@ the old one's status `Superseded by NNNN`.
 | [0712](0712-endgame-drill-wire-meanings.md) | Endgame drills' wire types carry fixed meanings |
 | [0713](0713-no-slow-call-while-a-frame-draws.md) | No call that waits outside the main thread runs while a frame draws, and the end-to-end tests fail on one |
 | [0714](0714-sounds-and-voice-crate-beside-the-board.md) | Sounds and voice live in their own crate beside the board crate |
+| [0715](0715-battery-power-read-from-each-os.md) | Battery power is read from each OS's own source, and a computer that cannot tell reads as plugged in |
+| [0716](0716-player-names-group-only-when-sure.md) | A database's spellings of one player's name are grouped only when the first given names cannot belong to two players |
+| [0717](0717-figurine-notation-changes-only-what-is-shown.md) | Figurine notation changes only what is shown, drawing the board's piece set in the text's colour |
 | [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

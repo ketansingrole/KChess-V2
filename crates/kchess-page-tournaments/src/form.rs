@@ -1,6 +1,3 @@
-//! What the arena form (`create`) and the Swiss form (`swiss`) share: their lists, their start
-//! time, their name, entry code and description, Rated, the reconnect banner, and saving.
-
 use futures::future::LocalBoxFuture;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::input::{InputState, TextareaState};
@@ -17,8 +14,6 @@ use kchess_ui_board::widgets::{self, Choice, StatusBanner};
 use super::TournamentsPage;
 
 pub(super) type Choices = Entity<SelectState<Vec<Choice>>>;
-
-/// A list of `items`, on `chosen`.
 pub(super) fn select<T: 'static>(
     items: Vec<Choice>,
     chosen: String,
@@ -31,16 +26,12 @@ pub(super) fn select<T: 'static>(
     });
     state
 }
-
-/// The variants to choose from, by key.
 pub(super) fn variants() -> Vec<Choice> {
     kchess_domain::variant::Variant::ALL
         .iter()
         .map(|variant| Choice::new(variant.as_str(), text::variant_named(*variant).as_str()))
         .collect()
 }
-
-/// The start time's field: an edited event's own start, or the next round hour.
 pub(super) fn start_input<T: 'static>(
     starts_at: Option<i64>,
     window: &mut Window,
@@ -56,14 +47,10 @@ pub(super) fn start_input<T: 'static>(
             .default_value(start)
     })
 }
-
-/// The start typed in `input`, when it is at least a minute away.
 pub(super) fn future_start(input: &Entity<InputState>, cx: &App) -> Option<f64> {
     let soon = kchess_games::now_ms() as f64 + 60_000.;
     kchess_ui::dates::parse_start(&input.read(cx).value()).filter(|at| *at >= soon)
 }
-
-/// The event's name, entry code and description fields, filled in with `name` and `description`.
 pub(super) fn text_fields<T: 'static>(
     name: String,
     description: Option<String>,
@@ -98,13 +85,9 @@ pub(super) fn text_fields<T: 'static>(
         }),
     )
 }
-
-/// Text typed, none when empty.
 pub(super) fn filled(text: String) -> Option<String> {
     Some(text).filter(|text| !text.is_empty())
 }
-
-/// Rated or casual, as `rated` of the form keeps it.
 pub(super) fn rated_switch<T: 'static>(
     id: &'static str,
     checked: bool,
@@ -123,8 +106,6 @@ pub(super) fn rated_switch<T: 'static>(
     )
     .text_size(font::LARGE)
 }
-
-/// Lichess wants `account` connected again before it lets it create tournaments.
 pub(super) fn reconnect(id: &'static str, account: &str) -> StatusBanner {
     widgets::reconnect_banner(
         id,
@@ -132,9 +113,6 @@ pub(super) fn reconnect(id: &'static str, account: &str) -> StatusBanner {
         true,
     )
 }
-
-/// Wait for `call`, the event created or saved: once it is, the dialog closes and the page shows
-/// it (`created`), or reads it again (`editing`).
 pub(super) fn settle_saved<T: 'static>(
     call: LocalBoxFuture<'static, Result<Reply<TournamentSummary>, CoreError>>,
     (turn, saving): (Turn, fn(&mut T) -> &mut Loading),

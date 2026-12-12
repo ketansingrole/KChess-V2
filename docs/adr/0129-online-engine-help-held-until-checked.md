@@ -133,3 +133,5 @@ check must keep a failed check retried by the app, or help stays locked for good
   search while one is live)
 - `crates/kchess-core-lichess/src/lichess/services.rs`: `Services::new`, `adopt_state`
 - `crates/kchess-contracts/src/types/review.rs`: `Assistance`
+- `crates/kchess-core/tests/core/gamedb_player.rs`: `check_no_game_is_live` (asks
+  `resumeOnline` first, since `gameDbGames` is withheld until the core knows no game is live)

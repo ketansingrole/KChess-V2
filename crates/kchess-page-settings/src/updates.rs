@@ -1,6 +1,3 @@
-//! Settings → Updates: this version, whether a newer one is out, its download and installation
-//! (the app's updater draws them, `host::Updater`), the update preferences, and About's links.
-
 use gpui_kit::component::v_flex;
 use gpui_kit::*;
 use kchess_contracts::types::SettingsFields;
@@ -17,7 +14,6 @@ use crate::widgets::Pressable as _;
 use crate::widgets::{self, KeyboardFocus as _};
 use kchess_ui::icon;
 
-/// The landing page, the source and the issue tracker, under the version.
 pub use kchess_delta::{SOURCE, WEBSITE};
 
 impl SettingsPage {
@@ -40,8 +36,6 @@ impl SettingsPage {
                 .switch("update-auto-download", settings, true, palette)
                 .switch("update-install-on-quit", settings, true, palette);
         }
-        // Every installation shows what an update brought, however it was updated, so the
-        // switch stays where the updater's own are hidden.
         let rows = rows.switch("update-show-notes", settings, true, palette);
         v_flex()
             .gap(space::L)
@@ -49,8 +43,6 @@ impl SettingsPage {
             .child(rows.card(palette))
     }
 
-    /// The links About gives: the website, the source, reporting a problem, and the Lichess
-    /// server running now.
     fn about_row(&self, open_privacy: Option<fn(&mut Window, &mut App)>, palette: &Palette) -> Div {
         h_flex()
             .gap(space::L)
@@ -99,7 +91,6 @@ impl SettingsPage {
     }
 }
 
-/// A small link under the version: About's, and the updater's What's new and Release notes.
 pub fn link(id: &'static str, label: &'static str, palette: &Palette) -> Stateful<Div> {
     div()
         .id(id)
@@ -108,7 +99,6 @@ pub fn link(id: &'static str, label: &'static str, palette: &Palette) -> Statefu
         .aria_label(label)
         .flex()
         .items_center()
-        // A 24 px target, as every control's.
         .min_h(px(24.))
         .gap(space::XXS)
         .text_size(font::SMALL)
@@ -118,7 +108,6 @@ pub fn link(id: &'static str, label: &'static str, palette: &Palette) -> Statefu
         .child(label)
 }
 
-/// A page outside KChess, marked with an arrow.
 fn external_link(
     id: &'static str,
     label: &'static str,
@@ -131,7 +120,6 @@ fn external_link(
         .test_support()
 }
 
-/// The Lichess server running now, as About shows it: "Lichess server Nov 30, 2026 · 090c812".
 fn lichess_server_line(server: &kchess_contracts::types::LichessServer) -> String {
     let commit: String = server.commit.chars().take(7).collect();
     match crate::dates::written_date(&server.date) {
@@ -144,7 +132,6 @@ fn lichess_server_line(server: &kchess_contracts::types::LichessServer) -> Strin
 }
 
 impl SettingsPage {
-    /// Reads the Lichess server version for About; a failure leaves the line out and is logged.
     pub(super) fn read_lichess_server(&mut self, cx: &mut Context<Self>) {
         let server = cx
             .global::<crate::core::AppCore>()

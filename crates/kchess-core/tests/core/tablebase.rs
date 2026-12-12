@@ -1,8 +1,3 @@
-//! The offline tablebases download from a local stand-in for Lichess's mirror: each file kept only
-//! when it matches its checksum, a download goes on from the files it has and stops when
-//! cancelled, and the core answers a tablebase lookup from the tables on disk without asking
-//! Lichess.
-
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -19,8 +14,7 @@ fn fixtures_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../kchess-core-store/src/tablebase/fixtures")
 }
 
-/// The four fixture tables, as the list names them.
-fn listed() -> Vec<TableFile> {
+fn fixture_tables() -> Vec<TableFile> {
     parse_files(FILES)
         .unwrap()
         .into_iter()
@@ -33,7 +27,7 @@ async fn the_core_answers_a_covered_tablebase_lookup_from_the_tables_on_disk() {
     let profile = tempfile::tempdir().unwrap();
     let folder = profile.path().join("tablebases");
     std::fs::create_dir_all(&folder).unwrap();
-    for file in listed() {
+    for file in fixture_tables() {
         std::fs::copy(fixtures_dir().join(&file.name), folder.join(&file.name)).unwrap();
     }
     let lichess = fixtures::serve(|_| Reply::Text(404, "text/plain", String::new())).await;
@@ -67,8 +61,6 @@ async fn the_core_answers_a_covered_tablebase_lookup_from_the_tables_on_disk() {
         "asked Lichess: {:?}",
         lichess.requests()
     );
-    // The same position in Antichess is not the standard tables' to answer: Lichess's
-    // Antichess tablebase is asked. They once answered it as standard chess.
     core.call(
         "positionLookup",
         vec![
@@ -79,26 +71,22 @@ async fn the_core_answers_a_covered_tablebase_lookup_from_the_tables_on_disk() {
     )
     .await
     .expect_err("this Lichess has no tablebase");
-    let asked: Vec<String> = lichess
+    let asked_of_lichess: Vec<String> = lichess
         .requests()
         .iter()
         .map(|request| request.path().to_string())
         .collect();
-    assert_eq!(asked, ["/tablebase/antichess"]);
+    assert_eq!(asked_of_lichess, ["/tablebase/antichess"]);
 
     let deleted = core.call("tablebaseDelete", vec![]).await.expect("deletes");
     assert_eq!(deleted["files"], 0);
     assert!(!folder.exists());
-    // With no download running, cancelling one does nothing and is no failure.
     core.call("tablebaseCancel", vec![])
         .await
         .expect("nothing to cancel");
     core.close().await;
 }
 
-/// The endgames of Your games: without tables nothing is looked for; with them, each game's
-/// first move that gave away a win or a draw, the newest game first. A rook left to be taken
-/// draws KR vs K, with White or with Black; a rook kept safe is no slip.
 #[tokio::test]
 async fn your_endgames_list_the_wins_your_moves_gave_away() {
     let profile = tempfile::tempdir().unwrap();
@@ -157,7 +145,7 @@ async fn your_endgames_list_the_wins_your_moves_gave_away() {
 
     let folder = profile.path().join("tablebases");
     std::fs::create_dir_all(&folder).unwrap();
-    for file in listed() {
+    for file in fixture_tables() {
         std::fs::copy(fixtures_dir().join(&file.name), folder.join(&file.name)).unwrap();
     }
     let found = core

@@ -22,11 +22,26 @@ connects the moment the core reports ready. A sole refusal for another release, 
 `alreadyRunning` with no core to connect to, waits for `profile.lock` (`released`) and starts
 again. A core that does not answer `hello` within `HANDSHAKE_DEADLINE` fails the connection.
 
+The service never runs from inside an app's folder: Windows cannot replace a running executable
+during an update, an AppImage's files vanish when the app that started the core quits, and deleting
+one app would pull the core out from under the other (`docs/shared-core.md`, "Where the service
+runs from"). `install` copies the bundled binary into the runtime folder's `protocol::release()`
+folder, reusing a copy whose digest matches and remaking one that differs. `install_into` writes
+the copy under a temporary name (`.<name>-<pid>`), checks its digest and renames it into place, so
+two apps copying at once never leave a broken file. `remove_other_releases` deletes every other
+release's folder: on macOS and Linux a running service's file can be deleted and the service keeps
+running; on Windows the delete fails and the folder stays until the next start.
+
 ## Consequences
 Lowering `START_DEADLINE` brings back the false "could not open the profile" on slow Windows PCs.
 The sandboxed build cannot run from a runtime copy, so its core runs from the bundle it shares with
 the app.
 
+The copy must stay a write-then-rename; writing the target in place lets a concurrent start run a
+half-written binary. Cleaning up other releases must ignore failures, since on Windows a running
+older core holds its folder.
+
 ## Where
 - `crates/kchess-client/src/client.rs`: `START_DEADLINE`, `HANDSHAKE_DEADLINE`, `connect_or_start_within`, `released`, `service_binary`, `launch`, `the_sandbox_starts_the_service_from_the_bundle`
+- `crates/kchess-client/src/runtime.rs`: `install`, `install_into`, `remove_other_releases`
 - `docs/shared-core.md`

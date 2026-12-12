@@ -1,10 +1,6 @@
-//! `unguarded_answer`: a detached task writing the core's answer into the view unguarded.
-
 use super::*;
 
 impl Lints {
-    /// `unguarded_answer`: a detached `spawn` that asks the core and writes what it answers into
-    /// the view, with nothing that lets only the latest request's answer count.
     pub(super) fn detached(&mut self, call: &syn::ExprMethodCall) {
         let syn::Expr::MethodCall(spawn) = &*call.receiver else {
             return;
@@ -18,7 +14,6 @@ impl Lints {
         let mut writes = WritesBack(false);
         writes.visit_expr_method_call(spawn);
         let writes = writes.0;
-        // A guard is a word of an identifier (`is_latest_open`, `Loading`, `login_reads_epoch`).
         let guarded = body
             .split(|c: char| !c.is_alphanumeric())
             .any(|word| GUARDS.iter().any(|guard| word.eq_ignore_ascii_case(guard)));
@@ -36,8 +31,6 @@ impl Lints {
     }
 }
 
-/// What lets only the latest request's answer count: `Loading`, `Live`, `runs::Records`, an epoch
-/// or turn compared when the answer comes, or a task kept in a field.
 const GUARDS: [&str; 9] = [
     "loading",
     "live",
@@ -50,8 +43,6 @@ const GUARDS: [&str; 9] = [
     "turn",
 ];
 
-/// Whether an `update` closure in what it visits assigns to something (`this.games = games`):
-/// the answer written into the view.
 struct WritesBack(bool);
 
 impl<'ast> Visit<'ast> for WritesBack {
@@ -67,9 +58,6 @@ impl<'ast> Visit<'ast> for WritesBack {
     }
 }
 
-/// Whether what it visits assigns anywhere, and whether it compares one of the view's fields
-/// with something (`if state.resumes != attempt { return }`): the request's own count or turn,
-/// checked when its answer comes, whatever it is named.
 #[derive(Default)]
 struct Assigns {
     assigns: bool,
@@ -93,7 +81,6 @@ impl<'ast> Visit<'ast> for Assigns {
     }
 }
 
-/// Whether a core call is made anywhere in what it visits.
 pub(super) struct AsksCore(pub(super) bool);
 
 impl<'ast> Visit<'ast> for AsksCore {

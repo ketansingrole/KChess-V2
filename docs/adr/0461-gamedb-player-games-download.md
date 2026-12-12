@@ -34,6 +34,12 @@ Cancel comes, the site's request may end in an error, a partial answer or succes
   asks for the same games again.
 - **Search cache forgotten.** After the import, the last position search's results are forgotten
   (`inner.listed.forget()`), since they may be this database's old games.
+- **Tournament downloads alike.** A Lichess arena's or Swiss event's games download the same way
+  (`GameDbService::tournament_install`): into `<id>.pgn.partial` through the same `Sink` and
+  `Partial`, read in once all have arrived, with a failure or Cancel leaving every database as it
+  was, and the last position search's results forgotten after the import. They go into a database
+  already on this computer (never Your games, `own::refuse`) or a new one named for them; an event
+  with no games yet is refused before anything is read in.
 
 When the dialog opens for an update, it takes the stored request's months even when its period is
 no longer one the dialog offers (from an earlier release): the period list then shows none chosen,
@@ -51,3 +57,6 @@ the listed search results.
   `bring_player`
 - `crates/kchess-core-gamedb/src/gamedb/schema.rs`: `set_player`
 - `crates/kchess-page-database/src/player.rs`: `PlayerDialog::new`
+- `crates/kchess-core-gamedb/src/gamedb/tournament.rs`: `GameDbService::tournament_install`
+- `crates/kchess-core/tests/core/gamedb_player.rs`: `Sites::serve` (the Lichess stand-in
+  lowercases the name it is asked for, as Lichess compares usernames without case)

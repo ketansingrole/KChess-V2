@@ -1,25 +1,9 @@
-//! The History page over a scripted core, in a shell holding only it: the games played here
-//! listed, filtered, searched, paged, opened and gone through, exported, analysed and deleted;
-//! the synced online games filtered, paged, opened, reviewed and bookmarked; the account's
-//! bookmarks and imported games; and each list's errors and empty states. Then the rules beside
-//! the views: filters, pages, a game's details and its PGN. The app's end-to-end tests
-//! (`apps/gpui/src/e2e/history.rs`) drive the same over a real core.
-
 use serde_json::json;
 
 use super::{PlayedGame, pgn};
 
 const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
-// The games played here.
-
-// The synced online games.
-
-// The account's bookmarks and imported games.
-
-// The rules beside the views.
-
-/// A saved game of `source` with `id`, the rest as given in `fields`.
 fn saved(id: &str, source: &str, fields: serde_json::Value) -> PlayedGame {
     let mut game = json!({
         "id": id, "source": source, "white": "Ann", "black": "Bo", "result": "1-0",

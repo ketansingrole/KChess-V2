@@ -34,6 +34,13 @@ as the core wrote it, also after crossing as text.
   and the corpus names no one's folders; a call that still names a folder of this machine inside
   a longer text is left out.
 
+Recording is a test aid and never fails a call: with `KCHESS_RECORD_CALLS` unset, or its folder or
+file not made, it is off (`record::on` is false); a line that cannot be written is dropped. Each
+process appends to a file of its own in the folder, named by its process id, so the suites'
+parallel test processes never interleave lines. Each successful call is one JSON line,
+`{"method", "args", "answer"}`, which `cargo xtask calls-corpus` reads to keep a sample of each
+method.
+
 `installEngine`'s sample is written by hand, and survives a rewrite because it reads back. A
 method with no sample is listed in `UNSAMPLED`; the test refuses a method that is neither sampled
 nor listed, and a listed one that has a sample.
@@ -50,4 +57,4 @@ with a recorded one, which for `installEngine` there is none of.
   `still_good`, `scrubbed`, `placed`, `names_a_path`, `PROFILE_PLACEHOLDER`, `UNSAMPLED`
 - `crates/kchess-contracts/tests/calls_corpus.json`
 - `tooling/xtask/src/calls_corpus.rs`: `write`
-- `crates/kchess-core-base/src/record.rs`
+- `crates/kchess-core-base/src/record.rs`: `RECORD_CALLS`, `file`, `on`, `answered`
