@@ -306,7 +306,7 @@ app-search-this-page = Search this page
 app-new-game-study-or-analysis = New game, study or analysis
 app-open-a-copied-game-fen-or = Open a copied game, FEN or link
 app-copy-the-boards-game-or-position = Copy the board's game or position
-app-the-sidebars-first-nine-pages = The sidebar's first nine pages
+app-numbered-sidebar-pages = Numbered sidebar pages
 app-show-hide-the-sidebar = Show / hide the sidebar
 app-back-to-the-list = Back to the list
 app-zoom-in-out = Zoom in / out
@@ -381,8 +381,6 @@ app-kchess-on-the-diagnostics-file-saved =
 
 app-open-2 = Open { $label }
 app-help-2 = Help: { $title }
-app-more-pages = More pages
-app-fewer-pages = Fewer pages
 app-downloading-stockfish = Downloading Stockfish…
 app-the-menus-or-one-by-its-letter = The menus, or one by its letter
 app-endgame-tablebases-line = Endgame tablebases · { $line }

@@ -377,7 +377,6 @@ struct SwipeFeedback {
 
 pub(crate) struct Workspace {
     sidebar_open: bool,
-    more_open: bool,
     narrow: bool,
     narrow_open: bool,
     sidebar_width_from: Pixels,
@@ -553,7 +552,6 @@ impl Workspace {
         let sidebar_open = crate::prefs::get(cx).sidebar_open.unwrap_or(true);
         let mut workspace = Workspace {
             sidebar_open,
-            more_open: crate::prefs::get(cx).sidebar_more.unwrap_or(false),
             narrow: false,
             narrow_open: false,
             sidebar_width_from: sidebar_width(sidebar_open),

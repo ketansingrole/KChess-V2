@@ -17,9 +17,7 @@ pub(super) fn nav_item(label: impl Into<SharedString>, glyph: Icon) -> SidebarMe
 
 pub(crate) fn nav_groups() -> Vec<(NavGroup, Vec<Page>)> {
     let mut groups: Vec<(NavGroup, Vec<Page>)> = Vec::new();
-    for (page, group) in
-        Page::in_sidebar_groups().filter_map(|page| Some((page, page.info().group?)))
-    {
+    for (page, group) in Page::in_sidebar().filter_map(|page| Some((page, page.info().group?))) {
         match groups.last_mut() {
             Some((last, pages)) if *last == group => pages.push(page),
             _ => groups.push((group, vec![page])),
@@ -148,7 +146,6 @@ pub(super) struct SidebarInputs {
     current: Page,
     section: Option<Section>,
     back: Page,
-    more_open: bool,
     game_mark: Option<GameMark>,
     account: crate::account_menu::MenuInputs,
 }
@@ -165,7 +162,6 @@ impl SidebarInputs {
                 .get::<crate::pages::settings::SettingsPage>()
                 .map(|page| page.read(cx).section()),
             back: workspace.back,
-            more_open: workspace.more_open,
             game_mark: game_mark(cx),
             account: crate::account_menu::MenuInputs::of(cx),
         }
@@ -189,7 +185,7 @@ impl Workspace {
             .flatten()
             .enumerate()
             .collect();
-        let mut blocks = nav_groups()
+        nav_groups()
             .into_iter()
             .enumerate()
             .map(|(ix, (group, pages))| {
@@ -265,53 +261,7 @@ impl Workspace {
                         .into_any_element()
                 }
             })
-            .collect::<Vec<_>>();
-        blocks.push(
-            self.more_block(open, current, cx)
-                .collapsed(!open)
-                .render(blocks.len(), window, cx)
-                .into_any_element(),
-        );
-        blocks
-    }
-
-    pub(super) fn more_shown(&self) -> bool {
-        self.more_open || self.shown_page().under_more()
-    }
-
-    fn more_block(&self, open: bool, current: Page, cx: &mut Context<Self>) -> NavBlock {
-        let shown = self.more_shown();
-        let toggle = nav_item(
-            if shown {
-                text::app::FEWER_PAGES
-            } else {
-                text::app::MORE_PAGES
-            },
-            icon(if shown { "chevron-up" } else { "ellipsis" }),
-        )
-        .on_click(cx.listener(|this, _, _, cx| this.toggle_more(cx)));
-        let pages = Page::MORE.into_iter().filter(|_| shown).map(|page| {
-            let info = page.info();
-            nav_item(if open { info.short } else { info.label }, icon(info.icon))
-                .accessibility_label(info.label)
-                .active(current == page)
-                .on_click(cx.listener(move |this, _, window, cx| this.choose(page, window, cx)))
-        });
-        NavBlock::Menu(
-            None,
-            Box::new(
-                SidebarMenu::new()
-                    .gap_0()
-                    .children(std::iter::once(toggle).chain(pages)),
-            ),
-            None,
-        )
-    }
-
-    pub(super) fn toggle_more(&mut self, cx: &mut Context<Self>) {
-        self.more_open = !self.more_shown();
-        crate::prefs::set(cx, ViewPreference::SidebarMore(Some(self.more_open)));
-        cx.notify();
+            .collect()
     }
 
     pub(super) fn shown(&self) -> bool {

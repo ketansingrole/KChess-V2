@@ -164,7 +164,7 @@ labels! {
     NEW_GAME_STUDY_OR_ANALYSIS = "app-new-game-study-or-analysis";
     OPEN_A_COPIED_GAME_FEN_OR = "app-open-a-copied-game-fen-or";
     COPY_THE_BOARDS_GAME_OR_POSITION = "app-copy-the-boards-game-or-position";
-    THE_SIDEBARS_FIRST_NINE_PAGES = "app-the-sidebars-first-nine-pages";
+    NUMBERED_SIDEBAR_PAGES = "app-numbered-sidebar-pages";
     SHOW_HIDE_THE_SIDEBAR = "app-show-hide-the-sidebar";
     BACK_TO_THE_LIST = "app-back-to-the-list";
     ZOOM_IN_OUT = "app-zoom-in-out";
@@ -244,8 +244,6 @@ labels! {
     WINDOWS = "app-windows";
     LINUX = "app-linux";
     A_PROBLEM_IN_KCHESS = "app-a-problem-in-kchess";
-    MORE_PAGES = "app-more-pages";
-    FEWER_PAGES = "app-fewer-pages";
     DOWNLOADING_STOCKFISH = "app-downloading-stockfish";
     THE_MENUS_OR_ONE_BY_ITS_LETTER = "app-the-menus-or-one-by-its-letter";
 }

@@ -240,7 +240,7 @@ app-search-this-page = البحث في هذه الصفحة
 app-new-game-study-or-analysis = مباراة أو دراسة أو تحليل جديد
 app-open-a-copied-game-fen-or = فتح مباراة أو FEN أو رابط منسوخ
 app-copy-the-boards-game-or-position = نسخ مباراة الرقعة أو وضعها
-app-the-sidebars-first-nine-pages = أول تسع صفحات في الشريط الجانبي
+app-numbered-sidebar-pages = صفحات الشريط الجانبي المرقّمة
 app-show-hide-the-sidebar = إظهار / إخفاء الشريط الجانبي
 app-back-to-the-list = العودة إلى القائمة
 app-zoom-in-out = تكبير / تصغير
@@ -300,8 +300,6 @@ app-kchess-on-the-diagnostics-file-saved =
     ملف التشخيص الذي حفظه «الإبلاغ عن مشكلة» مرفق.
 app-open-2 = فتح { $label }
 app-help-2 = المساعدة: { $title }
-app-more-pages = صفحات أخرى
-app-fewer-pages = صفحات أقل
 app-downloading-stockfish = جارٍ تنزيل Stockfish…
 app-the-menus-or-one-by-its-letter = القوائم، أو إحداها بحرفها
 app-endgame-tablebases-line = قواعد النهايات · { $line }

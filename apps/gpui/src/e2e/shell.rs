@@ -161,10 +161,7 @@ fn every_page_is_reached_from_the_sidebar_the_go_menu_and_quick_pick(
         .iter()
         .map(|(_, pages)| pages.len())
         .sum::<usize>();
-    assert_eq!(
-        shown_in_groups + Page::MORE.len(),
-        Page::in_sidebar().count()
-    );
+    assert_eq!(shown_in_groups, Page::in_sidebar().count());
     for page in Page::in_sidebar() {
         let label = page.info().label.as_str();
         assert!(
@@ -181,24 +178,17 @@ fn every_page_is_reached_from_the_sidebar_the_go_menu_and_quick_pick(
 }
 
 #[gpui_kit::test]
-fn more_keeps_its_pages_shown_once_opened_and_while_one_is_open(cx: &mut gpui_kit::TestAppContext) {
+fn numbered_destinations_stay_stable_when_books_is_in_train(cx: &mut gpui_kit::TestAppContext) {
+    use crate::pages::Page;
     let mut app = Harness::start(cx);
-    let more = crate::shell::nav_groups().len();
-    let teams = format!("{more}-5");
-    assert!(!app.shows(teams.clone()));
-    app.with_window(|window, cx| crate::shell::open(crate::pages::Page::Teams, window, cx));
-    assert!(app.shows(teams.clone()), "shown while its page is open");
-    app.open("Puzzles");
-    assert!(
-        !app.shows(teams.clone()),
-        "folded again once its page is left"
-    );
-    app.click(format!("{more}-0"));
-    assert!(app.shows(teams.clone()));
-    app.open("Puzzles");
-    assert!(app.shows(teams), "kept open as chosen");
-    let kept = app.with_window(|_, cx| crate::prefs::get(cx).sidebar_more);
-    assert_eq!(kept, Some(true));
+    for (key, page) in [
+        ("secondary-7", Page::Analysis),
+        ("secondary-8", Page::History),
+        ("secondary-9", Page::Studies),
+    ] {
+        app.press(key);
+        app.wait_for(key, |_, cx| crate::shell::current_page(cx) == Some(page));
+    }
 }
 
 #[gpui_kit::test]
