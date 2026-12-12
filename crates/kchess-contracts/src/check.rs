@@ -534,12 +534,16 @@ impl TryFrom<Value> for PgnText {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        let text: String = decode(value, plain)?;
-        min_chars(&text, 1, None, "")?;
-        max_chars(&text, 500_000, None, "")?;
-        ensure(!text.trim().is_empty(), None, "", || "some text".into())?;
-        Ok(PgnText(text))
+        pgn_text_of_at_most(value, 500_000).map(PgnText)
     }
+}
+
+pub(crate) fn pgn_text_of_at_most(value: Value, max: usize) -> Result<String, Refusal> {
+    let text: String = decode(value, plain)?;
+    min_chars(&text, 1, None, "")?;
+    max_chars(&text, max, None, "")?;
+    ensure(!text.trim().is_empty(), None, "", || "some text".into())?;
+    Ok(text)
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
