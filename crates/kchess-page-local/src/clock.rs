@@ -1,5 +1,3 @@
-//! The Over the board page's chess clock: its two faces, presses, pauses and their history.
-
 use super::*;
 use kchess_ui::space;
 use kchess_ui::text;
@@ -42,7 +40,6 @@ impl LocalPage {
         cx.notify();
     }
 
-    /// A flag fell: the session is saved to history as it ended.
     fn clock_flagged(&mut self, cx: &mut Context<Self>) {
         let (source, has_play) = (self.clock_snapshot(), self.clock.has_play());
         if let Some(history) = &mut self.clock_history {
@@ -99,7 +96,6 @@ impl LocalPage {
         cx.notify();
     }
 
-    /// The chess clock's keys (`CLOCK_KEYS`) when the page itself has focus (not a text field).
     pub(super) fn clock_key(
         &mut self,
         event: &KeyDownEvent,
@@ -117,8 +113,6 @@ impl LocalPage {
         match action {
             ClockKey::Press => match self.clock.running {
                 Some(side) => self.press(side, cx),
-                // A clock standing starts as Start starts it: a pause resumes the side it
-                // stopped. Pressing for Player 1 gave Player 2 the turn whoever's was paused.
                 None if self.clock.flagged.is_none() => self.start_or_pause(cx),
                 None => {}
             },
@@ -131,8 +125,6 @@ impl LocalPage {
         cx.stop_propagation();
     }
 
-    /// How far a clock face is turned (`clock_rotation`), so a player across the table
-    /// reads it the right way up.
     fn rotation(side: Side, cx: &App) -> u16 {
         let turned = crate::prefs::get(cx).clock_rotation.unwrap_or_default();
         quarter_turn(if side == Side::Top {
@@ -142,8 +134,7 @@ impl LocalPage {
         })
     }
 
-    /// A quarter turn clockwise.
-    fn rotate(side: Side, cx: &mut App) {
+    fn rotate_quarter_clockwise(side: Side, cx: &mut App) {
         let mut turned = crate::prefs::get(cx).clock_rotation.unwrap_or_default();
         let degrees = f64::from(next_quarter_turn(Self::rotation(side, cx)));
         if side == Side::Top {
@@ -154,8 +145,6 @@ impl LocalPage {
         crate::prefs::set(cx, ViewPreference::ClockRotation(Some(turned)));
     }
 
-    /// A player's clock face: their time, moves and state, turned as set; a press ends their
-    /// turn.
     fn clock_face(
         &mut self,
         (side, index): (Side, usize),
@@ -244,8 +233,6 @@ impl LocalPage {
             })
     }
 
-    /// A turned face's text, drawn as a picture turned `rotation` degrees and kept until its
-    /// text, colour or turn changes.
     fn turned_face(
         &mut self,
         index: usize,
@@ -294,7 +281,6 @@ impl LocalPage {
         })
     }
 
-    /// The clock's settings, Reset and Start, in the shared board's panel's place and size.
     fn render_clock_panel(
         &self,
         board_size: Pixels,
@@ -325,14 +311,13 @@ impl LocalPage {
                             index, degrees,
                         ))
                         .on_click(cx.listener(move |_, _, _, cx| {
-                            Self::rotate(side, cx);
+                            Self::rotate_quarter_clockwise(side, cx);
                             cx.notify();
                         }))
                 }),
             );
         let running = self.clock.running.is_some();
         let zen = crate::settings::frontend(cx).zen_mode;
-        // The shared board's panel's place and size, its actions at the foot as there.
         widgets::side_panel(palette)
             .id("local-clock-panel")
             .h(self.layout.panel_height(board_size))
@@ -403,8 +388,6 @@ impl LocalPage {
     ) -> AnyElement {
         let now = self.now();
         let vertical = clock_layout(cx) == ClockLayout::Vertical;
-        // The clocks take the board's place, so switching modes moves nothing else: its side
-        // across, and its column's height beside the panel (its side again when stacked).
         let board_size = self.board_size(window, cx);
         let page_stacked = self.layout.is_stacked();
         let area = size(
@@ -420,7 +403,7 @@ impl LocalPage {
         } else {
             size((area.width - FACE_GAP) / 2., area.height)
         };
-        let digits = digit_size(face_size);
+        let digits = digit_size_fitting_ten_minutes(face_size);
         let faces = if vertical { v_flex() } else { h_flex() }
             .id("local-clock-faces")
             .w(area.width)
@@ -438,9 +421,6 @@ impl LocalPage {
     }
 }
 
-/// The chess clock's times as typed into its fields (Player 1's minutes, Player 2's, the
-/// increment in seconds): a field that does not read as a time keeps the one set before. Minutes
-/// are at least one, the increment is not negative, and neither is endless.
 fn clock_config(current: Config, [top, bottom, increment]: [&str; 3]) -> Config {
     let read = |text: &str| {
         text.trim()
@@ -459,24 +439,20 @@ fn clock_config(current: Config, [top, bottom, increment]: [&str; 3]) -> Config 
     }
 }
 
-/// A face's stored turn as whole quarter turns, in degrees below 360.
 fn quarter_turn(degrees: f64) -> u16 {
     (degrees as u16 / 90 * 90) % 360
 }
 
-/// The turn after `degrees`, a quarter clockwise.
 fn next_quarter_turn(degrees: u16) -> u16 {
     (degrees + 90) % 360
 }
 
-/// The clock's digits, as large as a face of `face` holds "10:00" with its lines above and below.
-fn digit_size(face: Size<Pixels>) -> Pixels {
+fn digit_size_fitting_ten_minutes(face: Size<Pixels>) -> Pixels {
     ((face.width - px(32.)) / 3.2)
         .min((face.height - px(120.)) / 1.2)
         .clamp(px(36.), px(180.))
 }
 
-/// What a face says under its time.
 fn face_state(clock: &OtbClock, side: Side) -> &'static str {
     if clock.flagged == Some(side) {
         text::local::TIME_UP.as_str()
@@ -489,16 +465,13 @@ fn face_state(clock: &OtbClock, side: Side) -> &'static str {
     }
 }
 
-/// How a face is coloured.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum FaceTone {
-    /// Red: time is up, or the last ten seconds run.
     Alarm,
     Running,
     Idle,
 }
 
-/// How `side`'s face is coloured while it shows `time`.
 fn face_tone(clock: &OtbClock, side: Side, time: &str) -> FaceTone {
     let running = clock.running == Some(side);
     if clock.flagged == Some(side) || (running && widgets::low_time(time)) {
@@ -538,13 +511,14 @@ mod tests {
         increment: 3.,
     };
 
-    /// "inf" and "NaN" read as numbers in Rust: an endless time showed "Infinityd NaNh" on the
-    /// face and never let its flag fall.
     #[test]
     fn an_endless_or_undefined_time_keeps_the_time_set_before() {
         assert_eq!(clock_config(SET, ["inf", "infinity", "inf"]), SET);
         assert_eq!(clock_config(SET, ["NaN", "-inf", "nan"]), SET);
-        // Finite, but endless once counted in milliseconds.
+    }
+
+    #[test]
+    fn a_time_endless_once_counted_in_milliseconds_keeps_the_time_set_before() {
         assert_eq!(clock_config(SET, ["1e306", "1e306", "1e306"]), SET);
     }
 }

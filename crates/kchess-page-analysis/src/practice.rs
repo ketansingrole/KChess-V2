@@ -1,7 +1,3 @@
-//! Practising a reviewed game's mistakes on the analysis board, as Lichess's "learn from your mistakes" does: the game's positions in
-//! practice, in move order, each with the game's moves and chart around it. Answers schedule the
-//! positions as Practice → Your mistakes does (`answerMistake`).
-
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -36,32 +32,23 @@ pub(crate) enum Status {
     Done,
 }
 
-/// What the board draws while a position is being solved: the game's move, and the piece to move
-/// once hinted.
 pub(crate) struct PracticeShapes {
     pub played: Option<(Square, Square)>,
     pub hint: Option<Square>,
 }
 
 pub(crate) struct Practice {
-    /// The review being practised.
     pub key: String,
-    /// Its positions in practice, in move order: the mistake items and their plies.
     positions: Vec<(usize, Drill)>,
     index: usize,
     pub status: Status,
-    /// The last wrong move tried here, as SAN.
-    tried: String,
+    tried_san: String,
     hinted: bool,
-    /// A wrong move or a hint here: the position is not counted as found.
     helped: bool,
-    /// Per position: found without help.
-    found: Vec<bool>,
-    /// The board's orientation before practice, given back when it stops.
-    orientation: Color,
+    found_unhelped: Vec<bool>,
+    orientation_before: Color,
 }
 
-/// A move's SAN from a FEN, by the rules of `variant` (the game's).
 fn san(variant: Variant, fen: &str, uci: &str) -> Option<String> {
     let position = kchess_domain::rules::setup_start(variant, fen)?;
     kchess_domain::position::play_uci(&position, uci).map(|played| played.san)
@@ -72,12 +59,10 @@ impl Practice {
         self.positions.get(self.index)
     }
 
-    /// The solution's first move: the one to find.
     fn answer(&self) -> Option<String> {
         self.current()?.1.solution.first().cloned()
     }
 
-    /// Solving: the engine (and anything else that knows) would tell.
     pub(crate) fn hides_engine(&self) -> bool {
         matches!(self.status, Status::Find | Status::Wrong)
     }
@@ -104,31 +89,28 @@ impl AnalysisPage {
         let orientation = self
             .practice
             .as_ref()
-            .map_or(self.orientation, |practice| practice.orientation);
+            .map_or(self.orientation, |practice| practice.orientation_before);
         self.practice = Some(Practice {
             key: key.to_string(),
             positions,
             index: 0,
             status: Status::Find,
-            tried: String::new(),
+            tried_san: String::new(),
             hinted: false,
             helped: false,
-            found: Vec::new(),
-            orientation,
+            found_unhelped: Vec::new(),
+            orientation_before: orientation,
         });
         self.begin_position(cx);
     }
 
     pub(super) fn stop_practice(&mut self, cx: &mut Context<Self>) {
         if let Some(practice) = self.practice.take() {
-            self.orientation = practice.orientation;
+            self.orientation = practice.orientation_before;
             self.redraw(cx);
         }
     }
 
-    /// Another game on the board ends practice. Moves added after the end of the game keep its
-    /// review, and so its practice. Help held back (a live game, or Lichess not yet asked for
-    /// one) only hides it: ended then, practice opened during the startup check was gone.
     pub(super) fn check_practice(&mut self, cx: &mut Context<Self>) {
         let Some(key) = self.practice.as_ref().map(|practice| practice.key.clone()) else {
             return;
@@ -139,7 +121,6 @@ impl AnalysisPage {
         }
     }
 
-    /// The move played instead: its numbered SAN, its label and who played it.
     fn played(&self) -> Option<(String, String, Named<Judgment>, Color)> {
         let (ply, item) = self.practice.as_ref()?.current()?;
         let uci = self.mainline().get(*ply)?.clone();
@@ -159,7 +140,6 @@ impl AnalysisPage {
         Some((uci, label, item.judgment.clone(), color))
     }
 
-    /// The board is at the position before the mistake (on the main line, which is the game).
     fn at_position(&self) -> bool {
         self.practice
             .as_ref()
@@ -167,8 +147,6 @@ impl AnalysisPage {
             .is_some_and(|(ply, _)| self.path == path_of(&self.mainline()[..*ply]))
     }
 
-    /// The game's move, drawn on the board while a better one is found, and the piece to move once
-    /// a hint is asked for.
     pub(super) fn practice_shapes(&self) -> Option<PracticeShapes> {
         let practice = self
             .practice
@@ -210,15 +188,13 @@ impl AnalysisPage {
     fn begin_position(&mut self, cx: &mut Context<Self>) {
         if let Some(practice) = &mut self.practice {
             practice.status = Status::Find;
-            practice.tried.clear();
+            practice.tried_san.clear();
             practice.hinted = false;
             practice.helped = false;
         }
         self.show_position(cx);
     }
 
-    /// A move made on the board at the position being solved: `Some(kept)` when practice took it
-    /// (the answer is played as a variation; a wrong move is not kept), `None` to play it as usual.
     pub(super) fn practice_attempt(&mut self, uci: &str, cx: &mut Context<Self>) -> Option<bool> {
         if !self.assisted
             || !self.at_position()
@@ -232,19 +208,18 @@ impl AnalysisPage {
         if Some(uci.to_string()) == practice.answer() {
             let clean = !practice.helped;
             let index = practice.index;
-            if practice.found.len() <= index {
-                practice.found.resize(index + 1, false);
+            if practice.found_unhelped.len() <= index {
+                practice.found_unhelped.resize(index + 1, false);
             }
-            practice.found[index] = clean;
+            practice.found_unhelped[index] = clean;
             practice.status = Status::Solved;
             self.answer_mistake(&item, clean, cx);
             return Some(self.play_move(uci, cx));
         }
-        practice.tried = san(variant, &item.fen, uci).unwrap_or_else(|| uci.to_string());
+        practice.tried_san = san(variant, &item.fen, uci).unwrap_or_else(|| uci.to_string());
         practice.helped = true;
         practice.status = Status::Wrong;
         self.redraw(cx);
-        // The board played the move at once; a wrong answer goes back off it.
         self.board.update(cx, |board, cx| board.undo_move(cx));
         Some(false)
     }
@@ -296,10 +271,10 @@ impl AnalysisPage {
             return;
         };
         let index = practice.index;
-        if practice.found.len() <= index {
-            practice.found.resize(index + 1, false);
+        if practice.found_unhelped.len() <= index {
+            practice.found_unhelped.resize(index + 1, false);
         }
-        practice.found[index] = false;
+        practice.found_unhelped[index] = false;
         practice.status = Status::Revealed;
         self.answer_mistake(&item, false, cx);
         self.show_position(cx);
@@ -325,7 +300,6 @@ impl AnalysisPage {
         }
     }
 
-    /// The practice card, in place of the engine's lines.
     pub(super) fn render_practice(&self, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
         let Some(practice) = &self.practice else {
             return div().into_any_element();
@@ -383,7 +357,6 @@ impl AnalysisPage {
             .into_any_element()
     }
 
-    /// The game's players, with "you" beside the one practising.
     fn practice_players(&self, player: Option<Color>, palette: &Palette) -> Option<Div> {
         let named = self.review.origin.is_some()
             || !self.header(kchess_domain::pgn::tag::WHITE).is_empty()
@@ -420,7 +393,6 @@ impl AnalysisPage {
         })
     }
 
-    /// The current mistake: what was played, how the try went, and what to do next.
     fn played_line(&self, player: Option<Color>, palette: &Palette) -> Option<AnyElement> {
         self.played().map(|(_, label, judgment, color)| {
             let (_, glyph, tone) = classification_look(judgment.as_str(), palette.dark);
@@ -462,7 +434,8 @@ impl AnalysisPage {
         let status = match practice.status {
             Status::Find => status_line(FIND_A_BETTER_MOVE.into_any_element(), palette.text),
             Status::Wrong => status_line(
-                text::analysis::isnt_the_best_move_try_again(&practice.tried).into_any_element(),
+                text::analysis::isnt_the_best_move_try_again(&practice.tried_san)
+                    .into_any_element(),
                 judgment_color("blunder", palette.dark),
             ),
             Status::Solved => status_line(
@@ -531,19 +504,21 @@ impl AnalysisPage {
     }
 }
 
-/// One line of the practice card's status.
 fn status_line(text: AnyElement, color: Hsla) -> Div {
     div().text_label().text_color(color).child(text)
 }
 
-/// The finished practice: the score, and practising again.
 fn practice_done(
     practice: &Practice,
     count: usize,
     palette: &Palette,
     cx: &Context<AnalysisPage>,
 ) -> Vec<AnyElement> {
-    let found = practice.found.iter().filter(|found| **found).count();
+    let found = practice
+        .found_unhelped
+        .iter()
+        .filter(|found| **found)
+        .count();
     vec![
         status_line(
             text::analysis::you_found_of(found, count).into_any_element(),

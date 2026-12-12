@@ -41,3 +41,4 @@ compares a `Direction` with zero relies on back being negative.
 - `crates/kchess-ui-nav/src/swipe.rs`: `Swipe`, `State`, `Outcome`, `Direction`, `History`,
   `THRESHOLD`, `DISARM_RATIO`, `DIAGONAL_SCROLL_TRAVEL`
 - `apps/gpui/src/shell.rs`: `scrolled`
+- `crates/kchess-page-tournaments/src/timeline.rs`: `TournamentsPage::schedule_box`

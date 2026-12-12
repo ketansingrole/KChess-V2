@@ -604,6 +604,10 @@ the old one's status `Superseded by NNNN`.
 | [0598](0598-books-pages-drawn-near-the-page-read.md) | A book's pages are drawn just around the page read, mostly ahead, and kept a little further |
 | [0599](0599-broadcast-organising-wire-meanings.md) | Broadcast organising and standings types carry Lichess's units, formats and meanings of absence |
 | [0600](0600-voice-recognizer-one-helper-serialized-requests.md) | The core keeps one voice helper, started on demand, and drops it when a request goes wrong |
+| [0601](0601-arena-schedule-laid-out-as-on-lichess.md) | The arena schedule lays out its bars the way Lichess does |
+| [0602](0602-clock-press-key-starts-a-standing-clock-as-start-does.md) | The chess clock's press key starts a standing clock as Start does |
+| [0603](0603-knight-paths-best-per-level-and-length-timed-only.md) | A knight-paths run keeps a best per level and length, and only when timed |
+| [0604](0604-analysis-practice-lasts-while-its-game-or-review-is-on-the-board.md) | Practice on the analysis board lasts while its game, or the review shown, is on the board |
 | [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

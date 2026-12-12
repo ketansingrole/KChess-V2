@@ -26,3 +26,4 @@ Comparing states must cover every field a page uses to refuse a move.
 ## Where
 - `crates/kchess-ui-board/src/board/mod.rs`: `ChessBoard::set_state`, `ChessBoard::undo_move`
 - `crates/kchess-ui-board/src/puzzle_board.rs`: `PuzzleBoard::on_move`
+- `crates/kchess-page-analysis/src/practice.rs`: `practice_attempt`
