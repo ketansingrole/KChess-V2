@@ -1,0 +1,51 @@
+# 0574. Every rules method answers as the TypeScript suites recorded, pinned by a digest corpus
+
+Status: Accepted. Recorded from code comments, 2026-12-11.
+
+## Context
+Before the TypeScript test suites were removed (`tests/core` and the renderer's unit tests), the
+calls they made through the Node module were recorded: 32k calls, up to 200 per method, chosen by
+the hash of their arguments. These pin the behaviour those suites checked, including the Rust-only
+rules their golden digests covered. Since then:
+
+- some methods' rules were deleted, because nothing but the corpus called them;
+- some methods' code left the domain for the one service that uses it;
+- a game session refuses a setup that is not a legal position, where it used to play on from the
+  standard start;
+- the core's checks read arguments as JSON carries them, as every frontend now sends them. The 75
+  cases recorded with an `undefined` property, NaN, an infinity or binary data, or a `null` handed
+  straight to a validator (which a call reads as an argument not given), answer as that JSON does.
+
+Recorded trees nest some 2,000 levels, and parsing, walking and dropping them as JSON values
+recurses.
+
+## Decision
+`crates/kchess-testkit/fixtures/rules-corpus.jsonl.gz` holds each call with the first 16 hex
+digits of the SHA-256 of its answer (keys sorted, fractions to 9 significant digits), or `e:` and
+the error. The test calls each through the corpus's own dispatcher (`crates/kchess-domain/tests/corpus/`),
+which reads each method's JSON arguments and calls the typed rules, and compares the digest.
+
+- Methods whose rules were deleted are listed in `RETIRED`: their recorded cases are kept and
+  skipped.
+- Methods that moved to a service are listed in `MOVED` with the test that checks them; that
+  crate checks their recorded digests through the same reader (`kchess_testkit::rules_corpus`),
+  and this test skips them.
+- A case that now answers `Refusal::IllegalSetup` where it recorded something else is superseded:
+  counted, held to `SUPERSEDED_BY_ILLEGAL_SETUP`, and skipped.
+- The test runs on a thread with a 64 MiB stack (`STACK_FOR_DEEPLY_NESTED_JSON`) so the deepest
+  recorded tree parses and drops.
+
+## Consequences
+Regenerate the corpus only for an intended change:
+`KCHESS_WRITE_CORPUS=1 cargo test -p kchess-domain --test rules_corpus` rewrites each digest. The
+total of checked and superseded cases is asserted, so a method dropped from the dispatcher fails
+the test rather than going unchecked. A method retired or moved keeps its recorded cases in the
+corpus for the crate that still checks them.
+
+## Where
+- `crates/kchess-domain/tests/rules_corpus.rs`: `RETIRED`, `MOVED`, `SUPERSEDED_BY_ILLEGAL_SETUP`,
+  `STACK_FOR_DEEPLY_NESTED_JSON`, `check_the_corpus`
+- `crates/kchess-domain/tests/corpus/mod.rs`: `call`
+- `crates/kchess-testkit/src/rules_corpus.rs`: `digest`, `canonical`
+- `crates/kchess-readers/tests/rules_corpus.rs`
+- `crates/kchess-testkit/fixtures/rules-corpus.jsonl.gz`

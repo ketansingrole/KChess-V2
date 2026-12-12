@@ -115,7 +115,6 @@ crates/kchess-contracts/src/voice.rs 8
 crates/kchess-contracts/tests/contracts.rs 4
 crates/kchess-contracts/tests/core_api.rs 19
 crates/kchess-contracts/tests/wire_schema.rs 11
-crates/kchess-core-base/src/archive.rs 24
 crates/kchess-core-base/src/capabilities.rs 37
 crates/kchess-core-base/src/decode.rs 3
 crates/kchess-core-base/src/disk.rs 7
@@ -208,7 +207,6 @@ crates/kchess-core-lichess/tests/lichess/lichess_client.rs 4
 crates/kchess-core-lichess/tests/lichess/lichess_fide.rs 5
 crates/kchess-core-lichess/tests/lichess/lichess_lookups.rs 17
 crates/kchess-core-lichess/tests/lichess/lichess_oauth.rs 12
-crates/kchess-core-lichess/tests/lichess/lichess_online.rs 24
 crates/kchess-core-lichess/tests/lichess/lichess_play.rs 7
 crates/kchess-core-lichess/tests/lichess/lichess_policy.rs 6
 crates/kchess-core-lichess/tests/lichess/lichess_puzzles.rs 3
@@ -307,7 +305,6 @@ crates/kchess-core/tests/core/main.rs 5
 crates/kchess-core/tests/core/profile_lock.rs 14
 crates/kchess-core/tests/core/simulation/correspondence.rs 22
 crates/kchess-core/tests/core/simulation/live.rs 10
-crates/kchess-core/tests/core/store_reviews.rs 24
 crates/kchess-core/tests/core/tablebase.rs 11
 crates/kchess-core/tests/core/voice_model_facade.rs 8
 crates/kchess-core/tests/core/wire_accounts.rs 13
@@ -375,7 +372,6 @@ crates/kchess-domain/tests/corpus/trainer.rs 12
 crates/kchess-domain/tests/corpus/training.rs 15
 crates/kchess-domain/tests/corpus/voice.rs 1
 crates/kchess-domain/tests/random_tree.rs 14
-crates/kchess-domain/tests/rules_corpus.rs 23
 crates/kchess-page-analysis/src/document.rs 25
 crates/kchess-page-analysis/src/edits.rs 16
 crates/kchess-page-analysis/src/evaluations.rs 9
@@ -548,7 +544,6 @@ crates/kchess-standin/src/lichess/account.rs 14
 crates/kchess-standin/src/lichess/bench.rs 19
 crates/kchess-standin/src/lichess/broadcasts.rs 15
 crates/kchess-standin/src/lichess/engines.rs 5
-crates/kchess-standin/src/lichess/players.rs 23
 crates/kchess-standin/src/lichess/showcase.rs 15
 crates/kchess-standin/src/lichess/studies.rs 8
 crates/kchess-standin/src/lichess/teams.rs 13
@@ -658,14 +653,12 @@ tooling/xtask/src/gpui_lints/unguarded_answer.rs 12
 tooling/xtask/src/gpui_lints/unlogged_failure.rs 11
 tooling/xtask/src/gpui_lints/updates.rs 9
 tooling/xtask/src/icons.rs 20
-tooling/xtask/src/licenses.rs 23
 tooling/xtask/src/logs.rs 6
 tooling/xtask/src/main.rs 15
 tooling/xtask/src/package/binaries.rs 4
 tooling/xtask/src/package/linux.rs 20
 tooling/xtask/src/pins.rs 18
 tooling/xtask/src/review_guard.rs 19
-tooling/xtask/src/store_notes.rs 23
 tooling/xtask/src/sums.rs 6
 tooling/xtask/src/update_key.rs 16
 tooling/xtask/src/voice.rs 18

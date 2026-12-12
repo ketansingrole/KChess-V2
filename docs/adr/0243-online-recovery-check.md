@@ -32,6 +32,12 @@ other than a refused login asked to reconnect, and reconnecting changed nothing.
 - Both then watch every connected account from now on (`watch`), retrying a watcher that gave up
   or was refused, so a game started after the check is seen too.
 
+Every connected account's games are followed, each account by one event stream (`sync_streams`),
+so a real-time game started on another connected account (on the website or a phone) locks engine
+help at once, not only after the next check of every account, which the correspondence setting
+can turn off. Recorded from a regression of 2026-11-24, when only the selected account's event
+stream was open.
+
 ## Consequences
 A change to these checks must keep help locked until every account has answered or is watched,
 and must never treat an unreadable answer as an empty one.
@@ -39,3 +45,5 @@ and must never treat an unreadable answer as an empty one.
 ## Where
 - `crates/kchess-core-lichess/src/lichess/online/session/sessions.rs`: `OnlineSession::resume`, `OnlineSession::resume_body`, `OnlineSession::resume_account`, `OnlineSession::check_account`, `OnlineSession::ongoing`
 - `crates/kchess-core-lichess/src/lichess/online/state.rs`: `State::found_elsewhere`
+- `crates/kchess-core-lichess/src/lichess/online/session/watchers.rs`: `OnlineSession::sync_streams`
+- `crates/kchess-core-lichess/tests/lichess/lichess_online.rs`: `a_game_started_on_another_account_locks_help_at_once`
