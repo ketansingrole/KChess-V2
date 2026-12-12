@@ -12,6 +12,9 @@ digest; releases from before GitHub kept digests (2025) have none. The compact z
 standard-chess competitions (`TCEC-everything-compet-traditional.pgn`, 47 MB of PGN in 2026) it
 holds the Chess960 and Double Chess960 competitions and the bonus and test games.
 
+The compact release was some 27 MB to download (measured 2026-06); the Database page asks for that
+much room before installing it and names the size on its action.
+
 ## Decision
 - **Fetched by tag, never by link.** Only the tag is taken from GitHub's answer, and only when it
   is a plain name (`is_plain_name`: letters, digits, `-`, `_`, `.`, not starting with `.`, at most
@@ -42,3 +45,4 @@ bound needs a new measurement. Any new import path must still forget `Listed`.
 - `crates/kchess-core-gamedb/src/gamedb/master.rs`: `installed`, `fetch_file`
 - `crates/kchess-core-gamedb/src/gamedb/explore.rs`: `Listed`
 - `crates/kchess-upstream/src/sources.rs`: `TCEC_ASSET`
+- `crates/kchess-page-database/src/lib.rs`: `TCEC_BYTES`, `TCEC_LABEL`, `install_tcec`

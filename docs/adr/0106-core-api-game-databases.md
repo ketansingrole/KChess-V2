@@ -57,6 +57,10 @@ moves is help a live game withholds, as the opening explorer is.
   and moves, and the first of each is kept; `gameDbMergeNames` needs `into` to be in the
   database.
 
+The reports across databases compare the board with the other databases' games only, since Your
+games follows the games the person plays; a copy of a database's games as Your games adds nothing
+to `gameDbOpeningReport` (test `the_opening_report_leaves_out_your_games`).
+
 ## Consequences
 A new write to a game database must keep a failure or cancel from leaving it half written, and
 must refuse Your games unless it is the sync that follows the person's games.
@@ -72,3 +76,4 @@ must refuse Your games unless it is the sync that follows the person's games.
 - `crates/kchess-domain/src/tree/merge.rs`: `MAX_GAMES`
 - `crates/kchess-core-gamedb/src/gamedb/own.rs`: `refuse`
 - `crates/kchess-upstream/src/sources.rs`: `TCEC_ASSET`
+- `crates/kchess-core-gamedb/src/gamedb/references.rs`: `GameDbService::reference_files`, `GameDbService::opening_report`, `GameDbService::novelty`, `GameDbService::repertoire`

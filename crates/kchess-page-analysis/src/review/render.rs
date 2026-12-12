@@ -1,6 +1,3 @@
-//! Drawing the review panel: its head and progress, the table of both sides' accuracy and
-//! labelled moves, the move on the board explained, and practising the game's mistakes.
-
 use kchess_contracts::types::{ReviewCurrent, ReviewSource, StoredReview};
 use kchess_domain::review::{Classification, GameAnalysis, PhaseAccuracy};
 use kchess_ui::space;
@@ -45,6 +42,7 @@ impl AnalysisPage {
                 .as_deref()
                 .is_some_and(|(analysis, _)| self.mistakes_to_practice(&key, analysis));
         let chart = self.render_eval_chart(review.as_deref(), cx, palette);
+        let engine_status_known = self.engine_ready.is_some();
         v_flex()
             .gap(space::S)
             .child(head)
@@ -62,9 +60,8 @@ impl AnalysisPage {
                     .map(|said| review_note(text::said(said), false, palette)),
             )
             .when(self.practice.is_none(), |panel| panel.children(chart))
-            // Not while the engine's status is still asked.
             .when(
-                review.is_none() && !self.can_review() && self.engine_ready.is_some(),
+                review.is_none() && !self.can_review() && engine_status_known,
                 |panel| {
                     panel
                         .child(review_note(
@@ -83,7 +80,6 @@ impl AnalysisPage {
             .into_any_element()
     }
 
-    /// Where the main line's review stands, as the store and this visit's request say.
     fn review_status(&self, key: &str, review: Option<&StoredReview>, cx: &App) -> ReviewStatus {
         let store = cx.global::<ReviewHandle>().0.read(cx);
         let progress = store.progress(key).cloned();
@@ -101,7 +97,6 @@ impl AnalysisPage {
         }
     }
 
-    /// The review's head: its title and source, and Stop, or Review game or Finish review.
     fn render_review_head(
         &self,
         review: Option<&StoredReview>,
@@ -129,8 +124,6 @@ impl AnalysisPage {
         )
     }
 
-    /// The table of both sides' accuracy and labelled moves, once the review covers the main
-    /// line.
     fn render_summary(
         &self,
         review: Option<&StoredReview>,
@@ -147,7 +140,6 @@ impl AnalysisPage {
             })
     }
 
-    /// The evaluation chart of the reviewed main line, marking the move on the board.
     fn render_eval_chart(
         &self,
         review: Option<&StoredReview>,
@@ -161,7 +153,6 @@ impl AnalysisPage {
         })
     }
 
-    /// Practice the game's mistakes, once the review is done.
     fn practice_mistakes_button(&self, cx: &Context<Self>) -> Button {
         Button::new("practice-review-mistakes")
             .outline()
@@ -182,7 +173,6 @@ impl AnalysisPage {
             .on_click(cx.listener(|this, _, _, cx| this.practice_mistakes(cx)))
     }
 
-    /// The inaccuracy, mistake or blunder on the board: why, and the way to ask for more.
     fn render_moment(&self, cx: &App, palette: &Palette) -> Option<AnyElement> {
         if self.practice.is_some() {
             return None;
@@ -260,7 +250,6 @@ impl AnalysisPage {
             .into_any_element()
     }
 
-    /// The review table's head: each side's player.
     fn names_row(&self) -> Div {
         h_flex()
             .items_end()
@@ -285,19 +274,13 @@ impl AnalysisPage {
     }
 }
 
-/// Where the main line's review stands.
 struct ReviewStatus {
-    /// How far the review queue has got with it, while it works on it.
     progress: Option<ReviewCurrent>,
-    /// Why it failed, or could not even be queued.
     failure: Option<String>,
-    /// The review covers the whole main line and is done.
     complete: bool,
-    /// Asked for in this visit and waiting for another review to finish.
     queued: bool,
 }
 
-/// Waiting for another review, or why the review failed; nothing while it runs.
 fn status_note(status: &ReviewStatus, palette: &Palette) -> Option<Div> {
     if status.progress.is_some() {
         None
@@ -315,7 +298,6 @@ fn status_note(status: &ReviewStatus, palette: &Palette) -> Option<Div> {
     }
 }
 
-/// The review's source when it is not this device's full review.
 fn review_source(
     review: Option<&StoredReview>,
     reviewed: usize,
@@ -335,7 +317,6 @@ fn review_source(
     }
 }
 
-/// The review's title, its source, and Stop or Review game.
 fn review_head(
     source: Option<&'static str>,
     stop: bool,
@@ -383,7 +364,6 @@ fn review_head(
         })
 }
 
-/// A line of the review's state, in the error colour when it went wrong.
 fn review_note(text: String, error: bool, palette: &Palette) -> Div {
     div()
         .text_size(font::SMALL)
@@ -395,7 +375,6 @@ fn review_note(text: String, error: bool, palette: &Palette) -> Div {
         .child(text)
 }
 
-/// The review's progress bar.
 fn progress_row(current: &ReviewCurrent, palette: &Palette) -> Div {
     let done = current.done as f64;
     let total = (current.total as f64).max(1.);
@@ -420,15 +399,12 @@ fn progress_row(current: &ReviewCurrent, palette: &Palette) -> Div {
         )
 }
 
-/// The two sides, in the review table's column order.
 const SIDES: [Color; 2] = [Color::White, Color::Black];
 
-/// A percentage, or a dash when there is none.
 fn percent(value: Option<f64>) -> String {
     value.map_or_else(|| "—".to_string(), widgets::format_percent)
 }
 
-/// How many brilliant moves a side played.
 fn brilliant(marks: &HashMap<String, ReviewMark>, color: Color) -> usize {
     marks
         .values()
@@ -438,7 +414,6 @@ fn brilliant(marks: &HashMap<String, ReviewMark>, color: Color) -> usize {
         .count()
 }
 
-/// A review table row's title.
 fn table_label(text: String, color: Option<Hsla>, palette: &Palette) -> Div {
     div()
         .flex_1()
@@ -449,7 +424,6 @@ fn table_label(text: String, color: Option<Hsla>, palette: &Palette) -> Div {
         .child(text)
 }
 
-/// One side's column in a review table row.
 fn table_cell(content: AnyElement) -> Div {
     div()
         .w(relative(0.33))
@@ -460,7 +434,6 @@ fn table_cell(content: AnyElement) -> Div {
         .child(content)
 }
 
-/// Each side's accuracy over the game.
 fn accuracy_row(analysis: &GameAnalysis, palette: &Palette) -> Div {
     h_flex()
         .pb(space::S_NUDGE)
@@ -485,7 +458,6 @@ fn accuracy_row(analysis: &GameAnalysis, palette: &Palette) -> Div {
         }))
 }
 
-/// Each side's average centipawn loss.
 fn acpl_row(analysis: &GameAnalysis, palette: &Palette) -> Div {
     h_flex()
         .pb(space::S_NUDGE)
@@ -520,8 +492,6 @@ fn acpl_row(analysis: &GameAnalysis, palette: &Palette) -> Div {
         }))
 }
 
-/// Each side's count of inaccuracies, mistakes and blunders (and brilliant moves, when
-/// there are any); a count goes to that side's next such move.
 fn count_rows(
     analysis: &GameAnalysis,
     marks: &HashMap<String, ReviewMark>,
@@ -529,6 +499,7 @@ fn count_rows(
     cx: &Context<AnalysisPage>,
 ) -> Vec<AnyElement> {
     let dark = palette.dark;
+    let any_brilliant = SIDES.iter().any(|color| brilliant(marks, *color) > 0);
     [
         (Classification::Brilliant, text::analysis::BRILLIANT),
         (Classification::Inaccuracy, text::analysis::INACCURACIES),
@@ -536,10 +507,7 @@ fn count_rows(
         (Classification::Blunder, text::analysis::BLUNDERS),
     ]
     .into_iter()
-    // Brilliant moves are rare: their row shows only when there is one.
-    .filter(|(kind, _)| {
-        *kind != Classification::Brilliant || SIDES.iter().any(|color| brilliant(marks, *color) > 0)
-    })
+    .filter(|(kind, _)| *kind != Classification::Brilliant || any_brilliant)
     .map(|(kind, title)| {
         let (_, _, color) = classification_look(kind.as_str(), dark);
         h_flex()
@@ -591,7 +559,6 @@ fn count_rows(
     .collect()
 }
 
-/// Each side's accuracy in the opening, middlegame and endgame, for the phases the game had.
 fn phase_rows(review: &StoredReview, palette: &Palette) -> Vec<AnyElement> {
     let phases = kchess_domain::review::phases(review).unwrap_or_default();
     [

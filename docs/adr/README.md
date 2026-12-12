@@ -586,6 +586,11 @@ the old one's status `Superseded by NNNN`.
 | [0580](0580-running-in-the-background.md) | Closing the last window keeps KChess running only where something shows it runs |
 | [0581](0581-sidebar-lichess-game-mark.md) | The Lichess game's mark is a dot in a round halo beside Play, and a ringed dot on the rail icon's corner |
 | [0582](0582-frame-benchmark-drives-and-measures-the-app.md) | The frame benchmark drives the app through its own methods and measures what a person meets |
+| [0591](0591-study-commands-newer-than-the-rules-corpus.md) | Study commands added after the rules corpus was recorded are told apart before the recorded ones |
+| [0592](0592-database-guess-latest-game-wins.md) | The Database page opens only the game asked for last to guess its moves |
+| [0593](0593-app-follows-each-platforms-app-lifecycle.md) | The app opens no console on Windows and lives on without a window on macOS |
+| [0594](0594-app-models-start-in-dependency-order.md) | The app's models start in the order they read each other |
+| [0595](0595-tablebase-tables-opened-on-a-blocking-thread.md) | The offline tablebases are opened on a blocking thread |
 | [0598](0598-books-pages-drawn-near-the-page-read.md) | A book's pages are drawn just around the page read, mostly ahead, and kept a little further |
 | [0599](0599-broadcast-organising-wire-meanings.md) | Broadcast organising and standings types carry Lichess's units, formats and meanings of absence |
 | [0600](0600-voice-recognizer-one-helper-serialized-requests.md) | The core keeps one voice helper, started on demand, and drops it when a request goes wrong |

@@ -13,6 +13,9 @@ FIFO) reports a length of 0, and was read until memory ran out.
 regular file before opening it, checks the opened file is regular and at most `DROPPED_MAX`
 (2 MB), and stops the read past that limit whatever length the file reported.
 
+A file dropped on the window is read with `read_game_file` on a background task too, for the same
+reason (`open_dropped`).
+
 ## Consequences
 Every check stays: the metadata check before opening (FIFOs), the check on the opened file and the
 bounded read (devices and symlinks). The tests
@@ -21,3 +24,4 @@ hold the two failures.
 
 ## Where
 - `crates/kchess-ui-board/src/export.rs`: `choose_game_file`, `read_game_file`, `DROPPED_MAX`
+- `apps/gpui/src/links.rs`: `open_dropped`
