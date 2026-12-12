@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use crate::members::APP_SOURCES;
-use kchess_delta::notes::MAX_ITEM;
 use crate::util::{Result, git, root, sources_under};
+use kchess_delta::notes::MAX_ITEM;
 
 const NOT_RUST: [&str; 9] = [
     ".js",
@@ -37,7 +37,6 @@ fn the_repository_holds_no_javascript_typescript_or_node() {
 }
 
 const GROUPS: [&str; 3] = [".added.md", ".changed.md", ".fixed.md"];
-
 
 const DEVELOPER_WORDS: [&str; 22] = [
     "api",
@@ -131,7 +130,10 @@ fn sentence_count(text: &str) -> usize {
 
 #[test]
 fn a_stop_ends_a_sentence_only_before_a_capital_or_at_the_end() {
-    assert_eq!(sentence_count("Chess.com and lichess.org/fide games open."), 1);
+    assert_eq!(
+        sentence_count("Chess.com and lichess.org/fide games open."),
+        1
+    );
     assert_eq!(sentence_count("Boards flip. Clocks stay! Why? no"), 2);
     assert_eq!(sentence_count("Version 2.5 is out"), 0);
 }

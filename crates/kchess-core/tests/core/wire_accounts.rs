@@ -236,7 +236,8 @@ async fn the_account_and_player_answers_keep_their_bytes() {
             .await
             .unwrap_or_else(|cause| panic!("{method}: {}", cause.message))
     };
-    let record = |name: &str, answer: Value| assert_wire(name, &constant_clock_and_time_zone(answer));
+    let record =
+        |name: &str, answer: Value| assert_wire(name, &constant_clock_and_time_zone(answer));
     core.call("resumeOnline", vec![]).await.unwrap();
 
     record("loadData.signed-in", call("loadData", vec![]).await);

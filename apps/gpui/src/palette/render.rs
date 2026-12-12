@@ -54,15 +54,14 @@ impl Render for CommandPalette {
                     .elevate(Elevation::Overlay, &palette)
             })
             .when(open, |panel| {
-                panel
-                    .on_mouse_down_out(cx.listener(|this, _, window, cx| {
-                        let input = this.input.clone();
-                        cx.defer_in(window, move |this, window, cx| {
-                            if this.open && input.read(cx).focus_handle(cx).is_focused(window) {
-                                this.close(window, cx);
-                            }
-                        });
-                    }))
+                panel.on_mouse_down_out(cx.listener(|this, _, window, cx| {
+                    let input = this.input.clone();
+                    cx.defer_in(window, move |this, window, cx| {
+                        if this.open && input.read(cx).focus_handle(cx).is_focused(window) {
+                            this.close(window, cx);
+                        }
+                    });
+                }))
             })
             .child(field)
             .children(shortcut.then(|| crate::shortcuts::hints(&palette, cx)))
