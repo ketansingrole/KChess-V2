@@ -42,6 +42,17 @@ The wire schema is unchanged: `JsonSchema` is still derived from the same serde 
 The Puzzles page turns the domain puzzle session's values into contract arguments by writing them
 to JSON and reading them through `check::check` (`as_contract`), as the core reads what is sent to
 it, so a whole number serde writes as a float (a rating `1500.0`) reads as the integer 1500.
+- A refusal's message is chosen in this order (`check::decode`, `refusal`): the message the
+  type names for the keys of the rejected value's path (`messages`, with `[]` for any list
+  position); else a refusal raised by a nested type, prefixed by the path when it is not at the
+  top (`speeds[0]: …`); else the decoder's own text, prefixed by the path. The rules corpus
+  (`crates/kchess-domain/tests/rules_corpus.rs`) pins these messages: each type answers the cases
+  recorded for the validator it replaced, so changing the order or a type's `messages` changes
+  recorded answers.
+- `check::Fen` reads a FEN only as text (refused as "Invalid position." otherwise): whether it is
+  a valid position is left to the method, because it may depend on another argument (the
+  variant whose rules the position follows, `analysis_position`). `check::Position` is the
+  standard-chess position checked in full.
 
 ## Consequences
 Nothing reads an argument type from JSON without its check: the client reading an answer, the
@@ -58,3 +69,5 @@ a `Deserialize` derive.
 - `crates/kchess-domain/src/wire.rs`: `refused`
 - `crates/kchess-domain/src/games/session.rs`: `SessionDocument`
 - `crates/kchess-page-puzzles/src/train.rs`: `as_contract`
+- `crates/kchess-contracts/src/check.rs`: `decode`, `refusal`, `Fen`, `Position`,
+  `analysis_position`

@@ -45,3 +45,6 @@ a game continued elsewhere.
 - `crates/kchess-ui-app/src/played.rs`: `read_session`, `save_session`, `flushed`,
   `Saving::send` (a failed read, `Write::Read` with `None`, drops the session's base)
 - `crates/kchess-ui-app/src/quit.rs`
+- `apps/gpui/src/bench.rs`: `set_up` (`local-move` and `local-clock` set up their game through
+  `SessionSaver::when_read`; before the read, the first move was not taken and the clock never
+  started, so `local-clock` drew nothing for its clock)

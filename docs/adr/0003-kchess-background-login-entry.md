@@ -19,6 +19,13 @@ not at all. The launch agent starts KChess once at login, in the graphical sessi
 written through the shell's own link object (`IShellLinkW`), as the installer's Start menu
 shortcut is, and `Entry::env` is left out.
 
+The app's login entry starts KChess with `--background` (`QUIET`). A Snap or AppImage start points
+the entry at the Snap's or AppImage's own launcher (`/snap/bin/kchess`, `$APPIMAGE`), whose path
+stays the same across updates, not at the current executable. A profile picked for the run
+(`KCHESS_USER_DATA_DIR`, in development and tests) goes into the entry where it can carry it, which
+a Windows shortcut cannot. A development build's entry has its own name (`com.kchess.app.dev`,
+`kchess-dev`, "KChess Development"), so it never replaces the installed app's.
+
 ## Consequences
 A development profile's variables do not reach a Windows login start.
 
@@ -29,3 +36,4 @@ A development profile's variables do not reach a Windows login start.
 - `crates/kchess-background/src/autostart.rs`: `install`
 - `crates/kchess-background/src/autostart.rs`: `launch_agent`
 - `crates/kchess-background/src/autostart/windows_link.rs`: module docs
+- `apps/gpui/src/background.rs`: `login_entry`, `entry_name`

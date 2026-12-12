@@ -577,6 +577,11 @@ the old one's status `Superseded by NNNN`.
 | [0575](0575-xtask-reads-and-writes-deb.md) | The release tooling writes and reads `.deb` packages itself, root-owned, with xz program files |
 | [0576](0576-two-finger-swipe-between-pages.md) | A two-finger swipe goes back or forward a page, decided by the trackpad's touch phases |
 | [0577](0577-uci-info-lines-read-without-panicking.md) | A UCI `info` line is read without panicking, and only an exact score with a PV is taken |
+| [0578](0578-puzzles-wire-meanings.md) | The puzzles' wire types carry meanings, units and Lichess's behaviour their names do not show |
+| [0579](0579-whats-new-shown-once-per-profile.md) | What's new shows each release's notes once per profile, tracked by a forward-only view preference |
+| [0580](0580-running-in-the-background.md) | Closing the last window keeps KChess running only where something shows it runs |
+| [0581](0581-sidebar-lichess-game-mark.md) | The Lichess game's mark is a dot in a round halo beside Play, and a ringed dot on the rail icon's corner |
+| [0582](0582-frame-benchmark-drives-and-measures-the-app.md) | The frame benchmark drives the app through its own methods and measures what a person meets |
 | [0583](0583-core-error-message-detail-and-cause.md) | A core error tells a person its message, the log its detail, and keeps its cause in-process only |
 | [0584](0584-core-host-requests-bounded-and-answered-by-the-asked-client.md) | A core's host request is bounded, refused once the core closes, forgotten however its wait ends, and answered only by the client it was sent to |
 | [0585](0585-engine-wire-meanings.md) | Engine lines are scored from White's side, an analysis sends its history, and the engine status's empty fields have a meaning |
