@@ -84,16 +84,6 @@ pub fn position_problem(fen: &str) -> Option<kchess_contracts::said::Said> {
 /// repertoire.
 pub use kchess_contracts::types::OpeningChoice;
 
-/// Whether a game can start from `setup`: a standard position the engine takes (not one with
-/// too many pieces), or a legal one in its variant.
-pub fn playable(setup: &Setup) -> bool {
-    if setup.variant.standard_rules() {
-        position_problem(&setup.fen).is_none()
-    } else {
-        setup.position().is_some()
-    }
-}
-
 /// Why a typed FEN cannot start a new game of `variant`: what is wrong with a standard position,
 /// or that another variant's rules refuse it.
 pub fn setup_problem(variant: Variant, fen: &str) -> Option<kchess_contracts::said::Said> {

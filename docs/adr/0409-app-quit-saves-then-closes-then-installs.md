@@ -54,3 +54,5 @@ must keep within GPUI's quit timeout and keep installers behind the saves and th
   `finish`, test `quitting_without_the_saves_is_chosen_again_for_each_quit`, test
   `pages_flush_before_the_services_they_save_through`
 - `apps/gpui/src/updates.rs`
+- `apps/gpui/src/menu.rs`: `handle_actions` (Quit saves through `prepare_quit` with the window
+  still open, then `quit_saved`)

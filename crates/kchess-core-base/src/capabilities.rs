@@ -1,11 +1,3 @@
-//! Host capabilities the core asks for while it runs: the OS secret store, opening the browser,
-//! bringing the window forward and power state. The core emits `host:request` (a `HostAsk`); the
-//! host answers with `host.reply(id, reply)` (a `HostReply`, `Core::host_reply`). Every request
-//! is bounded, so a host that never answers cannot hang the core.
-//!
-//! With the profile's own credentials (`Config::system_credentials`) the core seals and opens every
-//! token itself (`secrets.rs`); without them (tests, `--no-credentials`) the host does.
-
 use kchess_contracts::{CoreEvent, HostAsk, HostReply, HostRequest};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -24,8 +16,6 @@ const DEADLINE: Duration = Duration::from_secs(30);
 const HOST_CLOSED: kchess_contracts::said::Said =
     kchess_contracts::said::THE_HOST_CLOSED_BEFORE_ANSWERING;
 
-/// An unanswered request: the connection it was routed to (`None` when every client heard it),
-/// and where its answer goes.
 type Waiting = (
     Option<u64>,
     oneshot::Sender<std::result::Result<Value, String>>,
@@ -36,9 +26,6 @@ type Pending = Mutex<Requests>;
 #[derive(Default)]
 struct Requests {
     waiting: HashMap<u64, Waiting>,
-    /// Set by `close`, under the same lock, so no request is taken after it: a host request
-    /// started by work the closing core had spawned would otherwise wait out `DEADLINE` for an
-    /// answer no host will send.
     closed: bool,
 }
 
@@ -46,10 +33,7 @@ pub struct Capabilities {
     host: Arc<dyn Host>,
     next: AtomicU64,
     pending: Pending,
-    /// The profile's credentials, when the host uses them instead of sealing tokens itself.
     credentials: Option<Arc<Credentials>>,
-    /// The core's clients: a request goes to one that can answer it (`Connections::route`).
-    /// Without them (tests), requests go to the host as any event.
     connections: Option<Arc<Connections>>,
 }
 
@@ -71,18 +55,15 @@ impl Capabilities {
         }
     }
 
-    /// Requests go to the client that can answer them: the caller, else the window focused last.
     pub fn with_connections(mut self, connections: Arc<Connections>) -> Capabilities {
         self.connections = Some(connections);
         self
     }
 
-    /// Ask the host; its error message becomes the error.
     pub async fn request(&self, request: HostRequest) -> Result<Value> {
         self.request_within(request, DEADLINE).await
     }
 
-    /// `request` with its own bound, for host work that legitimately takes longer (Lichess).
     pub(crate) async fn request_within(
         &self,
         request: HostRequest,
@@ -113,9 +94,7 @@ impl Capabilities {
             }
             pending.waiting.insert(id, (target, send));
         }
-        // Forgotten however the wait ends: a caller that was cancelled while its window had
-        // gone would otherwise leave the entry until the core closed.
-        let _forget = crate::tasks::on_drop(|| {
+        let _forget_when_the_wait_ends = crate::tasks::on_drop(|| {
             lock(&self.pending).waiting.remove(&id);
         });
         let event = CoreEvent::HostRequest(HostAsk { id, request });
@@ -136,16 +115,11 @@ impl Capabilities {
         }
     }
 
-    /// `host.reply(id, answer)`. Unknown ids are ignored, and so is an answer from any client
-    /// but the one the request was sent to: another client of the shared core could otherwise
-    /// answer a window's `secrets.decrypt` with a token of its own.
     pub fn reply(&self, id: u64, answer: HostReply) {
         let send = {
             let mut pending = lock(&self.pending);
             let replier = crate::connection::current();
             match pending.waiting.get(&id) {
-                // In-process callers run outside any connection's scope; every socket client's
-                // call is scoped (`Core::call_as`).
                 Some((Some(target), _)) if replier.is_some_and(|replier| replier != *target) => {
                     None
                 }
@@ -159,7 +133,6 @@ impl Capabilities {
         let _ = send.send(answer.into_result());
     }
 
-    /// Fail every unanswered request, and every later one (the core is closing).
     pub fn close(&self) {
         let mut pending = lock(&self.pending);
         pending.closed = true;
@@ -174,7 +147,6 @@ impl Capabilities {
         blocking(move || credentials.forget()).await
     }
 
-    /// Whether tokens can be sealed: by the profile's credentials, or else by the host.
     pub async fn secrets_available(&self) -> Result<bool> {
         if let Some(credentials) = &self.credentials {
             let credentials = Arc::clone(credentials);
@@ -183,7 +155,6 @@ impl Capabilities {
         Ok(self.request(HostRequest::SecretsAvailable).await?.as_bool() == Some(true))
     }
 
-    /// Seal a token: with the profile's credentials, or else by the host.
     pub async fn encrypt(&self, plain: &str) -> Result<String> {
         if let Some(credentials) = &self.credentials {
             let (credentials, plain) = (Arc::clone(credentials), plain.to_string());
@@ -195,7 +166,6 @@ impl Capabilities {
         )
     }
 
-    /// Open a token: with the profile's credentials, or else by the host.
     pub async fn decrypt(&self, ciphertext: &str) -> Result<String> {
         let Some(credentials) = &self.credentials else {
             if secrets::is_sealed(ciphertext) {
@@ -217,7 +187,6 @@ impl Capabilities {
         blocking(move || credentials.open(&sealed)).await
     }
 
-    /// Opens `url` in the browser of the client that can.
     pub async fn open_external(&self, url: &str) -> Result<()> {
         self.request(HostRequest::OpenExternal(url.to_string()))
             .await
@@ -229,7 +198,6 @@ impl Capabilities {
     }
 }
 
-/// OS credential stores block (and may prompt): keep them off the core's worker threads.
 async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T> + Send + 'static,
 ) -> Result<T> {
@@ -252,7 +220,6 @@ mod tests {
     use kchess_contracts::CoreEvent;
     use serde_json::json;
 
-    /// Answers every request on another task, as a service client answers through `host.reply`.
     struct Echo(Mutex<Option<Arc<Capabilities>>>);
 
     impl Host for Echo {
@@ -297,7 +264,6 @@ mod tests {
         assert!(caps.pending.lock().unwrap().waiting.is_empty());
     }
 
-    /// A credential store in memory.
     struct Keys(Mutex<Option<String>>);
 
     impl crate::secrets::KeyStore for Keys {
@@ -317,9 +283,6 @@ mod tests {
         }
     }
 
-    /// 2026-11-07: with the Electron takeover gone, a login the Electron app sealed
-    /// (`safeStorage`'s `v10`) is not sent to a host that cannot open it: it asks to reconnect,
-    /// while the profile's own logins still open.
     #[tokio::test]
     async fn a_login_the_profile_did_not_seal_asks_to_reconnect() {
         let echo = Arc::new(Echo(Mutex::new(None)));
@@ -339,7 +302,6 @@ mod tests {
         assert!(caps.pending.lock().unwrap().waiting.is_empty());
     }
 
-    /// A request routed to one client is answered by that client alone.
     #[tokio::test]
     async fn only_the_asked_client_answers() {
         let (send, receive) = oneshot::channel();
