@@ -1,12 +1,3 @@
-//! Settings over a scripted core, in a shell holding only it: switches, choices and resets
-//! changing the settings, AI and About, Storage's downloads and sizes, the engine and voice
-//! history read again as the profile changes, the notification test, and what the page shows
-//! without the app's updater. The app's end-to-end tests (`apps/gpui/src/e2e/settings.rs`) drive
-//! what needs the whole app: the dialog Settings opens in, ⌘K, saving through a real core, a
-//! restart, Undo's notice and the updater.
-
-// Named, not `super::*`: that would bring in GPUI's own `test` attribute.
-
 use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -30,10 +21,8 @@ mod files;
 mod storage;
 mod voice;
 
-/// Room on the disk for any download (`kchess_ui_data::room`): no test asks first.
-const ROOMY: u64 = 500 * 1024 * 1024 * 1024;
+const ROOM_FOR_ANY_DOWNLOAD: u64 = 500 * 1024 * 1024 * 1024;
 
-/// What the tablebases take in all: 938 MB.
 const TABLEBASE_BYTES: u64 = 938 * 1024 * 1024;
 
 fn engine_status(bundled: bool) -> EngineStatus {
@@ -52,7 +41,6 @@ fn engine_status(bundled: bool) -> EngineStatus {
     }
 }
 
-/// The endgame tablebases with `bytes` of them on disk.
 fn tablebases(bytes: u64) -> TablebaseStatus {
     TablebaseStatus {
         installed: false,
@@ -74,13 +62,10 @@ fn voice_model(installed: bool) -> kchess_contracts::voice::Status {
     }
 }
 
-/// The core as the page needs it: a ready bundled engine, the disk's free space and the
-/// profile's size, nothing left by the Electron app, no tablebases, voice model or voice
-/// history, ChatGPT not connected, and the Lichess server's build.
 fn script_core(script: &Script) {
     script
         .answer::<calls::EngineStatus>(engine_status(true))
-        .answer::<calls::FreeSpace>(Some(ROOMY))
+        .answer::<calls::FreeSpace>(Some(ROOM_FOR_ANY_DOWNLOAD))
         .answer::<calls::ProfileSize>(1024 * 1024)
         .answer::<calls::LeftoverSize>(0)
         .answer::<calls::TablebaseStatus>(tablebases(0))
@@ -98,7 +83,6 @@ fn script_core(script: &Script) {
         .answer::<calls::LoginChecks>(Vec::new());
 }
 
-/// A Lichess account, connected or only tracked.
 fn account(username: &str, connected: bool) -> kchess_contracts::types::Account {
     kchess_contracts::types::Account {
         username: username.into(),
@@ -109,7 +93,6 @@ fn account(username: &str, connected: bool) -> kchess_contracts::types::Account 
     }
 }
 
-/// What `loadData` answers: these accounts, and the core's settings as a new profile has them.
 fn app_data(accounts: Vec<kchess_contracts::types::Account>) -> kchess_contracts::types::AppData {
     kchess_contracts::types::AppData {
         settings: kchess_contracts::defaults::default_settings().core(),
@@ -146,7 +129,6 @@ impl Settings {
             .expect("the window")
     }
 
-    /// Show one category, as the sidebar does.
     fn show(&mut self, section: Section) {
         let page = self.page.clone();
         self.app
@@ -185,8 +167,6 @@ impl Settings {
         self.app.cx().run_until_parked();
     }
 
-    /// Press the open dialog's button `id` ("ok" or "cancel"), named `label`: a button of the
-    /// page's own may have its name too ("Delete", "Disconnect").
     fn dialog(&mut self, id: &'static str, label: &str) {
         let id = ElementId::from(id);
         let at = self.drawn(|window, _| {
@@ -201,17 +181,14 @@ impl Settings {
         self.press_at(at);
     }
 
-    /// Press a dialog's OK, named `label`.
     fn confirm(&mut self, label: &str) {
         self.dialog("ok", label);
     }
 
-    /// Press a dialog's Cancel.
     fn cancel(&mut self) {
         self.dialog("cancel", "Cancel");
     }
 
-    /// Whether a dialog is open.
     fn asking(&mut self) -> bool {
         self.drawn(|window, cx| {
             use gpui_kit::component::WindowExt as _;
@@ -241,33 +218,17 @@ impl Settings {
     }
 }
 
-/// `open_with`, as `script_core` answers.
 fn open(cx: &mut gpui_kit::TestAppContext) -> Settings {
     open_with(cx, |_| {})
 }
 
-/// The page in a window of its own, in a shell holding only it, over a scripted core that
-/// answers as `script_core` does and then as `change` says. Drawn, with nothing of the app's
-/// own (`host`): no updater and no tray icon.
 fn open_with(cx: &mut gpui_kit::TestAppContext, change: impl FnOnce(&Script)) -> Settings {
     let (mut app, script) = Started::scripted(cx);
     script_core(&script);
     change(&script);
     let options = app.with_window(|_, cx| {
-        // What the app starts beside its pages that this page reads.
-        kchess_ui_app::reviews::init(cx);
-        kchess_ui_app::lichess_engines::init(cx);
-        kchess_ui_board::ai::init(cx);
-        kchess_ui_data::puzzle_db::init(cx);
-        cx.set_global(kchess_ui_data::room::PinnedFreeSpace(ROOMY));
-        // The game databases as now scripted: they were read before the script said.
-        let databases = cx
-            .global::<kchess_ui_data::game_db::GameDbHandle>()
-            .0
-            .clone();
-        databases.update(cx, |databases, cx| databases.refresh(cx));
-        // The accounts as now scripted, likewise.
-        kchess_ui_app::accounts::handle(cx).update(cx, |accounts, cx| accounts.refresh(cx));
+        start_what_the_page_reads_beside_it(cx);
+        reread_what_was_read_before_the_script(cx);
         let bounds = gpui_kit::Bounds::centered(
             None,
             gpui_kit::size(gpui_kit::px(1000.), gpui_kit::px(4000.)),
@@ -296,6 +257,23 @@ fn open_with(cx: &mut gpui_kit::TestAppContext, change: impl FnOnce(&Script)) ->
     };
     settings.drawn(|_, _| ());
     settings
+}
+
+fn start_what_the_page_reads_beside_it(cx: &mut gpui_kit::App) {
+    kchess_ui_app::reviews::init(cx);
+    kchess_ui_app::lichess_engines::init(cx);
+    kchess_ui_board::ai::init(cx);
+    kchess_ui_data::puzzle_db::init(cx);
+    cx.set_global(kchess_ui_data::room::PinnedFreeSpace(ROOM_FOR_ANY_DOWNLOAD));
+}
+
+fn reread_what_was_read_before_the_script(cx: &mut gpui_kit::App) {
+    let databases = cx
+        .global::<kchess_ui_data::game_db::GameDbHandle>()
+        .0
+        .clone();
+    databases.update(cx, |databases, cx| databases.refresh(cx));
+    kchess_ui_app::accounts::handle(cx).update(cx, |accounts, cx| accounts.refresh(cx));
 }
 
 #[gpui_kit::test]

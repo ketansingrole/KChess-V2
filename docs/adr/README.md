@@ -167,6 +167,7 @@ the old one's status `Superseded by NNNN`.
 | [0156](0156-kchess-ui-board-cached-view.md) | The board is drawn as a cached view |
 | [0157](0157-tests-pass-their-switches-in.md) | Tests pass their switches in; nothing sets a switch for the whole process |
 | [0157](0157-kchess-ui-board-follows-chessground.md) | The board's pointer, own moves and premoves behave as Chessground and lila do |
+| [0157](0157-lichess-asked-one-thing-at-a-time.md) | Lichess is asked one thing at a time, and a dead HTTP/2 connection is found by a ping |
 | [0158](0158-kchess-ui-board-move-kept-until-answered.md) | The board keeps the player's move until the page answers it |
 | [0159](0159-kchess-ui-board-outside-coordinates-gutter.md) | Coordinates drawn outside the board sit in a gutter inside its own bounds |
 | [0160](0160-kchess-ui-board-piece-slides.md) | Pieces slide as Chessground animates, and only when a slide can keep up |
@@ -556,6 +557,10 @@ the old one's status `Superseded by NNNN`.
 | [0551](0551-kchess-cli-review-waits-on-the-cores-key.md) | kchess-cli's `review` waits for the review under the key the core stores it under, and ends on its failure or cancellation |
 | [0552](0552-update-signed-as-the-running-app.md) | An update must be signed as the running app is: same signer, same app, through Apple's chain on macOS |
 | [0553](0553-auto-interface-size-designed-for-a-1440p-workspace.md) | Auto interface size is 100% up to a 1440p-sized workspace, then the step that keeps the interface's share of the screen |
+| [0554](0554-http-compression-benchmark.md) | The gzip benchmark compares the client without and with gzip on a Lichess-shaped stand-in and on lichess.org |
+| [0555](0555-build-downloads-pinned-by-version-and-digest.md) | Every file the build downloads is pinned by version and SHA-256 in one list that a weekly check compares with upstream |
+| [0556](0556-page-tests-import-by-name.md) | A page's test module imports the page's items by name, not with `super::*` |
+| [0557](0557-event-editions-and-fide-performance.md) | An event's edition is its games no 60-day gap separates, and performance follows FIDE's table |
 | [0558](0558-wire-schema-checked-in-shapes-only.md) | The wire schema is checked in, holds shapes only, and lists the written form only where it differs |
 | [0559](0559-fairy-stockfish-built-from-pinned-source.md) | Fairy-Stockfish is built from its pinned source, for the app's macOS minimum, with Git's Bash and MinGW on Windows |
 | [0560](0560-time-use-from-clock-comments.md) | Time use counts no increment on a side's first move, and short of time is under a tenth of the start |
