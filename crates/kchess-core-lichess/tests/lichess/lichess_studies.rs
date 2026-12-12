@@ -1,5 +1,3 @@
-//! Lichess studies over local fixtures: study sync and the splitting of a study into chapters.
-
 use crate::fixtures;
 
 use std::sync::{Arc, Mutex};
@@ -10,8 +8,6 @@ use kchess_core_lichess::lichess::studies::{split_pgn, sync_lichess_study};
 
 const BASELINE: &str = "[Site \"https://lichess.org/study/Study001/Chapter1\"]\n[Event \"Example\"]\n[Result \"*\"]\n\n1. e4 {Keep} e5 (1... c5 $1) *";
 
-/// A fixture serving the study's PGN from `cloud` on GET and answering every POST with `post`. A
-/// successful import appends its chapter to `cloud`, as Lichess does.
 async fn study_fixture(cloud: Arc<Mutex<String>>, post: u16) -> fixtures::Fixture {
     serve(move |seen| {
         if seen.method == "GET" {

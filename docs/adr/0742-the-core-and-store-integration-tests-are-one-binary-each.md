@@ -8,8 +8,8 @@ every change to the core wait for the linker: 45 s to rebuild them after an edit
 measured 2026-11-06). The store's integration tests ran in `kchess-core`'s, so an edit to them
 rebuilt the whole core before they could run. [0014](0014-kchess-core-chesscom-test-binary.md) and
 [0740](0740-kchess-core-lichess-test-binary.md) record the same for the Chess.com client and the
-Lichess service. The voice model's and speech recognizer's tests, and the game database's, ran in
-`kchess-core`'s too, with the same cost.
+Lichess service. The voice model's and speech recognizer's tests, the game database's and the
+engine services' ran in `kchess-core`'s too, with the same cost.
 
 ## Decision
 The core's tests are modules of one binary, `tests/core/main.rs`. Tests that need the whole process
@@ -28,10 +28,13 @@ build against `kchess-core-gamedb` alone, as one binary (`tests/gamedb/main.rs` 
 sharing the host helpers of `kchess-core-testkit`. What starts a `Core` stays in `kchess-core`'s
 tests.
 
+The engine services' tests build against `kchess-core-engine` alone, as one binary
+(`tests/engine/main.rs` with its modules). What starts a `Core` stays in `kchess-core`'s tests.
+
 ## Consequences
 A new core integration test is a module of `main.rs`, not a new test target, unless it needs the
-whole process. New store, voice and game database tests are modules of their crate's binary, not new
-test targets or tests in `kchess-core`.
+whole process. New store, voice, game database and engine service tests are modules of their
+crate's binary, not new test targets or tests in `kchess-core`.
 
 ## Where
 - `crates/kchess-core/tests/core/main.rs`: the module list
@@ -41,3 +44,4 @@ test targets or tests in `kchess-core`.
 - `crates/kchess-core-voice/tests/voice/main.rs`: `wire`, `voice_model`, `voice_recognizer`
 - `crates/kchess-core-gamedb/tests/gamedb/main.rs`: `support`
 - `crates/kchess-core-testkit/src/host.rs`: the shared host
+- `crates/kchess-core-engine/tests/engine/main.rs`: the module list

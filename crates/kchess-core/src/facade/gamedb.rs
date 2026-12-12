@@ -1,5 +1,3 @@
-//! The local game databases.
-
 use kchess_contracts::check::{
     DatabaseId, DatabaseName, Fen, GameDbGameId, GameDbGameIds, LibraryId, LichessId, LichessMonth,
     MasterMonths, Moves, PgnFilePath, PgnSavePath, PgnText, PlayerName, PlayerNames, StudyName,
@@ -19,7 +17,6 @@ use crate::gamedb::edit::{self, Selection};
 use crate::gamedb::novelty;
 use crate::gamedb::player;
 
-/// The games an edit acts on: those listed, or those a search finds, never both or neither.
 fn selection(games: Option<GameDbGameIds>, search: Option<GameDbQuery>) -> Result<Selection> {
     match (games, search) {
         (Some(games), None) => Ok(Selection::Games(games.into_inner())),
@@ -234,7 +231,6 @@ impl GameDbApi for Core {
             .merge_games(database.as_str(), selection)
             .await?;
         let pgn = merged.tree.to_pgn();
-        // Read back as a chapter is opened: past a chapter's limits, nothing is saved.
         if !kchess_domain::tree::valid_pgn(&pgn) {
             return Err(CoreError::new(
                 kchess_contracts::said::THESE_GAMES_ARE_TOO_MANY_FOR_ONE,

@@ -107,7 +107,7 @@ the old one's status `Superseded by NNNN`.
 | [0097](0097-xtask-fuzz-targets-checked.md) | `check` compiles the fuzz targets on stable Cargo |
 | [0098](0098-xtask-gpui-libraries-first.md) | On Linux, `check` refuses at once when GPUI's system libraries are missing |
 | [0099](0099-xtask-ci-changes-scope.md) | CI runs its code jobs only for more than documents, and its packaging jobs only for what packaging reads |
-| [0100](0100-lichess-account-epochs.md) | A Lichess logout or account removal ends the work started before it, through login and account epochs |
+| [0100](0100-lichess-account-epochs.md) | A logout or account removal ends the work started before it, through login and account epochs |
 | [0101](0101-lichess-export-game.md) | A single Lichess game is exported anonymously through the ids export, and kept once finished |
 | [0102](0102-lichess-login-fallbacks.md) | A Lichess request uses a stored login when it helps, falls back to anonymous when refused, and never makes signing out wait |
 | [0103](0103-lichess-path-segment-dot-segments.md) | A Lichess path segment that is `.` or `..` is sent as the literal text `%2E` |
@@ -749,6 +749,7 @@ the old one's status `Superseded by NNNN`.
 | [0743](0743-library-documents-live-in-the-domain-and-built-in-data-panics.md) | Library documents live in the domain, and unreadable built-in data panics |
 | [0744](0744-setting-a-team-battles-teams-sends-every-team.md) | Setting a team battle's teams sends every team |
 | [0745](0745-release-executables-archive-is-checked-whole-before-any-is-replaced.md) | The release executables archive is unpacked aside and checked whole before any executable is replaced |
+| [0746](0746-an-analysis-is-cached-under-its-root-position-and-its-moves.md) | An analysis is cached under its root position and its moves |
 | [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

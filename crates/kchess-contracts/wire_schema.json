@@ -248,13 +248,9 @@
           "name": "model",
           "optional": false,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/AiModelName"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         },
@@ -6329,9 +6325,6 @@
           ]
         }
       ]
-    },
-    "AiModelName": {
-      "type": "string"
     },
     "AiProblem": {
       "type": "string",

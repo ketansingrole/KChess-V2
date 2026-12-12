@@ -1,5 +1,3 @@
-//! The arguments of the ChatGPT methods: the model and effort, and what to explain.
-
 use serde::Serialize;
 
 use super::*;
@@ -8,7 +6,6 @@ use crate::types::{AiRequest, AiRequestFields};
 const MODEL: crate::said::Said = crate::said::CHECK_INVALID_MODEL;
 const UNEXPLAINABLE: crate::said::Said = crate::said::CHECK_THAT_POSITION_CANNOT_BE_EXPLAINED;
 
-/// A model's slug: 1 to 100 bytes.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct AiModelName(String);
@@ -28,7 +25,6 @@ impl TryFrom<Value> for AiModelName {
     }
 }
 
-/// A position of at most 100 bytes, lines of at most 64 moves and a played move of at most 5.
 impl TryFrom<Value> for AiRequest {
     type Error = Refusal;
 

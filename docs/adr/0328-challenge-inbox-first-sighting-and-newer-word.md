@@ -8,11 +8,11 @@ listing (`GET /api/challenge`) leaves out a challenge opened by its link
 (`GET /api/challenge/{id}/show`): a listing read before the link was shown and applied after it
 dropped the challenge, and Accept then answered "That challenge is no longer open" without asking
 Lichess (Windows CI, 2026-12-02). A listing asked for before the stream brought a challenge, and
-applied after, removed it (`e2e::background::an_earlier_inbox_read_does_not_hide_a_new_challenge`,
-Linux merge queue, 2026-12-02); one that listed a challenge withdrawn or answered meanwhile
-brought it back. Neither the listing nor the show carries the stream's `compat`; Lichess keeps
-bullet and ultraBullet off the Board API. A shown challenge with no `destUser` (absent or null)
-is open, and anyone may accept it. Lichess stops reporting a challenge without always saying so.
+applied after, removed it (Linux merge queue, 2026-12-02); one that listed a challenge withdrawn or
+answered meanwhile brought it back. Neither the listing nor the show carries the stream's `compat`;
+Lichess keeps bullet and ultraBullet off the Board API. A shown challenge with no `destUser` (absent
+or null) is open, and anyone may accept it. Lichess stops reporting a challenge without always
+saying so.
 
 ## Decision
 - `ChallengeInbox::ingest` keeps a challenge's first sighting: a repeated one keeps its place and

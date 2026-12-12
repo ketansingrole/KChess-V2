@@ -1,4 +1,4 @@
-# 0100. A Lichess logout or account removal ends the work started before it, through login and account epochs
+# 0100. A logout or account removal ends the work started before it, through login and account epochs
 
 Status: Accepted. Recorded from code comments, 2026-12-10.
 
@@ -48,6 +48,9 @@ between, and whatever that work then writes would belong to an account that is g
   `write_api_cache` skips a write a logout overtook and returns success, as
   `kchess-core-lichess`'s adapter does (the account's cache is gone with it), while the other
   writes refuse with a cancellation.
+- A Chess.com account's removal follows the same rule: `remove_chesscom_account` discards the
+  account's reviews (`Reviews::discard_account_reviews`) before it deletes the account's games, so
+  a running review cannot write them back. The order must stay.
 
 ## Consequences
 A new Lichess write takes `current` and passes it to the store; a new long-running read notes
@@ -84,3 +87,4 @@ usernames, as the Following list compares them.
   once took the account's epoch only after waiting on the players' play times, so data cleared
   meanwhile went unseen and the sync went on from the cursor read before the clear;
   `Lichess::sync_games` now copies the epochs first)
+- `crates/kchess-core/src/facade/chesscom.rs`: `remove_chesscom_account`

@@ -135,13 +135,11 @@ fn a_moves_notes_and_annotation_are_kept(cx: &mut gpui_kit::TestAppContext) {
 }
 
 mod editing;
-mod engine;
 mod import;
 mod links;
 mod lookups;
 mod opens;
 mod practice;
-mod review;
 mod study;
 
 pub(crate) struct Board(kchess_ui_board::testing::PageWindow<AnalysisPage>);

@@ -1,5 +1,3 @@
-//! A linked study's chapter deleted on Lichess and here: the chapter Lichess deletes is the one
-//! at its place in the study as downloaded, and the study stays linked to what Lichess then holds.
 use crate::fixtures;
 use crate::signed_in;
 
@@ -70,7 +68,6 @@ async fn a_linked_chapter_is_deleted_on_lichess_and_here() {
         Some(signed_in::ALICE_LOGIN)
     );
 
-    // The study keeps the other two chapters and stays linked to the study Lichess now holds.
     let study = study(core, &id).await;
     let names: Vec<&str> = study["chapters"]
         .as_array()

@@ -1,7 +1,3 @@
-//! How long a cheap call takes on a core embedded in the frontend's process, made as a frontend
-//! makes it (`CoreHandle::request`). Not part of `check`; it prints the figures:
-//! `cargo test --release -p kchess-service --test call_speed -- --ignored --nocapture`
-
 #![allow(
     clippy::disallowed_types,
     reason = "tests write their fixtures as JSON"
