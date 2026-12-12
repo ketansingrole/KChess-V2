@@ -47,6 +47,7 @@ impl PlayersPage {
         if fide == self.fide_search {
             return;
         }
+        self.redo = None;
         self.fide_search = fide;
         self.chesscom = None;
         self.names.clear();
@@ -94,6 +95,7 @@ impl PlayersPage {
         if self.fide.as_ref().is_some_and(|player| player.id == id) {
             return;
         }
+        self.redo = None;
         self.profile_loading.stop();
         self.profile = None;
         self.names.clear();

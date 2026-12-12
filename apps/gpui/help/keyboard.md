@@ -7,7 +7,7 @@ Press **⌘/** or **?** for every shortcut, read from the keys in use. On Window
 - **⌘K**: Quick Pick, to find a page, setting, command or help article.
 - **⇧⌘P**: run a command.
 - **⌘[** and **⌘]** (Alt+Left and Alt+Right on Windows and Linux): back and forward.
-- **⌘1** to **⌘9**: the first nine pages in the sidebar.
+- **⌘1** to **⌘9**: open the numbered sidebar pages. Hold ⌘ (Ctrl on Windows and Linux) to see the numbers and other shortcuts.
 - **⌘,**: Settings. **⇧⌘N**: notifications.
 - **⌘N**: start what the page starts: a game, a study, a board.
 

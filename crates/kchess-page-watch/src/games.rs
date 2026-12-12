@@ -36,6 +36,7 @@ pub(crate) struct Games {
     board_previews: Previews,
     early: Vec<GamesUpdate>,
     pub(super) more: Vec<LiveGame>,
+    pub(super) expanded: bool,
     pub(super) more_load: Loading,
     more_channel: Option<String>,
     more_previews: Previews,
@@ -890,10 +891,10 @@ impl WatchPage {
             })
             .collect();
         Some(
-            v_flex()
+            h_flex()
+                .flex_wrap()
                 .gap(space::M)
-                .child(widgets::heading(text::watch::MORE_GAMES, palette))
-                .child(h_flex().flex_wrap().gap(space::M).children(cells))
+                .children(cells)
                 .into_any_element(),
         )
     }

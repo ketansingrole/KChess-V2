@@ -58,6 +58,9 @@ impl WatchPage {
 
     pub(crate) fn watch(&mut self, target: Target, cx: &mut Context<Self>) {
         self.forget_player_lookup();
+        if self.target.as_ref() != Some(&target) {
+            self.games.expanded = false;
+        }
         self.target = Some(target.clone());
         self.start_feed(
             Pending::Watch,

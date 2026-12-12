@@ -7,7 +7,7 @@ use crate::theme::{Palette, radii};
 use crate::widgets::Pressable as _;
 use crate::widgets::{self, KeyboardFocus as _, Side, Tone};
 use crate::{WatchPage, label, origin_of, player_of};
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::select::Select;
 use gpui_kit::component::{Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -36,13 +36,6 @@ impl WatchPage {
         Some(
             h_flex()
                 .gap(space::S)
-                .child(
-                    Button::new("broadcast-back")
-                        .ghost()
-                        .icon(icon("arrow-left"))
-                        .accessibility_label(text::watch::ALL_BROADCASTS)
-                        .on_click(cx.listener(|this, _, _, cx| this.leave_tour(cx))),
-                )
                 .child(
                     div()
                         .flex_1()

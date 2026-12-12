@@ -86,13 +86,6 @@ impl TournamentsPage {
     }
 
     pub(super) fn event_view(&mut self, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
-        let back = h_flex().child(
-            Button::new("tournament-back")
-                .ghost()
-                .icon(icon("arrow-left"))
-                .label(text::tournaments::ALL_TOURNAMENTS)
-                .on_click(cx.listener(|this, _, _, cx| this.close_event(cx))),
-        );
         let open = self.open.as_ref();
         let detail = open.and_then(|open| open.detail.clone());
         let Some(detail) = detail else {
@@ -111,16 +104,11 @@ impl TournamentsPage {
                     ))
                     .into_any_element(),
             };
-            return v_flex()
-                .gap(space::L)
-                .child(back)
-                .child(body)
-                .into_any_element();
+            return body;
         };
         let page = open.map_or(1, |open| open.page);
         v_flex()
             .gap(space::L)
-            .child(back)
             .child(self.event_head(&detail, cx, palette))
             .child(
                 h_flex()

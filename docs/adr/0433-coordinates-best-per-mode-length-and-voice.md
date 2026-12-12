@@ -13,9 +13,18 @@ A run's best is kept under a name made of its mode and length: `find`, `name`, o
 for a Name the square run started with voice on. `Coordinates::finish` saves nothing for an
 untimed run or a run on chosen files and ranks only, and the results say why.
 
+A run started with voice on waits until the microphone and model are ready, so its clock never
+runs while the voice still loads; the start shows as loading meanwhile, and the run starts once the
+voice listens. Coordinates, Square colors and Knight paths share that one wait through their voice
+`Control` (`holds_start`, `ready_to_start`, `waiting_to_start`), and changing mode drops it
+(`stop_waiting_to_start`). The test
+`a_run_waits_for_the_voice_to_load_and_starts_once_it_listens` holds it.
+
 ## Consequences
 The record names are stored with each run, so renaming one loses its history. A new way of
 answering that is slower or easier than typing needs its own name, or must not be recorded.
 
 ## Where
 - `crates/kchess-page-practice/src/coordinates.rs`: `record_base`, `Coordinates::finish`, `Coordinates::with_results`
+- `crates/kchess-ui-audio/src/voice/control.rs`: `Control::holds_start`, `Control::ready_to_start`, `Control::waiting_to_start`, `Control::stop_waiting_to_start`
+- `crates/kchess-page-practice/src/coordinates.rs`, `square_color.rs`, `knight.rs`: `start`

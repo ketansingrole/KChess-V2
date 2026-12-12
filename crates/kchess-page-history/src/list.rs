@@ -69,15 +69,6 @@ impl HistoryPage {
                     .px(side_padding(window))
                     .pt(PAGE_TOP)
                     .child(
-                        Button::new("all-games")
-                            .ghost()
-                            .icon(icon("arrow-left"))
-                            .label(text::history::ALL_GAMES)
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.close_game(window, cx)),
-                            ),
-                    )
-                    .child(
                         Button::new("previous-game")
                             .ghost()
                             .icon(icon("chevron-left"))

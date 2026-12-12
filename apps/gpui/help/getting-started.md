@@ -20,6 +20,6 @@ Connect an account in **Settings › Accounts**, or with **Connect** on Home.
 
 ## Finding your way
 
-- The sidebar lists every page. ⌘1 to ⌘9 (Ctrl on Windows and Linux) open the first nine.
+- The sidebar lists every page. Hold ⌘ (Ctrl on Windows and Linux) to see page shortcuts.
 - The top bar shows where you are. **‹** and **›** go back and forward.
 - **Quick Pick** (⌘K) finds pages, settings, commands and these help articles. Type **?** first to search help only.

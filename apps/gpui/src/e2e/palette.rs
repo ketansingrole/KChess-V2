@@ -11,3 +11,13 @@ pub(super) fn wait_for_first(app: &mut Harness, name: &str) {
             .is_some_and(|item| item.label() == Some(name))
     });
 }
+
+#[gpui_kit::test]
+fn search_prefixes_fit_on_one_row(cx: &mut gpui_kit::TestAppContext) {
+    let mut app = Harness::start(cx);
+    app.press("secondary-k");
+    let footer = app.find("palette-prefixes").bounds();
+    assert!(footer.size.height < gpui_kit::px(40.), "{footer:?}");
+    app.press("escape");
+    app.wait_gone("palette-prefixes");
+}

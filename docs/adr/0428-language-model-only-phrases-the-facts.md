@@ -32,6 +32,12 @@ attacks, deflections, decoys and in-between moves are never among its facts.
 - `MoveRequest` leaves out a mate score that is absent rather than writing null: the request's
   contract has no null.
 
+The app hands `named_moves` the lines an explanation was given in the order best line, then the
+position's moves, then the played move with its refutation (`given_lines`): a move a reply names
+on its own is most often the one it recommends, so the better line is read first. `said` lays the
+answer out word by word, each word its own element, so a named move can carry its own position
+preview and the text still wraps.
+
 ## Consequences
 An explanation can never be richer than the facts: a real skewer goes unnamed, and a reply that
 mentions one is refused even when true. Detecting a new tactic in `tactics.rs` means crediting it
@@ -43,3 +49,4 @@ of its own input.
   `nudge_brief`, `wrong_brief`, `clue`, `MoveRequest`
 - `crates/kchess-core/src/facade/ai.rs`
 - `crates/kchess-ui-board/src/ai.rs`: `said`
+- `crates/kchess-ui-board/src/ai.rs`: `given_lines`, `said`

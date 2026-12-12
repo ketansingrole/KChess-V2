@@ -633,9 +633,9 @@ impl WatchPage {
             return div().into_any_element();
         };
         let palette = &{ *cx.global::<Palette>() };
-        let board_size =
-            self.layout
-                .board_size_in(px(240.) + LAYOUT_GAP, super::HEADER, window, cx);
+        let board_size = self
+            .layout
+            .board_size_with_list(px(240.), super::HEADER, window, cx);
         let banner = self.live_banner(&frame, palette, cx);
         let head_to_head = self
             .live
@@ -711,9 +711,9 @@ impl WatchPage {
         if self.live.frame.is_none() || self.layout.is_stacked() {
             return list.into_any_element();
         }
-        let board_size =
-            self.layout
-                .board_size_in(px(240.) + LAYOUT_GAP, super::HEADER, window, cx);
+        let board_size = self
+            .layout
+            .board_size_with_list(px(240.), super::HEADER, window, cx);
         list.h(self.layout.panel_height_px(board_size))
             .into_any_element()
     }
@@ -805,9 +805,9 @@ impl WatchPage {
                 .map(|_| self.live_faces[ix].clone().into_any_element());
             widgets::player_line(identity, None, clock)
         };
-        let board_size =
-            self.layout
-                .board_size_in(px(240.) + LAYOUT_GAP, super::HEADER, window, cx);
+        let board_size = self
+            .layout
+            .board_size_with_list(px(240.), super::HEADER, window, cx);
         let board_column = v_flex()
             .w(board_size)
             .flex_none()

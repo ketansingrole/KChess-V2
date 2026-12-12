@@ -251,3 +251,18 @@ fn a_team_of_thousands_draws_one_page_of_members(cx: &mut gpui_kit::TestAppConte
         Some("@member4980")
     );
 }
+
+#[gpui_kit::test]
+fn forward_returns_to_the_team_left_with_back(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_ui_nav::page::PageView as _;
+    let mut teams = open(cx, true, false);
+    teams.open_team(CLUB);
+    teams.on_page(|page, window, cx| {
+        page.step(-1, window, cx);
+        assert!(page.view.id.is_none());
+        assert!(page.can_step(1, cx));
+        page.step(1, window, cx);
+        assert_eq!(page.view.id.as_deref(), Some(CLUB));
+        assert!(!page.can_step(1, cx));
+    });
+}

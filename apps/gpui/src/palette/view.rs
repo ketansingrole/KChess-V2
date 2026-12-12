@@ -12,6 +12,7 @@ const RECENT_KEPT: usize = 8;
 
 pub(crate) struct CommandPalette {
     pub(super) input: Entity<InputState>,
+    pub(crate) hints: bool,
     pub(super) open: bool,
     pub(super) selected: usize,
     made: Made,
@@ -72,6 +73,7 @@ impl CommandPalette {
         )];
         CommandPalette {
             input,
+            hints: false,
             open: false,
             selected: 0,
             made: Made::Plain(Vec::new()),

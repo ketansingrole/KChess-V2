@@ -34,6 +34,9 @@ zoom step) would leave the old layout up.
 The Books page sizes its book, board and engine panel from the shell's page area (`page_area`),
 so its first frame is laid out for the window it opens in.
 
+The line chart's canvas records its measured bounds while drawing and, when they changed, notifies
+the chart and refreshes the window from `Window::on_next_frame`, since a notify while drawing
+schedules no frame; the points are then placed for the measured width (`LineChart::render`).
 The Lessons and Endgames tabs work out their card columns from `column_width` as the list draws
 (`page`), so the grid opens with its columns rather than settling into them a frame later.
 
@@ -46,4 +49,5 @@ notifies while drawing, brings back the layouts that settle over several frames.
 - `crates/kchess-ui-nav/src/play_layout.rs`: `PAGE_AREAS`, `page_area_probe`, `page_area`,
   `column_width`, `Measured`, `tab_bar_height`, `PlayLayout::area`, `PlayLayout::panel_width`
 - `crates/kchess-page-books/src/lib.rs`: `BooksPage::render`
+- `crates/kchess-ui/src/chart.rs`: `LineChart::render`
 - `crates/kchess-page-practice/src/courses.rs`: `page`

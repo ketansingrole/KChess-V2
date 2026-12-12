@@ -15,19 +15,9 @@ pub(super) fn nav_item(label: impl Into<SharedString>, glyph: Icon) -> SidebarMe
         .gap_x(space::S)
 }
 
-fn current_mark(item: SidebarMenuItem, color: Hsla) -> SidebarMenuItem {
-    item.border_start(CURRENT_MARK)
-        .border_color(color)
-        .pad_start(NAV_INSET - CURRENT_MARK)
-}
-
-const CURRENT_MARK: Pixels = px(3.);
-
 pub(crate) fn nav_groups() -> Vec<(NavGroup, Vec<Page>)> {
     let mut groups: Vec<(NavGroup, Vec<Page>)> = Vec::new();
-    for (page, group) in
-        Page::in_sidebar_groups().filter_map(|page| Some((page, page.info().group?)))
-    {
+    for (page, group) in Page::in_sidebar().filter_map(|page| Some((page, page.info().group?))) {
         match groups.last_mut() {
             Some((last, pages)) if *last == group => pages.push(page),
             _ => groups.push((group, vec![page])),
@@ -68,12 +58,19 @@ impl SidebarItem for NavBlock {
         window: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
+        let palette = cx.global::<Palette>();
+        let (heading_color, border) = (
+            if palette.dark {
+                palette.text_muted
+            } else {
+                palette.dimmed
+            },
+            palette.border,
+        );
         match self {
             NavBlock::Menu(None, menu, _) => menu.render(id, window, cx).into_any_element(),
             NavBlock::Menu(Some(heading), menu, mark) => {
                 let collapsed = menu.is_collapsed();
-                let palette = cx.global::<Palette>();
-                let (dimmed, border) = (palette.dimmed, palette.border);
                 v_flex()
                     .when(collapsed, |group| {
                         group.child(
@@ -92,7 +89,7 @@ impl SidebarItem for NavBlock {
                                 .text_size(font::SMALL)
                                 .line_height(px(20.))
                                 .font_weight(FontWeight::MEDIUM)
-                                .text_color(dimmed)
+                                .text_color(heading_color)
                                 .child(heading),
                         )
                     })
@@ -114,45 +111,41 @@ impl SidebarItem for NavBlock {
                     })
                     .into_any_element()
             }
-            NavBlock::Group(heading, menu) => {
-                let palette = cx.global::<Palette>();
-                let (dimmed, border) = (palette.dimmed, palette.border);
-                v_flex()
-                    .id(SharedString::from(format!("group-{heading}")))
-                    .test_support()
-                    .role(Role::Group)
-                    .aria_label(heading)
-                    .child(if menu.is_collapsed() {
-                        div()
-                            .h(px(1.))
-                            .w(px(16.))
-                            .mx_auto()
-                            .my(space::XS)
-                            .bg(border)
-                    } else {
-                        div()
-                            .px(space::S_NUDGE)
-                            .text_size(font::SMALL)
-                            .line_height(px(24.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(dimmed)
-                            .child(heading)
-                    })
-                    .child(menu.render(id, window, cx))
-                    .into_any_element()
-            }
+            NavBlock::Group(heading, menu) => v_flex()
+                .id(SharedString::from(format!("group-{heading}")))
+                .test_support()
+                .role(Role::Group)
+                .aria_label(heading)
+                .child(if menu.is_collapsed() {
+                    div()
+                        .h(px(1.))
+                        .w(px(16.))
+                        .mx_auto()
+                        .my(space::XS)
+                        .bg(border)
+                } else {
+                    div()
+                        .px(space::S_NUDGE)
+                        .text_size(font::SMALL)
+                        .line_height(px(24.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(heading_color)
+                        .child(heading)
+                })
+                .child(menu.render(id, window, cx))
+                .into_any_element(),
         }
     }
 }
 
 #[derive(PartialEq)]
 pub(super) struct SidebarInputs {
+    hints: bool,
     open: bool,
     width_from: Pixels,
     current: Page,
     section: Option<Section>,
     back: Page,
-    more_open: bool,
     game_mark: Option<GameMark>,
     account: crate::account_menu::MenuInputs,
 }
@@ -160,6 +153,7 @@ pub(super) struct SidebarInputs {
 impl SidebarInputs {
     pub(super) fn of(workspace: &Workspace, cx: &App) -> SidebarInputs {
         SidebarInputs {
+            hints: workspace.palette.read(cx).hints,
             open: workspace.shown(),
             width_from: workspace.sidebar_width_from,
             current: workspace.pages.current(),
@@ -168,7 +162,6 @@ impl SidebarInputs {
                 .get::<crate::pages::settings::SettingsPage>()
                 .map(|page| page.read(cx).section()),
             back: workspace.back,
-            more_open: workspace.more_open,
             game_mark: game_mark(cx),
             account: crate::account_menu::MenuInputs::of(cx),
         }
@@ -176,109 +169,99 @@ impl SidebarInputs {
 }
 
 impl Workspace {
-    fn nav_blocks(&self, open: bool, cx: &mut Context<Self>) -> Vec<NavBlock> {
+    fn nav_blocks(
+        &self,
+        open: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
         let current = self.shown_page();
-        let marker = cx.global::<Palette>().primary;
         let workspace = cx.entity().downgrade();
         let sidebar_shown = self.shown();
+        let hints = self.palette.read(cx).hints;
+        let shortcuts: Vec<_> = hints
+            .then(crate::menu::numbered_pages)
+            .into_iter()
+            .flatten()
+            .enumerate()
+            .collect();
         nav_groups()
             .into_iter()
-            .map(|(group, pages)| {
+            .enumerate()
+            .map(|(ix, (group, pages))| {
+                let mut badges = Vec::new();
                 let mark = pages
                     .iter()
                     .position(|page| *page == Page::Online)
                     .and_then(|row| Some((row, game_mark(cx)?)));
-                NavBlock::Menu(
+                let block = NavBlock::Menu(
                     group.heading(),
-                    Box::new(
-                        SidebarMenu::new()
-                            .gap_0()
-                            .children(pages.into_iter().map(|page| {
-                                let info = page.info();
-                                let label = info.label;
-                                let marked =
-                                    (page == Page::Online).then(|| game_mark(cx)).flatten();
-                                let shown = if open { info.short } else { label };
-                                nav_item(shown, icon(info.icon))
-                                    .accessibility_label(label)
-                                    .active(current == page)
-                                    .when(current == page, |item| current_mark(item, marker))
-                                    .when_some(marked, |item, mark| {
-                                        item.accessibility_label(match mark {
-                                            GameMark::Turn => text::page_your_move(label),
-                                            GameMark::Live => text::page_game_in_progress(label),
-                                        })
-                                        .suffix(move |_, cx| game_dot(mark, cx))
+                    Box::new(SidebarMenu::new().gap_0().children(
+                        pages.into_iter().enumerate().map(|(row, page)| {
+                            let info = page.info();
+                            let label = info.label;
+                            let marked = (page == Page::Online).then(|| game_mark(cx)).flatten();
+                            let shown = if open { info.short } else { label };
+                            let shortcut = shortcuts
+                                .iter()
+                                .find(|(_, (target, _))| *target == page)
+                                .and_then(|(index, (_, action))| {
+                                    if !open {
+                                        badges.push(rail_badge(group, row, index + 1, cx));
+                                        return None;
+                                    }
+                                    Some((index + 1, crate::menu::keys(action.as_ref(), cx)?))
+                                });
+                            nav_item(shown, icon(info.icon))
+                                .when_some(shortcut, |item, (number, keys)| {
+                                    item.suffix(move |_, cx| {
+                                        div()
+                                            .id(("page-shortcut", number))
+                                            .test_support()
+                                            .aria_label(keys.clone())
+                                            .child(crate::palette::kbd(
+                                                &keys,
+                                                cx.global::<Palette>(),
+                                            ))
                                     })
-                                    .on_click(cx.listener(move |this, _, window, cx| {
-                                        this.choose(page, window, cx)
-                                    }))
-                                    .context_menu({
-                                        let workspace = workspace.clone();
-                                        move |menu, _, _| {
-                                            nav_item_menu(
-                                                menu,
-                                                page,
-                                                sidebar_shown,
-                                                workspace.clone(),
-                                            )
-                                        }
+                                })
+                                .accessibility_label(label)
+                                .active(current == page)
+                                .when_some(marked, |item, mark| {
+                                    item.accessibility_label(match mark {
+                                        GameMark::Turn => text::page_your_move(label),
+                                        GameMark::Live => text::page_game_in_progress(label),
                                     })
-                            })),
-                    ),
+                                    .suffix(move |_, cx| game_dot(mark, cx))
+                                })
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.choose(page, window, cx)
+                                }))
+                                .context_menu({
+                                    let workspace = workspace.clone();
+                                    move |menu, _, _| {
+                                        nav_item_menu(menu, page, sidebar_shown, workspace.clone())
+                                    }
+                                })
+                        }),
+                    )),
                     mark,
-                )
+                );
+                let menu = block
+                    .collapsed(!open)
+                    .render(ix, window, cx)
+                    .into_any_element();
+                if badges.is_empty() {
+                    menu
+                } else {
+                    div()
+                        .relative()
+                        .child(menu)
+                        .children(badges)
+                        .into_any_element()
+                }
             })
-            .collect::<Vec<_>>()
-            .into_iter()
-            .chain([self.more_block(open, current, marker, cx)])
             .collect()
-    }
-
-    pub(super) fn more_shown(&self) -> bool {
-        self.more_open || self.shown_page().under_more()
-    }
-
-    fn more_block(
-        &self,
-        open: bool,
-        current: Page,
-        marker: Hsla,
-        cx: &mut Context<Self>,
-    ) -> NavBlock {
-        let shown = self.more_shown();
-        let toggle = nav_item(
-            if shown {
-                text::app::FEWER_PAGES
-            } else {
-                text::app::MORE_PAGES
-            },
-            icon(if shown { "chevron-up" } else { "ellipsis" }),
-        )
-        .on_click(cx.listener(|this, _, _, cx| this.toggle_more(cx)));
-        let pages = Page::MORE.into_iter().filter(|_| shown).map(|page| {
-            let info = page.info();
-            nav_item(if open { info.short } else { info.label }, icon(info.icon))
-                .accessibility_label(info.label)
-                .active(current == page)
-                .when(current == page, |item| current_mark(item, marker))
-                .on_click(cx.listener(move |this, _, window, cx| this.choose(page, window, cx)))
-        });
-        NavBlock::Menu(
-            None,
-            Box::new(
-                SidebarMenu::new()
-                    .gap_0()
-                    .children(std::iter::once(toggle).chain(pages)),
-            ),
-            None,
-        )
-    }
-
-    pub(super) fn toggle_more(&mut self, cx: &mut Context<Self>) {
-        self.more_open = !self.more_shown();
-        crate::prefs::set(cx, ViewPreference::SidebarMore(Some(self.more_open)));
-        cx.notify();
     }
 
     pub(super) fn shown(&self) -> bool {
@@ -325,22 +308,16 @@ impl Workspace {
         let width = sidebar_width(open);
         let border = cx.theme().sidebar_border;
         let mac = cfg!(target_os = "macos");
-        let blocks: Vec<AnyElement> = self
-            .nav_blocks(open, cx)
-            .into_iter()
-            .enumerate()
-            .map(|(ix, block)| {
-                block
-                    .collapsed(!open)
-                    .render(ix, window, cx)
-                    .into_any_element()
-            })
-            .collect();
+        let blocks = self.nav_blocks(open, window, cx);
         let sidebar = v_flex()
             .w(width)
             .h_full()
             .bg(cx.theme().tokens.sidebar)
-            .text_color(cx.theme().sidebar_foreground)
+            .text_color(if cx.global::<Palette>().dark {
+                cx.global::<Palette>().text
+            } else {
+                cx.theme().sidebar_foreground
+            })
             .border_color(border)
             .when(!mac, |sidebar| sidebar.border_end(SIDEBAR_BORDER))
             .child(
@@ -505,6 +482,25 @@ impl Workspace {
 pub(super) enum GameMark {
     Turn,
     Live,
+}
+
+fn rail_badge(group: NavGroup, row: usize, number: usize, cx: &App) -> AnyElement {
+    let offset = if group.heading().is_some() { 5. } else { 0. };
+    div()
+        .absolute()
+        .id(("page-shortcut", number))
+        .test_support()
+        .top(px(offset + 32. * row as f32))
+        .inset_end(px(-4.))
+        .rounded_full()
+        .size(px(16.))
+        .line_height(px(16.))
+        .text_center()
+        .text_size(font::CAPTION)
+        .bg(cx.theme().primary)
+        .text_color(cx.theme().primary_foreground)
+        .child(number.to_string())
+        .into_any_element()
 }
 
 fn game_color(mark: GameMark, cx: &App) -> Hsla {

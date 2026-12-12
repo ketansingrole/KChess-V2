@@ -1,6 +1,10 @@
 # 0215. Five rarely used pages fold under More in the sidebar
 
-Status: Accepted, 2026-12-10.
+Status: Superseded on 2026-12-12.
+
+Players should be able to find all five pages in their own groups. The sidebar scrolls on short
+windows. Number shortcuts stay with their destinations so moving Books back to Train keeps
+⌘7 on Analysis, ⌘8 on Your games and ⌘9 on Studies.
 
 ## Context
 The sidebar listed 19 pages in five groups, seven of them under Lichess. Each extra row is one more

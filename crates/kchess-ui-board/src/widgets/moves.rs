@@ -309,7 +309,12 @@ impl RenderOnce for MovesList {
                 .test_support()
                 .size_full()
                 .overflow_y_scroll()
-                .track_scroll(&scroll),
+                .track_scroll(&scroll)
+                .on_scroll(move |_, _, cx| {
+                    if scroll.max_offset().y > px(0.) {
+                        cx.stop_propagation();
+                    }
+                }),
         )
         .when(sans.is_empty(), |list| {
             list.child(

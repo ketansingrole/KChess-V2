@@ -54,6 +54,7 @@ impl PlayersPage {
         if self.site == site {
             return;
         }
+        self.redo = None;
         self.site = site;
         self.profile_loading.stop();
         self.profile = None;
@@ -88,6 +89,7 @@ impl PlayersPage {
                 return;
             }
         };
+        self.redo = None;
         let turn = self.profile_loading.start();
         self.names.clear();
         cx.notify();

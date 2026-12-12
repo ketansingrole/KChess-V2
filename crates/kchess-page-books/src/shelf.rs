@@ -118,6 +118,9 @@ impl BooksPage {
     }
 
     fn forget(&mut self, path: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if self.redo.as_deref() == Some(Path::new(path)) {
+            self.redo = None;
+        }
         let mut books = listed(cx);
         books.retain(|book| book.path != path);
         keep_listed(cx, books);

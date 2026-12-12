@@ -561,7 +561,7 @@ impl EndgameDrills {
                             .ghost()
                             .small()
                             .size(kchess_ui::widgets::ICON_TARGET)
-                            .icon(icon("chevron-left"))
+                            .icon(icon("layout-grid"))
                             .accessibility_label(text::practice::ALL_COURSES)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.engine.cancel(cx);

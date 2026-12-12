@@ -707,11 +707,11 @@ fn name_row<V: 'static>(
         .into_any_element()
 }
 
-pub fn centred_search(search: impl IntoElement, before: Option<AnyElement>) -> Div {
+pub fn centred_search(search: impl IntoElement) -> Div {
     h_flex()
         .w_full()
         .gap(space::M)
-        .child(div().flex_1().min_w_0().children(before))
+        .child(div().flex_1().min_w_0())
         .child(
             div()
                 .flex_auto()

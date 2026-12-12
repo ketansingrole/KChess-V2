@@ -21,52 +21,8 @@ impl Render for CommandPalette {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         let open = self.open;
-        let query = self.input.read(cx).value().to_string();
-        let groups = self.shown(cx);
-        let count: usize = groups.iter().map(|g| g.items.len()).sum();
-        let selected = self.selected.min(count.saturating_sub(1));
-        let (_, text) = quick_pick::parse(&query);
-        let mut index = 0usize;
-        let results = open.then(|| {
-            let sections: Vec<AnyElement> = groups
-                .iter()
-                .enumerate()
-                .map(|(at_group, group)| {
-                    let heading = group.label.map(|label| {
-                        div()
-                            .px(space::M)
-                            .pt(space::S_NUDGE)
-                            .pb(space::XS)
-                            .text_size(font::CAPTION)
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(palette.text_muted)
-                            .child(label)
-                    });
-                    let items: Vec<AnyElement> = group
-                        .items
-                        .iter()
-                        .map(|(command, ranges)| {
-                            let at = index;
-                            index += 1;
-                            self.palette_item(at, at == selected, command, ranges, &palette, cx)
-                        })
-                        .collect();
-                    v_flex()
-                        .py(space::XS)
-                        .when(at_group > 0, |group| {
-                            group.border_t_1().border_color(palette.border)
-                        })
-                        .children(heading)
-                        .children(items)
-                        .into_any_element()
-                })
-                .collect();
-            (
-                results_list(sections, text, &palette),
-                palette_footer(&palette),
-            )
-        });
-        let shortcut = !open && crate::shell::top_bar_roomy(window);
+        let results = open.then(|| self.render_results(&palette, cx));
+        let shortcut = !open && self.hints;
         let field = self.render_field(open, shortcut, &palette, cx);
         let tall = (window.viewport_size().height - px(16.)).min(px(560.));
         let panel = v_flex()
@@ -77,7 +33,11 @@ impl Render for CommandPalette {
             .inset_end_0()
             .rounded(radii::BOX)
             .border_1()
-            .border_color(palette.border_accented)
+            .border_color(if open {
+                palette.border_accented
+            } else {
+                palette.border
+            })
             .bg(if open && palette.dark {
                 palette.elevated
             } else {
@@ -87,11 +47,14 @@ impl Render for CommandPalette {
             .when(!open, |panel| {
                 panel.hover(|style| style.bg(palette.elevated))
             })
-            .when(open, |panel| {
+            .when(open || shortcut, |panel| {
                 panel
                     .max_h(tall)
                     .occlude()
                     .elevate(Elevation::Overlay, &palette)
+            })
+            .when(open, |panel| {
+                panel
                     .on_mouse_down_out(cx.listener(|this, _, window, cx| {
                         let input = this.input.clone();
                         cx.defer_in(window, move |this, window, cx| {
@@ -102,6 +65,7 @@ impl Render for CommandPalette {
                     }))
             })
             .child(field)
+            .children(shortcut.then(|| crate::shortcuts::hints(&palette, cx)))
             .when_some(results, |panel, (list, footer)| {
                 panel.child(list).child(footer)
             });
@@ -115,6 +79,53 @@ impl Render for CommandPalette {
 }
 
 impl CommandPalette {
+    fn render_results(&self, palette: &Palette, cx: &Context<Self>) -> (AnyElement, AnyElement) {
+        let query = self.input.read(cx).value().to_string();
+        let groups = self.shown(cx);
+        let count: usize = groups.iter().map(|g| g.items.len()).sum();
+        let selected = self.selected.min(count.saturating_sub(1));
+        let (_, text) = quick_pick::parse(&query);
+        let mut index = 0usize;
+
+        let sections: Vec<AnyElement> = groups
+            .iter()
+            .enumerate()
+            .map(|(at_group, group)| {
+                let heading = group.label.map(|label| {
+                    div()
+                        .px(space::M)
+                        .pt(space::S_NUDGE)
+                        .pb(space::XS)
+                        .text_size(font::CAPTION)
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(palette.text_muted)
+                        .child(label)
+                });
+                let items: Vec<AnyElement> = group
+                    .items
+                    .iter()
+                    .map(|(command, ranges)| {
+                        let at = index;
+                        index += 1;
+                        self.palette_item(at, at == selected, command, ranges, palette, cx)
+                    })
+                    .collect();
+                v_flex()
+                    .py(space::XS)
+                    .when(at_group > 0, |group| {
+                        group.border_t_1().border_color(palette.border)
+                    })
+                    .children(heading)
+                    .children(items)
+                    .into_any_element()
+            })
+            .collect();
+        (
+            results_list(sections, text, palette).into_any_element(),
+            palette_footer(palette).into_any_element(),
+        )
+    }
+
     fn palette_item(
         &self,
         at: usize,
@@ -204,7 +215,24 @@ impl CommandPalette {
             .px(space::M)
             .gap(space::S)
             .when(!open, |field| field.cursor_pointer())
-            .capture_action(cx.listener(Self::open_pasted_picture_in_editor))
+            .capture_action(cx.listener(
+                |this, _: &gpui_kit::component::input::Paste, window, cx| {
+                    crate::slow_calls::call("the clipboard");
+                    let item = cx.read_from_clipboard();
+                    let text = item
+                        .as_ref()
+                        .and_then(|item| item.text())
+                        .unwrap_or_default();
+                    if !text.trim().is_empty() {
+                        return;
+                    }
+                    if let Some(bytes) = item.as_ref().and_then(crate::links::clipboard_picture) {
+                        cx.stop_propagation();
+                        this.close(window, cx);
+                        crate::links::open_picture(bytes, window, cx);
+                    }
+                },
+            ))
             .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                 if !open {
                     input.update(cx, |input, cx| input.focus(window, cx));
@@ -229,30 +257,16 @@ impl CommandPalette {
                 shortcut
                     .then(|| crate::menu::keys(&crate::menu::Search, cx))
                     .flatten(),
-                |field, keys| field.child(kbd(&keys, palette)),
+                |field, keys| {
+                    field.child(
+                        div()
+                            .id("search-shortcut")
+                            .test_support()
+                            .aria_label(keys.clone())
+                            .child(kbd(&keys, palette)),
+                    )
+                },
             )
-    }
-
-    fn open_pasted_picture_in_editor(
-        &mut self,
-        _: &gpui_kit::component::input::Paste,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        crate::slow_calls::call("the clipboard");
-        let item = cx.read_from_clipboard();
-        let text = item
-            .as_ref()
-            .and_then(|item| item.text())
-            .unwrap_or_default();
-        if !text.trim().is_empty() {
-            return;
-        }
-        if let Some(bytes) = item.as_ref().and_then(crate::links::clipboard_picture) {
-            cx.stop_propagation();
-            self.close(window, cx);
-            crate::links::open_picture(bytes, window, cx);
-        }
     }
 }
 
@@ -279,14 +293,17 @@ fn results_list(sections: Vec<AnyElement>, text: &str, palette: &Palette) -> Sta
         .children(sections)
 }
 
-fn palette_footer(palette: &Palette) -> Div {
-    let hint = |keys: &'static str, label: &'static str| {
+fn palette_footer(palette: &Palette) -> impl IntoElement + use<> {
+    let hint = |key: &'static str, label: text::Message| {
         h_flex()
+            .flex_none()
             .gap(space::XS)
-            .child(kbd(keys, palette))
+            .child(kbd(key, palette))
             .child(label)
     };
     h_flex()
+        .id("palette-prefixes")
+        .test_support()
         .flex_none()
         .flex_wrap()
         .gap_x(space::M)
@@ -297,20 +314,9 @@ fn palette_footer(palette: &Palette) -> Div {
         .border_color(palette.border)
         .text_size(font::CAPTION)
         .text_color(palette.text_muted)
-        .child(hint("↑ ↓", text::app::NAVIGATE.as_str()))
-        .child(hint("↵", text::app::OPEN.as_str()))
-        .child(hint(text::app::ESC.as_str(), text::app::CLOSE_2.as_str()))
-        .child(
-            h_flex()
-                .margin_start(auto())
-                .gap(space::XS)
-                .child(kbd(">", palette))
-                .child(text::app::COMMANDS_2)
-                .child(kbd("@", palette))
-                .child(text::app::PLAYERS)
-                .child(kbd("#", palette))
-                .child(text::app::SETTINGS_3),
-        )
+        .child(hint(">", text::app::COMMANDS_2))
+        .child(hint("@", text::app::PLAYERS))
+        .child(hint("#", text::app::SETTINGS_3))
 }
 
 pub(crate) fn kbd(keys: &str, palette: &Palette) -> impl IntoElement {
