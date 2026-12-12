@@ -55,3 +55,4 @@ track) must be kept.
   `Inner::lining_up`, `Inner::line_up_export`, `Inner::apply_line_up`
 - `crates/kchess-core-lichess/src/lichess/watch/feed.rs`: `tv_moves`, `tv_moves_since`,
   `align_tv_moves`, `MOST_BRIDGED`, `TvMoves`, `fen_ply`
+- `crates/kchess-core-lichess/src/lichess/watch.rs`: `LineUpTiming`

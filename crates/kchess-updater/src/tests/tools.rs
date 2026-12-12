@@ -1,7 +1,3 @@
-//! What the updater makes of the programs it runs (`codesign`, PowerShell, `ditto`, `pkexec`,
-//! the installer and the shell that reopens the app), read from fixtures of their output and
-//! run as stand-ins, so every platform's path runs on any.
-
 #[cfg(unix)]
 use super::super::Install;
 use super::super::{
@@ -13,7 +9,6 @@ use std::path::Path;
 #[cfg(unix)]
 use std::path::PathBuf;
 
-/// `codesign --display --verbose=2` of a Developer ID build, as macOS prints it on stderr.
 const DEVELOPER_ID: &str = "Executable=/Applications/KChess.app/Contents/MacOS/KChess
 Identifier=com.kchess.app
 Format=app bundle with Mach-O thin (arm64)
@@ -30,7 +25,6 @@ Sealed Resources version=2 rules=13 files=118
 Internal requirements count=1 size=212
 ";
 
-/// The same of an ad hoc build (a local `cargo xtask package` without credentials).
 const AD_HOC: &str = "Executable=/Applications/KChess.app/Contents/MacOS/KChess
 Identifier=com.kchess.app
 Format=app bundle with Mach-O thin (arm64)
@@ -77,10 +71,10 @@ fn authenticode_is_valid_only_when_powershell_says_so() {
             app: None,
         }
     );
-    // A broken signature names no signer, though its certificate is still there to read.
     assert_eq!(
         authenticode("HashMismatch\r\nCN=Ketan Singrole\r\n"),
-        Signer::default()
+        Signer::default(),
+        "a broken signature names no signer"
     );
     assert_eq!(authenticode("NotSigned\r\n\r\n"), Signer::default());
     assert_eq!(
@@ -90,8 +84,6 @@ fn authenticode_is_valid_only_when_powershell_says_so() {
     );
 }
 
-/// The Developer ID requirement goes before the bundle: `codesign` reads its options up to the
-/// first path, so one after it was taken for a second bundle.
 #[test]
 fn codesign_is_given_its_options_before_the_bundle() {
     let tools = Tools::system();
@@ -113,7 +105,6 @@ fn codesign_is_given_its_options_before_the_bundle() {
     );
 }
 
-/// A file a test runs as a program: `body` after a shell line.
 #[cfg(unix)]
 fn script(path: &Path, body: &str) -> PathBuf {
     use std::os::unix::fs::PermissionsExt as _;
@@ -123,7 +114,6 @@ fn script(path: &Path, body: &str) -> PathBuf {
     path.to_path_buf()
 }
 
-/// The id of a process that has exited, for a reopened app to find gone at once.
 #[cfg(unix)]
 fn gone() -> u32 {
     let mut done = std::process::Command::new("true").spawn().unwrap();
@@ -132,7 +122,6 @@ fn gone() -> u32 {
     id
 }
 
-/// Tools whose programs are `folder`'s stand-ins, and a reopened app waits for no one.
 #[cfg(unix)]
 fn stand_ins(folder: &Path) -> Tools {
     Tools {
@@ -144,8 +133,6 @@ fn stand_ins(folder: &Path) -> Tools {
     }
 }
 
-/// A macOS update is held to the running app's signature as `codesign` reports it: a bundle
-/// that claims the developer's team without Apple's chain is refused.
 #[cfg(unix)]
 #[test]
 fn a_bundle_is_signed_as_codesign_says() {
@@ -153,8 +140,6 @@ fn a_bundle_is_signed_as_codesign_says() {
     let _processes = processes();
     let folder = scratch("codesign-stand-in");
     let tools = stand_ins(&folder);
-    // Valid unless tampered with; the developer's team for bundles named `developer`, which only
-    // `real-developer` holds through Apple's chain (`-R`).
     script(
         &folder.join("codesign"),
         &format!(
@@ -205,7 +190,6 @@ esac"#,
         update("tampered-developer"),
         Err("The update's signature is not valid".into())
     );
-    // An ad hoc app takes a valid build of itself and never asks for Apple's chain.
     let ad_hoc = Install {
         package: Package::MacZip,
         path: bundle("ad-hoc"),
@@ -226,7 +210,6 @@ esac"#,
     let _ = std::fs::remove_dir_all(&folder);
 }
 
-/// A tool that is not there vouches for nothing: no valid signature, no signer, no requirement met.
 #[test]
 fn a_missing_tool_vouches_for_nothing() {
     let _processes = processes();
@@ -245,11 +228,9 @@ fn a_missing_tool_vouches_for_nothing() {
     assert!(!meets_requirement(&tools, path, "=anchor apple generic"));
 }
 
-/// What is left of a failed swap or replacement goes, and the installed app stays.
 #[test]
 fn a_failed_swap_leaves_nothing_beside_the_app() {
     let folder = scratch("failed-swap");
-    // An AppImage path that is a folder with something in it cannot be renamed over.
     let installed = folder.join("KChess.AppImage");
     std::fs::create_dir_all(installed.join("inside")).unwrap();
     let staged = folder.join("new.AppImage");
@@ -264,7 +245,6 @@ fn a_failed_swap_leaves_nothing_beside_the_app() {
     assert!(!super::super::incoming(&installed).exists());
     assert!(installed.join("inside").is_dir());
 
-    // A bundle that is not there to move is not copied either.
     let bundle = folder.join("KChess.app");
     let replaced = super::super::replace_by(&folder.join("gone.app"), &bundle, |_, _| Ok(()));
     assert!(
@@ -277,7 +257,6 @@ fn a_failed_swap_leaves_nothing_beside_the_app() {
     let _ = std::fs::remove_dir_all(&folder);
 }
 
-/// A patch's .deb keeps the release's links as links, and its empty folders.
 #[cfg(unix)]
 #[test]
 fn a_patched_deb_keeps_its_links() {
@@ -343,8 +322,6 @@ fn a_patched_deb_keeps_its_links() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// Downloads go to this user's own cache folder, made private; none where it cannot be made, or
-/// its owner cannot be told.
 #[test]
 fn downloads_go_to_a_private_folder_of_this_users_cache() {
     let cache = dirs::cache_dir().unwrap();
@@ -356,7 +333,6 @@ fn downloads_go_to_a_private_folder_of_this_users_cache() {
     let folder = scratch("no-cache");
     std::fs::write(folder.join("file"), "").unwrap();
     assert!(downloads_in(&folder.join("file/cache")).is_err());
-    // Whose a folder is, is asked of the folder it is made in (Unix).
     #[cfg(unix)]
     assert!(super::super::private_dir(&folder.join("updates"), &folder.join("gone")).is_err());
     let _ = std::fs::remove_dir_all(&folder);

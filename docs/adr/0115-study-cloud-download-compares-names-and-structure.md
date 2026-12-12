@@ -35,6 +35,10 @@ An offline copy keeps `lichess_modified` as Lichess said it.
 `study_content` compares the moves and annotations with `Site` and `ChapterName` left out; names
 are compared on their own by `study_matches`.
 
+On the wire, `markCloud` carries `baseline` (the study as downloaded) and `chapters`, the ids of
+the chapters uploaded, in order; a study whose chapters were moved, added or removed since keeps
+its structure marked changed.
+
 ## Consequences
 A change to the comparison must keep names part of it, and a change to uploads must keep sending
 the uploaded chapter ids. A download without one tagged chapter name cannot tell names apart from
@@ -44,3 +48,4 @@ moves. After an upload, the next check always downloads once.
 - `crates/kchess-core-store/src/store/studies.rs`: `study_matches`, `tag_value`, `chapter_name`, `study_name`, `offline`, `Studies::restructured_since`, `apply` (`StudyCommand::MarkCloud`)
 - `crates/kchess-domain/src/library.rs`: `StudyCloud`
 - `crates/kchess-domain/src/pgn.rs`: `study_matches`, `study_content`, `study_document_pgn`
+- `crates/kchess-contracts/src/types/studies.rs`: `StudyCommandFields::MarkCloud`
