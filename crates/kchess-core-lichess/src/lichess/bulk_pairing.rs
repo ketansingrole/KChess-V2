@@ -1,13 +1,3 @@
-//! Bulk pairings (`/api/bulk-pairing`): games Lichess creates at once between pairs of players,
-//! scheduled by an organiser. Lichess takes each player's own login, so the players are the
-//! accounts connected here; and starting a game's clocks (`/api/challenge/{id}/start-clocks`)
-//! takes both of its players' logins.
-//!
-//! Scheduling is never sent twice: an answer lost on the way, or a failure Lichess may have acted
-//! on, is settled by reading the account's pairings for the one it made. 2026-12-03: it said
-//! "Could not reach Lichess" of games Lichess had scheduled, and scheduling them again made each
-//! game twice (`simulation::bulk`).
-
 use serde::Deserialize;
 
 use super::accounts::{Lichess, Reply, path_segment};
@@ -17,7 +7,6 @@ use kchess_contracts::error::{CoreError, ErrorKind, Result as CoreResult};
 use kchess_contracts::types::{BulkClock, BulkGame, BulkPairing, Named, NewBulkPairing, UsageKind};
 use kchess_domain::variant::Variant;
 
-/// A bulk pairing's games: up to 500, a few kilobytes each.
 const GAMES_LIMIT: TextLimit<'static> = TextLimit {
     utf16_units: 20_000_000,
     message: &kchess_contracts::said::THE_BULK_PAIRINGS_GAMES_ARE_TOO_LARGE,
@@ -72,11 +61,8 @@ fn bulk_path(id: &str) -> String {
     format!("/api/bulk-pairing/{}", path_segment(id))
 }
 
-/// How far apart this machine's clock and Lichess's may be, for the pairing a lost answer made.
 const CLOCK_SKEW_MS: i64 = 5 * 60_000;
 
-/// Whether `bulk` is the pairing `pairing` made, sent at `sent_at` on this machine's clock: the
-/// same games in the same order, at the time it asked for, scheduled since it was sent.
 fn made_by(bulk: &RawBulk, pairing: &NewBulkPairing, sent_at: i64) -> bool {
     let same_games = bulk.games.len() == pairing.pairs.len()
         && bulk.games.iter().zip(&pairing.pairs).all(|(game, pair)| {
@@ -92,7 +78,6 @@ fn made_by(bulk: &RawBulk, pairing: &NewBulkPairing, sent_at: i64) -> bool {
             .map_or(bulk.pair_at >= since, |at| bulk.pair_at == at)
 }
 
-/// A player of a pairing named as a connected account is not one.
 fn not_connected(name: &str) -> CoreError {
     CoreError::new(kchess_contracts::said::connect_in_kchess_to_pair_them(
         name.to_string(),
@@ -101,7 +86,6 @@ fn not_connected(name: &str) -> CoreError {
 }
 
 impl Lichess {
-    /// The stored logins of `names`, each a connected account.
     async fn players_logins(&self, names: &[&str]) -> CoreResult<Vec<String>> {
         let connected = self.connected_accounts().await?;
         let mut logins = Vec::with_capacity(names.len());
@@ -119,7 +103,6 @@ impl Lichess {
         Ok(logins)
     }
 
-    /// The bulk pairings `account` scheduled. Needs `challenge:bulk`.
     pub async fn bulk_pairings(&self, account: &str) -> CoreResult<Reply<Vec<BulkPairing>>> {
         self.as_account(account, UsageKind::Tournament, |auth| async move {
             let raw: RawBulks = self
@@ -140,8 +123,6 @@ impl Lichess {
         .await
     }
 
-    /// Schedules `pairing`, run by `account`, with every player's login. Lichess takes all of
-    /// its games or none, and says why when it refuses.
     pub async fn create_bulk_pairing(
         &self,
         account: &str,
@@ -205,8 +186,6 @@ impl Lichess {
         .await
     }
 
-    /// The pairing a schedule whose outcome is unknown made, read from the account's pairings;
-    /// `cause` when it made none, and an error saying so when the pairings cannot be read.
     async fn settle_schedule(
         &self,
         auth: &Auth,
@@ -230,7 +209,6 @@ impl Lichess {
         .await
     }
 
-    /// Cancels a bulk pairing whose games are not yet created.
     pub async fn cancel_bulk_pairing(&self, account: &str, id: &str) -> CoreResult<Reply<bool>> {
         self.as_account(account, UsageKind::Tournament, |auth| async move {
             self.client().delete(&bulk_path(id), &auth).send().await?;
@@ -239,7 +217,6 @@ impl Lichess {
         .await
     }
 
-    /// Starts every clock of a bulk pairing's games now.
     pub async fn start_bulk_pairing_clocks(
         &self,
         account: &str,
@@ -253,7 +230,6 @@ impl Lichess {
         .await
     }
 
-    /// A bulk pairing's games as PGN, with their clocks and openings.
     pub async fn bulk_pairing_games(&self, account: &str, id: &str) -> CoreResult<Reply<String>> {
         self.as_account(account, UsageKind::Tournament, |auth| async move {
             let path = format!("{}/games", bulk_path(id));
@@ -267,8 +243,6 @@ impl Lichess {
         .await
     }
 
-    /// Starts a game's clocks now, with both players' logins. Lichess takes them in the query;
-    /// a failed request's log leaves the query out.
     pub async fn start_game_clocks(
         &self,
         game: &str,

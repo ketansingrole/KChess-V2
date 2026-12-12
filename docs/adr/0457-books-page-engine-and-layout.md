@@ -23,6 +23,9 @@ read the list (its scroll top, its items' bounds) to work out the page read.
   sizes from them (`kept`). The board's size follows the dividers as they move.
 - The scroll handler defers the work out of the list's call (`defer_in`), so `BooksPage::scrolled`
   runs after the scroll is applied and the list is free.
+- The row of Previous and Next diagram buttons under the board keeps its height (`DIAGRAM_ROW`
+  less `DIAGRAM_GAP`) even with no book open and no buttons in it, so the board does not change
+  size when a book is opened or closed.
 
 ## Consequences
 A change that turns the engine on by default shows the answer before the reader has looked. A
@@ -33,3 +36,4 @@ the window. Reading the list inside its own scroll handler borrows it twice.
 - `crates/kchess-page-books/src/lib.rs`: `BooksPage::new`, `kept`, `keep_sizes`, `BooksPage::render`
 - `crates/kchess-page-books/src/engine.rs`: `BooksPage::engine_on`
 - `crates/kchess-page-books/src/pages.rs`: `BooksPage::scrolled`
+- `crates/kchess-page-books/src/study.rs`: `BooksPage::render_board`

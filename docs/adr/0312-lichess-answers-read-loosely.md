@@ -25,3 +25,5 @@ leaving the entry out). A changed field shows as missing data, not as an error.
 - `crates/kchess-core-lichess/src/lichess/tournaments/mod.rs`: `RawArenaDetail`, `RawMe`,
   `RawArenaVerdicts`, `RawTeamBattle` (tournament listings are read strictly per entry instead,
   ADR 0454)
+- `crates/kchess-domain/src/online_game/server.rs`: `lenient`, `lenient_color` (the online
+  game's stream events, ADR 0618)

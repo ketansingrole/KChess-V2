@@ -1,6 +1,3 @@
-//! The diagram set up on the board: read from its picture, played on from there, its side to
-//! move switched, and stepped through to the book's next or previous diagram.
-
 use gpui_kit::component::button::Button;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -19,16 +16,12 @@ use crate::board::{Arrow, BoardState, Circle};
 use crate::pages::Then;
 use crate::{BooksPage, DIAGRAM_GAP, DIAGRAM_ROW};
 
-/// The position set up from a diagram, and the moves played from it.
 pub(crate) struct Study {
-    /// The page and the diagram's place among the page's.
     pub(crate) page: usize,
     pub(crate) diagram: usize,
     pub(crate) start: VariantPosition,
     pub(crate) orientation: Color,
-    /// Squares the picture was read with little certainty, ringed until a move is played.
     pub(crate) doubtful: Vec<Square>,
-    /// Each move as UCI and SAN, and the position after it.
     pub(crate) moves: Vec<(String, String, VariantPosition)>,
 }
 
@@ -45,7 +38,6 @@ impl Study {
 }
 
 impl BooksPage {
-    /// Set up diagram `index` of page `page` on the board, read off the main thread.
     pub(crate) fn choose(
         &mut self,
         page: usize,
@@ -89,7 +81,6 @@ impl BooksPage {
         cx.notify();
     }
 
-    /// The board on a diagram's position as read.
     fn set_up(&mut self, page: usize, diagram: usize, read: &Recognised, cx: &mut Context<Self>) {
         let orientation = if read.white_at_bottom {
             Color::White
@@ -120,8 +111,6 @@ impl BooksPage {
         self.changed(cx);
     }
 
-    /// The diagram after or before the one on the board, on this page or the next or last: from
-    /// the page read, or from the diagram on the board while its page is in view.
     fn step_diagram(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
         let viewport = self.list.viewport_bounds();
         let on_board = self
@@ -136,7 +125,6 @@ impl BooksPage {
         let page = on_board.map_or(self.page, |(page, _)| page);
         let then = if forward { Then::First } else { Then::Last };
         let Some(drawn) = self.drawn.get(&page) else {
-            // Not drawn yet: its first or last diagram once it is.
             self.then = Some((page, then));
             return self.read_on(page, window, cx);
         };
@@ -152,7 +140,6 @@ impl BooksPage {
             self.reveal(page, next);
             return self.choose(page, next, window, cx);
         }
-        // On to the next page with diagrams' first, or the last page's last.
         let page = if forward {
             Some(page + 1).filter(|&page| page < self.page_count())
         } else {
@@ -164,10 +151,8 @@ impl BooksPage {
         }
     }
 
-    /// Play `moves` (UCI) on the board's position, as far as they are legal.
     pub(crate) fn play(&mut self, moves: &[String], cx: &mut Context<Self>) {
         let Some(study) = &mut self.study else {
-            // No diagram set up: the board played the move at once, and it goes back.
             self.board.update(cx, |board, cx| board.undo_move(cx));
             return;
         };
@@ -192,7 +177,6 @@ impl BooksPage {
         self.changed(cx);
     }
 
-    /// Back to the position after the `ply`th move from the diagram, the moves after it taken back.
     pub(crate) fn back_to(&mut self, ply: usize, cx: &mut Context<Self>) {
         let Some(study) = &mut self.study else {
             return;
@@ -211,7 +195,6 @@ impl BooksPage {
         self.changed(cx);
     }
 
-    /// The other side to move in the diagram: books say which in the text, which is not read.
     pub(crate) fn switch_side(&mut self, cx: &mut Context<Self>) {
         let Some(study) = &mut self.study else {
             return;
@@ -222,7 +205,6 @@ impl BooksPage {
             .map(|(field, value)| match (field, value) {
                 (1, "w") => "b".into(),
                 (1, _) => "w".into(),
-                // An en passant square belongs to the side that was to move.
                 (3, _) => "-".into(),
                 _ => value.into(),
             })
@@ -248,7 +230,6 @@ impl BooksPage {
         self.changed(cx);
     }
 
-    /// The position on the board, for the board editor: to set right what was misread.
     pub(crate) fn to_edit(&self) -> Option<(Setup, Color)> {
         let (fen, orientation) = match (&self.study, &self.unreadable_fen) {
             (Some(study), _) => (
@@ -265,7 +246,6 @@ impl BooksPage {
         Some((setup, orientation))
     }
 
-    /// The position on the board, with the moves played, for the analysis board.
     pub(crate) fn to_analyse(&self) -> Option<(Setup, Color)> {
         let study = self.study.as_ref()?;
         let setup = Setup {
@@ -275,7 +255,6 @@ impl BooksPage {
         Some((setup, study.orientation))
     }
 
-    /// The game on the board has ended, saying how.
     pub(crate) fn ended(&self) -> Option<&'static str> {
         let position = self.study.as_ref()?.position();
         if position.is_checkmate() {
@@ -289,13 +268,10 @@ impl BooksPage {
         }
     }
 
-    /// The study changed: the board and the engine follow.
     pub(crate) fn changed(&mut self, cx: &mut Context<Self>) {
         self.engine_changed(cx);
     }
 
-    /// The board drawn from the study: its position, movable by the side to move, the last move,
-    /// the doubtful squares ringed before a move is played, and the engine's arrows.
     pub(crate) fn redraw_board(&mut self, cx: &mut Context<Self>) {
         let Some(study) = &self.study else {
             return;
@@ -331,7 +307,6 @@ impl BooksPage {
             .update(cx, |board, cx| board.set_state(state, cx));
     }
 
-    /// The board, and under it the way through the book's diagrams.
     pub(crate) fn render_board(
         &self,
         board_side: Pixels,
@@ -354,7 +329,6 @@ impl BooksPage {
                     .h(DIAGRAM_ROW - DIAGRAM_GAP)
                     .justify_center()
                     .gap(space::S)
-                    // Held open without a book, so the board keeps its size.
                     .when(self.book.is_some(), |row| {
                         row.child(
                             Button::new("books-previous-diagram")

@@ -1,6 +1,3 @@
-//! The shelf: the books opened before, each a card with its cover and where it was left, kept
-//! in the view preferences; and choosing a book's file, or finding one that moved.
-
 use kchess_ui::space;
 use kchess_ui::text;
 use std::path::{Path, PathBuf};
@@ -17,19 +14,12 @@ use crate::prefs::ViewPreference;
 use crate::theme::Palette;
 use crate::{BooksPage, widgets};
 
-// The view preferences: the book open now (`book_path`, empty once it is closed); the page the
-// book open last was on, before each book kept its own (`book_page`); and the books opened, the
-// latest first, each with where it was left (`books`).
 const KEPT_BOOKS: usize = 24;
-/// A cover's width as drawn, and its card's.
 const COVER_WIDTH: u32 = 360;
 const CARD_WIDTH: Pixels = px(176.);
 
-/// A book opened before, and where it was left.
 pub(crate) use kchess_contracts::types::OpenedBook as Listed;
 
-/// The books opened, the latest first. The book of an earlier release, which kept one alone,
-/// is the first.
 pub(crate) fn listed(cx: &App) -> Vec<Listed> {
     let prefs = crate::prefs::get(cx);
     let books = prefs.books.clone().unwrap_or_default();
@@ -54,7 +44,6 @@ pub(crate) fn keep_listed(cx: &mut App, mut books: Vec<Listed>) {
     crate::prefs::set(cx, ViewPreference::Books(Some(books)));
 }
 
-/// A book's name: its file's, without `.pdf`.
 fn title(path: &str) -> SharedString {
     Path::new(path)
         .file_stem()
@@ -66,7 +55,6 @@ fn title(path: &str) -> SharedString {
 }
 
 impl BooksPage {
-    /// Ask for a PDF and open it: where it was left when it was opened before.
     fn choose_book(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let chosen = cx.prompt_for_paths(PathPromptOptions {
             files: true,
@@ -87,7 +75,6 @@ impl BooksPage {
         .detach();
     }
 
-    /// Ask where the file of the listed book at `path` went, and open it from there.
     fn locate(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
         let chosen = cx.prompt_for_paths(PathPromptOptions {
             files: true,
@@ -118,7 +105,6 @@ impl BooksPage {
         .detach();
     }
 
-    /// Open the book at `path` where it was left, or at its first page.
     pub(crate) fn open_listed(
         &mut self,
         path: PathBuf,
@@ -131,7 +117,6 @@ impl BooksPage {
         self.open(path, page, diagram, window, cx);
     }
 
-    /// Take the book at `path` off the list.
     fn forget(&mut self, path: &str, window: &mut Window, cx: &mut Context<Self>) {
         let mut books = listed(cx);
         books.retain(|book| book.path != path);
@@ -146,8 +131,6 @@ impl BooksPage {
         }
     }
 
-    /// Draw the covers of the listed books not drawn yet, one after another off the main
-    /// thread, while no book is open; and those drawn before whose files went, as gone.
     pub(crate) fn cover_books(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.book.is_some() || self.covering.is_some() {
             return;
@@ -191,7 +174,6 @@ impl BooksPage {
             }
             this.update_in(cx, |this, window, cx| {
                 this.covering = None;
-                // Books listed meanwhile.
                 let listed_since = listed(cx)
                     .iter()
                     .any(|book| !this.covers.contains_key(&book.path));
@@ -203,7 +185,6 @@ impl BooksPage {
         }));
     }
 
-    /// The listed book open now changed where it was left.
     pub(crate) fn left_at(&self, cx: &mut App, change: impl FnOnce(&mut Listed)) {
         let Some((path, _)) = &self.book else {
             return;
@@ -216,9 +197,7 @@ impl BooksPage {
         }
     }
 
-    /// The books opened before, each a card to go on with; or, before any, a way to open one.
     pub(crate) fn render_shelf(&self, palette: &Palette, cx: &mut Context<Self>) -> AnyElement {
-        // Before any book is listed, the page's one Open book; then the shelf's last card.
         let open = Button::new("books-open-empty")
             .primary()
             .icon(icon("folder-open"))
@@ -270,7 +249,6 @@ impl BooksPage {
             .gap(space::L)
             .child(widgets::heading(text::books::YOUR_BOOKS, palette))
             .child(
-                // Stretched, so the last card is as tall as the books beside it.
                 h_flex()
                     .flex_wrap()
                     .items_stretch()
@@ -281,8 +259,6 @@ impl BooksPage {
             .into_any_element()
     }
 
-    /// A book opened before: its cover, where it was left, and the way back to it, or to its
-    /// file when that moved.
     fn render_card(
         &self,
         index: usize,
@@ -381,8 +357,6 @@ impl BooksPage {
 mod tests {
     use super::Listed;
 
-    /// A book with no diagram set up yet is kept with no `diagram` at all: the core refuses a
-    /// preference holding null, which once lost the whole list.
     #[test]
     fn a_book_without_a_diagram_is_kept_without_null() {
         let book = Listed {

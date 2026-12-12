@@ -22,6 +22,10 @@ session. Opening a study writes nothing, yet the board's PGN then differs from n
 - `Resumes::resume` for `AnalysisPage` reopens the saved session only while `navigation` is 0; a
   document that took the board while the session was read is kept, and saved in the session's
   place.
+- A game saved to a game database from the board (`AnalysisPage::saved_to_database`) becomes the
+  board's database game only while `navigation` is the turn the save started on. Otherwise a
+  document that took the board meanwhile would become that database game, and its Save changes
+  would write over it.
 
 ## Consequences
 Every path that puts another document on the board must move `navigation` on, or a late save-as
@@ -31,6 +35,6 @@ links the new document to the old study. A change to how a chapter write is answ
 ## Where
 - `crates/kchess-page-analysis/src/lib.rs`: `AnalysisPage`, `StudySave`, `Resumes::resume` for `AnalysisPage`
 - `crates/kchess-page-analysis/src/study.rs`: `AnalysisPage::persist_study`, `AnalysisPage::flush_study`, `AnalysisPage::save_as_study`, `AnalysisPage::close_study`
-- `crates/kchess-page-analysis/src/document.rs`: `AnalysisPage::unsaved_study_edits`, `AnalysisPage::navigation`
+- `crates/kchess-page-analysis/src/document.rs`: `AnalysisPage::unsaved_study_edits`, `AnalysisPage::navigation`, `AnalysisPage::saved_to_database`
 - `crates/kchess-page-analysis/src/study_bar/saving.rs`
 - `crates/kchess-page-analysis/src/study_bar/chapters.rs`

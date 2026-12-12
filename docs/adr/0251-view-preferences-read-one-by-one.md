@@ -27,6 +27,8 @@ means "forget it", so a preference's own value must never hold a null.
   an unknown colour as White and an unknown database side as either side (`lenient_side`).
 - Optional parts of a preference are left out rather than written as null
   (`OpenedBook::diagram`, `ExplorerPreferences::db_color`).
+- An earlier release kept one book alone (`book_path`, with its page in `book_page`). When no
+  `books` list is kept, the Books page's shelf reads that book as the list's only one (`listed`).
 
 ## Consequences
 A new preference is one line in the `view_preferences!` invocation; its stored name must stay
@@ -38,3 +40,6 @@ store keeps names it does not know through its writes, so a later release's pref
 ## Where
 - `crates/kchess-contracts/src/types/view_preferences.rs`: `view_preferences!`, `ViewPreferences::from_stored`, `ViewPreferences::any_kept`, `ExplorerPreferences`, `OpenedBook`
 - `crates/kchess-core-store/src/store/view_preferences.rs`: `all`, `set`
+- `crates/kchess-page-books/src/shelf.rs`: `listed`, `a_book_without_a_diagram_is_kept_without_null`
+  (an `OpenedBook` with no diagram is kept without a `diagram` field: the core refuses a
+  preference holding null, which once lost the whole list)

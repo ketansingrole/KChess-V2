@@ -20,6 +20,9 @@ The handle keeps the last focus it was told (unknown, blurred or focused) and se
 connection. A host request answered through `Options::answer` is replied to and the reply's
 failure ignored: a reply that does not arrive fails the request at the core's deadline.
 
+The app opens its core with `reconnect: true`, so a shared core that stops is started again, and
+the app's users start again what they had started there on `ClientEvent::Reconnected`.
+
 ## Consequences
 Anything wrapping `CoreHandle::call` must not defer the send into its future. A new piece of
 per-connection state the core needs (like focus) must be resent in `Restart::reconnect`. A
@@ -29,3 +32,4 @@ reconnect that finds the handle closed meanwhile drops the new connection.
 - `crates/kchess-client/src/handle.rs`: `CoreHandle::call`, `CoreHandle::request`,
   `CoreHandle::focus`, `Restart::reconnect`, `RESTART_FIRST`, `RESTART_LIMIT`, `deliver`, `pump`
 - `crates/kchess-core-base/src/capabilities.rs`: `Capabilities::request_within`, `DEADLINE`
+- `apps/gpui/src/core.rs`: `open`

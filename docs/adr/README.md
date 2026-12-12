@@ -599,6 +599,12 @@ the old one's status `Superseded by NNNN`.
 | [0610](0610-voice-history-ranks-ties-newest-first.md) | Voice history ranks equal mishearings newest first, in the order the log is read |
 | [0611](0611-one-game-read-from-the-table.md) | One game is read by its id from the table, not through an index |
 | [0612](0612-restore-defaults-keeps-the-chosen-engine.md) | Restore defaults puts a category's settings back as a new profile has them, with Undo rather than a question, and keeps the chosen engine |
+| [0613](0613-app-review-store-reconciles-reads-with-events.md) | The app keeps the reviews seen lately in memory and re-reads them after a reconnect without overwriting what streamed in |
+| [0614](0614-headless-page-benchmarks-over-a-full-profile.md) | The headless page benchmarks run over a profile filled to the library's limits |
+| [0615](0615-bulk-pairing-scheduled-once-and-settled.md) | A bulk pairing is scheduled once with its players' own logins, and a lost answer is settled from the account's pairings |
+| [0616](0616-stockfish-download-asks-for-room.md) | A Stockfish download asks the disk for 200 MB of room |
+| [0617](0617-review-store-reads-unreadable-rows-leniently.md) | A stored review that cannot be read reads as none, and a summary that cannot be read is worked out again |
+| [0618](0618-online-board-stream-events-read-once-and-sent-typed.md) | An online game's stream events are read once, leniently, and sent on typed |
 | [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

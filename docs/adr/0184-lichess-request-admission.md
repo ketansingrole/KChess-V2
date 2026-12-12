@@ -66,7 +66,13 @@ it would hold up syncs, and a sync must not use it or its 429 would hold up move
 mutation would need a way to tell whether it happened. A new owned admission resource must give
 itself back on drop. Cooldown tests pause and advance the Tokio clock.
 
+Running a broadcast (creating or changing a tournament or round, resetting a round, pushing
+games) is never sent again on its own: a write Lichess may already have taken is the organiser's
+to repeat.
+
 ## Where
 - `crates/kchess-core-lichess/src/lichess/policy.rs`: `Policy`, `Lane`, `Policy::admit`, `Policy::answered`, `Policy::cooldown_left`, `Policy::for_lookups`, `cooldown_for`, `monotonic_clock`, `pump`, `Slot`, `BulkWait`, `BulkHold`
 - `crates/kchess-core-lichess/src/lichess/services.rs`
 - `crates/kchess-core-lichess/src/lichess/client.rs`: `http_client_builder`, `Request::body_text`, `Request::heartbeats`, `Request::follow`, `Request::chunks`, `BODY_CEILING`, `MAX_BODY`
+- `crates/kchess-core-lichess/src/lichess/bulk_pairing.rs`: `Lichess::start_game_clocks`
+- `crates/kchess-core-lichess/src/lichess/watch/organise.rs`: `create`, `update`, `create_round`, `update_round`, `reset_round`, `push`

@@ -17,7 +17,11 @@ which reconnecting does not change. Revoking a login on Lichess can hang or fail
   downgraded rather than silently giving a partial sync.
 - `as_any_account` uses a connected login, preferring the account asked about, for public
   lookups that answer only to a signed-in app and for `export_pgn`, which Lichess sends faster
-  to a login; a refused login falls back to asking anonymously.
+  to a login; a refused login falls back to asking anonymously. A broadcast's games are
+  downloaded as PGN (with clocks and comments) through `as_any_account`, so a connected account
+  sees the private rounds it may see. The download is asked again anonymously only when Lichess
+  refuses the login, which it does before any game has been handed to `on_text`, so no game is
+  handed on twice.
 - `as_account` answers `Reply::NeedsReconnect` only when the login is missing or unreadable, or
   the error is of kind `Login`. Any other 403 is passed on as the error it is: asking to
   reconnect for it changed nothing.
@@ -36,3 +40,4 @@ may ask a player to reconnect. A sync that fell back to anonymous must not move 
 ## Where
 - `crates/kchess-core-lichess/src/lichess/accounts/mod.rs`: `Lichess::as_owner`, `Lichess::as_owner_downgraded`, `Lichess::owner_or_anonymous`, `Lichess::as_any_account`, `Lichess::as_account`, `Lichess::revoke_logins`, `Lichess::export_pgn`
 - `crates/kchess-core-lichess/src/lichess/accounts/sync.rs`: `Lichess::run_sync`
+- `crates/kchess-core-lichess/src/lichess/watch/organise.rs`: `broadcast_games`

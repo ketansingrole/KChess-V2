@@ -76,3 +76,4 @@ limit changes the constant in the Lichess client and this record together.
 - `crates/kchess-core/src/facade/tournaments.rs`: `tournament_results`
 - `crates/kchess-core/src/facade/games.rs`: `stay_connected`
 - `crates/kchess-core-lichess/src/lichess/studies.rs`: `lichess_studies`
+- `crates/kchess-page-tournaments/src/pairings.rs`: `BulkPairings::players`

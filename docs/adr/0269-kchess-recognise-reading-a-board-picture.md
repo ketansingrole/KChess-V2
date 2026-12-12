@@ -72,7 +72,11 @@ A change to a threshold or step is measured with the picture sweep
 ([0070](0070-kchess-ui-reader-picture-reading-measured.md)), which holds what this reads on the
 app's own pictures. A new piece set is drawn through the same path to become a reference.
 Rasterising references costs time once per new square size, and memory for three sizes. The
-side to move and castling are guesses the player can correct.
+side to move and castling are guesses the player can correct. A book says whose move it is in its
+text, which is not read, so the Books page offers to switch the side to move of the diagram on
+the board (`BooksPage::switch_side`). Switching clears the en passant square, since it belonged to
+the side that was to move; a position the switch makes illegal is refused and the diagram stays
+as it was.
 
 ## Where
 - `crates/kchess-recognise/src/lib.rs`: `Recogniser::read_picture`
@@ -91,3 +95,4 @@ side to move and castling are guesses the player can correct.
 - `crates/kchess-recognise/src/position.rs`: `white_at_bottom`
 - `crates/kchess-recognise/src/position.rs`: `PRINTED_WHITE_BELOW`
 - `crates/kchess-recognise/src/position.rs`: `settle`
+- `crates/kchess-page-books/src/study.rs`: `BooksPage::switch_side`

@@ -1,7 +1,3 @@
-//! Deterministic local fixtures for the Lichess tests: a scripted HTTP/1.1 server on 127.0.0.1
-//! (`kchess_testkit::loopback`), a host that records logs and events, and the in-memory store and token
-//! source the account code uses. The Lichess service's tests and `kchess-core`'s use them.
-
 use kchess_contracts::{CoreEvent, HostAsk, HostReply, HostRequest};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -17,31 +13,22 @@ use kchess_core_lichess::lichess::accounts::{AccountRow, CachedValue, LichessSto
 use kchess_core_lichess::lichess::client::TokenSource;
 use serde_json::Value;
 
-// The scripted server itself is shared with the other web clients' tests.
 pub use kchess_testkit::loopback::{Fixture, REQUEST_WAIT, Reply, Request, serve};
 
-/// The NDJSON body of a list of game records (one per line).
 pub fn ndjson(lines: &[Value]) -> String {
     lines.iter().map(|line| format!("{line}\n")).collect()
 }
 
-/// Plays the browser for a sign-in: called with the URL the core opens.
 pub type BrowserFn = Box<dyn Fn(String) + Send + Sync>;
 
-/// Records every log line and event; answers the core's `host:request`s from `answers`.
 #[derive(Default)]
 pub struct Recording {
     pub logs: Mutex<Vec<(Level, String, String)>>,
     pub events: Mutex<Vec<(String, Value)>>,
-    /// The traffic counted, as `{ account, category, requests, bytes }`.
     pub usage: Mutex<Vec<Value>>,
-    /// Set once the capabilities exist, so the host can answer them.
     pub capabilities: Mutex<Option<Arc<Capabilities>>>,
-    /// Replies to host requests by kind; anything missing gets an error.
     pub answers: Mutex<HashMap<String, Value>>,
-    /// The URL a browser sign-in was asked to open.
     pub opened: Mutex<Vec<String>>,
-    /// Called instead of answering when a sign-in page is opened (to play the browser).
     pub browser: Mutex<Option<BrowserFn>>,
     pub connectivity: Mutex<Option<Arc<Connectivity>>>,
 }
@@ -128,7 +115,6 @@ impl Host for Recording {
     }
 }
 
-/// The default host answers: a working credential store and focus, and no browser.
 pub fn default_answers() -> HashMap<String, Value> {
     let mut answers = HashMap::new();
     answers.insert("secrets.available".to_string(), Value::Bool(true));
@@ -136,14 +122,12 @@ pub fn default_answers() -> HashMap<String, Value> {
     answers
 }
 
-/// Builds the capabilities of a recording host, and links the two.
 pub fn capabilities_for(host: &Arc<Recording>) -> Arc<Capabilities> {
     let capabilities = Arc::new(Capabilities::new(Arc::clone(host) as Arc<dyn Host>));
     *host.capabilities.lock().unwrap() = Some(Arc::clone(&capabilities));
     capabilities
 }
 
-/// The HTTP client every test uses (no proxy, so the fixtures are reached directly).
 pub fn http_client() -> reqwest::Client {
     kchess_core_lichess::lichess::client::http_client_builder()
         .no_proxy()
@@ -151,7 +135,6 @@ pub fn http_client() -> reqwest::Client {
         .expect("http client")
 }
 
-/// An in-memory `LichessStore`: the account rows, the games, the cursor and the API cache.
 #[derive(Default)]
 pub struct MemoryStore {
     pub cache_write_gate: Mutex<
@@ -167,9 +150,7 @@ pub struct MemoryStore {
     pub cache: Mutex<HashMap<String, CachedValue>>,
     pub logins: Mutex<Vec<(String, String)>>,
     pub dismissed: Mutex<Vec<String>>,
-    /// Reviews saved with their pages of games, or on their own (`save_reviews`).
     pub reviews: Mutex<Vec<StoredReview>>,
-    /// Games Lichess was asked about (`mark_checked`).
     pub checked: Mutex<Vec<String>>,
 }
 
@@ -335,7 +316,6 @@ impl LichessStore for MemoryStore {
                 release.await.expect("release cache write");
             }
 
-            // As the real store: a write a logout overtook is skipped.
             if !current() {
                 return Ok(());
             }
@@ -378,7 +358,6 @@ impl LichessStore for MemoryStore {
     }
 }
 
-/// Tokens by account, already decrypted.
 #[derive(Default)]
 pub struct MemoryTokens {
     pub tokens: Mutex<HashMap<String, String>>,
@@ -411,7 +390,6 @@ impl TokenSource for MemoryTokens {
     }
 }
 
-/// A game record as Lichess sends it, for the sync fixtures.
 pub fn game_json(id: &str, created_at: i64, white: &str, black: &str) -> Value {
     serde_json::json!({
         "id": id,
@@ -431,8 +409,6 @@ pub fn game_json(id: &str, created_at: i64, white: &str, black: &str) -> Value {
     })
 }
 
-/// A `Lichess` service over `base` with the given storage and tokens, for the watch, lookup, study,
-/// puzzle and review tests.
 pub fn lichess_service(
     base: &str,
     host: &Arc<Recording>,
@@ -448,7 +424,6 @@ pub fn lichess_service(
     )
 }
 
-/// `lichess_service` whose streams count as stalled after `idle` of silence.
 pub fn lichess_service_with_idle(
     base: &str,
     host: &Arc<Recording>,
@@ -475,7 +450,6 @@ pub fn lichess_service_with_idle(
     ))
 }
 
-/// The fields of an `application/x-www-form-urlencoded` body, decoded.
 pub fn form_fields(body: &str) -> Vec<(String, String)> {
     reqwest::Url::parse(&format!("http://fixture/?{body}"))
         .map(|url| {
@@ -486,7 +460,6 @@ pub fn form_fields(body: &str) -> Vec<(String, String)> {
         .unwrap_or_default()
 }
 
-/// The value of one decoded form field.
 pub fn form_field(body: &str, name: &str) -> Option<String> {
     form_fields(body)
         .into_iter()
