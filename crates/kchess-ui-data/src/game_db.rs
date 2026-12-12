@@ -1,11 +1,12 @@
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use std::path::PathBuf;
 
 use futures::FutureExt as _;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
@@ -17,6 +18,7 @@ use kchess_contracts::types::{
     BroadcastScope, DatabaseInfo, GameDbImported, GameDbPhase, GameDbProgress, GameDbQuery,
     GameDbQueryFields, GameDbSaved, LichessGames, PlayerGames, TournamentSystem,
 };
+use kchess_ui::direction::h_flex;
 use kchess_ui_app::log::ResultExt as _;
 
 use crate::core::{AppCore, ClientEvent, CoreEvent};
@@ -28,7 +30,7 @@ use kchess_ui_app::live::Live;
 pub struct GameDb {
     status: Entity<Live<calls::GameDbStatus>>,
     progress: Option<GameDbProgress>,
-    error: Option<String>,
+    error: Option<kchess_contracts::said::Said>,
     cancelling: bool,
     _subscriptions: Vec<Subscription>,
 }
@@ -137,9 +139,9 @@ impl GameDb {
     #[doc(hidden)]
     pub fn error(&self, cx: &App) -> Option<SharedString> {
         self.error
-            .clone()
-            .map(Into::into)
-            .or_else(|| self.status.read(cx).error().cloned())
+            .as_ref()
+            .map(|error| kchess_ui::text::said(error).into())
+            .or_else(|| self.status.read(cx).error())
     }
 
     fn progressed(&mut self, progress: &GameDbProgress, cx: &mut Context<Self>) {
@@ -163,7 +165,7 @@ impl GameDb {
     }
 
     fn failed(&mut self, cause: &kchess_contracts::CoreError) {
-        self.error = Some(crate::loading::failure("game-db", cause));
+        self.error = Some(crate::loading::failed("game-db", cause));
     }
 
     pub(crate) fn import(&mut self, path: PathBuf, cx: &mut Context<Self>) {
@@ -398,6 +400,7 @@ impl GameDb {
             skipped: 0,
             bytes: 0,
             total_bytes: None,
+            month: None,
             message: None,
         });
         cx.notify();
@@ -484,41 +487,40 @@ impl GameDb {
                     .total_bytes
                     .filter(|total| *total > 0)
                     .map(|total| (progress.bytes as f64 / total as f64).min(1.) as f32),
-                match &progress.message {
-                    Some(month) if progress.database.starts_with(LICHESS_DB_PREFIX) => format!(
-                        "Downloading Lichess games · {month} · {}",
-                        widgets::format_counted(progress.games as f64, "game", "games")
-                    ),
-                    Some(month) => format!("Downloading broadcast games · {month}"),
-                    None if progress.database == MASTER => {
-                        "Downloading broadcast games…".to_string()
+                match &progress.month {
+                    Some(month) if progress.database.starts_with(LICHESS_DB_PREFIX) => {
+                        text::data::downloading_lichess_games(
+                            month,
+                            text::games_count(text::Count::of(progress.games as f64)),
+                        )
                     }
-                    None if progress.database == TCEC => "Downloading engine games…".to_string(),
-                    None if progress.games > 0 => format!(
-                        "Downloading · {}",
-                        widgets::format_counted(progress.games as f64, "game", "games")
-                    ),
-                    None => "Downloading games…".to_string(),
+                    Some(month) => text::data::downloading_broadcast_games(month),
+                    None if progress.database == MASTER => {
+                        text::data::DOWNLOADING_BROADCAST_GAMES_2.to_string()
+                    }
+                    None if progress.database == TCEC => {
+                        text::data::DOWNLOADING_ENGINE_GAMES.to_string()
+                    }
+                    None if progress.games > 0 => text::data::downloading(text::games_count(
+                        text::Count::of(progress.games as f64),
+                    )),
+                    None => text::data::DOWNLOADING_GAMES.to_string(),
                 },
             ),
             Some(progress) if progress.phase == GameDbPhase::Indexing => (
                 None,
-                format!(
-                    "Building the opening tree · {}",
-                    widgets::format_counted(progress.games as f64, "game", "games")
-                ),
+                text::data::building_the_opening_tree(text::games_count(text::Count::of(
+                    progress.games as f64,
+                ))),
             ),
             Some(progress) => (
                 progress
                     .total_bytes
                     .filter(|total| *total > 0)
                     .map(|total| (progress.bytes as f64 / total as f64).min(1.) as f32),
-                format!(
-                    "Importing · {}",
-                    widgets::format_counted(progress.games as f64, "game", "games")
-                ),
+                text::data::importing(text::games_count(text::Count::of(progress.games as f64))),
             ),
-            None => (None, "Importing…".to_string()),
+            None => (None, text::data::IMPORTING_2.to_string()),
         }
     }
 
@@ -563,10 +565,16 @@ pub fn import_with_room(path: PathBuf, window: &mut Window, cx: &mut App) {
         .spawn(cx, async move |cx| {
             let size = size.await;
             cx.update(|window, cx| {
-                with_room(size, "Import anyway", window, cx, move |_, cx| {
-                    let db = cx.global::<GameDbHandle>().0.clone();
-                    db.update(cx, |db, cx| db.import(path.clone(), cx));
-                })
+                with_room(
+                    size,
+                    text::data::IMPORT_ANYWAY.as_str(),
+                    window,
+                    cx,
+                    move |_, cx| {
+                        let db = cx.global::<GameDbHandle>().0.clone();
+                        db.update(cx, |db, cx| db.import(path.clone(), cx));
+                    },
+                )
             })
             .ok();
         })
@@ -578,7 +586,7 @@ pub fn choose_and_import(window: &mut Window, cx: &mut App) {
         files: true,
         directories: false,
         multiple: false,
-        prompt: Some("Import".into()),
+        prompt: Some(text::data::IMPORT.into()),
     });
     window
         .spawn(cx, async move |cx| {
@@ -618,7 +626,7 @@ pub fn import_card(cx: &App, primary: bool, palette: &Palette) -> impl IntoEleme
                         .outline()
                         .small()
                         .icon(icon("x"))
-                        .label("Cancel")
+                        .label(text::CANCEL)
                         .on_click(move |_, _, cx| {
                             cancel.update(cx, |db, cx| db.cancel(cx)).ok();
                         }),
@@ -633,7 +641,7 @@ pub fn import_card(cx: &App, primary: bool, palette: &Palette) -> impl IntoEleme
                     .when(!primary, |button| button.outline())
                     .small()
                     .icon(icon("import"))
-                    .label("Import PGN")
+                    .label(text::data::IMPORT_PGN)
                     .on_click(|_, window, cx| choose_and_import(window, cx)),
             )
             .into_any_element()

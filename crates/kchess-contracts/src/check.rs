@@ -8,7 +8,7 @@
 //! The rules corpus (`kchess-domain/tests/rules_corpus.rs`) pins these messages: each type answers
 //! the cases recorded for the validator it replaced.
 
-use serde::de::{self, DeserializeOwned};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
@@ -52,7 +52,7 @@ pub use themes::ThemeFile;
 pub use tournaments::*;
 
 /// Why an argument was refused, as the caller is told.
-pub(crate) type Refusal = String;
+pub(crate) type Refusal = crate::said::Said;
 
 /// `value` read as `T`, which checks it.
 pub fn check<T: DeserializeOwned>(value: Value) -> Result<T, Refusal> {
@@ -65,7 +65,7 @@ where
     D: Deserializer<'de>,
 {
     let value = kchess_domain::decode::as_sent(sent)?;
-    T::try_from(value).map_err(de::Error::custom)
+    T::try_from(value).map_err(crate::said::refused)
 }
 
 macro_rules! parsed {
@@ -187,7 +187,7 @@ macro_rules! value {
         impl $name {
             pub fn new(value: $ty) -> Result<$name, $crate::error::CoreError> {
                 let sent = serde_json::to_value(&value).map_err(|cause| {
-                    $crate::error::CoreError::wrap("Could not check the argument.", cause)
+                    $crate::error::CoreError::wrap($crate::said::CHECK_COULD_NOT_CHECK_THE_ARGUMENT, cause)
                 })?;
                 $name::try_from(sent).map_err($crate::error::CoreError::new)
             }
@@ -216,7 +216,7 @@ pub(crate) use {list, number, parsed, shaped, text, value};
 /* ── Decoding and the shared checks ── */
 
 /// A custom message for a rejected value.
-pub(crate) type Msg = Option<&'static str>;
+pub(crate) type Msg = Option<crate::said::Said>;
 
 /// Decodes `value` as `T`. A rejection takes the message `messages` names for the keys of the
 /// rejected value's path, else the decoder's own text.
@@ -229,9 +229,18 @@ pub fn decode<T: DeserializeOwned>(
 
 fn refusal(error: &decoder::Error, messages: fn(&[&str]) -> Msg) -> Refusal {
     match messages(&error.keys()) {
-        Some(message) => message.to_owned(),
-        None => error.to_string(),
+        Some(message) => message,
+        None => match &error.refusal {
+            Some(refusal) if error.path.is_empty() => refusal.clone(),
+            Some(refusal) => crate::said::check_refused_at(error.path_text(), refusal),
+            None => crate::said::Said::data(error.to_string()),
+        },
     }
+}
+
+pub(crate) fn serde_refusal(path: &str, error: impl std::fmt::Display) -> Refusal {
+    let text = format!("{path}: {error}");
+    crate::said::Said::data(text)
 }
 
 /// No custom messages.
@@ -247,9 +256,9 @@ pub(crate) fn is_object(value: &Value) -> bool {
 /// `msg`, or a description of what the value at `path` should have been.
 fn reject(msg: Msg, path: &str, expected: &str) -> Refusal {
     match msg {
-        Some(message) => message.to_owned(),
-        None if path.is_empty() => format!("invalid value, expected {expected}"),
-        None => format!("{path}: invalid value, expected {expected}"),
+        Some(message) => message,
+        None if path.is_empty() => crate::said::check_invalid_value(expected),
+        None => crate::said::check_invalid_value_at(path, expected),
     }
 }
 
@@ -321,9 +330,10 @@ pub(crate) fn picked<T: DeserializeOwned>(
     options: &[&str],
     msg: Msg,
 ) -> Result<T, Refusal> {
-    let text: String = decode(value, plain).map_err(|error| msg.map_or(error, str::to_owned))?;
+    let text: String = decode(value, plain).map_err(|error| msg.clone().unwrap_or(error))?;
     one_of(&text, options, msg, "")?;
-    serde_json::from_value(Value::String(text)).map_err(|error| error.to_string())
+    serde_json::from_value(Value::String(text))
+        .map_err(|error| crate::said::Said::data(error.to_string()))
 }
 
 /// A whole number from `MIN` to `MAX`: any other is refused with the range.
@@ -378,7 +388,7 @@ pub(crate) fn engine_position(text: &str) -> Result<(), Refusal> {
     if kchess_domain::position::fen_problem(text)
         == Some(kchess_domain::position::FenProblem::TooManyPieces)
     {
-        return Err("Each side can have at most 16 pieces.".into());
+        return Err(crate::said::CHECK_EACH_SIDE_CAN_HAVE_AT_MOST_16_PIECES);
     }
     Ok(())
 }
@@ -395,13 +405,13 @@ pub(crate) fn analysis_position(text: &str, variant: Option<Variant>) -> Result<
         max_chars(text, 120, None, "fen")?;
         return match replay::replay_setup::<&str>(variant, text, &[]) {
             Some(_) => Ok(()),
-            None => Err("Invalid position.".into()),
+            None => Err(crate::said::CHECK_INVALID_POSITION),
         };
     }
-    fen(text, None, Some("Invalid position."), "fen")?;
+    fen(text, None, Some(crate::said::CHECK_INVALID_POSITION), "fen")?;
     engine_position(text)?;
     if replay::fen_after(text, &[] as &[&str], 0).is_none() {
-        return Err("Invalid analysis position or move history.".into());
+        return Err(crate::said::CHECK_INVALID_ANALYSIS_POSITION_OR_MOVE_HISTORY);
     }
     Ok(())
 }
@@ -416,7 +426,7 @@ impl TryFrom<Value> for Fen {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        decode(value, |_| Some("Invalid position.")).map(Fen)
+        decode(value, |_| Some(crate::said::CHECK_INVALID_POSITION)).map(Fen)
     }
 }
 
@@ -437,7 +447,7 @@ impl TryFrom<Value> for Position {
 
 /* ── Accounts ── */
 
-const USERNAME: &str = "Enter a valid Lichess username.";
+const USERNAME: crate::said::Said = crate::said::CHECK_ENTER_A_VALID_LICHESS_USERNAME;
 
 /// A Lichess username, trimmed.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
@@ -469,7 +479,7 @@ impl TryFrom<Value> for OptionalAccount {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        let text: String = decode(value, |_| Some("Invalid account."))?;
+        let text: String = decode(value, |_| Some(crate::said::CHECK_INVALID_ACCOUNT))?;
         if text.is_empty() {
             return Ok(OptionalAccount(text));
         }
@@ -488,7 +498,7 @@ impl TryFrom<Value> for LichessId {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const INVALID: &str = "Invalid id.";
+        const INVALID: crate::said::Said = crate::said::CHECK_INVALID_ID;
         let text: String = decode(value, |_| Some(INVALID))?;
         matches(&text, patterns::lichess_id, Some(INVALID), "", "")?;
         Ok(LichessId(text))
@@ -512,7 +522,7 @@ impl TryFrom<Value> for LichessPictureUrl {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const INVALID: &str = "Not a picture on Lichess.";
+        const INVALID: crate::said::Said = crate::said::CHECK_NOT_A_PICTURE_ON_LICHESS;
         let text: String = decode(value, |_| Some(INVALID))?;
         max_chars(&text, 2000, Some(INVALID), "")?;
         ensure(is_lichess_picture(&text), Some(INVALID), "", || {
@@ -526,7 +536,13 @@ impl TryFrom<Value> for LichessPictureUrl {
 
 /// One UCI move (`e2e4`, `e7e8q`).
 pub(crate) fn uci(text: &str) -> Result<(), Refusal> {
-    matches(text, patterns::uci_move, Some("Invalid move."), "", "")
+    matches(
+        text,
+        patterns::uci_move,
+        Some(crate::said::CHECK_INVALID_MOVE),
+        "",
+        "",
+    )
 }
 
 /// A move in UCI notation (`e2e4`, `e7e8q`).
@@ -538,13 +554,13 @@ impl TryFrom<Value> for Uci {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        let text: String = decode(value, |_| Some("Invalid move."))?;
+        let text: String = decode(value, |_| Some(crate::said::CHECK_INVALID_MOVE))?;
         uci(&text)?;
         Ok(Uci(text))
     }
 }
 
-const GAME_ID: &str = "Invalid game id.";
+const GAME_ID: crate::said::Said = crate::said::CHECK_INVALID_GAME_ID;
 
 /// A game's id: a Lichess game, or a Chess.com one as KChess keeps it (`cc-l…`, `cc-d…`).
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
@@ -586,7 +602,7 @@ impl TryFrom<Value> for ReviewKey {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const INVALID: &str = "Invalid review.";
+        const INVALID: crate::said::Said = crate::said::CHECK_INVALID_REVIEW;
         let key: String = decode(value, |_| Some(INVALID))?;
         matches(&key, patterns::review_key, Some(INVALID), "", "")?;
         Ok(ReviewKey(key))
@@ -653,17 +669,26 @@ mod tests {
     #[test]
     fn a_move_and_a_game_id_are_kept_as_sent() {
         assert_eq!(checked::<Uci>(json!("e7e8q")), Ok(json!("e7e8q")));
-        assert_eq!(checked::<Uci>(json!("e9")), Err("Invalid move.".into()));
+        assert_eq!(
+            checked::<Uci>(json!("e9")),
+            Err(crate::said::CHECK_INVALID_MOVE)
+        );
         assert_eq!(checked::<GameId>(json!("abcd1234")), Ok(json!("abcd1234")));
         assert_eq!(checked::<GameId>(json!("cc-l42")), Ok(json!("cc-l42")));
-        assert_eq!(checked::<GameId>(json!("ab")), Err(GAME_ID.into()));
+        assert_eq!(checked::<GameId>(json!("ab")), Err(GAME_ID));
     }
 
     #[test]
     fn a_position_is_checked_by_its_variant_s_rules() {
         let zh = "rnb1kbnr/ppp1pppp/8/3q4/8/8/PPPP1PPP/RNBQKBNR[Pp] w KQkq - 0 3";
         assert_eq!(analysis_position(zh, Some(Variant::Crazyhouse)), Ok(()));
-        assert_eq!(analysis_position(zh, None), Err("Invalid position.".into()));
-        assert_eq!(check::<Position>(json!(1)), Err("Invalid position.".into()));
+        assert_eq!(
+            analysis_position(zh, None),
+            Err(crate::said::CHECK_INVALID_POSITION)
+        );
+        assert_eq!(
+            check::<Position>(json!(1)),
+            Err(crate::said::CHECK_INVALID_POSITION)
+        );
     }
 }

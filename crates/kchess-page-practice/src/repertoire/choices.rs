@@ -6,6 +6,7 @@ use crate::studies::StudyHandle;
 use crate::widgets::Choice;
 use gpui_kit::*;
 use kchess_contracts::types::{RepertoireChapter, RepertoireStudy, Study, StudyChapter as Chapter};
+use kchess_ui::text;
 use kchess_ui_board::game::OpeningChoice;
 use shakmaty::Color;
 
@@ -215,7 +216,7 @@ impl Repertoire {
 
         let mut chapters = vec![choice(
             RepertoireChapter::All.as_str(),
-            "All chapters".into(),
+            text::practice::ALL_CHAPTERS.into(),
         )];
         if let Some(study) = self.study(cx) {
             chapters.extend(study.chapters.iter().enumerate().map(|(index, chapter)| {

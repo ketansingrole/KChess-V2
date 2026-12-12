@@ -1,5 +1,7 @@
 use super::*;
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::icon_size;
@@ -12,8 +14,8 @@ impl PlayersPage {
             .small()
             .icon(icon("x"))
             // gpui-lints: allow(icon_per_label) empties the recent names; Clear elsewhere deletes
-            .label("Clear")
-            .accessibility_label("Clear recent players")
+            .label(text::players::CLEAR)
+            .accessibility_label(text::players::CLEAR_RECENT_PLAYERS)
             .on_click(cx.listener(move |_, _, _, cx| {
                 player_search::clear_recent(site, cx);
                 cx.notify();
@@ -21,7 +23,7 @@ impl PlayersPage {
         let recent = NameGroup {
             action: Some(clear.into_any_element()),
             ..NameGroup::new(
-                "Recent",
+                text::players::RECENT.as_str(),
                 "players-suggestion",
                 player_search::recent(site, cx),
             )
@@ -30,7 +32,11 @@ impl PlayersPage {
             _ if self.fide_search => Vec::new(),
             GameSite::Lichess => vec![
                 recent,
-                NameGroup::new("Following", "players-followed", followed.to_vec()),
+                NameGroup::new(
+                    text::PAGE_FRIENDS.as_str(),
+                    "players-followed",
+                    followed.to_vec(),
+                ),
             ],
             GameSite::Chesscom => {
                 let starts = typed.trim().to_lowercase();
@@ -40,15 +46,18 @@ impl PlayersPage {
                     .iter()
                     .map(|account| account.username.clone())
                     .collect();
-                [recent, NameGroup::new("Synced", "players-synced", synced)]
-                    .into_iter()
-                    .map(|mut group| {
-                        group
-                            .names
-                            .retain(|name| name.to_lowercase().starts_with(&starts));
-                        group
-                    })
-                    .collect()
+                [
+                    recent,
+                    NameGroup::new(text::players::SYNCED.as_str(), "players-synced", synced),
+                ]
+                .into_iter()
+                .map(|mut group| {
+                    group
+                        .names
+                        .retain(|name| name.to_lowercase().starts_with(&starts));
+                    group
+                })
+                .collect()
             }
         }
     }
@@ -120,7 +129,7 @@ impl PlayersPage {
                 id: "players-match",
                 field,
                 typed: &typed,
-                typed_hint: (!fide).then_some("Look up"),
+                typed_hint: (!fide).then_some(text::players::LOOK_UP.as_str()),
                 known,
                 shown: shown.as_deref(),
             },
@@ -135,7 +144,7 @@ impl PlayersPage {
             Button::new("players-back")
                 .ghost()
                 .icon(icon("arrow-left"))
-                .label("Leaderboard")
+                .label(text::players::LEADERBOARD)
                 .on_click(cx.listener(|this, _, window, cx| this.show_leaderboard(window, cx)))
         });
         let site_pills = self.site_pills(palette, cx);
@@ -151,7 +160,6 @@ impl PlayersPage {
                 self.profile_loading
                     .error()
                     .or(self.fide_loading.error())
-                    .cloned()
                     .map(|error| {
                         h_flex()
                             .justify_center()
@@ -195,7 +203,7 @@ impl PlayersPage {
                         .small()
                         .outline()
                         .icon(icon("user-plus"))
-                        .label("Follow player")
+                        .label(text::players::FOLLOW_PLAYER)
                         .disabled(busy)
                         .on_click(move |_, window, cx| follow(follow_name.clone(), window, cx)),
                 )
@@ -206,7 +214,7 @@ impl PlayersPage {
                         .small()
                         .primary()
                         .icon(icon("swords"))
-                        .label("Challenge")
+                        .label(text::players::CHALLENGE)
                         .on_click(move |_, window, cx| {
                             follow_link(Link::ChallengePlayer(challenge_name.clone()), window, cx)
                         }),
@@ -217,7 +225,7 @@ impl PlayersPage {
                             .small()
                             .outline()
                             .icon(icon("message-circle"))
-                            .label("Message")
+                            .label(text::players::MESSAGE)
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.open_message(window, cx)),
                             ),
@@ -230,7 +238,7 @@ impl PlayersPage {
                         .small()
                         .outline()
                         .icon(icon("tv"))
-                        .label("Watch")
+                        .label(text::PAGE_WATCH)
                         .on_click(move |_, window, cx| {
                             follow_link(Link::WatchPlayer(watched.clone()), window, cx)
                         }),
@@ -238,9 +246,9 @@ impl PlayersPage {
             })
             .children(self.relation.as_ref().map(|relation| {
                 let label = if relation.blocking {
-                    "Unblock"
+                    text::players::UNBLOCK
                 } else {
-                    "Block"
+                    text::players::BLOCK
                 };
                 let page = cx.entity().downgrade();
                 Button::new("players-more")
@@ -248,8 +256,8 @@ impl PlayersPage {
                     .size(kchess_ui::widgets::ICON_TARGET)
                     .ghost()
                     .icon(icon("ellipsis"))
-                    .tooltip("More actions")
-                    .accessibility_label("More actions")
+                    .tooltip(text::players::MORE_ACTIONS)
+                    .accessibility_label(text::players::MORE_ACTIONS)
                     .disabled(!kchess_ui_app::network::online(cx))
                     .dropdown_menu(move |menu, _, _| {
                         let page = page.clone();
@@ -269,16 +277,17 @@ impl PlayersPage {
             let of = |users: &std::collections::BTreeMap<String, f64>, name: &str| {
                 users.get(&name.to_lowercase()).copied().unwrap_or_default()
             };
-            let mut text = format!(
-                "You (@{me}) {} – {} {username} over {games} games",
-                of(&record.users, me),
-                of(&record.users, username)
+            let mut text = text::players::you_over_games(
+                me,
+                &(of(&record.users, me)),
+                &(of(&record.users, username)),
+                username,
+                games,
             );
             if let Some(matchup) = record.matchup.as_ref().filter(|today| today.nb_games > 0) {
-                text.push_str(&format!(
-                    " · today {} – {}",
-                    of(&matchup.users, me),
-                    of(&matchup.users, username)
+                text.push_str(&text::players::today(
+                    &(of(&matchup.users, me)),
+                    &(of(&matchup.users, username)),
                 ));
             }
             Some(text)
@@ -296,21 +305,20 @@ impl PlayersPage {
         let me = accounts.active(cx);
         let status = self.status.clone().unwrap_or_default();
         let title = profile.title.as_deref();
-        let mut line = format!(
-            "{} games · joined {}",
+        let mut line = text::players::games_joined(
             widgets::format_count(
                 profile
                     .count
                     .as_ref()
                     .and_then(|count| count.all)
-                    .unwrap_or_default() as f64
+                    .unwrap_or_default() as f64,
             ),
             profile
                 .created_at
-                .map_or("?".into(), |at| local_date(at as f64))
+                .map_or("?".into(), |at| local_date(at as f64)),
         );
         if let Some(seen) = profile.seen_at {
-            line.push_str(&format!(" · seen {}", local_date(seen as f64)));
+            line.push_str(&text::players::seen(local_date(seen as f64)));
         }
         let score = self.score_line(me.as_deref(), &username);
         widgets::card(palette)
@@ -324,9 +332,11 @@ impl PlayersPage {
                     .child(player_heading(
                         title,
                         username.clone(),
-                        status
-                            .online
-                            .then_some(if status.playing { "Playing" } else { "Online" }),
+                        status.online.then_some(if status.playing {
+                            text::players::PLAYING.as_str()
+                        } else {
+                            text::players::ONLINE.as_str()
+                        }),
                         line,
                         palette,
                     ))
@@ -338,14 +348,20 @@ impl PlayersPage {
                     .is_some_and(|relation| relation.blocking),
                 |card| {
                     card.child(widgets::hint(
-                        format!("Blocked by @{}", me.clone().unwrap_or_default()),
+                        text::players::blocked_by(me.clone().unwrap_or_default()),
                         palette,
                     ))
                 },
             )
             .when(!self.extras_failed.is_empty(), |card| {
                 card.child(widgets::hint(
-                    format!("Could not load {}", self.extras_failed.join(" or ")),
+                    text::players::could_not_load(
+                        self.extras_failed
+                            .iter()
+                            .map(|failed| failed.to_string())
+                            .collect::<Vec<_>>()
+                            .join(text::players::OR.as_str()),
+                    ),
                     palette,
                 ))
             })
@@ -384,7 +400,7 @@ impl PlayersPage {
                     v_flex()
                         .flex_1()
                         .min_w_0()
-                        .child(widgets::heading("Record", palette))
+                        .child(widgets::heading(text::players::RECORD, palette))
                         .children(rating.map(|(rating, parts)| {
                             h_flex()
                                 .flex_wrap()
@@ -408,7 +424,7 @@ impl PlayersPage {
                     div().w(px(150.)).flex_none().child(
                         Select::new(&self.perf_select)
                             .small()
-                            .accessibility_label("Rating speed"),
+                            .accessibility_label(text::players::RATING_SPEED),
                     ),
                 ),
         )
@@ -421,10 +437,10 @@ impl PlayersPage {
                 parts.push(format!("± {}", deviation.round()));
             }
             if let Some(rank) = stats.rank {
-                parts.push(format!("rank #{rank}"));
+                parts.push(text::players::rank(rank));
             }
             if let Some(percentile) = stats.percentile {
-                parts.push(format!("better than {percentile}% of players"));
+                parts.push(text::players::better_than_of_players(&percentile));
             }
             (
                 stats.rating.map_or("–".into(), |r| r.round().to_string()),
@@ -443,7 +459,7 @@ impl PlayersPage {
         let Some(stats) = &self.stats else {
             return card.child(widgets::loading_rows(
                 "players-stats-loading",
-                "Loading…",
+                text::players::LOADING,
                 3,
                 palette,
             ));
@@ -453,7 +469,7 @@ impl PlayersPage {
         let rows = record_rows(stats);
         card = card
             .child(widgets::result_row(
-                "Results",
+                text::players::RESULTS,
                 None,
                 (count(counts.win), count(counts.draw), count(counts.loss)),
                 palette,
@@ -466,16 +482,16 @@ impl PlayersPage {
                 .gap(space::L)
                 .mt(space::S)
                 .child(opponent_list(
-                    "Best rated wins",
+                    text::players::BEST_RATED_WINS.as_str(),
                     &stats.best_wins,
-                    "None yet",
+                    text::players::NONE_YET.as_str(),
                     "best-win",
                     palette,
                 ))
                 .child(opponent_list(
-                    "Worst rated losses",
+                    text::players::WORST_RATED_LOSSES.as_str(),
                     &stats.worst_losses,
-                    "None",
+                    text::players::NONE.as_str(),
                     "worst-loss",
                     palette,
                 )),
@@ -488,7 +504,7 @@ impl PlayersPage {
             .gap(space::S)
             .justify_between()
             .items_center()
-            .child(widgets::heading("Leaderboard", palette))
+            .child(widgets::heading(text::players::LEADERBOARD, palette))
             .child(
                 h_flex()
                     .gap(space::S)
@@ -497,14 +513,14 @@ impl PlayersPage {
                             Select::new(&self.title_select)
                                 .small()
                                 .disabled(self.board.is_none())
-                                .accessibility_label("Leaderboard titles"),
+                                .accessibility_label(text::players::LEADERBOARD_TITLES),
                         ),
                     )
                     .child(
                         div().w(px(160.)).child(
                             Select::new(&self.board_select)
                                 .small()
-                                .accessibility_label("Leaderboard speed"),
+                                .accessibility_label(text::players::LEADERBOARD_SPEED),
                         ),
                     ),
             )
@@ -528,7 +544,7 @@ impl PlayersPage {
         let Some(board) = &self.board else {
             return card.child(widgets::loading_rows(
                 "players-board-loading",
-                "Loading…",
+                text::players::LOADING,
                 5,
                 palette,
             ));
@@ -541,8 +557,10 @@ impl PlayersPage {
             .collect();
         if shown.is_empty() && !board.is_empty() {
             let none = match filter {
-                LeaderboardTitles::Titled => "No titled players in this leaderboard".to_string(),
-                title => format!("No {} in this leaderboard", title.as_str()),
+                LeaderboardTitles::Titled => {
+                    text::players::NO_TITLED_PLAYERS_IN_THIS_LEADERBOARD.to_string()
+                }
+                title => text::players::no_in_this_leaderboard_2(title.as_str()),
             };
             return card.child(
                 h_flex()
@@ -551,7 +569,7 @@ impl PlayersPage {
                     .child(widgets::hint(none, palette))
                     .child(
                         widgets::text_button("players-board-all")
-                            .label("Show all players")
+                            .label(text::players::SHOW_ALL_PLAYERS)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.show_titles(LeaderboardTitles::All, cx)
                             })),
@@ -574,8 +592,13 @@ impl PlayersPage {
 
     fn tops_grid(&self, palette: &Palette, cx: &mut Context<Self>) -> AnyElement {
         let Some(tops) = &self.tops else {
-            return widgets::loading_rows("players-tops-loading", "Loading…", 5, palette)
-                .into_any_element();
+            return widgets::loading_rows(
+                "players-tops-loading",
+                text::players::LOADING,
+                5,
+                palette,
+            )
+            .into_any_element();
         };
         h_flex()
             .id("players-tops")
@@ -617,7 +640,7 @@ impl PlayersPage {
                                 div()
                                     .w(px(20.))
                                     .flex_none()
-                                    .text_right()
+                                    .text_align_end()
                                     .text_color(palette.text_muted)
                                     .child((index + 1).to_string()),
                             )
@@ -645,22 +668,22 @@ impl PlayersPage {
     pub(super) fn days_card(&self, narrow: bool, palette: &Palette) -> Div {
         let card = widgets::card(palette)
             .gap(space::S)
-            .child(widgets::heading("Activity", palette));
+            .child(widgets::heading(text::ACTIVITY, palette));
         if self.days_error {
             return card.child(widgets::hint(
-                "Lichess isn't sending this player's activity",
+                text::players::LICHESS_ISNT_SENDING_THIS_PLAYERS_ACTIVITY,
                 palette,
             ));
         }
         match &self.days {
             None => card.child(widgets::loading_rows(
                 "players-days-loading",
-                "Loading…",
+                text::players::LOADING,
                 3,
                 palette,
             )),
             Some(days) if days.is_empty() => {
-                card.child(widgets::hint("No recent activity", palette))
+                card.child(widgets::hint(text::players::NO_RECENT_ACTIVITY, palette))
             }
             Some(days) => card.child(kchess_ui_data::activity::activity_list(
                 "players-activity",
@@ -674,11 +697,11 @@ impl PlayersPage {
     pub(super) fn games_card(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
         let card = widgets::card(palette)
             .gap(space::S)
-            .child(widgets::heading("Recent games", palette));
+            .child(widgets::heading(text::RECENT_GAMES, palette));
         if self.games_error {
             return card.child(widgets::retry_line(
                 "players-games-retry",
-                "Lichess isn't sending this player's games right now",
+                text::players::LICHESS_ISNT_SENDING_THIS_PLAYERS_GAMES,
                 palette.text_muted,
                 cx.listener(|this, _, _, cx| this.load_activity(cx)),
             ));
@@ -686,11 +709,13 @@ impl PlayersPage {
         match &self.games {
             None => card.child(widgets::loading_rows(
                 "players-games-loading",
-                "Loading…",
+                text::players::LOADING,
                 4,
                 palette,
             )),
-            Some(games) if games.is_empty() => card.child(widgets::hint("No games yet", palette)),
+            Some(games) if games.is_empty() => {
+                card.child(widgets::hint(text::NO_GAMES_YET, palette))
+            }
             Some(games) => card.children(games.iter().enumerate().map(|(index, game)| {
                 let chosen = game.clone();
                 game_row(
@@ -729,7 +754,7 @@ pub(super) fn player_heading(
         )
         .child(widgets::hint(line, palette))
 }
-fn record_rows(stats: &PerfStats) -> [(&'static str, String); 8] {
+fn record_rows(stats: &PerfStats) -> [(text::Message, String); 8] {
     let counts = stats.count.clone().unwrap_or_default();
     let count = |value: Option<i64>| value.unwrap_or_default() as f64;
     let mark = |mark: &Option<kchess_contracts::types::PerfMark>| match mark {
@@ -743,30 +768,32 @@ fn record_rows(stats: &PerfStats) -> [(&'static str, String); 8] {
         None => "–".into(),
     };
     let streak = |streak: kchess_contracts::types::PerfStreak, word: &str| {
-        format!("{} now · {word} {}", streak.current, streak.best)
+        text::players::now(streak.current, word, streak.best)
     };
     [
         (
-            "Games",
-            format!("{} · {} rated", count(counts.all), count(counts.rated)),
+            text::GAMES,
+            text::players::rated(&count(counts.all), &count(counts.rated)),
         ),
         (
-            "Opponents' average",
+            text::players::OPPONENTS_AVERAGE,
             counts.op_avg.unwrap_or_default().round().to_string(),
         ),
-        ("Time played", hours(count(counts.seconds))),
+        (text::players::TIME_PLAYED, hours(count(counts.seconds))),
         (
-            "Tournament games",
-            format!(
-                "{} · berserked {}",
-                count(counts.tour),
-                count(counts.berserk)
-            ),
+            text::players::TOURNAMENT_GAMES,
+            text::players::berserked(&count(counts.tour), &count(counts.berserk)),
         ),
-        ("Highest", mark(&stats.highest)),
-        ("Lowest", mark(&stats.lowest)),
-        ("Winning streak", streak(stats.win_streak, "best")),
-        ("Losing streak", streak(stats.loss_streak, "worst")),
+        (text::players::HIGHEST, mark(&stats.highest)),
+        (text::players::LOWEST, mark(&stats.lowest)),
+        (
+            text::players::WINNING_STREAK,
+            streak(stats.win_streak, "best"),
+        ),
+        (
+            text::players::LOSING_STREAK,
+            streak(stats.loss_streak, "worst"),
+        ),
     ]
 }
 
@@ -805,7 +832,7 @@ fn numeric(width: f32) -> Div {
     div()
         .w(px(width))
         .flex_none()
-        .text_right()
+        .text_align_end()
         .font_features(widgets::tabular())
 }
 
@@ -852,7 +879,7 @@ fn board_row(index: usize, entry: &LeaderboardEntry, palette: &Palette) -> AnyEl
                 .id(("players-board-change", index))
                 .tooltip(|window, cx| {
                     gpui_kit::component::tooltip::Tooltip::new(
-                        "Rating change over the last 12 games",
+                        text::players::RATING_CHANGE_OVER_THE_LAST_12.text(),
                     )
                     .build(window, cx)
                 })
@@ -874,7 +901,7 @@ fn board_row(index: usize, entry: &LeaderboardEntry, palette: &Palette) -> AnyEl
 }
 
 pub(super) fn detail_rows(
-    rows: impl IntoIterator<Item = (&'static str, String)>,
+    rows: impl IntoIterator<Item = (text::Message, String)>,
     palette: &Palette,
 ) -> Div {
     v_flex().children(rows.into_iter().map(|(label, value)| {

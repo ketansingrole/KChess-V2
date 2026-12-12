@@ -62,7 +62,7 @@ impl Services {
         let http = crate::net::Http::build(http_client_builder(), None, None, host.as_ref())
             .map_err(|cause| {
                 kchess_contracts::error::CoreError::caused_by(
-                    "Could not start a connection.",
+                    kchess_contracts::said::COULD_NOT_START_A_CONNECTION,
                     cause,
                 )
             })?;
@@ -71,7 +71,7 @@ impl Services {
             crate::net::Http::build(super::pictures::client_builder(), None, None, host.as_ref())
                 .map_err(|cause| {
                 kchess_contracts::error::CoreError::caused_by(
-                    "Could not start a connection.",
+                    kchess_contracts::said::COULD_NOT_START_A_CONNECTION,
                     cause,
                 )
             })?;

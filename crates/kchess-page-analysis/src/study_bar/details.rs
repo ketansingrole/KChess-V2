@@ -2,10 +2,13 @@
 
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_domain::pgn::tag;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font::TextRole as _;
 
 use crate::AnalysisPage;
@@ -22,7 +25,7 @@ const RESULTS: [GameResult; 4] = [
 
 /// The game's details (`Game details…`): its players, event, date and result, edited in place.
 pub(super) struct GameDetails {
-    fields: Vec<(&'static str, &'static str, Entity<InputState>)>,
+    fields: Vec<(&'static str, text::Message, Entity<InputState>)>,
     result: Entity<SelectState<Vec<SharedString>>>,
     _subscriptions: Vec<Subscription>,
 }
@@ -35,10 +38,10 @@ impl GameDetails {
     ) -> Self {
         let mut subscriptions = Vec::new();
         let fields: Vec<_> = [
-            ("White", "White", ""),
-            ("Black", "Black", ""),
-            ("Event", "Event", ""),
-            ("Date", "Date", "YYYY.MM.DD"),
+            (tag::WHITE, text::SIDE_WHITE, ""),
+            (tag::BLACK, text::SIDE_BLACK, ""),
+            (tag::EVENT, text::analysis::EVENT, ""),
+            (tag::DATE, text::analysis::DATE, "YYYY.MM.DD"),
         ]
         .into_iter()
         .map(|(key, label, placeholder)| {
@@ -60,7 +63,7 @@ impl GameDetails {
             (key, label, input)
         })
         .collect();
-        let current = analysis.read(cx).header("Result");
+        let current = analysis.read(cx).header(tag::RESULT);
         let chosen = RESULTS
             .iter()
             .position(|result| result.as_str() == current)
@@ -82,7 +85,9 @@ impl GameDetails {
             move |_, _, event: &SelectEvent<Vec<SharedString>>, cx| {
                 if let SelectEvent::Confirm(Some(value)) = event {
                     let value = value.to_string();
-                    target.update(cx, |analysis, cx| analysis.set_header("Result", &value, cx));
+                    target.update(cx, |analysis, cx| {
+                        analysis.set_header(tag::RESULT, &value, cx)
+                    });
                 }
             },
         ));
@@ -97,7 +102,7 @@ impl GameDetails {
 impl Render for GameDetails {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
-        let field = |label: &'static str, control: AnyElement| {
+        let field = |label: text::Message, control: AnyElement| {
             v_flex()
                 .flex_1()
                 .gap(space::S)
@@ -114,7 +119,7 @@ impl Render for GameDetails {
             .iter()
             .map(|(_, label, input)| {
                 field(
-                    label,
+                    *label,
                     Input::new(input).aria_label(*label).into_any_element(),
                 )
                 .into_any_element()
@@ -122,9 +127,9 @@ impl Render for GameDetails {
             .collect();
         cells.push(
             field(
-                "Result",
+                text::analysis::RESULT,
                 Select::new(&self.result)
-                    .accessibility_label("Result")
+                    .accessibility_label(text::analysis::RESULT)
                     .into_any_element(),
             )
             .into_any_element(),

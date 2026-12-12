@@ -3,7 +3,7 @@
 use super::*;
 use serde::de::{self, Visitor};
 
-wire_enum!(#[doc = "Everything the runs table (local scores) records."] RunKind, RUN_KINDS refused "Invalid kind of run." {
+wire_enum!(#[doc = "Everything the runs table (local scores) records."] RunKind, RUN_KINDS refused crate::said::CHECK_INVALID_KIND_OF_RUN {
     Storm = "storm",
     Streak = "streak",
     Rush = "rush",

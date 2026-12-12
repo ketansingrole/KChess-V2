@@ -1,5 +1,6 @@
 //! Challenges and games in progress: the account's challenges, the event stream kept open for
 //! them, and the games waiting on a move.
+use kchess_ui::text;
 
 use super::*;
 
@@ -214,7 +215,7 @@ impl OnlineState {
                 this.update(cx, |this, cx| {
                     notice(
                         cx,
-                        format!("Accepted. Your game against {opponent} is under Correspondence."),
+                        text::online::accepted_your_game_against_is_under(&opponent),
                     );
                     this.refresh_ongoing(cx);
                 })
@@ -289,10 +290,7 @@ pub(crate) fn describe_control(control: &ChallengeTimeControl) -> String {
         ),
         ChallengeTimeControl::Correspondence { days } => {
             let days = days.as_f64().unwrap_or_default();
-            format!(
-                "{days} {} per move",
-                if days == 1. { "day" } else { "days" }
-            )
+            kchess_ui::text::days_per_move(days.max(0.).round() as u64)
         }
         ChallengeTimeControl::Unlimited => "∞".into(),
     }
@@ -308,11 +306,15 @@ pub fn challenge_alert(challenge: &ChallengeInfo) -> (String, String) {
         .as_ref()
         .and_then(serde_json::Number::as_f64)
     {
-        Some(rating) => format!("{name} ({rating}) challenges you"),
-        None => format!("{name} challenges you"),
+        Some(rating) => text::online::challenges_you(name, &rating),
+        None => text::online::challenges_you_2(name),
     };
     let variant = &challenge.variant_name;
-    let rated = if challenge.rated { "Rated" } else { "Casual" };
+    let rated = if challenge.rated {
+        text::online::RATED
+    } else {
+        text::online::CASUAL
+    };
     let control = describe_control(&challenge.time_control);
     (title, format!("{control} · {variant} · {rated}"))
 }

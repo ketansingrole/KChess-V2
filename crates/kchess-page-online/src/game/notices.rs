@@ -2,6 +2,7 @@
 
 use super::*;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 
@@ -40,13 +41,13 @@ impl OnlinePage {
         Some(
             offer(
                 "check",
-                format!("Play {san}?"),
+                text::online::play(&san),
                 vec![
                     Button::new("move-confirm")
                         .small()
                         .primary()
-                        .label("Confirm")
-                        .tooltip("Return")
+                        .label(text::online::CONFIRM)
+                        .tooltip(text::online::RETURN)
                         .on_click(move |_, _, cx| {
                             confirm.update(cx, |page, cx| page.confirm_move(cx)).ok();
                         })
@@ -54,8 +55,8 @@ impl OnlinePage {
                     Button::new("move-cancel")
                         .small()
                         .outline()
-                        .label("Cancel")
-                        .tooltip("Esc")
+                        .label(text::CANCEL)
+                        .tooltip(text::online::ESC)
                         .on_click(move |_, _, cx| {
                             cancel.update(cx, |page, cx| page.cancel_move(cx)).ok();
                         })
@@ -77,7 +78,7 @@ impl OnlinePage {
         palette: &Palette,
     ) -> Vec<AnyElement> {
         let playing = online.phase == Phase::Playing;
-        let opponent = model.online_opponent.clone();
+        let opponent = text::said(&model.online_opponent);
         let now = crate::state::now();
         let seconds_until = |at: Option<f64>| at.map(|at| ((at - now) / 1000.).ceil().max(0.));
         let first_move_in = seconds_until(model.first_move_by).filter(|_| playing);
@@ -90,7 +91,7 @@ impl OnlinePage {
             notices.push(
                 offer(
                     "timer",
-                    format!("Move within {seconds}s or the game is aborted"),
+                    text::online::move_within_s_or_the_game(&seconds),
                     Vec::new(),
                     palette,
                 )
@@ -105,9 +106,9 @@ impl OnlinePage {
                 offer(
                     "wifi-off",
                     if seconds > 0. {
-                        format!("{opponent} left the game. You can claim the win in {seconds}s.")
+                        text::online::left_the_game_you_can_claim(&opponent, &seconds)
                     } else {
-                        format!("{opponent} left the game")
+                        text::online::left_the_game(&opponent)
                     },
                     if seconds > 0. {
                         Vec::new()
@@ -115,13 +116,13 @@ impl OnlinePage {
                         vec![
                             small(
                                 "claim-win",
-                                "Claim victory",
+                                text::online::CLAIM_VICTORY.as_str(),
                                 true,
                                 OnlineAction::ClaimVictory,
                             ),
                             small(
                                 "claim-draw",
-                                "Call it a draw",
+                                text::online::CALL_IT_A_DRAW.as_str(),
                                 false,
                                 OnlineAction::ClaimDraw,
                             ),
@@ -152,16 +153,26 @@ fn small(id: &'static str, label: &'static str, primary: bool, run: OnlineAction
 
 /// A draw or takeback offered, either way.
 fn offer_notices(model: &Model, palette: &Palette) -> Vec<AnyElement> {
-    let opponent = model.online_opponent.clone();
+    let opponent = text::said(&model.online_opponent);
     let mut notices = Vec::new();
     match model.draw_offer {
         Offer::Theirs => notices.push(
             offer(
                 "handshake",
-                format!("{opponent} offers a draw"),
+                text::online::offers_a_draw(&opponent),
                 vec![
-                    small("draw-accept", "Accept", true, OnlineAction::AcceptDraw),
-                    small("draw-decline", "Decline", false, OnlineAction::DeclineDraw),
+                    small(
+                        "draw-accept",
+                        text::online::ACCEPT.as_str(),
+                        true,
+                        OnlineAction::AcceptDraw,
+                    ),
+                    small(
+                        "draw-decline",
+                        text::online::DECLINE.as_str(),
+                        false,
+                        OnlineAction::DeclineDraw,
+                    ),
                 ],
                 palette,
             )
@@ -170,10 +181,10 @@ fn offer_notices(model: &Model, palette: &Palette) -> Vec<AnyElement> {
         Offer::Mine => notices.push(
             offer(
                 "handshake",
-                "You offered a draw".into(),
+                text::online::YOU_OFFERED_A_DRAW.into(),
                 vec![small(
                     "draw-cancel",
-                    "Cancel offer",
+                    text::online::CANCEL_OFFER.as_str(),
                     false,
                     OnlineAction::DeclineDraw,
                 )],
@@ -187,12 +198,17 @@ fn offer_notices(model: &Model, palette: &Palette) -> Vec<AnyElement> {
         Offer::Theirs => notices.push(
             offer(
                 "undo-2",
-                format!("{opponent} asks to take back a move"),
+                text::online::asks_to_take_back_a_move(&opponent),
                 vec![
-                    small("takeback-accept", "Accept", true, OnlineAction::Takeback),
+                    small(
+                        "takeback-accept",
+                        text::online::ACCEPT.as_str(),
+                        true,
+                        OnlineAction::Takeback,
+                    ),
                     small(
                         "takeback-decline",
-                        "Decline",
+                        text::online::DECLINE.as_str(),
                         false,
                         OnlineAction::DeclineTakeback,
                     ),
@@ -204,10 +220,10 @@ fn offer_notices(model: &Model, palette: &Palette) -> Vec<AnyElement> {
         Offer::Mine => notices.push(
             offer(
                 "undo-2",
-                "Takeback requested".into(),
+                text::online::TAKEBACK_REQUESTED.into(),
                 vec![small(
                     "takeback-cancel",
-                    "Cancel",
+                    text::CANCEL.as_str(),
                     false,
                     OnlineAction::DeclineTakeback,
                 )],
@@ -227,12 +243,12 @@ fn rematch_notice(online: &OnlineState, palette: &Palette) -> Option<AnyElement>
     Some(
         offer(
             "repeat",
-            format!("{} wants a rematch", rematch.opponent.name),
+            text::online::wants_a_rematch(&rematch.opponent.name),
             vec![
                 Button::new("rematch-accept")
                     .small()
                     .primary()
-                    .label("Accept")
+                    .label(text::online::ACCEPT)
                     .on_click(move |_, _, cx| {
                         let challenge = accept.clone();
                         crate::state::handle(cx)
@@ -242,7 +258,7 @@ fn rematch_notice(online: &OnlineState, palette: &Palette) -> Option<AnyElement>
                 Button::new("rematch-decline")
                     .small()
                     .outline()
-                    .label("Decline")
+                    .label(text::online::DECLINE)
                     .on_click(move |_, _, cx| {
                         let challenge = decline.clone();
                         crate::state::handle(cx).update(cx, |online, cx| {

@@ -159,7 +159,7 @@ impl Store {
             return Err("OS credential encryption is unavailable.".to_string());
         }
         let name = username.trim();
-        check_username(name)?;
+        check_username(name).map_err(|cause| cause.english())?;
         self.migrate();
         if !still_current {
             return Err("Login was cancelled by logout.".to_string());
@@ -244,11 +244,11 @@ pub fn encrypt(plain: &str) -> String {
     format!("{ENCRYPTED_PREFIX}{plain}")
 }
 
-pub fn check_username(name: &str) -> Result<(), String> {
+pub fn check_username(name: &str) -> Result<(), kchess_contracts::said::Said> {
     check::<Username>(Value::String(name.into())).map(|_| ())
 }
 
-pub fn check_page_query(query: &Value) -> Result<GamePageQuery, String> {
+pub fn check_page_query(query: &Value) -> Result<GamePageQuery, kchess_contracts::said::Said> {
     check::<GamePageQuery>(query.clone())
 }
 

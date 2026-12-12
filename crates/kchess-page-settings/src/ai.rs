@@ -2,9 +2,12 @@
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::select::Select;
-use gpui_kit::component::{Disableable as _, IndexPath, Sizable as _, h_flex};
+use gpui_kit::component::{Disableable as _, IndexPath, Sizable as _};
 use gpui_kit::*;
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
+use kchess_ui::text;
 
 use super::SettingsPage;
 use crate::theme::Palette;
@@ -16,19 +19,18 @@ use kchess_ui_board::ai::{self, SENT_TO_OPENAI, USAGE_SETTINGS};
 pub(super) type Shown = (Vec<(String, String)>, Option<String>, AiEffort);
 
 /// The efforts on offer, with their labels.
-pub(crate) const EFFORTS: [(AiEffort, &str); 4] = [
-    (AiEffort::Auto, "Auto"),
-    (AiEffort::Low, "Low"),
-    (AiEffort::Medium, "Medium"),
-    (AiEffort::High, "High"),
+pub(crate) const EFFORTS: [(AiEffort, kchess_ui::text::Message); 4] = [
+    (AiEffort::Auto, text::settings::AUTO),
+    (AiEffort::Low, text::settings::LOW),
+    (AiEffort::Medium, text::settings::MEDIUM),
+    (AiEffort::High, text::settings::HIGH),
 ];
 
 fn chatgpt_hint(email: Option<String>, connected: bool) -> SharedString {
     match email {
         Some(email) if connected => format!("{email} · {SENT_TO_OPENAI}").into(),
-        _ if connected => format!("Connected · {SENT_TO_OPENAI}").into(),
-        _ => format!("Explain mistakes and puzzles with your Plus or Pro plan. {SENT_TO_OPENAI}")
-            .into(),
+        _ if connected => text::settings::connected_2(SENT_TO_OPENAI).into(),
+        _ => text::settings::explain_mistakes_and_puzzles_with_your(SENT_TO_OPENAI).into(),
     }
 }
 
@@ -97,19 +99,19 @@ impl SettingsPage {
         let account = if connected {
             h_flex()
                 .gap(space::S)
-                .justify_end()
+                .justify_row_end()
                 .child(
                     Button::new("ai-usage")
                         .ghost()
                         .small()
-                        .label("Manage usage")
+                        .label(text::settings::MANAGE_USAGE)
                         .on_click(|_, _, cx| cx.open_url(USAGE_SETTINGS)),
                 )
                 .child(
                     Button::new("ai-disconnect")
                         .outline()
                         .small()
-                        .label("Disconnect")
+                        .label(text::settings::DISCONNECT)
                         .on_click(move |_, _, cx| {
                             disconnect.update(cx, |ai, cx| ai.disconnect(cx));
                         }),
@@ -119,7 +121,7 @@ impl SettingsPage {
             Button::new("ai-connect")
                 .primary()
                 .icon(icon("lightbulb"))
-                .label("Continue with ChatGPT")
+                .label(text::settings::CONTINUE_WITH_CHATGPT)
                 .disabled(busy)
                 .on_click(move |_, window, cx| {
                     connect.update(cx, |ai, cx| ai.connect(window, cx));
@@ -134,18 +136,20 @@ impl SettingsPage {
             return rows.card(palette);
         }
         rows.row(
-            "Model",
+            text::settings::MODEL,
             None,
-            crate::widgets::setting_field(Select::new(&self.ai_model).accessibility_label("Model")),
+            crate::widgets::setting_field(
+                Select::new(&self.ai_model).accessibility_label(text::settings::MODEL),
+            ),
             None,
             palette,
         )
         .row(
-            "Effort",
-            refused.then(|| "This model chooses its own effort".into()),
+            text::settings::EFFORT,
+            refused.then(|| text::settings::THIS_MODEL_CHOOSES_ITS_OWN_EFFORT.into()),
             crate::widgets::setting_field(
                 Select::new(&self.ai_effort)
-                    .accessibility_label("Effort")
+                    .accessibility_label(text::settings::EFFORT)
                     .disabled(refused),
             ),
             None,

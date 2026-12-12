@@ -82,19 +82,31 @@ fn keystroke_label(modifiers: &Modifiers, key: &str, platform: Platform) -> Stri
     let mut parts: Vec<&str> = Vec::new();
     let mac = platform == Platform::Mac;
     if modifiers.control {
-        parts.push(if mac { "⌃" } else { "Ctrl" });
+        parts.push(if mac {
+            "⌃"
+        } else {
+            crate::text::ui::CTRL.as_str()
+        });
     }
     if modifiers.alt {
-        parts.push(if mac { "⌥" } else { "Alt" });
+        parts.push(if mac {
+            "⌥"
+        } else {
+            crate::text::ui::ALT.as_str()
+        });
     }
     if modifiers.shift {
-        parts.push(if mac { "⇧" } else { "Shift" });
+        parts.push(if mac {
+            "⇧"
+        } else {
+            crate::text::ui::SHIFT.as_str()
+        });
     }
     if modifiers.platform {
         parts.push(match platform {
             Platform::Mac => "⌘",
-            Platform::Windows => "Win",
-            Platform::Linux => "Super",
+            Platform::Windows => crate::text::ui::WIN.as_str(),
+            Platform::Linux => crate::text::ui::SUPER.as_str(),
         });
     }
     let key = key_label(key, platform);
@@ -116,18 +128,18 @@ fn key_label(key: &str, platform: Platform) -> String {
         "up" => "↑".into(),
         "down" => "↓".into(),
         "-" if mac => "−".into(),
-        "-" => "Minus".into(),
-        "+" if !mac => "Plus".into(),
-        "escape" => "Esc".into(),
+        "-" => crate::text::ui::MINUS.into(),
+        "+" if !mac => crate::text::ui::PLUS.into(),
+        "escape" => crate::text::ui::ESC.into(),
         "enter" if mac => "↩".into(),
-        "enter" => "Enter".into(),
-        "space" => "Space".into(),
-        "delete" => "Delete".into(),
-        "home" => "Home".into(),
-        "end" => "End".into(),
-        "pageup" => "Page Up".into(),
-        "pagedown" => "Page Down".into(),
-        "tab" => "Tab".into(),
+        "enter" => crate::text::ui::ENTER.into(),
+        "space" => crate::text::ui::SPACE.into(),
+        "delete" => crate::text::ui::DELETE.into(),
+        "home" => crate::text::ui::HOME.into(),
+        "end" => crate::text::ui::END.into(),
+        "pageup" => crate::text::ui::PAGE_UP.into(),
+        "pagedown" => crate::text::ui::PAGE_DOWN.into(),
+        "tab" => crate::text::ui::TAB.into(),
         key => key.to_uppercase(),
     }
 }

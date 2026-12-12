@@ -7,6 +7,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::Username;
 use kchess_contracts::types::{PlayedTournament, TournamentSummary, TournamentSystem};
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui_nav::link::Link;
 
 use super::PlayersPage;
@@ -158,10 +159,13 @@ impl PlayersPage {
         };
         let card = widgets::card(palette)
             .gap(space::S)
-            .child(widgets::heading("Tournaments", palette))
+            .child(widgets::heading(text::PAGE_TOURNAMENTS, palette))
             .child(widgets::pills(
                 "players-events-tab",
-                vec![pill("Played"), pill("Organised")],
+                vec![
+                    pill(text::players::PLAYED.as_str()),
+                    pill(text::players::ORGANISED.as_str()),
+                ],
                 usize::from(tab == EventsTab::Organised),
                 choose,
                 true,
@@ -171,21 +175,21 @@ impl PlayersPage {
         match rows {
             None => card.child(widgets::loading_rows(
                 "players-events-loading",
-                "Loading…",
+                text::players::LOADING,
                 3,
                 palette,
             )),
             Some(Err(())) => card.child(widgets::retry_line(
                 "players-events-retry",
-                "Lichess isn't sending this player's tournaments right now",
+                text::players::LICHESS_ISNT_SENDING_THIS_PLAYERS_TOURNAMENTS,
                 palette.text_muted,
                 cx.listener(|this, _, _, cx| this.load_events(cx)),
             )),
             Some(Ok(rows)) if rows.is_empty() => card.child(widgets::hint(
                 if tab == EventsTab::Played {
-                    "No tournaments played yet"
+                    text::players::NO_TOURNAMENTS_PLAYED_YET
                 } else {
-                    "No tournaments organised yet"
+                    text::players::NO_TOURNAMENTS_ORGANISED_YET
                 },
                 palette,
             )),

@@ -1,3 +1,4 @@
+use kchess_contracts::said::Said;
 use kchess_contracts::{CoreError, ErrorKind};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -43,6 +44,8 @@ pub enum Frame {
     Refuse {
         reason: RefuseReason,
         message: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        said: Option<kchess_contracts::said::Said>,
         sole: bool,
         clients: Vec<ClientSummary>,
     },
@@ -78,6 +81,8 @@ pub enum Answer {
     Failed {
         error: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        said: Option<Said>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         kind: Option<ErrorKind>,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         aborted: bool,
@@ -93,15 +98,18 @@ impl Answer {
             Answer::Value { value } => Ok(value),
             Answer::Failed {
                 error,
+                said,
                 kind,
                 aborted,
                 detail,
             } => {
+                let said = said.unwrap_or_else(|| Said::data(error.clone()));
                 let mut failure = if aborted {
-                    CoreError::aborted(error)
+                    CoreError::aborted(said)
                 } else {
-                    CoreError::new(error)
+                    CoreError::new(said)
                 };
+                failure.message = error;
                 failure.kind = kind;
                 failure.detail = detail;
                 Err(failure)
@@ -123,6 +131,7 @@ impl From<CoreError> for Answer {
     fn from(cause: CoreError) -> Answer {
         Answer::Failed {
             error: cause.message,
+            said: Some(cause.said),
             kind: cause.kind,
             aborted: cause.aborted,
             detail: cause.detail,
@@ -130,19 +139,43 @@ impl From<CoreError> for Answer {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(tag = "start", rename_all = "camelCase")]
 pub enum StartReport {
     Ready,
     AlreadyRunning,
-    Failed { message: String },
+    Failed {
+        message: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        said: Option<kchess_contracts::said::Said>,
+    },
 }
 
 impl StartReport {
+    pub fn failed(said: kchess_contracts::said::Said) -> StartReport {
+        StartReport::Failed {
+            message: said.english(),
+            said: Some(said),
+        }
+    }
+
+    pub fn said(&self) -> Option<kchess_contracts::said::Said> {
+        match self {
+            StartReport::Failed {
+                said: Some(said), ..
+            } => Some(said.clone()),
+            StartReport::Failed {
+                message,
+                said: None,
+            } => Some(kchess_contracts::said::Said::data(message.clone())),
+            StartReport::Ready | StartReport::AlreadyRunning => None,
+        }
+    }
+
     pub fn line(&self) -> String {
         let mut line = serde_json::to_string(self).unwrap_or_else(|_| {
             String::from(
-                r#"{"start":"failed","message":"The KChess core could not say it started."}"#,
+                r#"{"start":"failed","message":"The KChess core could not say it started.","said":{"id":"core-the-kchess-core-could-not-say-it-started"}}"#,
             )
         });
         line.push('\n');
@@ -264,9 +297,10 @@ mod tests {
         for report in [
             StartReport::Ready,
             StartReport::AlreadyRunning,
-            StartReport::Failed {
-                message: "Could not lock the profile.\nNot a directory".into(),
-            },
+            StartReport::failed(kchess_contracts::said::file_problem(
+                "Could not lock the profile.",
+                kchess_contracts::said::Said::data("Not a directory"),
+            )),
         ] {
             let line = report.line();
             assert_eq!(line.matches('\n').count(), 1, "{line}");
@@ -315,9 +349,11 @@ mod tests {
     fn a_failure_carries_its_kind() {
         let refused = Frame::Result {
             id: 2,
-            answer: CoreError::new("This game cannot be played with the Board API.")
-                .with_kind(ErrorKind::Refused)
-                .into(),
+            answer: CoreError::new(kchess_contracts::said::Said::data(
+                "This game cannot be played with the Board API.",
+            ))
+            .with_kind(ErrorKind::Refused)
+            .into(),
         };
         let text = serde_json::to_string(&refused).expect("json");
         assert!(text.contains(r#""kind":"refused""#), "{text}");
@@ -333,7 +369,10 @@ mod tests {
         let Frame::Result { answer, .. } = plain else {
             panic!("a result");
         };
-        assert_eq!(answer.into_result(), Err(CoreError::new("No.")));
+        assert_eq!(
+            answer.into_result(),
+            Err(CoreError::new(kchess_contracts::said::Said::data("No.")))
+        );
     }
 
     #[test]
@@ -341,7 +380,7 @@ mod tests {
         let failed = Frame::Result {
             id: 5,
             answer: CoreError::wrap(
-                "Could not save the games.",
+                kchess_contracts::said::Said::data("Could not save the games."),
                 "No space left on device (os error 28)",
             )
             .with_kind(ErrorKind::Unavailable)
@@ -354,6 +393,7 @@ mod tests {
                 "type": "result",
                 "id": 5,
                 "error": "Could not save the games.",
+                "said": { "id": "said-data", "args": { "text": "Could not save the games." } },
                 "kind": "unavailable",
                 "detail": "No space left on device (os error 28)",
             })
@@ -367,7 +407,7 @@ mod tests {
         assert_eq!(
             cause,
             CoreError::wrap(
-                "Could not save the games.",
+                kchess_contracts::said::Said::data("Could not save the games."),
                 "No space left on device (os error 28)"
             )
             .with_kind(ErrorKind::Unavailable)
@@ -375,17 +415,25 @@ mod tests {
         assert_eq!(cause.to_string(), "Could not save the games.");
         let plain = serde_json::to_value(Frame::Result {
             id: 6,
-            answer: CoreError::new("No.").into(),
+            answer: CoreError::new(kchess_contracts::said::Said::data("No.")).into(),
         })
         .expect("json");
-        assert_eq!(plain, json!({ "type": "result", "id": 6, "error": "No." }));
+        assert_eq!(
+            plain,
+            json!({
+                "type": "result",
+                "id": 6,
+                "error": "No.",
+                "said": { "id": "said-data", "args": { "text": "No." } },
+            })
+        );
     }
 
     #[test]
     fn a_cancellation_crosses_as_one() {
         let cancelled = Frame::Result {
             id: 4,
-            answer: CoreError::aborted("This operation was aborted").into(),
+            answer: CoreError::aborted(kchess_contracts::said::THIS_OPERATION_WAS_ABORTED).into(),
         };
         let text = serde_json::to_value(&cancelled).expect("json");
         assert_eq!(text["aborted"], json!(true));

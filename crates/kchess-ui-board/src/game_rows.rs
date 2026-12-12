@@ -2,13 +2,15 @@
 //! length (History, Home), and a synced Lichess game's row (History, Home, Practice).
 
 use gpui_kit::base::TestSupportExt as _;
-use gpui_kit::component::h_flex;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{LichessGame, PlayedGame, ReviewSide};
 use kchess_domain::variant::Variant;
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use serde_json::Number;
 use shakmaty::Color;
@@ -34,14 +36,22 @@ pub fn opening_name(game: &PlayedGame) -> Option<String> {
 /// The label, look and winning side of an outcome.
 fn badge_of(outcome: &str) -> (&'static str, Look, Option<Color>) {
     match outcome {
-        "win" => ("Win", Look::Success, None),
-        "loss" => ("Loss", Look::Error, None),
-        "draw" => ("Draw", Look::NeutralSubtle, None),
-        "white" => ("White won", Look::NeutralSubtle, Some(Color::White)),
-        "black" => ("Black won", Look::NeutralSubtle, Some(Color::Black)),
-        "unfinished" => ("Unfinished", Look::NeutralSoft, None),
-        "ongoing" => ("In progress", Look::Info, None),
-        _ => ("Clock", Look::NeutralSoft, None),
+        "win" => (text::board::WIN.as_str(), Look::Success, None),
+        "loss" => (text::board::LOSS.as_str(), Look::Error, None),
+        "draw" => (text::board::DRAW.as_str(), Look::NeutralSubtle, None),
+        "white" => (
+            text::board::WHITE_WON.as_str(),
+            Look::NeutralSubtle,
+            Some(Color::White),
+        ),
+        "black" => (
+            text::board::BLACK_WON.as_str(),
+            Look::NeutralSubtle,
+            Some(Color::Black),
+        ),
+        "unfinished" => (text::board::UNFINISHED.as_str(), Look::NeutralSoft, None),
+        "ongoing" => (text::board::IN_PROGRESS.as_str(), Look::Info, None),
+        _ => (text::board::CLOCK.as_str(), Look::NeutralSoft, None),
     }
 }
 
@@ -59,7 +69,7 @@ pub fn badge(outcome: &str, width: Option<Pixels>, palette: &Palette) -> impl In
 
 /// Full moves, a lone white move counting as one.
 pub fn move_count(plies: usize) -> String {
-    widgets::format_counted(plies.div_ceil(2) as f64, "move", "moves")
+    text::board::moves_count(text::Count::of(plies.div_ceil(2) as f64))
 }
 
 /// Who the game was against: the engine for computer games, both names at the board.
@@ -67,7 +77,7 @@ pub fn opponent(game: &PlayedGame) -> String {
     match game.player_side() {
         Some(Color::White) => game.black.as_str().to_string(),
         Some(Color::Black) => game.white.as_str().to_string(),
-        None => format!("{} vs {}", game.white.as_str(), game.black.as_str()),
+        None => text::board::vs_2(game.white.as_str(), game.black.as_str()),
     }
 }
 
@@ -144,7 +154,7 @@ fn brief_rating_change(diff: Option<i64>, palette: &Palette) -> Div {
     div()
         .w(px(36.))
         .flex_none()
-        .text_right()
+        .text_align_end()
         .text_size(font::SMALL)
         .font_weight(FontWeight::MEDIUM)
         .text_color(match diff {
@@ -163,11 +173,10 @@ fn brief_rating_change(diff: Option<i64>, palette: &Palette) -> Div {
 fn review_column(side: Option<&ReviewSide>, palette: &Palette) -> Div {
     let muted = palette.text_muted;
     let accuracy = match side {
-        Some(side) => side
-            .accuracy
-            .as_ref()
-            .and_then(Number::as_f64)
-            .map_or_else(|| "Reviewed".to_string(), |accuracy| format!("{accuracy}%")),
+        Some(side) => side.accuracy.as_ref().and_then(Number::as_f64).map_or_else(
+            || text::board::REVIEWED.to_string(),
+            |accuracy| format!("{accuracy}%"),
+        ),
         None => "—".into(),
     };
     let worst = side.and_then(|side| {
@@ -204,7 +213,7 @@ pub fn game_row(
     if let Some(rating) = game.opponent_rating {
         sub.push_str(&format!(" · {rating}"));
     }
-    let speed = game.speed.label().to_string();
+    let speed = text::speed_text(game.speed.label()).to_string();
     let diff = game.rating_diff.filter(|diff| *diff != 0);
     let muted = palette.text_muted;
     let line = |text: String| {
@@ -219,7 +228,7 @@ pub fn game_row(
         .test_support()
         .role(Role::Button)
         .keyboard_focus(palette.primary)
-        .aria_label(format!("Game against {opponent}"))
+        .aria_label(text::board::game_against(&opponent))
         .px(space::M)
         .py(px(if detailed { 12. } else { 8. }))
         .gap(space::M)
@@ -247,9 +256,9 @@ pub fn game_row(
                 .child(div().truncate().child(speed))
                 .when(detailed, |column| {
                     column.child(line(if game.rated {
-                        "Rated".into()
+                        text::board::RATED.into()
                     } else {
-                        "Casual".into()
+                        text::board::CASUAL.into()
                     }))
                 }),
         )
@@ -276,7 +285,7 @@ pub fn game_row(
             div()
                 .w(px(if detailed { 100. } else { 52. }))
                 .flex_none()
-                .when(!detailed, |date| date.text_right())
+                .when(!detailed, |date| date.text_align_end())
                 .text_color(muted)
                 .child(if detailed {
                     crate::game::game_date(game.created_at as f64)

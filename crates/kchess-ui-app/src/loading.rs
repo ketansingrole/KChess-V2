@@ -3,6 +3,7 @@ use std::future::Future;
 use gpui_kit::*;
 use kchess_contracts::types::Reply;
 use kchess_contracts::{CoreError, Level};
+use kchess_ui::text;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Turn(u64);
@@ -15,7 +16,7 @@ pub struct Epoch {
 
 impl std::fmt::Debug for Epoch {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Epoch")
+        f.debug_struct(text::services::EPOCH.as_str())
             .field("turn", &self.turn)
             .field("held", &self.work.len())
             .finish()
@@ -62,13 +63,13 @@ impl std::fmt::Display for Turn {
 pub struct Loading {
     epoch: Epoch,
     busy: bool,
-    error: Option<SharedString>,
+    error: Option<kchess_contracts::said::Said>,
     reconnect: bool,
 }
 
 impl std::fmt::Debug for Loading {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Loading")
+        f.debug_struct(text::services::LOADING.as_str())
             .field("epoch", &self.epoch)
             .field("busy", &self.busy)
             .field("error", &self.error)
@@ -160,7 +161,7 @@ impl Loading {
         self.reconnect = false;
     }
 
-    pub fn refuse(&mut self, message: impl Into<SharedString>) {
+    pub fn refuse(&mut self, message: impl Into<kchess_contracts::said::Said>) {
         self.stop();
         self.error = Some(message.into());
     }
@@ -170,7 +171,7 @@ impl Loading {
         self.reconnect = false;
     }
 
-    pub fn show_error(&mut self, message: impl Into<SharedString>) {
+    pub fn show_error(&mut self, message: impl Into<kchess_contracts::said::Said>) {
         self.error = Some(message.into());
     }
 
@@ -201,7 +202,7 @@ impl Loading {
 
     pub fn failed(&mut self, area: &str, cause: &CoreError) {
         crate::log::write(Level::Warn, area, &format!("{cause:#}"));
-        self.error = Some(cause.message.clone().into());
+        self.error = Some(cause.said.clone());
     }
 
     pub fn show_reconnect(&mut self) {
@@ -216,14 +217,18 @@ impl Loading {
         self.reconnect
     }
 
-    pub fn error(&self) -> Option<&SharedString> {
-        self.error.as_ref()
+    pub fn error(&self) -> Option<SharedString> {
+        self.error.as_ref().map(|said| text::said(said).into())
     }
 }
 
 pub fn failure(area: &str, cause: &CoreError) -> String {
+    text::said(&failed(area, cause))
+}
+
+pub fn failed(area: &str, cause: &CoreError) -> kchess_contracts::said::Said {
     crate::log::write(Level::Warn, area, &format!("{cause:#}"));
-    cause.message.clone()
+    cause.said.clone()
 }
 
 pub fn needs_reconnect<T>(answer: &Result<Reply<T>, CoreError>) -> bool {

@@ -87,11 +87,11 @@ impl Flaw {
         }
     }
 
-    pub fn label(self) -> &'static str {
+    pub fn label(self) -> crate::said::Said {
         match self {
-            Flaw::Inaccuracy => "An inaccuracy",
-            Flaw::Mistake => "A mistake",
-            Flaw::Blunder => "A blunder",
+            Flaw::Inaccuracy => crate::said::AN_INACCURACY,
+            Flaw::Mistake => crate::said::A_MISTAKE,
+            Flaw::Blunder => crate::said::A_BLUNDER,
         }
     }
 
@@ -203,13 +203,13 @@ pub enum Closeness {
 }
 
 impl Closeness {
-    pub fn label(self) -> &'static str {
+    pub fn label(self) -> crate::said::Said {
         match self {
-            Closeness::None => "No moves guessed",
-            Closeness::Master => "Spot on",
-            Closeness::Close => "Close",
-            Closeness::Fair => "Some way off",
-            Closeness::Far => "Far off",
+            Closeness::None => crate::said::NO_MOVES_GUESSED,
+            Closeness::Master => crate::said::SPOT_ON,
+            Closeness::Close => crate::said::CLOSE,
+            Closeness::Fair => crate::said::SOME_WAY_OFF,
+            Closeness::Far => crate::said::FAR_OFF,
         }
     }
 }

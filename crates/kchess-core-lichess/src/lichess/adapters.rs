@@ -50,7 +50,7 @@ fn unless_cancelled(current: &(dyn Fn() -> bool + Sync)) -> CoreResult<()> {
     if current() {
         Ok(())
     } else {
-        Err(CoreError::new("Sync was cancelled."))
+        Err(CoreError::new(kchess_contracts::said::SYNC_WAS_CANCELLED))
     }
 }
 
@@ -207,7 +207,9 @@ impl LichessStore for DbLichessStore {
             self.database
                 .write_admitted(|| {
                     if !current() {
-                        return Err(CoreError::aborted("Login was cancelled by logout."));
+                        return Err(CoreError::aborted(
+                            kchess_contracts::said::LOGIN_WAS_CANCELLED_BY_LOGOUT,
+                        ));
                     }
                     Ok(move |ctx: &crate::store::StoreContext| {
                         games::save_login(ctx.db, &username, &ciphertext).map(|_| ())
@@ -224,7 +226,7 @@ impl LichessStore for DbLichessStore {
     ) -> futures_util::future::BoxFuture<'a, CoreResult<Vec<StoredReview>>> {
         Box::pin(async move {
             if !current() {
-                return Err(CoreError::new("Sync was cancelled."));
+                return Err(CoreError::new(kchess_contracts::said::SYNC_WAS_CANCELLED));
             }
             // One transaction: a cancelled or failed batch keeps the previous reviews.
             let reviews = reviews.to_vec();
@@ -260,7 +262,9 @@ impl LichessStore for DbLichessStore {
             self.database
                 .write_admitted(|| {
                     if !current() {
-                        return Err(CoreError::aborted("Sync was cancelled."));
+                        return Err(CoreError::aborted(
+                            kchess_contracts::said::SYNC_WAS_CANCELLED,
+                        ));
                     }
                     Ok(move |ctx: &crate::store::StoreContext| {
                         reviews::mark_checked(ctx.db, &ids, now as f64)
@@ -276,8 +280,9 @@ fn games_json(games: &[LichessGame]) -> CoreResult<Vec<Value>> {
     games
         .iter()
         .map(|game| {
-            serde_json::to_value(game)
-                .map_err(|cause| CoreError::caused_by("Could not read a Lichess game.", cause))
+            serde_json::to_value(game).map_err(|cause| {
+                CoreError::caused_by(kchess_contracts::said::COULD_NOT_READ_A_LICHESS_GAME, cause)
+            })
         })
         .collect()
 }

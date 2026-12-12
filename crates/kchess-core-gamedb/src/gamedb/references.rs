@@ -37,7 +37,9 @@ impl GameDbService {
             opening::report(&open_references(files, &stopped), &fen, &stopped)
         })
         .await
-        .map_err(|_| CoreError::new("Game database stopped. Retry the operation."))
+        .map_err(|_| {
+            CoreError::new(kchess_contracts::said::GAME_DATABASE_STOPPED_RETRY_THE_OPERATION)
+        })
         .and_then(|result| result);
         drop(stop);
         self.inner.logged("opening report", result)
@@ -54,7 +56,7 @@ impl GameDbService {
             novelty::find(&open_references(files, &stopped), &line, &stopped)
         })
         .await
-        .map_err(|_| CoreError::new("The databases could not be read. Try again."))
+        .map_err(|_| CoreError::new(kchess_contracts::said::THE_DATABASES_COULD_NOT_BE_READ_TRY))
         .and_then(|found| found);
         drop(stop);
         self.inner.logged("novelty", result)
@@ -74,7 +76,7 @@ impl GameDbService {
             repertoire::check(&open_references(files, &stopped), &steps, &stopped)
         })
         .await
-        .map_err(|_| CoreError::new("The databases could not be read. Try again."))
+        .map_err(|_| CoreError::new(kchess_contracts::said::THE_DATABASES_COULD_NOT_BE_READ_TRY))
         .and_then(|found| found);
         drop(stop);
         self.inner.logged("repertoire check", result)
@@ -100,7 +102,7 @@ impl GameDbService {
             repertoire::your_games(&db, &steps, color, &names, &stopped)
         })
         .await
-        .map_err(|_| CoreError::new("Your games could not be read. Try again."))
+        .map_err(|_| CoreError::new(kchess_contracts::said::YOUR_GAMES_COULD_NOT_BE_READ_TRY))
         .and_then(|found| found);
         drop(stop);
         self.inner.logged("repertoire check of your games", result)
@@ -115,10 +117,14 @@ impl GameDbService {
         database: String,
     ) -> Result<kchess_contracts::types::GameDbRepertoireGames> {
         let Some(info) = self.inner.info(&database).await? else {
-            return Err(CoreError::new("That database is gone."));
+            return Err(CoreError::new(
+                kchess_contracts::said::THAT_DATABASE_IS_GONE,
+            ));
         };
         let Some(player) = info.player else {
-            return Err(CoreError::new("Choose a player's games."));
+            return Err(CoreError::new(
+                kchess_contracts::said::CHOOSE_A_PLAYERS_GAMES,
+            ));
         };
         let file = self.inner.file(&database);
         // Dropped by its caller (the dialog closed), the check stops at its next game.
@@ -129,7 +135,7 @@ impl GameDbService {
             repertoire::player_games(&db, &steps, color, &player.username, &stopped)
         })
         .await
-        .map_err(|_| CoreError::new("The player's games could not be read. Try again."))
+        .map_err(|_| CoreError::new(kchess_contracts::said::THE_PLAYERS_GAMES_COULD_NOT_BE_READ))
         .and_then(|found| found);
         drop(stop);
         self.inner
@@ -145,10 +151,14 @@ impl GameDbService {
         tablebases: crate::tablebase::Tablebases,
     ) -> Result<kchess_contracts::types::InsightsReport> {
         let Some(info) = self.inner.info(&database).await? else {
-            return Err(CoreError::new("That database is gone."));
+            return Err(CoreError::new(
+                kchess_contracts::said::THAT_DATABASE_IS_GONE,
+            ));
         };
         let Some(player) = info.player else {
-            return Err(CoreError::new("Choose a player's games."));
+            return Err(CoreError::new(
+                kchess_contracts::said::CHOOSE_A_PLAYERS_GAMES,
+            ));
         };
         let file = self.inner.file(&database);
         let host = Arc::clone(&self.inner.host);
@@ -171,7 +181,7 @@ impl GameDbService {
             )
         })
         .await
-        .map_err(|_| CoreError::new("The player's games could not be read. Try again."))
+        .map_err(|_| CoreError::new(kchess_contracts::said::THE_PLAYERS_GAMES_COULD_NOT_BE_READ))
         .and_then(|report| report);
         drop(stop);
         self.inner.logged("player insights", result)
@@ -210,7 +220,7 @@ impl GameDbService {
             })
         })
         .await
-        .map_err(|_| CoreError::new("Your games could not be read. Try again."))
+        .map_err(|_| CoreError::new(kchess_contracts::said::YOUR_GAMES_COULD_NOT_BE_READ_TRY))
         .and_then(|found| found);
         drop(stop);
         self.inner.logged("your endgames", result)
@@ -225,12 +235,18 @@ impl GameDbService {
         names: Vec<String>,
     ) -> Result<kchess_contracts::types::GameDbRepertoireBuilt> {
         let Some(info) = self.inner.info(&database).await? else {
-            return Err(CoreError::new("That database is gone."));
+            return Err(CoreError::new(
+                kchess_contracts::said::THAT_DATABASE_IS_GONE,
+            ));
         };
         let names = match info.player {
             Some(player) => vec![player.username.clone()],
             None if database == own::OWN_ID => names,
-            None => return Err(CoreError::new("Choose Your games or a player's games.")),
+            None => {
+                return Err(CoreError::new(
+                    kchess_contracts::said::CHOOSE_YOUR_GAMES_OR_A_PLAYERS_GAMES,
+                ));
+            }
         };
         let file = self.inner.file(&database);
         // Dropped by its caller, the build stops at its next game.
@@ -244,7 +260,7 @@ impl GameDbService {
             Ok(kchess_contracts::types::GameDbRepertoireBuilt { games, moves, pgn })
         })
         .await
-        .map_err(|_| CoreError::new("The games could not be read. Try again."))
+        .map_err(|_| CoreError::new(kchess_contracts::said::THE_GAMES_COULD_NOT_BE_READ_TRY))
         .and_then(|built| built);
         drop(stop);
         self.inner.logged("repertoire from games", result)

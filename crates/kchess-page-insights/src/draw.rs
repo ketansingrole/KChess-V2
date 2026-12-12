@@ -4,6 +4,7 @@ use crate::sections::{
     endgame_parts, openings_card, result_rows, section, structure_parts, tactic_parts, time_use,
 };
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 pub(crate) fn figure(label: &str, value: String, sub: Option<String>, palette: &Palette) -> Div {
@@ -28,32 +29,21 @@ fn headline(report: &InsightsReport, palette: &Palette) -> Div {
     };
     let current = report.streaks.current;
     let now = if current > 0 {
-        format!(
-            "{} in a row now",
-            widgets::format_counted(current as f64, "win", "wins")
-        )
+        text::insights::in_a_row_now(text::insights::wins_count(text::Count::of(current as f64)))
     } else if current < 0 {
-        format!(
-            "{} {} in a row now",
-            -current,
-            if current == -1 { "loss" } else { "losses" }
-        )
+        text::insights::in_a_row_now_2(-current, if current == -1 { "loss" } else { "losses" })
     } else {
-        "No streak now".into()
+        text::insights::NO_STREAK_NOW.into()
     };
     let accuracy = report.accuracy.as_ref().map(|accuracy| {
         let games = accuracy.games as f64;
-        let mut sub = format!(
-            "{} reviewed {}",
-            widgets::format_count(games),
-            if games == 1. { "game" } else { "games" }
-        );
+        let mut sub = kchess_ui::text::reviewed_games_count(kchess_ui::text::Count::of(games));
         if let Some(acpl) = accuracy.acpl {
-            sub.push_str(&format!(" · ACPL {}", acpl.round()));
+            sub.push_str(&text::insights::acpl(&acpl.round()));
         }
-        let average = accuracy
-            .average
-            .map_or("–".into(), |average| format!("{average:.1}%"));
+        let average = accuracy.average.map_or("–".into(), |average| {
+            format!("{}%", kchess_ui::locale::decimal(average, 1))
+        });
         (average, sub)
     });
     widgets::card(palette).child(
@@ -62,19 +52,23 @@ fn headline(report: &InsightsReport, palette: &Palette) -> Div {
             .items_start()
             .gap(space::XXXL)
             .child(figure(
-                "Games",
+                text::GAMES.as_str(),
                 widgets::format_count(total),
-                Some(format!(
-                    "{} won · {} drawn · {} lost",
+                Some(text::insights::won_drawn_lost(
                     widgets::format_count(win),
                     widgets::format_count(draw),
-                    widgets::format_count(loss)
+                    widgets::format_count(loss),
                 )),
                 palette,
             ))
-            .child(figure("Score", format!("{score}%"), None, palette))
             .child(figure(
-                "Streaks",
+                text::insights::SCORE.as_str(),
+                format!("{score}%"),
+                None,
+                palette,
+            ))
+            .child(figure(
+                text::insights::STREAKS.as_str(),
                 format!(
                     "{} / {}",
                     report.streaks.longest_win, report.streaks.longest_loss
@@ -82,9 +76,14 @@ fn headline(report: &InsightsReport, palette: &Palette) -> Div {
                 Some(now),
                 palette,
             ))
-            .children(
-                accuracy.map(|(average, sub)| figure("Accuracy", average, Some(sub), palette)),
-            ),
+            .children(accuracy.map(|(average, sub)| {
+                figure(
+                    text::insights::ACCURACY.as_str(),
+                    average,
+                    Some(sub),
+                    palette,
+                )
+            })),
     )
 }
 
@@ -93,9 +92,10 @@ fn no_games(palette: &Palette) -> AnyElement {
         .child(
             widgets::empty_state(
                 icon("chart-pie"),
-                "No saved online games to explore",
-                "Insights finds patterns in your synced online games: openings, results and mistakes.",
-                palette)
+                text::insights::NO_SAVED_ONLINE_GAMES_TO_EXPLORE,
+                text::insights::INSIGHTS_FINDS_PATTERNS_IN_YOUR_SYNCED,
+                palette,
+            )
             .child(
                 h_flex()
                     .justify_center()
@@ -105,7 +105,7 @@ fn no_games(palette: &Palette) -> AnyElement {
                         Button::new("insights-follow")
                             .primary()
                             .icon(icon("user-plus"))
-                            .label("Follow a player")
+                            .label(text::insights::FOLLOW_A_PLAYER)
                             .on_click(|_, window, cx| {
                                 kchess_ui_nav::shell::open(Page::Friends, window, cx)
                             }),
@@ -113,7 +113,7 @@ fn no_games(palette: &Palette) -> AnyElement {
                     .child(
                         Button::new("insights-analyse")
                             .outline()
-                            .label("Analyse a PGN")
+                            .label(text::insights::ANALYSE_A_PGN)
                             .on_click(|_, window, cx| {
                                 kchess_ui_nav::shell::open(Page::Analysis, window, cx)
                             }),
@@ -128,15 +128,15 @@ fn no_match(palette: &Palette) -> AnyElement {
         .child(
             widgets::empty_state(
                 icon("chart-pie"),
-                "No finished games match",
-                "Sync games from History, or widen the filters",
+                text::insights::NO_FINISHED_GAMES_MATCH,
+                text::insights::SYNC_GAMES_FROM_HISTORY_OR_WIDEN,
                 palette,
             )
             .child(
                 h_flex().justify_center().mt(space::S).child(
                     Button::new("insights-history")
                         .outline()
-                        .label("Open history")
+                        .label(text::insights::OPEN_HISTORY)
                         .on_click(|_, window, cx| follow(Link::LichessGames, window, cx)),
                 ),
             ),
@@ -162,7 +162,7 @@ impl Render for InsightsPage {
             );
         let body: AnyElement = if offered == 0 {
             no_games(&palette)
-        } else if let Some(error) = self.loading.error().cloned() {
+        } else if let Some(error) = self.loading.error() {
             widgets::card(&palette)
                 .gap(space::M)
                 .child(
@@ -181,7 +181,7 @@ impl Render for InsightsPage {
         } else if self.loading.busy() && report.is_none() {
             widgets::loading_cards(
                 "insights-loading",
-                "Loading insights…",
+                text::insights::LOADING_INSIGHTS,
                 columns(self.area.size_in(window).width),
                 &palette,
             )
@@ -190,8 +190,8 @@ impl Render for InsightsPage {
             widgets::card(&palette)
                 .child(widgets::empty_state(
                     icon("chart-pie"),
-                    "No finished games match",
-                    "Widen the filters to include more games.",
+                    text::insights::NO_FINISHED_GAMES_MATCH,
+                    text::insights::WIDEN_THE_FILTERS_TO_INCLUDE_MORE,
                     &palette,
                 ))
                 .into_any_element()
@@ -244,32 +244,28 @@ impl InsightsPage {
             .gap(space::S)
             .flex_wrap()
             .when(offered > 1, |row| {
-                row.child(
-                    div()
-                        .w(px(180.))
-                        .child(Select::new(&self.account_select).accessibility_label("Account")),
-                )
+                row.child(div().w(px(180.)).child(
+                    Select::new(&self.account_select).accessibility_label(text::insights::ACCOUNT),
+                ))
             })
             .child(
                 div()
                     .w(px(170.))
-                    .child(Select::new(&self.speed).accessibility_label("Speed")),
+                    .child(Select::new(&self.speed).accessibility_label(text::insights::SPEED)),
             )
             .child(
                 div()
                     .w(px(150.))
-                    .child(Select::new(&self.period).accessibility_label("Period")),
+                    .child(Select::new(&self.period).accessibility_label(text::insights::PERIOD)),
             )
-            .child(
-                div()
-                    .w(px(170.))
-                    .child(Select::new(&self.rated).accessibility_label("Rated or casual")),
-            )
+            .child(div().w(px(170.)).child(
+                Select::new(&self.rated).accessibility_label(text::insights::RATED_OR_CASUAL),
+            ))
             .when(self.variant_keys.len() > 1, |row| {
                 row.child(
-                    div()
-                        .w(px(160.))
-                        .child(Select::new(&self.variant).accessibility_label("Variant")),
+                    div().w(px(160.)).child(
+                        Select::new(&self.variant).accessibility_label(text::insights::VARIANT),
+                    ),
                 )
             })
     }
@@ -284,9 +280,9 @@ impl InsightsPage {
     ) -> Div {
         let theirs = self.player_database().is_some();
         let parts = result_parts(report);
-        let parts: Vec<(&'static str, Vec<AnyElement>)> = parts
+        let parts: Vec<(text::Message, Vec<AnyElement>)> = parts
             .into_iter()
-            .filter(|(title, rows)| *title != "By clock" || !rows.is_empty())
+            .filter(|(title, rows)| *title != text::insights::BY_CLOCK || !rows.is_empty())
             .map(|(title, rows)| (title, result_rows(rows, palette)))
             .chain(tactic_parts(
                 report.tactics.as_ref(),

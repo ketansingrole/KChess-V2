@@ -47,9 +47,11 @@ impl Default for LineOptions {
     }
 }
 
-const OVERSIZED: &str = "Lichess sent an oversized stream record.";
+const OVERSIZED: kchess_contracts::said::Said =
+    kchess_contracts::said::LICHESS_SENT_AN_OVERSIZED_STREAM_RECORD;
 /// What a stall says once it is a failure (`Followed::ended`).
-const STALLED: &str = "Lichess stream stalled. Reconnecting…";
+const STALLED: kchess_contracts::said::Said =
+    kchess_contracts::said::LICHESS_STREAM_STALLED_RECONNECTING;
 
 /// How a stream that did not fail stopped: its body ended, or it was silent past its idle
 /// deadline. A feed with no keep-alive (TV, a watched game) is silent while a player thinks, and
@@ -75,7 +77,7 @@ impl Followed {
 
 /// The error of a connection that broke while Lichess was sending.
 fn dropped() -> CoreError {
-    CoreError::new("The connection to Lichess dropped.")
+    CoreError::new(kchess_contracts::said::THE_CONNECTION_TO_LICHESS_DROPPED)
         .with_kind(kchess_contracts::error::ErrorKind::Offline)
 }
 

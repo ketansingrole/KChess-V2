@@ -53,7 +53,7 @@ pub(crate) fn insights(
     let mut mistakes = Mistakes::default();
     for (game, row) in kept.iter().zip(&rows) {
         if stop.load(Ordering::Relaxed) {
-            return Err(CoreError::new("Insights stopped."));
+            return Err(CoreError::new(kchess_contracts::said::INSIGHTS_STOPPED));
         }
         let replay = !replays.full();
         let notes = game.has_notes && !(clocks.full() && mistakes.full());
@@ -154,7 +154,7 @@ fn newest_finished_games(
     let mut last_day = i64::MAX;
     while let Some(row) = rows.next().sql()? {
         if stop.load(Ordering::Relaxed) {
-            return Err(CoreError::new("Insights stopped."));
+            return Err(CoreError::new(kchess_contracts::said::INSIGHTS_STOPPED));
         }
         let date_key: i64 = row.get(18).sql()?;
         let enough_kept = games.len() as i64 >= ROW_LIMIT;
@@ -455,7 +455,7 @@ mod tests {
             report
                 .by_opponent
                 .iter()
-                .find(|band| band.label.starts_with(label))
+                .find(|band| band.label.english().starts_with(label))
                 .map(|band| band.record)
         };
         assert_eq!(band("Weaker"), Some(games(0, 0, 1)));

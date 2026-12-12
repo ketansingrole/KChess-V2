@@ -203,7 +203,7 @@ pub struct PositionLookup {
     pub cached: bool,
     pub stale: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub message: Option<String>,
+    pub message: Option<crate::said::Said>,
 }
 
 /// A cloud evaluation: lines from White's point of view, like the local engine's. Lichess's

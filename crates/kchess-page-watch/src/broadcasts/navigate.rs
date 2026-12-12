@@ -11,6 +11,7 @@ use futures::FutureExt as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{BroadcastQuery, LichessId, Username};
+use kchess_ui::text;
 use std::time::Duration;
 
 impl WatchPage {
@@ -144,18 +145,18 @@ impl WatchPage {
                             .rounds
                             .iter()
                             .any(|r| r.ongoing)
-                            .then(|| Choice::new(ALL_ROUNDS, "All live rounds"));
+                            .then(|| Choice::new(ALL_ROUNDS, text::watch::ALL_LIVE_ROUNDS));
                         let items: Vec<Choice> = all
                             .into_iter()
                             .chain(tour.rounds.iter().map(|r| {
-                                let state = if r.ongoing {
-                                    " · live"
+                                let label = if r.ongoing {
+                                    text::watch::round_live(&r.name)
                                 } else if r.finished {
-                                    ""
+                                    r.name.clone()
                                 } else {
-                                    " · upcoming"
+                                    text::watch::round_upcoming(&r.name)
                                 };
-                                Choice::new(r.id.clone(), format!("{}{state}", r.name))
+                                Choice::new(r.id.clone(), label)
                             }))
                             .collect();
                         this.broadcasts
@@ -168,7 +169,7 @@ impl WatchPage {
                         }
                     }
                     Err(cause) => {
-                        this.error = Some(kchess_ui_app::loading::failure("watch", &cause).into())
+                        this.error = Some(kchess_ui_app::loading::failed("watch", &cause))
                     }
                 }
                 cx.notify();

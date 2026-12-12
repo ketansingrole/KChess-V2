@@ -20,14 +20,16 @@ pub(crate) const ONGOING_DEBOUNCE: Duration = Duration::from_millis(750);
 pub(crate) const PRESENCE_TTL: Duration = Duration::from_millis(4000);
 pub(crate) const PRESENCE_MAX: usize = 100;
 pub(crate) const ANNOUNCED_MAX: usize = 200;
-pub(crate) const SEEK_REJECTED: &str = "Lichess rejected this public seek. The Board API allows Rapid and slower for matchmaking (Blitz and faster need a direct challenge). Pick a longer control or add a username.";
-pub(crate) const LOST_CONNECTION: &str =
-    "Lost connection to Lichess. Check your network and reopen the game.";
+pub(crate) static SEEK_REJECTED: kchess_contracts::said::Said =
+    kchess_contracts::said::LICHESS_REJECTED_THIS_PUBLIC_SEEK;
+pub(crate) static LOST_CONNECTION: kchess_contracts::said::Said =
+    kchess_contracts::said::LOST_CONNECTION_CHECK_YOUR_NETWORK;
 pub(crate) const SUPERSEDED_WITHIN: Duration = Duration::from_secs(10);
 pub(crate) const SUPERSEDED_TIMES: u32 = 2;
-pub(crate) const PLAYED_ELSEWHERE: &str =
-    "This game is open on another device. Reconnect to play it here.";
-pub(crate) const LOST_STREAM: &str = "Lost connection to Lichess. Reconnect to recover the game.";
+pub(crate) const PLAYED_ELSEWHERE: kchess_contracts::said::Said =
+    kchess_contracts::said::THIS_GAME_IS_OPEN_ON_ANOTHER_DEVICE;
+pub(crate) static LOST_STREAM: kchess_contracts::said::Said =
+    kchess_contracts::said::LOST_CONNECTION_RECONNECT_TO_RECOVER;
 
 pub use kchess_contracts::types::Lane;
 

@@ -126,13 +126,16 @@ pub(super) async fn arena_detail(
         .query(&[("page", page.to_string())])
         .read_json()
         .await?;
-    let detail: RawArenaDetail = raw
-        .is_object()
-        .then(|| read(&raw))
-        .flatten()
-        .ok_or_else(|| CoreError::new("Lichess sent an unreadable tournament."))?;
-    let summary = arena_detail_summary(id, &detail)
-        .ok_or_else(|| CoreError::new("Lichess sent an unreadable tournament clock."))?;
+    let detail: RawArenaDetail =
+        raw.is_object()
+            .then(|| read(&raw))
+            .flatten()
+            .ok_or_else(|| {
+                CoreError::new(kchess_contracts::said::LICHESS_SENT_AN_UNREADABLE_TOURNAMENT)
+            })?;
+    let summary = arena_detail_summary(id, &detail).ok_or_else(|| {
+        CoreError::new(kchess_contracts::said::LICHESS_SENT_AN_UNREADABLE_TOURNAMENT_CLOCK)
+    })?;
     let standing: Vec<TournamentStanding> = detail
         .standing
         .0
@@ -289,7 +292,7 @@ pub async fn create_tournament(
                 .read_json()
                 .await?;
             arena_answer(&raw).ok_or_else(|| {
-                CoreError::new("Lichess created the arena but sent details KChess could not read.")
+                CoreError::new(kchess_contracts::said::LICHESS_CREATED_THE_ARENA_BUT_SENT_DETAILS)
             })
         })
         .await
@@ -326,7 +329,7 @@ pub async fn update_tournament(
                 .read_json()
                 .await?;
             arena_answer(&raw).ok_or_else(|| {
-                CoreError::new("Lichess changed the arena but sent details KChess could not read.")
+                CoreError::new(kchess_contracts::said::LICHESS_CHANGED_THE_ARENA_BUT_SENT_DETAILS)
             })
         })
         .await

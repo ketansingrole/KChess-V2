@@ -18,6 +18,7 @@ use kchess_domain::training::openings::{self, ExplorerMove};
 use kchess_domain::training::repetition;
 use kchess_domain::voice::PuzzleCommand;
 use kchess_games::random_unit;
+use kchess_ui::text;
 use std::collections::VecDeque;
 use std::time::Duration;
 
@@ -97,9 +98,9 @@ impl Repertoire {
                         );
                         // The named line is still worth drilling; a drill cut short says why.
                         note = if path == line {
-                            format!("Only the named line: {}", cause.message)
+                            text::practice::only_the_named_line(&cause.message)
                         } else {
-                            format!("Some popular replies are missing: {}", cause.message)
+                            text::practice::some_popular_replies_are_missing(&cause.message)
                         };
                         break;
                     }
@@ -207,7 +208,7 @@ impl Repertoire {
             self.reviewing = false;
             self.feedback = Some(Feedback {
                 kind: Kind::Done,
-                text: "Due lines reviewed".into(),
+                text: text::practice::DUE_LINES_REVIEWED.into(),
                 detail: None,
             });
             self.redraw(cx);
@@ -230,9 +231,9 @@ impl Repertoire {
             self.feedback = Some(Feedback {
                 kind: Kind::Info,
                 text: if self.target.is_some() {
-                    "Line due for review".into()
+                    text::practice::LINE_DUE_FOR_REVIEW.into()
                 } else {
-                    "New line".into()
+                    text::practice::NEW_LINE.into()
                 },
                 detail: None,
             });
@@ -279,8 +280,8 @@ impl Repertoire {
         self.review_line(cx);
         self.feedback = Some(Feedback {
             kind: Kind::Done,
-            text: "End of this line".into(),
-            detail: Some("Next one in a moment…".into()),
+            text: text::practice::END_OF_THIS_LINE.into(),
+            detail: Some(text::practice::NEXT_ONE_IN_A_MOMENT.into()),
         });
         self.after(NEXT_LINE, Self::start_line, cx);
         self.redraw(cx);
@@ -319,7 +320,7 @@ impl Repertoire {
                 .collect();
             self.feedback = Some(Feedback {
                 kind: Kind::Wrong,
-                text: "Not in your repertoire".into(),
+                text: text::practice::NOT_IN_YOUR_REPERTOIRE.into(),
                 detail: Some(expected_text(&expected)),
             });
             self.hint = Self::arrows(node, Arrow::solution);
@@ -364,11 +365,23 @@ impl Repertoire {
         let show = actions.contains(&RepertoireAction::ShowMove);
         let restart = actions.contains(&RepertoireAction::Restart);
         [PuzzleCommand::ShowMove, PuzzleCommand::Hint]
-            .map(|command| Offer::new(command, show, "Move shown", "No move to show now"))
+            .map(|command| {
+                Offer::new(
+                    command,
+                    show,
+                    text::practice::MOVE_SHOWN.as_str(),
+                    text::practice::NO_MOVE_TO_SHOW_NOW.as_str(),
+                )
+            })
             .into_iter()
             .chain(
                 [PuzzleCommand::RestartLine, PuzzleCommand::Retry].map(|command| {
-                    Offer::new(command, restart, "Line restarted", "Nothing to restart")
+                    Offer::new(
+                        command,
+                        restart,
+                        text::practice::LINE_RESTARTED.as_str(),
+                        text::practice::NOTHING_TO_RESTART.as_str(),
+                    )
                 }),
             )
             .collect()

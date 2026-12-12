@@ -1,7 +1,8 @@
 use super::*;
 use crate::draw::figure;
-use crate::figures::{Rows, blunder_rate, record, seconds};
+use crate::figures::{Rows, blunder_rate, record, seconds, spare_line};
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 pub(crate) fn time_use(
@@ -13,9 +14,9 @@ pub(crate) fn time_use(
     let games = time.games as f64;
     let clock_at = time.clock_at.iter().map(|entry| {
         figure(
-            &format!("Clock at move {}", entry.at_move),
-            format!("{}% left", entry.player.round()),
-            Some(format!("Opponent {}%", entry.opponent.round())),
+            &text::insights::clock_at_move(entry.at_move),
+            text::insights::left(&entry.player.round()),
+            Some(text::insights::opponent(&entry.opponent.round())),
             palette,
         )
     });
@@ -23,15 +24,12 @@ pub(crate) fn time_use(
         let short = blunder_rate(&blunders.short);
         let spare = blunder_rate(&blunders.spare);
         let (value, sub) = match (short, spare) {
-            (Some(short), spare) => (
-                format!("{short:.1}"),
-                spare.map(|spare| format!("{spare:.1} with time to spare")),
-            ),
-            (None, Some(spare)) => ("–".into(), Some(format!("{spare:.1} with time to spare"))),
+            (Some(short), spare) => (kchess_ui::locale::decimal(short, 1), spare.map(spare_line)),
+            (None, Some(spare)) => ("–".into(), Some(spare_line(spare))),
             (None, None) => return None,
         };
         Some(figure(
-            "Blunders per 100 moves short of time",
+            text::insights::BLUNDERS_PER_100_MOVES_SHORT_OF.as_str(),
             value,
             sub,
             palette,
@@ -39,14 +37,14 @@ pub(crate) fn time_use(
     });
     let phases = time.phases.iter().map(|entry| {
         let name = match entry.phase {
-            Phase::Opening => "Opening",
-            Phase::Middlegame => "Middlegame",
-            Phase::Endgame => "Endgame",
+            Phase::Opening => text::insights::OPENING,
+            Phase::Middlegame => text::insights::MIDDLEGAME,
+            Phase::Endgame => text::insights::ENDGAME,
         };
-        let mut detail = format!("{} a move", seconds(entry.seconds));
+        let mut detail = text::insights::a_move(seconds(entry.seconds));
         if let Some(share) = entry.share {
             let whose = if theirs { "their" } else { "your" };
-            detail.push_str(&format!(" · {}% of {whose} time", share.round()));
+            detail.push_str(&text::insights::of_time(&share.round(), whose));
         }
         h_flex()
             .justify_between()
@@ -66,9 +64,9 @@ pub(crate) fn time_use(
             .id("insights-time-use")
             .test_support()
             .gap(space::S)
-            .child(widgets::heading("Time use", palette))
+            .child(widgets::heading(text::insights::TIME_USE, palette))
             .child(widgets::hint(
-                widgets::format_counted(games, "game with clocks", "games with clocks"),
+                text::insights::games_with_clocks(text::Count::of(games)),
                 palette,
             ))
             .child(
@@ -91,7 +89,7 @@ pub(crate) fn result_rows(rows: Rows, palette: &Palette) -> Vec<AnyElement> {
         .collect()
 }
 
-pub(crate) fn section(title: &'static str, rows: Vec<AnyElement>, palette: &Palette) -> Div {
+pub(crate) fn section(title: text::Message, rows: Vec<AnyElement>, palette: &Palette) -> Div {
     widgets::card(palette)
         .w_full()
         .gap(space::S)
@@ -128,7 +126,7 @@ pub(crate) fn structure_parts(
     player: &str,
     theirs: bool,
     palette: &Palette,
-) -> Vec<(&'static str, Vec<AnyElement>)> {
+) -> Vec<(text::Message, Vec<AnyElement>)> {
     let Some(structures) = structures else {
         return Vec::new();
     };
@@ -163,9 +161,15 @@ pub(crate) fn structure_parts(
             .collect()
     };
     let (mine, others) = if theirs {
-        ("Their pawn structures", "Opponents' pawn structures")
+        (
+            text::insights::THEIR_PAWN_STRUCTURES,
+            text::insights::OPPONENTS_PAWN_STRUCTURES,
+        )
     } else {
-        ("Your pawn structures", "Their pawn structures")
+        (
+            text::insights::YOUR_PAWN_STRUCTURES,
+            text::insights::THEIR_PAWN_STRUCTURES,
+        )
     };
     [
         (mine, rows(&structures.yours, "insights-structure-yours")),
@@ -183,7 +187,7 @@ pub(crate) fn tactic_parts(
     tactics: Option<&TacticsReport>,
     query: Option<&InsightsQueryFields>,
     palette: &Palette,
-) -> Vec<(&'static str, Vec<AnyElement>)> {
+) -> Vec<(text::Message, Vec<AnyElement>)> {
     let Some(tactics) = tactics.filter(|tactics| !tactics.kinds.is_empty()) else {
         return Vec::new();
     };
@@ -192,13 +196,13 @@ pub(crate) fn tactic_parts(
         .iter()
         .enumerate()
         .map(|(index, kind)| {
-            let label = kind.tactic.label();
+            let label = text::said(&kind.tactic.label());
             let times = match kind.moves {
                 1 => "once".to_string(),
-                moves => format!("{moves} times"),
+                moves => text::insights::times(moves),
             };
             let row = widgets::result_row(
-                label.to_string(),
+                label.clone(),
                 Some(times.clone()),
                 record(&kind.record),
                 palette,
@@ -219,14 +223,14 @@ pub(crate) fn tactic_parts(
             )
         })
         .collect();
-    vec![("Tactics you miss", rows)]
+    vec![(text::insights::TACTICS_YOU_MISS, rows)]
 }
 
 pub(crate) fn endgame_parts(
     endgames: Option<&EndgameReport>,
     theirs: bool,
     palette: &Palette,
-) -> Vec<(&'static str, Vec<AnyElement>)> {
+) -> Vec<(text::Message, Vec<AnyElement>)> {
     let Some(endgames) = endgames else {
         return Vec::new();
     };
@@ -234,7 +238,7 @@ pub(crate) fn endgame_parts(
         let get = Button::new("insights-endgame-tablebases")
             .small()
             .outline()
-            .label("Get the tablebases")
+            .label(text::insights::GET_THE_TABLEBASES)
             .on_click(|_, window, cx| {
                 kchess_ui_nav::shell::open_settings(
                     kchess_ui_nav::sections::Section::Storage,
@@ -242,7 +246,10 @@ pub(crate) fn endgame_parts(
                     cx,
                 )
             });
-        return vec![("Endgames", vec![h_flex().child(get).into_any_element()])];
+        return vec![(
+            text::insights::ENDGAMES,
+            vec![h_flex().child(get).into_any_element()],
+        )];
     }
     let rows = |lines: &[EndgameRecord], id: &'static str| -> Vec<AnyElement> {
         lines
@@ -252,7 +259,7 @@ pub(crate) fn endgame_parts(
                 let let_go = line.let_go.len();
                 let row = widgets::result_row(
                     line.material.clone(),
-                    (let_go > 0).then(|| format!("{let_go} let go")),
+                    (let_go > 0).then(|| text::insights::let_go(let_go)),
                     record(&line.record),
                     palette,
                 );
@@ -262,7 +269,7 @@ pub(crate) fn endgame_parts(
                 let positions = line.let_go.clone();
                 opening_row(
                     (id, index),
-                    format!("{}: {let_go} let go", line.material),
+                    text::insights::let_go_2(&line.material, let_go),
                     row,
                     palette,
                     move |window, cx| follow(Link::YourEndgames(positions.clone()), window, cx),
@@ -271,9 +278,12 @@ pub(crate) fn endgame_parts(
             .collect()
     };
     [
-        ("Won endgames", rows(&endgames.won, "insights-endgame-won")),
         (
-            "Drawn endgames",
+            text::insights::WON_ENDGAMES,
+            rows(&endgames.won, "insights-endgame-won"),
+        ),
+        (
+            text::insights::DRAWN_ENDGAMES,
             rows(&endgames.drawn, "insights-endgame-drawn"),
         ),
     ]
@@ -289,16 +299,16 @@ pub(crate) fn openings_card(
 ) -> Div {
     widgets::card(palette)
         .gap(space::S)
-        .child(widgets::heading("Openings", palette))
+        .child(widgets::heading(text::PAGE_OPENINGS, palette))
         .children(best.map(|(top, bottom)| {
             widgets::hint(
-                format!("Best: {top} · weakest: {bottom} (at least 5 games)"),
+                text::insights::best_weakest_at_least_5_games(&top, &bottom),
                 palette,
             )
         }))
         .when(openings.is_empty(), |list| {
             list.child(widgets::hint(
-                "No opening has two synced games yet",
+                text::insights::NO_OPENING_HAS_TWO_SYNCED_GAMES,
                 palette,
             ))
         })
@@ -309,7 +319,7 @@ pub(crate) fn openings_card(
                 .children(openings.iter().map(|entry| {
                     div().flex_1().min_w(px(360.)).child(widgets::result_row(
                         entry.name.clone(),
-                        Some(format!("{} as White", entry.as_white)),
+                        Some(text::insights::as_white(entry.as_white)),
                         record(&entry.record),
                         palette,
                     ))

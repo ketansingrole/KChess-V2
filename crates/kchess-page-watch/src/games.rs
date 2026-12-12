@@ -6,6 +6,7 @@ use kchess_contracts::types::{
 };
 use kchess_domain::watch_chat::{self, WatchChat};
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::icon_size;
@@ -25,13 +26,13 @@ pub(crate) struct Games {
     pub(super) following: Vec<LiveGame>,
     following_session: Option<u64>,
     following_turn: Epoch,
-    pub(super) following_error: Option<SharedString>,
+    pub(super) following_error: Option<Said>,
     pub(super) picked: Vec<String>,
     pub(super) boards: Vec<LiveGame>,
     boards_session: Option<u64>,
     boards_turn: Epoch,
     boards_starting: bool,
-    pub(super) boards_error: Option<SharedString>,
+    pub(super) boards_error: Option<Said>,
     board_previews: Previews,
     early: Vec<GamesUpdate>,
     pub(super) more: Vec<LiveGame>,
@@ -102,7 +103,7 @@ fn pairing(game: &LiveGame) -> String {
 
 fn game_status(game: &LiveGame) -> String {
     if !game.finished {
-        return "Playing now".into();
+        return text::watch::PLAYING_NOW.into();
     }
     match game.winner {
         Some(Color::White) => "1–0".into(),
@@ -113,7 +114,7 @@ fn game_status(game: &LiveGame) -> String {
             .and_then(Named::known)
             .is_some_and(GameStatus::aborted) =>
         {
-            "Aborted".into()
+            text::watch::ABORTED.into()
         }
         None => "½–½".into(),
     }
@@ -155,7 +156,7 @@ impl WatchPage {
                     }
                     Err(cause) => {
                         this.games.following_error =
-                            Some(kchess_ui_app::loading::failure("watch", &cause).into())
+                            Some(kchess_ui_app::loading::failed("watch", &cause))
                     }
                 }
                 cx.notify();
@@ -181,8 +182,7 @@ impl WatchPage {
                 self.games.following_error = Some(
                     update
                         .error
-                        .unwrap_or_else(|| "The list stopped updating.".into())
-                        .into(),
+                        .unwrap_or_else(|| text::watch::THE_LIST_STOPPED_UPDATING.into()),
                 );
             }
         } else if Some(update.session) == self.games.boards_session {
@@ -202,8 +202,7 @@ impl WatchPage {
                 self.games.boards_error = Some(
                     update
                         .error
-                        .unwrap_or_else(|| "The boards stopped updating.".into())
-                        .into(),
+                        .unwrap_or_else(|| text::watch::THE_BOARDS_STOPPED_UPDATING.into()),
                 );
             }
         } else {
@@ -305,7 +304,7 @@ impl WatchPage {
                     }
                     Err(cause) => {
                         this.games.boards_error =
-                            Some(kchess_ui_app::loading::failure("watch", &cause).into())
+                            Some(kchess_ui_app::loading::failed("watch", &cause))
                     }
                 }
                 cx.notify();
@@ -330,8 +329,7 @@ impl WatchPage {
                     return;
                 }
                 if let Err(cause) = answer {
-                    this.games.boards_error =
-                        Some(kchess_ui_app::loading::failure("watch", &cause).into());
+                    this.games.boards_error = Some(kchess_ui_app::loading::failed("watch", &cause));
                     cx.notify();
                 }
             })
@@ -435,9 +433,9 @@ impl WatchPage {
                 }
                 match answer {
                     Ok(game) if game.ongoing => this.watch(Target::Game(game.game_id), cx),
-                    Ok(_) => this.error = Some(format!("{name} is not playing now.").into()),
+                    Ok(_) => this.error = Some(text::watch::said::is_not_playing_now(&name)),
                     Err(cause) => {
-                        this.error = Some(kchess_ui_app::loading::failure("watch", &cause).into())
+                        this.error = Some(kchess_ui_app::loading::failed("watch", &cause))
                     }
                 }
                 cx.notify();
@@ -515,7 +513,7 @@ impl WatchPage {
         Some(
             v_flex()
                 .gap(space::XS)
-                .child(widgets::heading("Chat", palette))
+                .child(widgets::heading(text::watch::CHAT, palette))
                 .child(widgets::chat_log("watch-chat", rows, px(96.), palette).test_support())
                 .into_any_element(),
         )
@@ -529,8 +527,16 @@ impl WatchPage {
             .size(kchess_ui::widgets::ICON_TARGET)
             .ghost()
             .icon(icon("layout-grid"))
-            .accessibility_label(if on { "On the boards" } else { "Add to boards" })
-            .tooltip(if on { "On the boards" } else { "Add to boards" })
+            .accessibility_label(if on {
+                text::watch::ON_THE_BOARDS
+            } else {
+                text::watch::ADD_TO_BOARDS
+            })
+            .tooltip(if on {
+                text::watch::ON_THE_BOARDS
+            } else {
+                text::watch::ADD_TO_BOARDS
+            })
             .disabled(on || self.boards_full() || Self::playing_own_game(cx))
             .on_click(cx.listener(move |this, _, _, cx| this.add_board(game.clone(), cx)))
     }
@@ -576,7 +582,7 @@ impl WatchPage {
                         Button::new(("watch-following-watch", index))
                             .small()
                             .primary()
-                            .label("Watch")
+                            .label(text::PAGE_WATCH)
                             .disabled(disabled)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.watch(Target::Game(id.clone()), cx)
@@ -618,7 +624,7 @@ impl WatchPage {
                                 )
                                 .text_label(),
                             )
-                            .child(widgets::caption("Playing now", palette)),
+                            .child(widgets::caption(text::watch::PLAYING_NOW, palette)),
                     )
                     .children(game.map(|game| {
                         self.board_button(("watch-friend-board", index).into(), &game, cx)
@@ -627,7 +633,7 @@ impl WatchPage {
                         Button::new(("watch-friend-game", index))
                             .small()
                             .primary()
-                            .label("Watch")
+                            .label(text::PAGE_WATCH)
                             .disabled(disabled)
                             .on_click(
                                 cx.listener(move |this, _, _, cx| this.watch_player(&watched, cx)),
@@ -668,7 +674,7 @@ impl WatchPage {
         let none = rows.is_empty() && !load.busy() && load.error().is_none();
         super::lists::list_card(palette)
             .child(header)
-            .children(load.error().cloned().map(|error| {
+            .children(load.error().map(|error| {
                 div()
                     .px(space::S)
                     .text_size(font::SMALL)
@@ -703,7 +709,7 @@ impl WatchPage {
                             .when(watch.is_some(), |row| {
                                 row.role(Role::Button)
                                     .keyboard_focus(palette.primary)
-                                    .aria_label(format!("Watch {shown}"))
+                                    .aria_label(text::watch::watch(&shown))
                             })
                             .when(watch.is_none(), |row| {
                                 row.aria_label(match &line {
@@ -757,11 +763,17 @@ impl WatchPage {
             })
             .collect();
         self.watch_list(
-            "Streaming now",
-            ("watch-streamers-refresh", "Refresh streamers"),
+            text::watch::STREAMING_NOW.as_str(),
+            (
+                "watch-streamers-refresh",
+                text::watch::REFRESH_STREAMERS.as_str(),
+            ),
             Self::load_streamers,
             &self.games.streamers_load,
-            ("watch-streamers-none", "Nobody is streaming right now"),
+            (
+                "watch-streamers-none",
+                text::watch::NOBODY_IS_STREAMING_RIGHT_NOW.as_str(),
+            ),
             rows,
             cx,
             palette,
@@ -784,11 +796,14 @@ impl WatchPage {
             })
             .collect();
         self.watch_list(
-            "Simuls",
-            ("watch-simuls-refresh", "Refresh simuls"),
+            text::watch::SIMULS.as_str(),
+            ("watch-simuls-refresh", text::watch::REFRESH_SIMULS.as_str()),
             Self::load_simuls,
             &self.games.simuls_load,
-            ("watch-simuls-none", "No simuls right now"),
+            (
+                "watch-simuls-none",
+                text::watch::NO_SIMULS_RIGHT_NOW.as_str(),
+            ),
             rows,
             cx,
             palette,
@@ -803,7 +818,7 @@ impl WatchPage {
         if self.tab != Tab::Tv || self.live.frame.is_none() {
             return None;
         }
-        if let Some(error) = self.games.more_load.error().cloned() {
+        if let Some(error) = self.games.more_load.error() {
             let channel = self.games.more_channel.clone().unwrap_or_default();
             return Some(
                 widgets::retry_line(
@@ -863,7 +878,7 @@ impl WatchPage {
                         .child(widgets::caption(game_status(game), palette))
                         .child(self.board_button(("watch-more-add", index).into(), &game.id, cx))
                         .into_any_element(),
-                    format!("Watch {}", pairing(game)).into(),
+                    text::watch::watch_2(pairing(game)).into(),
                     cx.listener(move |this, _, _, cx| {
                         if !disabled {
                             this.watch(Target::Game(id.clone()), cx)
@@ -877,7 +892,7 @@ impl WatchPage {
         Some(
             v_flex()
                 .gap(space::M)
-                .child(widgets::heading("More games", palette))
+                .child(widgets::heading(text::watch::MORE_GAMES, palette))
                 .child(h_flex().flex_wrap().gap(space::M).children(cells))
                 .into_any_element(),
         )
@@ -922,7 +937,7 @@ impl WatchPage {
         };
         let status = game
             .as_ref()
-            .map_or_else(|| "Connecting…".into(), game_status);
+            .map_or_else(|| text::watch::CONNECTING.into(), game_status);
         let open = id.clone();
         let removed = id.clone();
         game_card(
@@ -948,7 +963,7 @@ impl WatchPage {
                         .size(kchess_ui::widgets::ICON_TARGET)
                         .ghost()
                         .icon(icon("x"))
-                        .accessibility_label("Remove board")
+                        .accessibility_label(text::watch::REMOVE_BOARD)
                         .on_click(
                             cx.listener(move |this, _, _, cx| this.remove_board(&removed, cx)),
                         ),
@@ -956,8 +971,8 @@ impl WatchPage {
                 .into_any_element(),
             game.as_ref()
                 .map_or_else(
-                    || "Watch game".into(),
-                    |game| format!("Watch {}", pairing(game)),
+                    || text::watch::WATCH_GAME.into(),
+                    |game| text::watch::watch_2(pairing(game)),
                 )
                 .into(),
             cx.listener(move |this, _, _, cx| this.watch_game(&open, cx)),
@@ -973,7 +988,7 @@ impl WatchPage {
         palette: &Palette,
     ) -> AnyElement {
         let mut body = v_flex().gap(space::M);
-        if let Some(error) = self.games.boards_error.clone() {
+        if let Some(error) = self.games.boards_error.as_ref().map(text::said) {
             body = body.child(
                 widgets::retry_line(
                     "watch-boards-retry",
@@ -989,8 +1004,8 @@ impl WatchPage {
             return body
                 .child(widgets::card(palette).child(widgets::empty_state(
                     icon("layout-grid"),
-                    "Add games from Following or TV to watch them side by side",
-                    "Each board follows its game live, with its clocks.",
+                    text::watch::ADD_GAMES_FROM_FOLLOWING_OR_TV,
+                    text::watch::EACH_BOARD_FOLLOWS_ITS_GAME_LIVE,
                     palette,
                 )))
                 .into_any_element();
@@ -1059,19 +1074,19 @@ fn simul_line(simul: &Simul) -> String {
     }
     if simul.running {
         parts.push(match simul.pairings {
-            1 => "1 game".to_string(),
-            games => format!("{games} games"),
+            1 => text::watch::N1_GAME.to_string(),
+            games => text::watch::games(games),
         });
     } else {
         parts.push(match simul.applicants {
-            1 => "1 waiting".to_string(),
-            waiting => format!("{waiting} waiting"),
+            1 => text::watch::N1_WAITING.to_string(),
+            waiting => text::watch::waiting(waiting),
         });
         if let Some(at) = simul.starts_at {
-            parts.push(format!(
-                "starts {}",
-                crate::dates::local_format(at as f64, kchess_ui::locale::Form::DayTime)
-            ));
+            parts.push(text::watch::starts_2(crate::dates::local_format(
+                at as f64,
+                kchess_ui::locale::Form::DayTime,
+            )));
         }
     }
     parts.join(" · ")

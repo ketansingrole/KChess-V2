@@ -418,7 +418,7 @@ impl Harness {
         let groups = crate::shell::nav_groups();
         if let Some(row) = crate::pages::Page::MORE
             .iter()
-            .position(|page| page.info().label == label)
+            .position(|page| page.info().label.as_str() == label)
         {
             let more = groups.len();
             if !self.shows(format!("{more}-{}", row + 1)) {
@@ -431,7 +431,9 @@ impl Harness {
             .iter()
             .enumerate()
             .find_map(|(group, (_, pages))| {
-                let row = pages.iter().position(|page| page.info().label == label)?;
+                let row = pages
+                    .iter()
+                    .position(|page| page.info().label.text() == label)?;
                 Some((group, row))
             })
             .unwrap_or_else(|| panic!("no sidebar page {label:?}"));
@@ -729,6 +731,7 @@ pub(crate) fn use_layout(cx: &mut App, lichess: Arc<fake_lichess::Lichess>) {
     let base = kchess_host::env::var("KCHESS_E2E_LICHESS").unwrap_or_else(|| lichess.base().into());
     cx.set_global(crate::core::AppLayout(Arc::new(layout(&base))));
     cx.set_global(StandIn(lichess));
+    kchess_ui::text::fix_system_language(kchess_ui::text::Language::English);
 }
 
 fn layout(lichess: &str) -> kchess_client::Layout {

@@ -3,11 +3,13 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, Redo, Undo};
 use gpui_kit::component::select::Select;
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::direction::h_flex;
 use kchess_ui::icon;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::chess;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
@@ -37,11 +39,11 @@ impl EditorPage {
         let label = format!(
             "{} {}",
             if color == Color::White {
-                "White"
+                text::SIDE_WHITE
             } else {
-                "Black"
+                text::SIDE_BLACK
             },
-            kchess_domain::material::name(role)
+            text::piece_named(kchess_domain::material::name(role)).as_str()
         );
         div()
             .id(SharedString::from(format!("spare-{color:?}-{role:?}")))
@@ -141,7 +143,7 @@ impl EditorPage {
                 "move-pieces",
                 EditTool::Pointer,
                 icon("mouse-pointer-2"),
-                "Move pieces",
+                text::editor::MOVE_PIECES.as_str(),
                 cx,
             ))
             .children(pieces)
@@ -149,7 +151,7 @@ impl EditorPage {
                 "remove-pieces",
                 EditTool::Trash,
                 icon("trash-2"),
-                "Remove pieces",
+                text::editor::REMOVE_PIECES.as_str(),
                 cx,
             ))
     }
@@ -180,7 +182,7 @@ impl EditorPage {
                         |this: &mut Self| &mut this.voice,
                         BarSpec {
                             id: "editor-voice",
-                            hint: "Say “white knight F three”, “remove E four” or “clear board”",
+                            hint: text::editor::SAY_WHITE_KNIGHT_F_THREE_REMOVE.as_str(),
                             active: true,
                             grammar: kchess_domain::voice::grammar(
                                 kchess_domain::voice::Grammar::Editor,
@@ -197,10 +199,10 @@ impl EditorPage {
         let turn = self.setup.turn;
         v_flex()
             .gap(space::S)
-            .child(field_label("Side to move", palette))
+            .child(field_label(text::editor::SIDE_TO_MOVE.as_str(), palette))
             .child(widgets::pills(
                 "editor-turn",
-                ["White", "Black"]
+                [text::SIDE_WHITE, text::SIDE_BLACK]
                     .into_iter()
                     .map(|text| Pill {
                         icon: None,
@@ -231,13 +233,13 @@ impl EditorPage {
         let castling = CASTLING.map(|(key, text)| {
             let allowed = available.has(key);
             Checkbox::new(SharedString::from(format!("castling-{key}")))
-                .label(text)
+                .label(text.text())
                 .min_h(px(24.))
                 .items_center()
                 .checked(self.setup.castling.has(key) && allowed)
                 .disabled(!allowed)
                 .when(!allowed, |checkbox| {
-                    checkbox.tooltip("Needs the king on its back rank and a rook on that side")
+                    checkbox.tooltip(text::editor::NEEDS_THE_KING_ON_ITS_BACK)
                 })
                 .on_click(cx.listener(move |this, checked: &bool, _, cx| {
                     this.setup.castling.set(key, *checked);
@@ -248,22 +250,26 @@ impl EditorPage {
         let [k, q, bk, bq] = castling;
         v_flex()
             .gap(space::S)
-            .child(field_label("Castling", palette))
+            .child(field_label(text::editor::CASTLING.as_str(), palette))
             .child(
                 v_flex()
                     .gap(space::S)
                     .text_size(font::BODY)
                     .child(
                         h_flex()
-                            .gap(space::M)
-                            .child(div().flex_1().child(k))
-                            .child(div().flex_1().child(q)),
+                            .flex_wrap()
+                            .gap_x(space::M)
+                            .gap_y(space::S)
+                            .child(div().flex_grow(1.).child(k))
+                            .child(div().flex_grow(1.).child(q)),
                     )
                     .child(
                         h_flex()
-                            .gap(space::M)
-                            .child(div().flex_1().child(bk))
-                            .child(div().flex_1().child(bq)),
+                            .flex_wrap()
+                            .gap_x(space::M)
+                            .gap_y(space::S)
+                            .child(div().flex_grow(1.).child(bk))
+                            .child(div().flex_grow(1.).child(bq)),
                     ),
             )
     }
@@ -291,19 +297,19 @@ impl EditorPage {
                             .size(kchess_ui::widgets::ICON_TARGET)
                             .icon(icon("copy"))
                             .tooltip_with_action(
-                                "Copy FEN",
+                                text::editor::COPY_FEN,
                                 &gpui_kit::component::input::Copy,
                                 None,
                             )
-                            .accessibility_label("Copy FEN")
+                            .accessibility_label(text::editor::COPY_FEN)
                             .on_click(cx.listener(|this, _, window, cx| this.copy_fen(window, cx))),
                     ),
             )
-            .children(self.fen_error.clone().map(|error| {
+            .children(self.fen_error.as_ref().map(|error| {
                 div()
                     .text_size(font::SMALL)
                     .text_color(palette.error)
-                    .child(error)
+                    .child(text::said(error))
             }))
     }
 
@@ -319,7 +325,7 @@ impl EditorPage {
                     .primary()
                     .w_full()
                     .icon(icon("microscope"))
-                    .label("Analyse this position")
+                    .label(text::editor::ANALYSE_THIS_POSITION)
                     .disabled(blocked)
                     .on_click(cx.listener(|this, _, window, cx| this.analyse(window, cx))),
             )
@@ -332,7 +338,7 @@ impl EditorPage {
                             .outline()
                             .flex_1()
                             .icon(icon("cpu"))
-                            .label("Play Stockfish")
+                            .label(text::editor::PLAY_STOCKFISH)
                             .disabled(blocked)
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.act(Action::PlayStockfish, window, cx)
@@ -343,7 +349,7 @@ impl EditorPage {
                             .outline()
                             .flex_1()
                             .icon(icon("users"))
-                            .label("Play a friend here")
+                            .label(text::editor::PLAY_A_FRIEND_HERE)
                             .disabled(blocked)
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.act(Action::PlayFriend, window, cx)
@@ -359,17 +365,17 @@ impl EditorPage {
             .child(
                 div().flex_1().min_w(px(160.)).child(
                     Select::new(&self.preset_select)
-                        .placeholder("Set the board")
-                        .search_placeholder("Search positions")
+                        .placeholder(text::editor::SET_THE_BOARD)
+                        .search_placeholder(text::editor::SEARCH_POSITIONS)
                         .menu_max_h(px(360.))
-                        .accessibility_label("Set the board"),
+                        .accessibility_label(text::editor::SET_THE_BOARD),
                 ),
             )
             .child(
                 Button::new("flip-board")
                     .outline()
                     .icon(icon("arrow-up-down"))
-                    .label("Flip board")
+                    .label(text::FLIP_BOARD)
                     .on_click(cx.listener(|this, _, _, cx| this.flip(cx))),
             )
     }
@@ -412,7 +418,7 @@ impl Render for EditorPage {
                 widgets::StatusBanner::new(
                     Tone::Alert,
                     icon("triangle-alert"),
-                    "Not a legal position yet".into(),
+                    text::editor::NOT_A_LEGAL_POSITION_YET.into(),
                 )
                 .detail(problem.into())
             }))
@@ -423,16 +429,16 @@ impl Render for EditorPage {
                         .test_support()
                         .text_size(font::SMALL)
                         .text_color(palette.text_muted)
-                        .child(SharedString::new_static("Check the marked squares")),
+                        .child(text::editor::CHECK_THE_MARKED_SQUARES),
                 )
             })
             .when(self.from_picture, |panel| {
                 panel.child(
                     widgets::text_button("editor-turn-around")
                         .label(if self.orientation == Color::White {
-                            "Picture was from Black's side"
+                            text::editor::PICTURE_WAS_FROM_BLACKS_SIDE
                         } else {
-                            "Picture was from White's side"
+                            text::editor::PICTURE_WAS_FROM_WHITES_SIDE
                         })
                         .on_click(cx.listener(|this, _, _, cx| this.turn_around(cx))),
                 )
@@ -440,11 +446,11 @@ impl Render for EditorPage {
             .child(
                 v_flex()
                     .gap(space::S)
-                    .child(field_label("Variant", &palette))
+                    .child(field_label(text::editor::VARIANT.as_str(), &palette))
                     .child(
                         Select::new(&self.variant_select)
                             .small()
-                            .accessibility_label("Choose a variant"),
+                            .accessibility_label(text::editor::CHOOSE_A_VARIANT),
                     ),
             )
             .child(self.render_turn(&palette, cx))
@@ -453,12 +459,12 @@ impl Render for EditorPage {
                 panel.child(
                     v_flex()
                         .gap(space::S)
-                        .child(field_label("En passant", &palette))
+                        .child(field_label(text::editor::EN_PASSANT.as_str(), &palette))
                         .child(
                             div().w(px(128.)).child(
                                 Select::new(&self.ep_select)
                                     .small()
-                                    .accessibility_label("En passant"),
+                                    .accessibility_label(text::editor::EN_PASSANT),
                             ),
                         ),
                 )

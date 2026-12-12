@@ -14,18 +14,25 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::select::{Select, SelectState};
-use gpui_kit::component::{Selectable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Selectable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{DatabaseInfo, DatabaseSource, GameDbResult};
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::icon;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 use kchess_ui_data::game_db_list;
 
 impl DatabasePage {
     fn render_toolbar(&self, cx: &mut Context<Self>, palette: &Palette) -> impl IntoElement {
+        use kchess_ui::text::database::{
+            CLEAR_FILTERS, EVENT, FROM_YEAR, MATERIAL, MAX_MOVES, MIN_MOVES, MORE_FILTERS, ORDER,
+            PAWN_STRUCTURE, PIECES, PLAYER, PLAYERS_SIDE, RATING, TIME_CONTROL, TO_YEAR,
+        };
         let player = typed(self.player_input.read(cx).value().as_ref()).is_some();
         let chosen = match self.result {
             None => 0,
@@ -39,7 +46,7 @@ impl DatabasePage {
                 .iter()
                 .map(|label| Pill {
                     icon: None,
-                    label: SharedString::new_static(label),
+                    label: label.text(),
                     badge: None,
                     disabled: false,
                 })
@@ -55,16 +62,17 @@ impl DatabasePage {
             true,
             palette,
         );
-        let field = |input: &Entity<InputState>, width: f32, label: &'static str| {
+        let field = |input: &Entity<InputState>, width: f32, label: text::Message| {
             div()
                 .w(px(width))
                 .child(Input::new(input).cleanable(true).aria_label(label))
         };
-        let select = |state: &Entity<SelectState<Vec<Choice>>>, width: f32, label: &'static str| {
-            div()
-                .w(px(width))
-                .child(Select::new(state).accessibility_label(label))
-        };
+        let select =
+            |state: &Entity<SelectState<Vec<Choice>>>, width: f32, label: text::Message| {
+                div()
+                    .w(px(width))
+                    .child(Select::new(state).accessibility_label(label))
+            };
         let more = self.more || self.more_filtered(cx);
         let toolbar = h_flex()
             .flex_wrap()
@@ -72,22 +80,22 @@ impl DatabasePage {
             .child(
                 div()
                     .w(px(180.))
-                    .child(widgets::search_input(&self.player_input, "Player")),
+                    .child(widgets::search_input(&self.player_input, PLAYER)),
             )
             .when(player, |row| {
-                row.child(select(&self.side_select, 130., "Player's side"))
+                row.child(select(&self.side_select, 130., PLAYERS_SIDE))
             })
-            .child(field(&self.event_input, 160., "Event"))
-            .child(field(&self.from_input, 96., "From year"))
-            .child(field(&self.to_input, 96., "To year"))
-            .child(select(&self.rating_select, 140., "Rating"))
+            .child(field(&self.event_input, 160., EVENT))
+            .child(field(&self.from_input, 96., FROM_YEAR))
+            .child(field(&self.to_input, 96., TO_YEAR))
+            .child(select(&self.rating_select, 140., RATING))
             .child(results)
-            .child(select(&self.sort_select, 160., "Order"))
+            .child(select(&self.sort_select, 160., ORDER))
             .child(
                 Button::new("database-more")
                     .ghost()
                     .icon(icon("sliders-horizontal"))
-                    .label("More filters")
+                    .label(MORE_FILTERS)
                     .selected(more)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.more = !this.more;
@@ -99,7 +107,7 @@ impl DatabasePage {
                     Button::new("database-clear")
                         .ghost()
                         .icon(icon("x"))
-                        .label("Clear filters")
+                        .label(CLEAR_FILTERS)
                         .on_click(
                             cx.listener(|this, _, window, cx| this.clear_filters(window, cx)),
                         ),
@@ -111,12 +119,12 @@ impl DatabasePage {
                     .id("database-more-filters")
                     .flex_wrap()
                     .gap(space::S)
-                    .child(field(&self.min_moves_input, 96., "Min moves"))
-                    .child(field(&self.max_moves_input, 96., "Max moves"))
-                    .child(select(&self.speed_select, 150., "Time control"))
-                    .child(field(&self.material_input, 180., "Material"))
-                    .child(select(&self.structure_select, 170., "Pawn structure"))
-                    .child(field(&self.pieces_input, 180., "Pieces")),
+                    .child(field(&self.min_moves_input, 96., MIN_MOVES))
+                    .child(field(&self.max_moves_input, 96., MAX_MOVES))
+                    .child(select(&self.speed_select, 150., TIME_CONTROL))
+                    .child(field(&self.material_input, 180., MATERIAL))
+                    .child(select(&self.structure_select, 170., PAWN_STRUCTURE))
+                    .child(field(&self.pieces_input, 180., PIECES)),
             )
         })
     }
@@ -140,8 +148,8 @@ impl DatabasePage {
             .small()
             .size(kchess_ui::widgets::ICON_TARGET)
             .icon(icon("ellipsis"))
-            .accessibility_label(format!("Actions for {label}"))
-            .tooltip("Actions")
+            .accessibility_label(text::database::actions_for(&label))
+            .tooltip(text::database::ACTIONS)
             .dropdown_menu_with_anchor(Anchor::TopRight, move |popup, _, _| menu.build(popup));
         div()
             .id(("database-game-menu", index))
@@ -175,14 +183,14 @@ impl DatabasePage {
                 div().w(px(240.)).child(
                     Select::new(&self.database_select)
                         .small()
-                        .accessibility_label("Database"),
+                        .accessibility_label(text::PAGE_DATABASE_SHORT),
                 ),
             )
             .children(self.shown_database(cx).map(|info| {
                 widgets::caption(
                     format!(
                         "{} · {}",
-                        widgets::format_counted(info.games as f64, "game", "games"),
+                        text::games_count(text::Count::of(info.games as f64)),
                         widgets::format_bytes(info.bytes as f64)
                     ),
                     palette,
@@ -198,7 +206,7 @@ impl DatabasePage {
                             .ghost()
                             .small()
                             .icon(icon("refresh-cw"))
-                            .label("Update games")
+                            .label(text::database::UPDATE_GAMES)
                             .on_click(move |_, window, cx| {
                                 player::open(Some(earlier.clone()), window, cx)
                             })
@@ -213,7 +221,7 @@ impl DatabasePage {
                             .ghost()
                             .small()
                             .icon(icon("plus"))
-                            .label("Add a month")
+                            .label(text::database::ADD_A_MONTH)
                             .on_click(move |_, window, cx| lichess::open(Some(rating), window, cx))
                     }),
             )
@@ -231,7 +239,7 @@ impl DatabasePage {
                             .ghost()
                             .small()
                             .icon(icon("pencil"))
-                            .label("Rename")
+                            .label(text::database::RENAME)
                             .on_click(cx.listener(|this, _, window, cx| this.rename(window, cx))),
                     )
                 },
@@ -242,7 +250,7 @@ impl DatabasePage {
                         .ghost()
                         .small()
                         .icon(icon("trash-2"))
-                        .label("Delete database")
+                        .label(text::database::DELETE_DATABASE)
                         .on_click(cx.listener(|this, _, window, cx| this.delete(window, cx))),
                 )
             })
@@ -275,34 +283,34 @@ impl DatabasePage {
                         .outline()
                         .small()
                         .icon(icon("download"))
-                        .label("Add games")
+                        .label(text::database::ADD_GAMES)
                         .dropdown_caret(true)
                         .dropdown_menu_with_anchor(Anchor::TopLeft, move |menu, _, _| {
                             menu.item(
-                                PopupMenuItem::new("Player's games…")
+                                PopupMenuItem::new(text::database::PLAYERS_GAMES)
                                     .icon(icon("user"))
                                     .on_click(|_, window, cx| player::open(None, window, cx)),
                             )
                             .item(
-                                PopupMenuItem::new("Lichess games…")
+                                PopupMenuItem::new(text::database::LICHESS_GAMES)
                                     .icon(icon("download"))
                                     .on_click(|_, window, cx| lichess::open(None, window, cx)),
                             )
                             .separator()
                             .item(
                                 PopupMenuItem::new(if masters {
-                                    SharedString::new_static("Update broadcast games")
+                                    text::database::UPDATE_BROADCAST_GAMES.text()
                                 } else {
-                                    SharedString::new_static(MASTERS_LABEL)
+                                    MASTERS_LABEL.text()
                                 })
                                 .icon(icon("download"))
                                 .on_click(|_, window, cx| install_masters(window, cx)),
                             )
                             .item(
                                 PopupMenuItem::new(if engines {
-                                    SharedString::new_static("Update engine games")
+                                    text::database::UPDATE_ENGINE_GAMES.text()
                                 } else {
-                                    SharedString::new_static(TCEC_LABEL)
+                                    TCEC_LABEL.text()
                                 })
                                 .icon(icon("download"))
                                 .on_click(|_, window, cx| install_tcec(window, cx)),
@@ -317,8 +325,8 @@ impl DatabasePage {
                     .ghost()
                     .small()
                     .icon(icon("hard-drive"))
-                    .label("Manage")
-                    .tooltip("Every database, its size and the space they take")
+                    .label(text::database::MANAGE)
+                    .tooltip(text::database::EVERY_DATABASE_ITS_SIZE_AND_THE)
                     .on_click(|_, window, cx| manage::open(window, cx)),
             )
     }
@@ -335,7 +343,7 @@ impl DatabasePage {
                 .p(space::XXL)
                 .child(widgets::loading_rows(
                     "database-games-loading",
-                    "Loading games…",
+                    text::database::LOADING_GAMES,
                     6,
                     palette,
                 ))
@@ -373,17 +381,17 @@ impl DatabasePage {
     fn render_no_games(&self, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
         let filtered = self.filtered(cx);
         let title = if filtered {
-            "No games match these filters"
+            text::database::NO_GAMES_MATCH_THESE_FILTERS
         } else {
-            "No games in this database"
+            text::database::NO_GAMES_IN_THIS_DATABASE
         };
         widgets::empty_state(
             icon("search"),
             title,
             if filtered {
-                "Clear the filters to see every game."
+                text::database::CLEAR_THE_FILTERS_TO_SEE_EVERY
             } else {
-                "Import a PGN file or download games into it."
+                text::database::IMPORT_A_PGN_FILE_OR_DOWNLOAD
             },
             palette,
         )
@@ -391,7 +399,7 @@ impl DatabasePage {
             empty.child(
                 Button::new("database-empty-clear")
                     .outline()
-                    .label("Clear filters")
+                    .label(text::database::CLEAR_FILTERS)
                     .on_click(cx.listener(|this, _, window, cx| this.clear_filters(window, cx))),
             )
         })
@@ -456,7 +464,7 @@ impl DatabasePage {
                 .child(
                     div()
                         .truncate()
-                        .child(format!("Games with the position {fen}")),
+                        .child(text::database::games_with_the_position(&fen)),
                 )
                 .child(
                     Button::new("database-position-clear")
@@ -464,8 +472,8 @@ impl DatabasePage {
                         .small()
                         .size(kchess_ui::widgets::ICON_TARGET)
                         .icon(icon("x"))
-                        .accessibility_label("Any position")
-                        .tooltip("Any position")
+                        .accessibility_label(text::database::ANY_POSITION)
+                        .tooltip(text::database::ANY_POSITION)
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.position = None;
                             this.reload(cx);
@@ -483,15 +491,14 @@ impl DatabasePage {
         self.found(cx).filter(|_| paged).map(|chosen| {
             let count = self.total as u64;
             let menu = self.games_menu(chosen, count, None, cx);
-            h_flex().justify_end().pb(space::XS).child(
+            h_flex().justify_row_end().pb(space::XS).child(
                 Button::new("database-found")
                     .ghost()
                     .small()
                     .icon(icon("ellipsis"))
-                    .label(format!(
-                        "All {}",
-                        widgets::format_counted(count as f64, "game", "games")
-                    ))
+                    .label(text::database::all(text::games_count(text::Count::of(
+                        count as f64,
+                    ))))
                     .dropdown_menu_with_anchor(Anchor::TopRight, move |popup, _, _| {
                         menu.build(popup)
                     }),
@@ -507,18 +514,18 @@ fn tidy_button(info: DatabaseInfo) -> impl IntoElement {
         .ghost()
         .small()
         .icon(icon("eraser"))
-        .label("Tidy up")
+        .label(text::database::TIDY_UP)
         .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
             let (copies, names) = (copies.clone(), names.clone());
             menu.item(
-                PopupMenuItem::new("Remove duplicate games…")
+                PopupMenuItem::new(text::database::REMOVE_DUPLICATE_GAMES)
                     .icon(icon("copy"))
                     .on_click(move |_, window, cx| {
                         tidy::remove_duplicates(copies.clone(), window, cx)
                     }),
             )
             .item(
-                PopupMenuItem::new("Merge player names…")
+                PopupMenuItem::new(text::database::MERGE_PLAYER_NAMES)
                     .icon(icon("users"))
                     .on_click(move |_, window, cx| tidy::merge_names(names.clone(), window, cx)),
             )

@@ -4,7 +4,7 @@ use futures::FutureExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
 use gpui_kit::component::select::Select;
-use gpui_kit::component::{Disableable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, WindowExt as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::CoreError;
@@ -13,7 +13,9 @@ use kchess_contracts::calls;
 use kchess_contracts::check::{TournamentId, Username};
 use kchess_contracts::types::{NewArena, NewArenaFields, TournamentDetail, TournamentStatus};
 use kchess_ui::dialog_size::DialogSize;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 
@@ -39,12 +41,12 @@ const WAITS: [f64; 10] = [1., 2., 3., 5., 10., 15., 20., 30., 45., 60.];
 const LATER: &str = "later";
 
 fn minutes_label(minutes: f64) -> String {
-    format!("{} min", kchess_ui_board::widgets::clock_minutes(minutes))
+    text::tournaments::min(kchess_ui_board::widgets::clock_minutes(minutes))
 }
 
 fn duration_label(minutes: f64) -> String {
     if minutes < 60. || minutes % 60. != 0. {
-        format!("{minutes} min")
+        text::tournaments::min(&minutes)
     } else {
         format!("{} h", minutes / 60.)
     }
@@ -113,7 +115,7 @@ impl CreateArena {
         let view = cx.new(|cx| CreateArena::new(account, page, Some(detail), window, cx));
         kchess_ui_board::widgets::open_dialog(window, cx, move |dialog, _, _| {
             dialog
-                .title("Edit arena")
+                .title(text::tournaments::EDIT_ARENA)
                 .w(DialogSize::Medium)
                 .child(view.clone())
         });
@@ -128,7 +130,7 @@ impl CreateArena {
         let view = cx.new(|cx| CreateArena::new(account, page, None, window, cx));
         kchess_ui_board::widgets::open_dialog(window, cx, move |dialog, _, _| {
             dialog
-                .title("Create an arena")
+                .title(text::tournaments::CREATE_AN_ARENA)
                 .w(DialogSize::Medium)
                 .child(view.clone())
         });
@@ -170,8 +172,11 @@ impl CreateArena {
         let start = select(
             WAITS
                 .iter()
-                .map(|m| Choice::new(key(*m), format!("In {m} min")))
-                .chain(std::iter::once(Choice::new(LATER, "At a set time")))
+                .map(|m| Choice::new(key(*m), text::tournaments::in_min(m)))
+                .chain(std::iter::once(Choice::new(
+                    LATER,
+                    text::tournaments::AT_A_SET_TIME,
+                )))
                 .collect(),
             // An arena being edited keeps its start.
             if summary.is_some() {
@@ -242,7 +247,7 @@ impl CreateArena {
         }
         form::future_start(&self.start_at, cx)
             .is_none()
-            .then_some("Pick a start time in the future")
+            .then_some(text::tournaments::PICK_A_START_TIME_IN_THE.as_str())
     }
 
     /// Lichess lets third-party apps play only Rapid and Classical arena games.
@@ -339,15 +344,12 @@ impl CreateArena {
         cx: &Context<Self>,
     ) -> impl IntoElement {
         kchess_ui_board::widgets::dialog_footer(
-            self.creating
-                .error()
-                .cloned()
-                .map(|error| ("arena-error", error)),
+            self.creating.error().map(|error| ("arena-error", error)),
             None,
             [
                 Button::new("arena-cancel")
                     .ghost()
-                    .label("Cancel")
+                    .label(text::CANCEL)
                     .on_click(|_, window, cx| window.close_dialog(cx))
                     .into_any_element(),
                 Button::new("arena-create")
@@ -358,9 +360,9 @@ impl CreateArena {
                         "plus"
                     }))
                     .label(if self.editing.is_some() {
-                        "Save"
+                        text::tournaments::SAVE
                     } else {
-                        "Create arena"
+                        text::tournaments::CREATE_ARENA
                     })
                     .loading(self.creating.busy())
                     .disabled(blocked || self.creating.busy())
@@ -380,39 +382,54 @@ impl Render for CreateArena {
         let problem = self.start_problem(cx);
         let playable = self.playable_here(cx);
         let pair = |a: Div, b: Div| h_flex().gap(space::L).child(a.flex_1()).child(b.flex_1());
+        let chosen = |label: text::Message, choices: &Choices| {
+            widgets::field(
+                label.as_str(),
+                Select::new(choices).accessibility_label(label),
+                None,
+                &palette,
+            )
+        };
         v_flex()
             .gap(space::M)
-            .child(widgets::field("Name", Input::new(&self.name).aria_label("Name"), None, &palette))
-            .child(pair(
-                widgets::field("Clock", Select::new(&self.clock).accessibility_label("Clock"), None, &palette),
-                widgets::field("Increment", Select::new(&self.increment).accessibility_label("Increment"), None, &palette),
-            ))
-            .child(pair(
-                widgets::field("Duration", Select::new(&self.duration).accessibility_label("Duration"), None, &palette),
-                widgets::field("Variant", Select::new(&self.variant).accessibility_label("Variant"), None, &palette),
-            ))
-            .when(!started, |form| form.child(if later {
-                pair(
-                    widgets::field("Starts", Select::new(&self.start).accessibility_label("Starts"), None, &palette),
-                    widgets::field(
-                        "Start time",
-                        Input::new(&self.start_at).aria_label("Start time"),
-                        problem.map(SharedString::from),
-                        &palette,
-                    ),
-                )
-            } else {
-                widgets::field("Starts", Select::new(&self.start).accessibility_label("Starts"), None, &palette)
-            }))
             .child(widgets::field(
-                "Entry code",
-                widgets::secret_input(&self.password, "Entry code", cx),
+                text::NAME.as_str(),
+                Input::new(&self.name).aria_label(text::NAME),
+                None,
+                &palette,
+            ))
+            .child(pair(
+                chosen(text::tournaments::CLOCK, &self.clock),
+                chosen(text::tournaments::INCREMENT, &self.increment),
+            ))
+            .child(pair(
+                chosen(text::tournaments::DURATION, &self.duration),
+                chosen(text::tournaments::VARIANT, &self.variant),
+            ))
+            .when(!started, |form| {
+                form.child(if later {
+                    pair(
+                        chosen(text::tournaments::STARTS, &self.start),
+                        widgets::field(
+                            text::tournaments::START_TIME.as_str(),
+                            Input::new(&self.start_at).aria_label(text::tournaments::START_TIME),
+                            problem.map(SharedString::from),
+                            &palette,
+                        ),
+                    )
+                } else {
+                    chosen(text::tournaments::STARTS, &self.start)
+                })
+            })
+            .child(widgets::field(
+                text::tournaments::ENTRY_CODE.as_str(),
+                widgets::secret_input(&self.password, text::tournaments::ENTRY_CODE, cx),
                 None,
                 &palette,
             ))
             .child(widgets::field(
-                "Description",
-                Textarea::new(&self.description).aria_label("Description"),
+                text::tournaments::DESCRIPTION.as_str(),
+                Textarea::new(&self.description).aria_label(text::tournaments::DESCRIPTION),
                 None,
                 &palette,
             ))
@@ -431,9 +448,12 @@ impl Render for CreateArena {
                         .bg(palette.accented)
                         .text_size(font::BODY)
                         .child(icon("eye").size(icon_size::MEDIUM).flex_none())
-                        .child(div().flex_1().min_w_0().child(
-                            "KChess can play only Rapid and Classical arena games; players will join faster ones on Lichess",
-                        )),
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .child(text::tournaments::KCHESS_CAN_PLAY_ONLY_RAPID_AND),
+                        ),
                 )
             })
             .when(self.creating.needs_reconnect(), |form| {

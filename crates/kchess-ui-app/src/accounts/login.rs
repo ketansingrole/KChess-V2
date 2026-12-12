@@ -6,6 +6,7 @@ use kchess_contracts::Level;
 use kchess_contracts::calls;
 use kchess_contracts::check::Username;
 use kchess_contracts::types::{AppData, RelationAction};
+use kchess_ui::text;
 
 use super::{Accounts, hooks, say};
 use crate::core::AppCore;
@@ -46,21 +47,19 @@ impl Accounts {
                     say(
                         window,
                         cx,
-                        format!(
-                            "@{username} was already connected, so its login was refreshed. To add another account, sign in to it on lichess.org first."
-                        ),
+                        text::services::was_already_connected_so_its_login(&username),
                     );
                     return true;
                 }
                 this.set_active(&username, cx);
-                say(window, cx, format!("Connected @{username}"));
+                say(window, cx, text::services::connected(&username));
                 this.sync(Some(username), window, cx);
                 true
             });
             // Once the accounts hold the new one: the online state reads them.
             if matches!(connected, Ok(true)) {
                 cx.update(|_, cx| hooks(cx).connected.map(|connected| connected(cx)))
-.ok();
+                    .ok();
             }
         })
         .detach();
@@ -98,9 +97,8 @@ impl Accounts {
                 username: Username::new(username.clone())?,
             })
         }));
-        let note = (!connected).then(|| {
-            format!("@{username} removed. Their stored games were deleted from this device.")
-        });
+        let note = (!connected)
+            .then(|| text::services::removed_their_stored_games_were_deleted(&username));
         // A friend leaves Following on Lichess too.
         if !connected {
             self.set_relation(

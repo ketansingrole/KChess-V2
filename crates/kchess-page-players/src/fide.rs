@@ -6,6 +6,7 @@ use super::*;
 use kchess_contracts::check::FideId;
 use kchess_contracts::types::{FidePlayer, FideRatingHistory, FideRatingPoint, RatingSeries};
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font::TextRole as _;
 
 /// FIDE's ratings as the chart draws a rating history: a line per time control, each rating from
@@ -26,9 +27,9 @@ pub(super) fn fide_series(history: &FideRatingHistory) -> Vec<RatingSeries> {
             .collect(),
     };
     vec![
-        series("Standard", &history.standard),
-        series("Rapid", &history.rapid),
-        series("Blitz", &history.blitz),
+        series(text::players::STANDARD.as_str(), &history.standard),
+        series(text::SPEED_RAPID.as_str(), &history.rapid),
+        series(text::SPEED_BLITZ.as_str(), &history.blitz),
     ]
 }
 
@@ -36,7 +37,7 @@ impl PlayersPage {
     /// What the search field says, and is called, for where it searches.
     pub(super) fn field_name(&self) -> &'static str {
         if self.fide_search {
-            "FIDE player"
+            text::players::FIDE_PLAYER.as_str()
         } else {
             super::chesscom::field_label(self.site)
         }
@@ -172,7 +173,7 @@ impl PlayersPage {
                                 .ok();
                         });
                         let text = SharedString::new_static(
-                            "Lichess isn't sending this player's FIDE ratings right now",
+                            text::players::LICHESS_ISNT_SENDING_THIS_PLAYERS_FIDE.as_str(),
                         );
                         (Vec::new(), Some((text, retry)))
                     }
@@ -199,13 +200,13 @@ impl PlayersPage {
             line.push(player.federation.clone());
         }
         if let Some(year) = player.year {
-            line.push(format!("born {year}"));
+            line.push(text::players::born(year));
         }
-        line.push(format!("FIDE ID {}", player.id));
+        line.push(text::players::fide_id(player.id));
         let ratings = [
-            ("Standard", player.standard),
-            ("Rapid", player.rapid),
-            ("Blitz", player.blitz),
+            ("standard", text::players::STANDARD, player.standard),
+            ("rapid", text::SPEED_RAPID, player.rapid),
+            ("blitz", text::SPEED_BLITZ, player.blitz),
         ];
         widgets::card(palette)
             .id("players-fide-card")
@@ -226,7 +227,11 @@ impl PlayersPage {
                             )
                             .child(player.name.clone())
                             .when(player.inactive, |row| {
-                                row.child(widgets::badge("Inactive", Look::NeutralSoft, palette))
+                                row.child(widgets::badge(
+                                    text::players::INACTIVE,
+                                    Look::NeutralSoft,
+                                    palette,
+                                ))
                             }),
                     )
                     .child(widgets::hint(line.join(" · "), palette)),
@@ -235,17 +240,14 @@ impl PlayersPage {
                 h_flex()
                     .flex_wrap()
                     .gap(space::XXL)
-                    .children(ratings.into_iter().map(|(label, rating)| {
+                    .children(ratings.into_iter().map(|(key, label, rating)| {
                         v_flex()
-                            .id(SharedString::from(format!(
-                                "players-fide-{}",
-                                label.to_lowercase()
-                            )))
+                            .id(SharedString::from(format!("players-fide-{key}")))
                             .test_support()
-                            .aria_label(format!(
-                                "{label} {}",
-                                rating.map_or("unrated".to_string(), |r| r.to_string())
-                            ))
+                            .aria_label(match rating {
+                                Some(rating) => text::players::rated_as(label, rating),
+                                None => text::players::unrated(label),
+                            })
                             .child(widgets::caption(label, palette))
                             .child(
                                 div()

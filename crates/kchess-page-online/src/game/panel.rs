@@ -4,6 +4,7 @@ use super::actions::flip;
 use super::connection::{Failure, connection, connection_failure};
 use super::*;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 impl Steps for OnlinePage {
@@ -96,7 +97,7 @@ impl OnlinePage {
             .as_ref()
             .map(kchess_domain::rules::make_fen)
             .unwrap_or_default();
-        let opponent = model.online_opponent.clone();
+        let opponent = text::said(&model.online_opponent);
         let opponent_id = model.opponent_id.clone();
         let mut pockets = [
             crate::board::pocket(&self.board, Color::White, cx),
@@ -181,9 +182,14 @@ impl OnlinePage {
         let ply = online.ply();
         let sans = view::sans(setup, &moves);
         let reviewing = playing && !can_play(online);
-        let variant_name = (!setup.variant.is_standard()).then(|| setup.variant.label());
+        let variant_name =
+            (!setup.variant.is_standard()).then(|| text::variant_named(setup.variant).as_str());
         let rated = model.online_game_rated;
-        let status = model.online_status.clone();
+        let status = model
+            .online_status
+            .as_ref()
+            .map(text::said)
+            .unwrap_or_default();
         // While the game is on, one plain line says whose move it is or that an earlier one is
         // looked at: the same height either way, so stepping back leaves the moves in place.
         let turn_line = playing.then(|| turn_line(online, model, reviewing));
@@ -208,7 +214,11 @@ impl OnlinePage {
                         variant_name
                             .map(|name| format!("{name} · "))
                             .unwrap_or_default(),
-                        if rated { "Rated" } else { "Casual" }
+                        if rated {
+                            text::online::RATED
+                        } else {
+                            text::online::CASUAL
+                        }
                     ))
                     .child(div().flex_1())
                     .child(widgets::view_toggles(cx)),
@@ -240,7 +250,7 @@ impl OnlinePage {
                             shown: ply,
                             first: view::first_move(setup),
                         },
-                        "No moves yet".into(),
+                        text::online::NO_MOVES_YET.into(),
                         select,
                         crate::notation::figurine(cx),
                         palette,
@@ -273,8 +283,8 @@ fn player_name(
     palette: &Palette,
 ) -> AnyElement {
     let name = match (mine, rating) {
-        (true, Some(rating)) => format!("You ({rating})"),
-        (true, None) => "You".into(),
+        (true, Some(rating)) => text::online::you_2(&rating),
+        (true, None) => text::online::YOU.into(),
         (false, Some(rating)) => format!("{opponent} ({rating})"),
         (false, None) => opponent.to_string(),
     };
@@ -309,9 +319,9 @@ fn turn_line(online: &OnlineState, model: &Model, reviewing: bool) -> widgets::S
     } else {
         let turn = view::turn(view::position_at(setup, &moves, moves.len()).as_ref());
         widgets::StatusBanner::turn(if turn == online.color() {
-            SharedString::new_static("Your move")
+            text::YOUR_MOVE.text()
         } else {
-            format!("{}'s move", model.online_opponent).into()
+            text::online::s_move(text::said(&model.online_opponent)).into()
         })
     }
 }
@@ -326,7 +336,7 @@ fn end_banner(online: &OnlineState, status: &str) -> Option<(&'static str, Strin
             "triangle-alert",
             failure.title().into(),
             if matches!(failure, Failure::Interrupted | Failure::Checking) {
-                format!("{status} Clocks are paused until a fresh server update arrives")
+                text::online::clocks_are_paused_until_a_fresh(status)
             } else {
                 status.to_string()
             },
@@ -335,7 +345,7 @@ fn end_banner(online: &OnlineState, status: &str) -> Option<(&'static str, Strin
         Some((
             "flag",
             if status.is_empty() {
-                "Game over".into()
+                text::online::GAME_OVER.into()
             } else {
                 status.to_string()
             },

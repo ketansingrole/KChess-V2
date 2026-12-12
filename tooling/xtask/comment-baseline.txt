@@ -341,7 +341,7 @@ crates/kchess-domain/src/embedded.rs 5
 crates/kchess-domain/src/gamedb/names.rs 11
 crates/kchess-domain/src/gamedb/standings.rs 28
 crates/kchess-domain/src/games/archive.rs 28
-crates/kchess-domain/src/games/otb_clock.rs 23
+crates/kchess-domain/src/games/otb_clock.rs 22
 crates/kchess-domain/src/games/session.rs 15
 crates/kchess-domain/src/keyed.rs 7
 crates/kchess-domain/src/lib.rs 4
@@ -350,7 +350,7 @@ crates/kchess-domain/src/misc.rs 5
 crates/kchess-domain/src/misc/unicode_tables.rs 2
 crates/kchess-domain/src/named.rs 23
 crates/kchess-domain/src/online_game/connection.rs 12
-crates/kchess-domain/src/online_game/server.rs 26
+crates/kchess-domain/src/online_game/server.rs 25
 crates/kchess-domain/src/pasted.rs 17
 crates/kchess-domain/src/perf.rs 11
 crates/kchess-domain/src/records.rs 9
@@ -367,7 +367,7 @@ crates/kchess-domain/src/training/board_vision.rs 15
 crates/kchess-domain/src/training/clock.rs 12
 crates/kchess-domain/src/training/data.rs 2
 crates/kchess-domain/src/training/endgames.rs 12
-crates/kchess-domain/src/training/engine_levels.rs 10
+crates/kchess-domain/src/training/engine_levels.rs 9
 crates/kchess-domain/src/training/repertoire_check.rs 17
 crates/kchess-domain/src/training/repertoire_lines.rs 10
 crates/kchess-domain/src/training/rush.rs 20
@@ -664,7 +664,6 @@ tooling/xtask/src/boundaries/core_crates.rs 11
 tooling/xtask/src/boundaries/doctests.rs 6
 tooling/xtask/src/boundaries/documents.rs 10
 tooling/xtask/src/boundaries/look.rs 19
-tooling/xtask/src/boundaries/messages.rs 8
 tooling/xtask/src/boundaries/pages.rs 8
 tooling/xtask/src/boundaries/test_only.rs 9
 tooling/xtask/src/boundaries/tests_last.rs 9

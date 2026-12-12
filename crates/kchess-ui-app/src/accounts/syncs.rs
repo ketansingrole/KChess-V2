@@ -3,6 +3,7 @@
 use gpui_kit::{Context, Window};
 use kchess_contracts::calls;
 use kchess_contracts::check::Username;
+use kchess_ui::text;
 
 use super::{Accounts, say};
 use crate::core::AppCore;
@@ -43,12 +44,11 @@ impl Accounts {
                         this.answered(sent, data, cx);
                         let downloaded = this.total_downloaded() - before;
                         let message = if downloaded > 0. {
-                            format!(
-                                "Lichess games synced · {} downloaded",
-                                kchess_ui::widgets::format_bytes(downloaded)
+                            text::services::lichess_games_synced_downloaded(
+                                kchess_ui::widgets::format_bytes(downloaded),
                             )
                         } else {
-                            "Lichess games synced".into()
+                            text::services::LICHESS_GAMES_SYNCED.into()
                         };
                         say(window, cx, message);
                     }

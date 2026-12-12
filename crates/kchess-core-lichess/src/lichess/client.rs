@@ -25,7 +25,7 @@ pub fn http_client_builder() -> reqwest::ClientBuilder {
 #[doc(hidden)]
 pub struct TextLimit<'a> {
     pub utf16_units: usize,
-    pub message: &'a str,
+    pub message: &'a kchess_contracts::said::Said,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -49,32 +49,27 @@ impl LichessError {
     }
 
     #[doc(hidden)]
-    pub fn message(&self) -> String {
-        let reason = self.reason();
+    pub fn message(&self) -> kchess_contracts::said::Said {
+        use kchess_contracts::said::{self, Said};
+        let reason = self.reason().map(Said::data);
         match self.kind() {
             ErrorKind::Login => match self.missing_feature_scopes().as_slice() {
-                [] => "Lichess no longer accepts this account's login. Reconnect it.".into(),
-                missing => format!(
-                    "Lichess has not yet allowed KChess to {}. Reconnect to allow it.",
-                    missing
-                        .iter()
-                        .map(|scope| scope.lets_kchess)
-                        .collect::<Vec<_>>()
-                        .join(" and ")
-                ),
+                [] => said::LICHESS_NO_LONGER_ACCEPTS_THIS_ACCOUNTS_LOGIN,
+                missing => said::lichess_has_not_yet_allowed_kchess_to(said::listed(
+                    missing.iter().map(|scope| scope.lets_kchess.clone()),
+                )),
             },
-            ErrorKind::Refused => reason.unwrap_or_else(|| "Lichess refused this.".into()),
+            ErrorKind::Refused => reason.unwrap_or(said::LICHESS_REFUSED_THIS),
             ErrorKind::NotFound => reason
                 .filter(|reason| {
                     !reason
+                        .english()
                         .trim_end_matches('.')
                         .eq_ignore_ascii_case("not found")
                 })
-                .unwrap_or_else(|| "Lichess has no such thing.".into()),
-            ErrorKind::RateLimited => {
-                "Lichess asked KChess to slow down. Try again in a minute.".into()
-            }
-            _ => "Lichess isn't working right now. Try again shortly.".into(),
+                .unwrap_or(said::LICHESS_HAS_NO_SUCH_THING),
+            ErrorKind::RateLimited => said::LICHESS_ASKED_KCHESS_TO_SLOW_DOWN_TRY,
+            _ => said::LICHESS_ISNT_WORKING_RIGHT_NOW_TRY_AGAIN,
         }
     }
 
@@ -215,7 +210,7 @@ pub struct Request<'c> {
     auth: Auth,
     lane: Lane,
     cancel: CancellationToken,
-    max_bytes: Option<(usize, &'static str)>,
+    max_bytes: Option<(usize, kchess_contracts::said::Said)>,
     heartbeats: bool,
     keep_alive: Option<Duration>,
 }
@@ -283,7 +278,7 @@ impl<'c> Request<'c> {
         self
     }
 
-    pub(crate) fn max_bytes(mut self, bytes: usize, message: &'static str) -> Self {
+    pub(crate) fn max_bytes(mut self, bytes: usize, message: kchess_contracts::said::Said) -> Self {
         self.max_bytes = Some((bytes, message));
         self
     }
@@ -331,9 +326,9 @@ impl<'c> Request<'c> {
                 .header(reqwest::header::CONTENT_TYPE, "text/plain")
                 .body(body),
         };
-        let request = builder
-            .build()
-            .map_err(|cause| CoreError::caused_by("Invalid Lichess request.", cause))?;
+        let request = builder.build().map_err(|cause| {
+            CoreError::caused_by(kchess_contracts::said::INVALID_LICHESS_REQUEST, cause)
+        })?;
         policy
             .send(request, self.lane, &self.auth.usage, &self.cancel)
             .await
@@ -364,7 +359,7 @@ impl<'c> Request<'c> {
         limit: Option<TextLimit<'_>>,
         streamed: bool,
     ) -> Result<String> {
-        let max = self.max_bytes.unwrap_or((MAX_BODY, LARGE_BODY));
+        let max = self.max_bytes.clone().unwrap_or((MAX_BODY, LARGE_BODY));
         if streamed {
             return read_body(response, &self.cancel, max, limit).await;
         }
@@ -454,7 +449,7 @@ impl<'c> Request<'c> {
         }
         serde_json::from_str(&text).map_err(|cause| {
             CoreError::wrap(
-                "Lichess sent an unreadable response.",
+                kchess_contracts::said::LICHESS_SENT_AN_UNREADABLE_RESPONSE,
                 format_args!("{path}: {cause}"),
             )
         })
@@ -533,7 +528,7 @@ impl<'c> Request<'c> {
             |line| {
                 let record = serde_json::from_str::<T>(line).map_err(|cause| {
                     CoreError::caused_by(
-                        format!("Lichess sent an unreadable {what} record."),
+                        kchess_contracts::said::lichess_sent_an_unreadable_record(what.to_string()),
                         cause,
                     )
                 })?;
@@ -617,8 +612,9 @@ impl LichessClient {
     }
 
     fn url(&self, path: &str) -> Result<reqwest::Url> {
-        reqwest::Url::parse(&format!("{}{path}", self.base))
-            .map_err(|cause| CoreError::caused_by("Invalid Lichess URL.", cause))
+        reqwest::Url::parse(&format!("{}{path}", self.base)).map_err(|cause| {
+            CoreError::caused_by(kchess_contracts::said::INVALID_LICHESS_URL, cause)
+        })
     }
 
     pub(crate) fn request(&self, method: reqwest::Method, path: &str, auth: &Auth) -> Request<'_> {
@@ -661,12 +657,13 @@ fn body_value(text: &str) -> Option<Value> {
 }
 
 const MAX_BODY: usize = 64 * 1024 * 1024;
-const LARGE_BODY: &str = "Lichess sent an unexpectedly large response.";
+const LARGE_BODY: kchess_contracts::said::Said =
+    kchess_contracts::said::LICHESS_SENT_AN_UNEXPECTEDLY_LARGE_RESPONSE;
 
 pub(crate) async fn read_body(
     response: reqwest::Response,
     cancel: &CancellationToken,
-    max: (usize, &'static str),
+    max: (usize, kchess_contracts::said::Said),
     limit: Option<TextLimit<'_>>,
 ) -> Result<String> {
     let length = response.content_length();
@@ -707,22 +704,22 @@ fn until_silent(
 async fn read_stream_body<B: AsRef<[u8]>>(
     (length, body): Measured<impl futures_util::Stream<Item = std::result::Result<B, String>>>,
     cancel: &CancellationToken,
-    (max, too_large): (usize, &'static str),
+    (max, too_large): (usize, kchess_contracts::said::Said),
     limit: Option<TextLimit<'_>>,
 ) -> Result<String> {
     if length.is_some_and(|length| length > max as u64) {
-        return Err(CoreError::new(too_large));
+        return Err(CoreError::new(too_large.clone()));
     }
     let mut text = String::new();
     let mut units = 0usize;
     read_chunks(Box::pin(body), cancel, None, |chunk: &str| {
         if text.len() + chunk.len() > max {
-            return Err(CoreError::new(too_large));
+            return Err(CoreError::new(too_large.clone()));
         }
         if let Some(limit) = limit {
             units = units.saturating_add(chunk.encode_utf16().count());
             if units > limit.utf16_units {
-                return Err(CoreError::new(limit.message));
+                return Err(CoreError::new(limit.message.clone()));
             }
         }
         text.push_str(chunk);

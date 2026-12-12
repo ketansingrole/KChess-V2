@@ -6,6 +6,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::{LichessEngineId, LichessEngineName, Username};
 use kchess_contracts::types::{LichessEngine, LichessEngineChoice, ProfileArea, Reply};
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::text;
 
 use crate::loading::Epoch;
 
@@ -36,7 +37,7 @@ pub struct LichessEngines {
     /// An action runs.
     pub busy: bool,
     /// Why the list could not be read.
-    pub error: Option<SharedString>,
+    pub error: Option<kchess_contracts::said::Said>,
     reads: Epoch,
 }
 
@@ -72,7 +73,7 @@ fn say(window: &mut Window, cx: &mut App, message: impl Into<SharedString>) {
 }
 
 fn reconnect_message(account: &str) -> String {
-    format!("Connect @{account} again to allow Lichess engines")
+    text::services::connect_again_to_allow_lichess_engines(account)
 }
 
 impl LichessEngines {
@@ -116,7 +117,7 @@ impl LichessEngines {
                         }))
                     }
                     Ok(Reply::NeedsReconnect) => reconnect.push(account),
-                    Err(cause) => error = Some(crate::loading::failure("lichess-engines", &cause)),
+                    Err(cause) => error = Some(crate::loading::failed("lichess-engines", &cause)),
                 }
             }
             let serving = serving.await;
@@ -126,7 +127,7 @@ impl LichessEngines {
                 }
                 this.engines = Some(engines);
                 this.reconnect = reconnect;
-                this.error = error.map(SharedString::from);
+                this.error = error;
                 match serving {
                     Ok(serving) => this.serving = serving,
                     Err(cause) => {

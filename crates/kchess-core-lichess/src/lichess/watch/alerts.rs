@@ -122,7 +122,7 @@ pub fn set(
 ) -> Result<()> {
     let whole = |alert: &BroadcastAlert| alert.tour_id == tour && alert.round_id.is_none();
     let covered = alerts.iter().any(whole);
-    let needed = || CoreError::new("Lichess did not send the broadcast.");
+    let needed = || CoreError::new(kchess_contracts::said::LICHESS_DID_NOT_SEND_THE_BROADCAST);
     match (on, round) {
         (true, None) => {
             let detail = detail.ok_or_else(needed)?;
@@ -153,7 +153,9 @@ pub fn set(
                 .rounds
                 .iter()
                 .find(|round| round.id == id)
-                .ok_or_else(|| CoreError::new("This round is no longer in the broadcast."))?;
+                .ok_or_else(|| {
+                    CoreError::new(kchess_contracts::said::THIS_ROUND_IS_NO_LONGER_IN_THE)
+                })?;
             alerts.push(BroadcastAlert {
                 tour_id: tour.to_string(),
                 tour_name: detail.name.clone(),
@@ -194,7 +196,7 @@ pub fn set(
     }
     if alerts.len() > MAX_ALERTS {
         return Err(CoreError::new(
-            "Too many broadcast alerts. Remove one first.",
+            kchess_contracts::said::TOO_MANY_BROADCAST_ALERTS_REMOVE_ONE_FIRST,
         ));
     }
     Ok(())

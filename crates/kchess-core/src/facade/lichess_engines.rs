@@ -17,7 +17,8 @@ use crate::store::engine_provider::{self as stored, ProviderState};
 
 /// What `providerData` says of an engine registered from KChess.
 const PROVIDER_DATA: &str = "kchess";
-const UNREADABLE: &str = "The engine's registration saved in this profile could not be read.";
+const UNREADABLE: kchess_contracts::said::Said =
+    kchess_contracts::said::THE_ENGINES_REGISTRATION_SAVED_IN_THIS_PROFILE;
 
 impl Core {
     async fn provider_state(&self) -> Result<ProviderState> {
@@ -40,8 +41,9 @@ impl Core {
                 .map_err(|_| CoreError::new(UNREADABLE));
         }
         let mut bytes = [0u8; 24];
-        getrandom::fill(&mut bytes)
-            .map_err(|_| CoreError::new("The engine could not be registered."))?;
+        getrandom::fill(&mut bytes).map_err(|_| {
+            CoreError::new(kchess_contracts::said::THE_ENGINE_COULD_NOT_BE_REGISTERED)
+        })?;
         let secret = kchess_delta::hex(&bytes);
         state.sealed = Some(self.capabilities.encrypt(&secret).await?);
         // Kept before Lichess hears of it: a registration cancelled after Lichess made it, its
@@ -246,10 +248,10 @@ impl Core {
     pub(crate) async fn remote_engine(&self, account: &str, id: &str) -> Result<Remote> {
         let Reply::Done(registered) = self.services.lichess().external_engine(account, id).await?
         else {
-            return Err(
-                CoreError::new("Reconnect your Lichess account to use this engine.")
-                    .with_kind(ErrorKind::Login),
-            );
+            return Err(CoreError::new(
+                kchess_contracts::said::RECONNECT_YOUR_LICHESS_ACCOUNT_TO_USE_THIS,
+            )
+            .with_kind(ErrorKind::Login));
         };
         Ok(Remote {
             host: Arc::new(self.services.engine_host().clone()),

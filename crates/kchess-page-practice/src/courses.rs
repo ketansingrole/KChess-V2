@@ -2,11 +2,13 @@
 //! their chapters are finished, and the cards and grid the tabs list them in.
 
 use gpui_kit::base::TestSupportExt as _;
-use gpui_kit::component::{Icon, h_flex, v_flex};
+use gpui_kit::component::{Icon, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::RunSummary;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::icon_size;
@@ -158,7 +160,7 @@ pub(crate) fn card(
                         .font_weight(FontWeight::MEDIUM)
                 })
                 .child(if complete {
-                    "Done".to_string()
+                    text::practice::DONE.to_string()
                 } else {
                     format!("{done} / {total}")
                 })
@@ -167,7 +169,7 @@ pub(crate) fn card(
 
 /// A heading and its cards, row by row.
 pub(crate) fn group(
-    title: &'static str,
+    title: impl Into<SharedString>,
     cards: Vec<AnyElement>,
     columns: Columns,
     palette: &Palette,
@@ -222,7 +224,12 @@ pub(crate) fn course_groups(
                     .into_any_element()
                 })
                 .collect();
-            group(name, cards, columns, palette)
+            group(
+                text::said(&kchess_domain::training::lessons::group_title(name)),
+                cards,
+                columns,
+                palette,
+            )
         })
         .collect()
 }

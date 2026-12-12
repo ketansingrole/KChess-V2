@@ -9,6 +9,8 @@ publish.workspace = true
 [dependencies]
 # The bundled piece sets and boards the pictures are compared with (`src/picture.rs`).
 kchess-ui-board.workspace = true
+# The words a refused book is told with (`src/book.rs`).
+kchess-ui.workspace = true
 # A picture of a board to its position (`src/picture.rs`).
 kchess-recognise.workspace = true
 # A chess book's pages, and the diagrams on them (`src/book.rs`).

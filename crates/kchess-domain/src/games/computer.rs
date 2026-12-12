@@ -7,6 +7,7 @@ use super::{Board, Clock, Clocking, Host, Outcome, Refusal, Setup, Times};
 use crate::js;
 use crate::misc::constants::{EngineLevel, HistoryKind};
 use crate::result::GameResult;
+use crate::said::{self, Said};
 use crate::training::engine_levels;
 use crate::variant::Variant;
 
@@ -218,8 +219,8 @@ pub enum Kind {
 #[derive(Clone, Debug, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct Verdict {
     pub kind: Kind,
-    pub title: &'static str,
-    pub detail: String,
+    pub title: Said,
+    pub detail: Said,
 }
 
 #[derive(Clone, Debug)]
@@ -372,7 +373,7 @@ impl ComputerGame {
         self.clocking().remaining(color, at)
     }
 
-    pub fn draw(&self) -> Option<&str> {
+    pub fn draw(&self) -> Option<&Said> {
         self.board.draw()
     }
 
@@ -396,33 +397,31 @@ impl ComputerGame {
         if self.state.resigned {
             return Some(Verdict {
                 kind: Kind::Loss,
-                title: "Stockfish won",
-                detail: "You resigned".into(),
+                title: said::STOCKFISH_WON,
+                detail: said::YOU_RESIGNED,
             });
         }
         let winner = self.winner();
         let won = winner == Some(self.state.color);
         let detail = if self.state.flagged.is_some() {
             if winner.is_none() {
-                "Time ran out, but mate was impossible"
+                said::TIME_RAN_OUT_MATE_IMPOSSIBLE
             } else if won {
-                "Stockfish ran out of time"
+                said::STOCKFISH_RAN_OUT_OF_TIME
             } else {
-                "You ran out of time"
+                said::YOU_RAN_OUT_OF_TIME
             }
-            .to_string()
         } else {
             self.board
                 .end()
-                .map_or("Game over", |end| end.reason.as_str())
-                .to_string()
+                .map_or(said::GAME_OVER, |end| end.reason.clone())
         };
         let (kind, title) = if winner.is_none() {
-            (Kind::Draw, "Draw")
+            (Kind::Draw, said::DRAW_RESULT)
         } else if won {
-            (Kind::Win, "You won")
+            (Kind::Win, said::YOU_WON_NOTICE)
         } else {
-            (Kind::Loss, "Stockfish won")
+            (Kind::Loss, said::STOCKFISH_WON)
         };
         Some(Verdict {
             kind,
@@ -740,7 +739,8 @@ impl ComputerGame {
         let (white, black) = (white.to_string(), black.to_string());
         let reason = self
             .result()
-            .map_or_else(|| "In progress".to_string(), |verdict| verdict.detail);
+            .map_or(said::IN_PROGRESS, |verdict| verdict.detail)
+            .english();
         let time_control = match self.state.clock {
             Some(clock) => format!(
                 "{}+{}",

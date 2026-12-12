@@ -9,9 +9,10 @@ use super::{EngineContext, after, clear_timer, replace_timer};
 use crate::tasks::{aborted, lock};
 use kchess_contracts::error::{CoreError, ErrorKind, Result};
 
-pub(crate) const NO_ENGINE: &str =
-    "Stockfish could not be found. Choose one in Settings › Chess engine.";
-pub(crate) const NO_VARIANT_ENGINE: &str = "Fairy-Stockfish, which plays this variant, is missing.";
+pub(crate) const NO_ENGINE: kchess_contracts::said::Said =
+    kchess_contracts::said::STOCKFISH_COULD_NOT_BE_FOUND_CHOOSE_ONE;
+pub(crate) const NO_VARIANT_ENGINE: kchess_contracts::said::Said =
+    kchess_contracts::said::FAIRY_STOCKFISH_WHICH_PLAYS_THIS_VARIANT_IS;
 
 pub(crate) struct Located {
     pub status: EngineStatus,

@@ -2,7 +2,9 @@
 //! panel beside it.
 
 use super::*;
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 
@@ -53,16 +55,16 @@ impl ComputerPage {
                 computer::Kind::Loss => (Tone::Loss, icon("flag")),
                 computer::Kind::Draw => (Tone::Plain, icon("handshake")),
             };
-            return widgets::StatusBanner::new(tone, glyph, result.title.into())
+            return widgets::StatusBanner::new(tone, glyph, text::said(&result.title).into())
                 .announce()
                 .enter()
-                .detail(SharedString::from(result.detail))
+                .detail(SharedString::from(text::said(&result.detail)))
                 .when_some(
                     self.can_review().then(|| {
                         Button::new("review-game")
                             .outline()
                             .small()
-                            .label("Review game")
+                            .label(text::computer::REVIEW_GAME)
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.review_game(window, cx)),
                             )
@@ -81,9 +83,9 @@ impl ComputerPage {
         }
         if self.thinking() {
             let thinking = match self.opponent() {
-                Opponent::Engine => SharedString::new_static("Stockfish is thinking…"),
-                Opponent::Player(sparring) => format!("{} is thinking…", sparring.player).into(),
-                Opponent::People(band) => format!("{} are thinking…", human::name(band)).into(),
+                Opponent::Engine => text::computer::STOCKFISH_IS_THINKING.text(),
+                Opponent::Player(sparring) => text::computer::is_thinking(&sparring.player).into(),
+                Opponent::People(band) => text::computer::are_thinking(human::name(band)).into(),
             };
             return widgets::StatusBanner::turn(thinking).into_any_element();
         }
@@ -93,15 +95,15 @@ impl ComputerPage {
             .map_or(Color::White, shakmaty::Position::turn);
         let check = position.as_ref().is_some_and(shakmaty::Position::is_check);
         widgets::StatusBanner::turn(if turn == self.user_color() {
-            "Your move".into()
+            text::YOUR_MOVE.into()
         } else {
             match self.opponent() {
-                Opponent::Engine => SharedString::new_static("Stockfish's move"),
-                Opponent::Player(sparring) => format!("{}'s move", sparring.player).into(),
-                Opponent::People(_) => SharedString::new_static("Their move"),
+                Opponent::Engine => text::computer::STOCKFISHS_MOVE.text(),
+                Opponent::Player(sparring) => text::computer::s_move(&sparring.player).into(),
+                Opponent::People(_) => text::computer::THEIR_MOVE.text(),
             }
         })
-        .when(check, |banner| banner.detail("Check".into()))
+        .when(check, |banner| banner.detail(text::computer::CHECK.into()))
         .into_any_element()
     }
 
@@ -112,18 +114,22 @@ impl ComputerPage {
             .link()
             .small()
             .icon(icon("rotate-cw"))
-            .label("Check again")
+            .label(text::computer::CHECK_AGAIN)
             .loading(checking)
             .on_click(cx.listener(|this, _, _, cx| this.check_engine(cx)))
             .into_any_element();
         if self.setup_variant().standard_rules() {
-            return kchess_ui_nav::engine_setup::banner("engine-setup", "to play", Some(check))
-                .into_any_element();
+            return kchess_ui_nav::engine_setup::banner(
+                "engine-setup",
+                text::computer::TO_PLAY.as_str(),
+                Some(check),
+            )
+            .into_any_element();
         }
         widgets::StatusBanner::new(
             Tone::Alert,
             icon("triangle-alert"),
-            "Fairy-Stockfish not found".into(),
+            text::computer::FAIRY_STOCKFISH_NOT_FOUND.into(),
         )
         .extra(h_flex().gap(space::M).child(check).into_any_element())
         .into_any_element()
@@ -153,9 +159,9 @@ impl ComputerPage {
                     .text_color(palette.text_muted)
                     .font_weight(FontWeight::NORMAL)
                     .child(if out {
-                        SharedString::new_static("Out of their games")
+                        text::computer::OUT_OF_THEIR_GAMES.text()
                     } else {
-                        SharedString::new_static("Their openings")
+                        text::computer::THEIR_OPENINGS.text()
                     })
             }))
             // People of a band play at their own strength: no level to choose.
@@ -164,7 +170,7 @@ impl ComputerPage {
                     h_flex()
                         .w(px(236.))
                         .min_w_0()
-                        .pl(space::S)
+                        .pad_start(space::S)
                         .gap(space::XS)
                         .rounded(radii::BOX)
                         .bg(palette.elevated)
@@ -183,7 +189,7 @@ impl ComputerPage {
                                     // Wider than its trigger: every level's name and rating
                                     // in full ("International Master · ~2400").
                                     .menu_width(px(260.))
-                                    .accessibility_label("Difficulty"),
+                                    .accessibility_label(text::computer::DIFFICULTY),
                             ),
                         ),
                 )
@@ -217,7 +223,7 @@ impl ComputerPage {
                     .ghost()
                     .small()
                     .icon(icon("settings-2"))
-                    .label("Game options")
+                    .label(text::computer::GAME_OPTIONS)
                     .on_click(cx.listener(|this, _, window, cx| this.open_options(window, cx))),
             )
             .when(!zen, |row| {
@@ -249,7 +255,7 @@ impl ComputerPage {
                             .outline()
                             .w_full()
                             .icon(icon("undo-2"))
-                            .label("Take back")
+                            .label(text::computer::TAKE_BACK)
                             .disabled(!self.can_takeback())
                             .on_click(cx.listener(|this, _, _, cx| this.takeback(cx))),
                     ),
@@ -258,7 +264,7 @@ impl ComputerPage {
                             .outline()
                             .w_full()
                             .icon(icon("flag"))
-                            .label("Resign")
+                            .label(text::computer::RESIGN)
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.ask(Question::Resign, window, cx)
                             }))
@@ -269,8 +275,12 @@ impl ComputerPage {
                             .when(result.is_none(), |button| button.outline())
                             .w_full()
                             .icon(icon("plus"))
-                            .label("New game")
-                            .tooltip_with_action("New game", &kchess_ui_nav::page::New, None)
+                            .label(text::computer::NEW_GAME)
+                            .tooltip_with_action(
+                                text::computer::NEW_GAME,
+                                &kchess_ui_nav::page::New,
+                                None,
+                            )
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.ask(Question::NewGame, window, cx)
                             })),
@@ -326,7 +336,7 @@ impl ComputerPage {
             },
             kchess_ui_board::voice::moves::BoardBar {
                 id: "computer-voice",
-                hint: "Say “E four”, “Knight F three”, or “take back”",
+                hint: text::computer::SAY_E_FOUR_KNIGHT_F_THREE.as_str(),
                 active: self.voice_taking(),
                 listening: self.voice_listening(),
                 grammar: kchess_domain::voice::grammar(kchess_domain::voice::Grammar::Game)
@@ -343,7 +353,7 @@ impl ComputerPage {
                     live && turn == user && untimed,
                     palette,
                 ))
-                .child(widgets::spoken("You"))
+                .child(widgets::spoken(text::computer::YOU))
                 .children(widgets::material(
                     &fen,
                     user == Color::White,
@@ -434,7 +444,7 @@ impl Render for ComputerPage {
                 )
             })
             .child(widgets::section_title(
-                "Moves",
+                text::computer::MOVES.as_str(),
                 opening.map(|(eco, name)| format!("{eco} {name}")),
                 &palette,
             ))
@@ -447,7 +457,7 @@ impl Render for ComputerPage {
                             shown: ply,
                             first,
                         },
-                        "No moves yet".into(),
+                        text::computer::NO_MOVES_YET.into(),
                         select.clone(),
                         crate::notation::figurine(cx),
                         &palette,
@@ -459,7 +469,7 @@ impl Render for ComputerPage {
                 ply,
                 moves.len(),
                 select,
-                widgets::TurnButton::Named(format!("Switch sides (play {other})").into(), flip),
+                widgets::TurnButton::Named(text::computer::switch_sides_play_2(other).into(), flip),
             ))
             .child(self.render_game_actions(narrow, &palette, cx));
 
@@ -481,7 +491,8 @@ impl ComputerPage {
     /// could not be read, a save that failed.
     fn errors(&self, cx: &App) -> Vec<SharedString> {
         self.error
-            .clone()
+            .as_ref()
+            .map(|error| SharedString::from(text::said(error)))
             .into_iter()
             .chain(self.saver.problems(cx))
             .collect()

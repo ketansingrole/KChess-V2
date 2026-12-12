@@ -568,3 +568,10 @@ the old one's status `Superseded by NNNN`.
 | [0572](0572-archive-unpacking-refuses-whole.md) | Downloaded archives unpack only regular files and folders, inside the target and a budget, or not at all |
 | [0573](0573-shipped-crates-attributed-and-licensed.md) | Every shipped dependency is named in the notices, and every package carries the license text of each crate compiled into it |
 | [0574](0574-rules-corpus-pins-typescript-answers.md) | Every rules method answers as the TypeScript suites recorded, pinned by a digest corpus |
+| [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
+| [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
+| [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |
+| [0903](0903-pages-relabel-themselves-when-the-language-changes.md) | Pages relabel themselves when the language changes |
+| [0904](0904-core-messages-carry-ids.md) | Core messages carry ids the app words |
+| [0905](0905-domain-sentences-and-kept-failures-are-said.md) | kchess-domain's sentences and the pages' kept failures are `Said` |
+| [0906](0906-argument-check-refusals-are-said.md) | The contracts' argument-check refusals are `Said` |

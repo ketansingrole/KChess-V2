@@ -117,9 +117,9 @@ impl import::Watch for IndexingOnly {
     }
 }
 
-const WORDING: download::Wording = download::Wording {
-    what: "the Lichess games",
-    from: "Lichess",
+static WORDING: download::Wording = download::Wording {
+    what: kchess_contracts::said::THE_LICHESS_GAMES,
+    from: kchess_contracts::said::LICHESS,
 };
 
 impl GameDbService {
@@ -167,7 +167,9 @@ impl GameDbService {
         meter.count("", UsageKind::Database, 1, 0);
         let response = sent.map_err(|cause| WORDING.network(&cause))?;
         if response.status() == reqwest::StatusCode::NOT_FOUND {
-            return Err(CoreError::new(format!("Lichess has no games for {month}.")));
+            return Err(CoreError::new(
+                kchess_contracts::said::lichess_has_no_games_for(month.to_string()),
+            ));
         }
         if !response.status().is_success() {
             return Err(WORDING.status(response.status().as_u16()));
@@ -223,8 +225,12 @@ impl GameDbService {
             HashSet::new()
         };
         let month = month_to_bring(&months, &held, request.month.as_deref(), &name)?;
-        std::fs::create_dir_all(&inner.dir)
-            .map_err(|e| CoreError::caused_by("Could not create the databases folder.", e))?;
+        std::fs::create_dir_all(&inner.dir).map_err(|e| {
+            CoreError::caused_by(
+                kchess_contracts::said::COULD_NOT_CREATE_THE_DATABASES_FOLDER,
+                e,
+            )
+        })?;
         reporter.month = Some(month.month.clone());
         let url = format!("{archive}{}", month.file);
         let limits = download::Limits {
@@ -277,7 +283,7 @@ impl GameDbService {
         let downloading = pass_on(body, send, &mut reporter, &kept, total_bytes, &month);
         let (downloaded, read) = tokio::join!(downloading, reading);
         downloaded?;
-        read.map_err(|_| CoreError::new("The import stopped. Try again."))?
+        read.map_err(|_| CoreError::new(kchess_contracts::said::THE_IMPORT_STOPPED_TRY_AGAIN))?
     }
 }
 
@@ -292,9 +298,16 @@ fn month_to_bring(
             let month = months
                 .iter()
                 .find(|month| month.month == wanted)
-                .ok_or_else(|| CoreError::new(format!("Lichess has no games for {wanted} yet.")))?;
+                .ok_or_else(|| {
+                    CoreError::new(kchess_contracts::said::lichess_has_no_games_for_yet(
+                        wanted.to_string(),
+                    ))
+                })?;
             if held.contains(&month.file) {
-                return Err(CoreError::new(format!("{name} already has {wanted}.")));
+                return Err(CoreError::new(kchess_contracts::said::already_has(
+                    name.to_string(),
+                    wanted.to_string(),
+                )));
             }
             month
         }
@@ -302,7 +315,9 @@ fn month_to_bring(
             .iter()
             .rev()
             .find(|month| !held.contains(&month.file))
-            .ok_or_else(|| CoreError::new(format!("{name} has every month.")))?,
+            .ok_or_else(|| {
+                CoreError::new(kchess_contracts::said::has_every_month(name.to_string()))
+            })?,
     }
     .clone())
 }
@@ -358,10 +373,9 @@ async fn pass_on(
         send.send(Err(io::Error::other("the download is not the archive's")))
             .await
             .ok();
-        return Err(CoreError::new(format!(
-            "The Lichess games of {} did not arrive intact. Try again.",
-            month.month
-        )));
+        return Err(CoreError::new(
+            kchess_contracts::said::the_lichess_games_of_did_not_arrive(month.month.clone()),
+        ));
     }
     Ok(())
 }

@@ -1,28 +1,30 @@
 use kchess_contracts::calls;
 use kchess_ui::space;
+use kchess_ui::text;
 
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::h_flex;
 use gpui_kit::*;
 use kchess_contracts::Level;
 use kchess_contracts::types::{EndgameGoal, RunKind, SlippedTo, YourEndgame, YourEndgames};
+use kchess_ui::direction::h_flex;
 use kchess_ui_app::runs::Records;
 
 use super::courses::{self, Course, TrainerEvent, card, finished};
-use super::endgame_drills::{EndgameDrills, GROUPS};
+use super::endgame_drills::{EndgameDrills, GROUPS, Group};
 use super::lesson::Lesson;
 use crate::core::AppCore;
 use crate::theme::Palette;
 use crate::widgets;
 use kchess_contracts::types::EndgameView;
 use kchess_domain::color::Color;
+use kchess_domain::training::endgames::group;
 use kchess_domain::training::lessons::ENDGAME_GROUPS;
 use kchess_ui::icon;
 use kchess_ui_nav::play_layout::{Measured, PAGE_TOP, side_padding};
 
-const WINS: &str = "Wins let go";
-const DRAWS: &str = "Draws let go";
+const WINS: Group = (group::WINS_LET_GO, text::practice::WINS_LET_GO);
+const DRAWS: Group = (group::DRAWS_LET_GO, text::practice::DRAWS_LET_GO);
 
 pub(crate) use kchess_domain::training::endgames::EndgameDrill as Drill;
 
@@ -43,8 +45,8 @@ pub(crate) fn your_drill(endgame: &YourEndgame) -> Drill {
         "..."
     };
     let outcome = match (endgame.goal, endgame.became) {
-        (EndgameGoal::Win, SlippedTo::Draw) => "only draws",
-        _ => "loses",
+        (EndgameGoal::Win, SlippedTo::Draw) => text::practice::ONLY_DRAWS,
+        _ => kchess_ui::text::Message::verbatim("loses"),
     };
     Drill {
         id: format!("own:{}", endgame.fen),
@@ -53,14 +55,18 @@ pub(crate) fn your_drill(endgame: &YourEndgame) -> Drill {
             EndgameGoal::Win => WINS,
             EndgameGoal::Draw => DRAWS,
         }
+        .0
         .to_string(),
         fen: endgame.fen.clone(),
         player: endgame.side,
         goal: endgame.goal,
         level: endgame.date.clone().unwrap_or_default(),
-        idea: format!(
-            "Against {} you played {}{dots} {} here, which {outcome}.",
-            endgame.opponent, endgame.number, endgame.san
+        idea: text::practice::against_you_played_here_which(
+            &endgame.opponent,
+            endgame.number,
+            dots,
+            &endgame.san,
+            outcome,
         ),
     }
 }
@@ -280,10 +286,10 @@ impl Endgames {
             if set.is_empty() {
                 return;
             }
-            let groups: Vec<&'static str> = GROUPS
+            let groups: Vec<Group> = GROUPS
                 .into_iter()
                 .chain([WINS, DRAWS])
-                .filter(|group| set.iter().any(|drill| drill.group == *group))
+                .filter(|(key, _)| set.iter().any(|drill| drill.group == *key))
                 .collect();
             let drills = cx.new(|cx| EndgameDrills::of(set, groups, window, cx));
             self.child_subscription = Some(cx.subscribe(&drills, Self::on_event));
@@ -367,9 +373,9 @@ impl Endgames {
                 widgets::card(palette).child(
                     widgets::empty_state(
                         icon("history"),
-                        "Your endgames",
+                        text::practice::YOUR_ENDGAMES,
                         SharedString::new_static(
-                            "The endgame tablebases find the endgames your games let slip",
+                            text::practice::THE_ENDGAME_TABLEBASES_FIND_THE_ENDGAMES.as_str(),
                         ),
                         palette,
                     )
@@ -380,7 +386,7 @@ impl Endgames {
                             .child(
                                 Button::new("your-endgames-back")
                                     .outline()
-                                    .label("All courses")
+                                    .label(text::practice::ALL_COURSES)
                                     .on_click(|_, window, cx| {
                                         Self::show(EndgameView::Courses, cx);
                                         window.refresh();
@@ -389,7 +395,7 @@ impl Endgames {
                             .child(
                                 Button::new("your-endgames-tablebases")
                                     .primary()
-                                    .label("Get the tablebases")
+                                    .label(text::practice::GET_THE_TABLEBASES)
                                     .on_click(|_, window, cx| {
                                         kchess_ui_nav::shell::open_settings(
                                             kchess_ui_nav::sections::Section::Storage,
@@ -413,8 +419,8 @@ impl Endgames {
             card(
                 EndgameView::Drills.as_str(),
                 icon("chess-king"),
-                "Endgame drills".into(),
-                "Win or hold against Stockfish".into(),
+                text::practice::ENDGAME_DRILLS.into(),
+                text::practice::WIN_OR_HOLD_AGAINST_STOCKFISH.into(),
                 Some((done, drills().len())),
                 card_width,
                 Self::open,
@@ -434,11 +440,11 @@ impl Endgames {
                 card(
                     EndgameView::Yours.as_str(),
                     icon("history"),
-                    "Your endgames".into(),
+                    text::practice::YOUR_ENDGAMES.into(),
                     if yours.tables {
-                        "Win or hold what your games let slip".into()
+                        text::practice::WIN_OR_HOLD_WHAT_YOUR_GAMES.into()
                     } else {
-                        "Needs the endgame tablebases".into()
+                        text::practice::NEEDS_THE_ENDGAME_TABLEBASES.into()
                     },
                     yours.tables.then_some((done, yours.endgames.len())),
                     card_width,
@@ -455,12 +461,8 @@ impl Endgames {
                 card(
                     EndgameView::Due.as_str(),
                     icon("refresh-cw"),
-                    "Missed endgames".into(),
-                    if due == 1 {
-                        "1 due again".into()
-                    } else {
-                        format!("{due} due again")
-                    },
+                    text::MISSED_ENDGAMES.into(),
+                    text::practice::due_again(text::Count::from(due)),
                     None,
                     card_width,
                     Self::open,
@@ -487,7 +489,12 @@ impl Endgames {
                 palette,
             );
             let cards = self.drill_cards(columns.card_width, palette);
-            sections.push(courses::group("Drills", cards, columns, palette));
+            sections.push(courses::group(
+                text::practice::DRILLS.as_str(),
+                cards,
+                columns,
+                palette,
+            ));
             sections
         })
     }

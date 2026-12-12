@@ -5,13 +5,15 @@
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, v_flex};
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::LichessMonth;
 use kchess_contracts::types::{LichessArchive, LichessGames, LichessGamesFields};
 use kchess_ui::dialog_size::DialogSize;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui_app::log::ResultExt as _;
 use kchess_ui_board::widgets;
 
@@ -22,11 +24,11 @@ use crate::theme::Palette;
 use crate::widgets::Choice;
 
 /// The floors offered: the rating both players had at least.
-const RATINGS: [(u32, &str); 4] = [
-    (2000, "Both 2000+"),
-    (2200, "Both 2200+"),
-    (2400, "Both 2400+"),
-    (2500, "Both 2500+"),
+const RATINGS: [(u32, kchess_ui::text::Message); 4] = [
+    (2000, text::database::BOTH_2000),
+    (2200, text::database::BOTH_2200),
+    (2400, text::database::BOTH_2400),
+    (2500, text::database::BOTH_2500),
 ];
 pub(crate) const RATING: u32 = 2400;
 
@@ -63,7 +65,7 @@ pub(crate) fn open(rating: Option<u32>, window: &mut Window, cx: &mut App) {
     let dialog = cx.new(|cx| LichessDialog::new(rating.unwrap_or(RATING), window, cx));
     widgets::open_dialog(window, cx, move |dialog_box, _, _| {
         dialog_box
-            .title("Download Lichess games")
+            .title(text::database::DOWNLOAD_LICHESS_GAMES)
             .w(DialogSize::Small)
             .child(dialog.clone())
     });
@@ -80,17 +82,19 @@ pub(crate) struct LichessDialog {
     month: Option<String>,
     size: Option<u64>,
     sizing: Option<Task<()>>,
-    error: Option<SharedString>,
+    error: Option<kchess_contracts::said::Said>,
     _subscriptions: Vec<Subscription>,
 }
 
 impl LichessDialog {
     fn new(rating: u32, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let ratings: Vec<Choice> = RATINGS
-            .iter()
-            .map(|(value, label)| Choice::new(value.to_string(), *label))
-            .collect();
-        let rating_select = cx.new(|cx| SelectState::new(ratings, None, window, cx));
+        let ratings = |_: &App| -> Vec<Choice> {
+            RATINGS
+                .iter()
+                .map(|(value, label)| Choice::new(value.to_string(), *label))
+                .collect()
+        };
+        let rating_select = cx.new(|cx| kchess_ui::relabel::select(ratings, None, window, cx));
         rating_select.update(cx, |state, cx| {
             state.set_selected_value(&SharedString::from(rating.to_string()), window, cx)
         });
@@ -214,10 +218,10 @@ impl LichessDialog {
             month: self.month.clone(),
             min_rating: self.rating,
         });
-        let request = match request.map_err(|refusal| refusal.message) {
+        let request = match request.map_err(|refusal| refusal.said) {
             Ok(request) => request,
             Err(refusal) => {
-                self.error = Some(refusal.into());
+                self.error = Some(refusal);
                 cx.notify();
                 return;
             }
@@ -225,7 +229,7 @@ impl LichessDialog {
         window.close_dialog(cx);
         kchess_ui_data::game_db::with_room(
             self.size,
-            "Download anyway",
+            text::database::DOWNLOAD_ANYWAY.as_str(),
             window,
             cx,
             move |_, cx| {
@@ -243,31 +247,32 @@ impl Render for LichessDialog {
         let loaded = self.archive.is_some();
         let complete = loaded && self.month.is_none();
         let label = match self.size {
-            Some(bytes) => SharedString::from(format!(
-                "Download · {}",
-                widgets::format_bytes(bytes as f64)
-            )),
-            None => SharedString::new_static("Download"),
+            Some(bytes) => SharedString::from(text::database::download(widgets::format_bytes(
+                bytes as f64,
+            ))),
+            None => text::database::DOWNLOAD_2.text(),
         };
         let month: AnyElement = if self.months.busy() {
-            widgets::loading("Loading months…", &palette).into_any_element()
+            widgets::loading(text::database::LOADING_MONTHS, &palette).into_any_element()
         } else if complete {
-            widgets::caption("Every month is in this database.", &palette).into_any_element()
+            widgets::caption(text::database::EVERY_MONTH_IS_IN_THIS_DATABASE, &palette)
+                .into_any_element()
         } else {
             div()
                 .w(px(200.))
                 .child(
                     Select::new(&self.month_select)
                         .small()
-                        .accessibility_label("Month")
+                        .accessibility_label(text::database::MONTH)
                         .disabled(!loaded),
                 )
                 .into_any_element()
         };
         let error = self
             .error
-            .clone()
-            .or_else(|| self.months.error().cloned())
+            .as_ref()
+            .map(|error| SharedString::from(text::said(error)))
+            .or_else(|| self.months.error())
             .map(|error| ("lichess-error", error));
         v_flex()
             .gap(space::M)
@@ -276,14 +281,14 @@ impl Render for LichessDialog {
                     div().w(px(200.)).child(
                         Select::new(&self.rating_select)
                             .small()
-                            .accessibility_label("Players rated"),
+                            .accessibility_label(text::database::PLAYERS_RATED),
                     ),
                 ),
             )
             .child(month)
             // Why a download of some 30 GB keeps so few games.
             .child(widgets::caption(
-                "Only rated games of two players this strong are kept, without bullet or bots.",
+                text::database::ONLY_RATED_GAMES_OF_TWO_PLAYERS,
                 &palette,
             ))
             .child(widgets::dialog_footer(
@@ -292,7 +297,7 @@ impl Render for LichessDialog {
                 [
                     Button::new("lichess-cancel")
                         .ghost()
-                        .label("Cancel")
+                        .label(text::CANCEL)
                         .on_click(|_, window, cx| window.close_dialog(cx))
                         .into_any_element(),
                     Button::new("lichess-download")

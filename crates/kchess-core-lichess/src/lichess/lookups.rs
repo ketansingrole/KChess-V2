@@ -34,9 +34,10 @@ const MAX_MOVES: usize = 256;
 #[doc(hidden)]
 pub const LOOKUP_TIMEOUT: Duration = Duration::from_secs(15);
 const PLAYER_TIMEOUT: Duration = Duration::from_secs(60);
-const CANCELLED: &str = "Position lookup was cancelled.";
-const CONNECT_EXPLORER: &str =
-    "Connect a Lichess account in Settings › Accounts to use the opening explorer.";
+const CANCELLED: kchess_contracts::said::Said =
+    kchess_contracts::said::POSITION_LOOKUP_WAS_CANCELLED;
+const CONNECT_EXPLORER: kchess_contracts::said::Said =
+    kchess_contracts::said::CONNECT_A_LICHESS_ACCOUNT_IN_SETTINGS_ACCOUNTS;
 
 pub struct CloudCache(TtlCache<Option<CloudEval>>);
 
@@ -141,7 +142,9 @@ fn decode_cloud(raw: &Value) -> CoreResult<CloudData> {
                     .iter()
                     .all(|pv| pv.moves.len() <= 2000 && (pv.cp.0.is_some() || pv.mate.0.is_some()))
         })
-        .ok_or_else(|| CoreError::new("Lichess sent an unreadable cloud evaluation."))
+        .ok_or_else(|| {
+            CoreError::new(kchess_contracts::said::LICHESS_SENT_AN_UNREADABLE_CLOUD_EVALUATION)
+        })
 }
 
 #[doc(hidden)]
@@ -298,7 +301,9 @@ impl PositionLookups {
         let options = normalize_options(kind, options.unwrap_or(&LookupOptionsFields::default()))?;
         let variant = options.variant.unwrap_or_default();
         if !is_legal_position(variant, fen) {
-            return Err(CoreError::new("That position is not legal."));
+            return Err(CoreError::new(
+                kchess_contracts::said::THAT_POSITION_IS_NOT_LEGAL,
+            ));
         }
         if kind == Kind::Tablebase {
             let covered = kchess_domain::rules::setup_start(variant, fen).is_some_and(|pos| {
@@ -306,7 +311,7 @@ impl PositionLookups {
             });
             if !covered {
                 return Err(CoreError::new(
-                    "Tablebases cover positions with up to seven pieces and no castling rights.",
+                    kchess_contracts::said::TABLEBASES_COVER_POSITIONS_WITH_UP_TO_SEVEN,
                 ));
             }
         }
@@ -337,7 +342,7 @@ impl PositionLookups {
             )
             .await
             .map_err(|Busy| {
-                CoreError::new("Too many position lookups are pending. Try again shortly.")
+                CoreError::new(kchess_contracts::said::TOO_MANY_POSITION_LOOKUPS_ARE_PENDING_TRY)
             })?
     }
 
@@ -356,8 +361,9 @@ impl PositionLookups {
             } else {
                 text
             };
-            let raw: Value = serde_json::from_str(&body)
-                .map_err(|_| CoreError::new("Position lookup returned unreadable data."))?;
+            let raw: Value = serde_json::from_str(&body).map_err(|_| {
+                CoreError::new(kchess_contracts::said::POSITION_LOOKUP_RETURNED_UNREADABLE_DATA)
+            })?;
             let result = if kind == Kind::Tablebase {
                 tablebase_result(options.variant.unwrap_or_default(), fen, (self.now)(), &raw)?
             } else {
@@ -373,7 +379,10 @@ impl PositionLookups {
                 .write(
                     key,
                     &serde_json::to_value(&result).map_err(|cause| {
-                        CoreError::caused_by("Position lookup could not be saved.", cause)
+                        CoreError::caused_by(
+                            kchess_contracts::said::POSITION_LOOKUP_COULD_NOT_BE_SAVED,
+                            cause,
+                        )
                     })?,
                 )
                 .await?;
@@ -391,7 +400,9 @@ impl PositionLookups {
                     saved: saved.clone(),
                     cached: true,
                     stale: true,
-                    message: Some("Could not refresh. Showing the saved lookup.".into()),
+                    message: Some(
+                        kchess_contracts::said::COULD_NOT_REFRESH_SHOWING_THE_SAVED_LOOKUP,
+                    ),
                 }),
                 None => Err(cause),
             },
@@ -470,9 +481,10 @@ impl PositionLookups {
             Kind::Player => self.explorer_get("/player").await?,
             Kind::Database => return Err(not_lichess()),
         };
-        let request = request
-            .query(&query)
-            .max_bytes(max_bytes(kind), "Position lookup returned too much data.");
+        let request = request.query(&query).max_bytes(
+            max_bytes(kind),
+            kchess_contracts::said::POSITION_LOOKUP_RETURNED_TOO_MUCH_DATA,
+        );
         if kind != Kind::Player {
             return request.read_text(None).await.map_err(failed);
         }
@@ -489,7 +501,7 @@ impl PositionLookups {
 
     async fn masters_game_inner(&self, id: &str) -> CoreResult<String> {
         if !super::is_lichess_id(id) {
-            return Err(CoreError::new("Invalid id."));
+            return Err(CoreError::new(kchess_contracts::said::INVALID_ID));
         }
         let text = self
             .explorer_get(&format!("/masters/pgn/{id}"))
@@ -498,7 +510,9 @@ impl PositionLookups {
             .await
             .map_err(master_game_error)?;
         if js::utf16_len(&text) > 200_000 || !text.contains('[') {
-            return Err(CoreError::new("That game is not a PGN."));
+            return Err(CoreError::new(
+                kchess_contracts::said::THAT_GAME_IS_NOT_A_PGN,
+            ));
         }
         Ok(text)
     }
@@ -508,27 +522,32 @@ fn master_game_error(cause: CoreError) -> CoreError {
     match cause.kind {
         Some(ErrorKind::RateLimited | ErrorKind::TimedOut) => cause,
         _ if cause.aborted => cause,
-        Some(ErrorKind::Login) => explorer_error(cause, ""),
-        _ => cause.with_message("The master game could not be loaded."),
+        Some(ErrorKind::Login) => explorer_error(
+            cause,
+            kchess_contracts::said::THE_MASTER_GAME_COULD_NOT_BE_LOADED,
+        ),
+        _ => cause.with_message(kchess_contracts::said::THE_MASTER_GAME_COULD_NOT_BE_LOADED),
     }
 }
 
 fn lookup_error(cause: CoreError, kind: Kind, options: &LookupOptionsFields) -> CoreError {
-    const OFFLINE: &str = "Position lookup failed. Check your connection and retry.";
+    const OFFLINE: kchess_contracts::said::Said =
+        kchess_contracts::said::POSITION_LOOKUP_FAILED_CHECK_YOUR_CONNECTION_AND;
     match cause.kind {
         Some(ErrorKind::Login | ErrorKind::Offline) if kind != Kind::Tablebase => {
             explorer_error(cause, OFFLINE)
         }
         Some(ErrorKind::Offline) => cause.with_message(OFFLINE),
-        Some(ErrorKind::NotFound) if kind == Kind::Player => cause.with_message(format!(
-            "No Lichess player named \"{}\".",
-            options.player.as_deref().unwrap_or("")
-        )),
+        Some(ErrorKind::NotFound) if kind == Kind::Player => {
+            cause.with_message(kchess_contracts::said::no_lichess_player_named(
+                options.player.as_deref().unwrap_or("").to_string(),
+            ))
+        }
         _ => cause,
     }
 }
 
-fn explorer_error(cause: CoreError, offline: &str) -> CoreError {
+fn explorer_error(cause: CoreError, offline: kchess_contracts::said::Said) -> CoreError {
     match cause.kind {
         Some(ErrorKind::Login) => CoreError::new(CONNECT_EXPLORER).with_kind(ErrorKind::Login),
         Some(ErrorKind::Offline) => cause.with_message(offline),
@@ -559,7 +578,7 @@ fn in_order(speeds: &[Speed]) -> Vec<Speed> {
 }
 
 fn not_lichess() -> CoreError {
-    CoreError::new("A game database is not on Lichess.")
+    CoreError::new(kchess_contracts::said::A_GAME_DATABASE_IS_NOT_ON_LICHESS)
 }
 
 pub(crate) fn has_tablebase(variant: Variant) -> bool {
@@ -582,13 +601,17 @@ fn normalize_options(kind: Kind, options: &LookupOptionsFields) -> CoreResult<Lo
         .variant
         .filter(|variant| *variant != Variant::Standard);
     if variant.is_some() && kind == Kind::Masters {
-        return Err(CoreError::new("Masters games are standard chess only."));
+        return Err(CoreError::new(
+            kchess_contracts::said::MASTERS_GAMES_ARE_STANDARD_CHESS_ONLY,
+        ));
     }
     match kind {
         Kind::Database => Err(not_lichess()),
-        Kind::Tablebase if variant.is_some_and(|variant| !has_tablebase(variant)) => Err(
-            CoreError::new("Tablebases cover standard chess, Atomic and Antichess."),
-        ),
+        Kind::Tablebase if variant.is_some_and(|variant| !has_tablebase(variant)) => {
+            Err(CoreError::new(
+                kchess_contracts::said::TABLEBASES_COVER_STANDARD_CHESS_ATOMIC_AND_ANTICHESS,
+            ))
+        }
         Kind::Tablebase => Ok(LookupOptionsFields {
             variant,
             ..LookupOptionsFields::default()
@@ -629,7 +652,9 @@ fn normalize_options(kind: Kind, options: &LookupOptionsFields) -> CoreResult<Lo
         }),
         Kind::Player => {
             let Some(player) = options.player.clone().filter(|p| !p.is_empty()) else {
-                return Err(CoreError::new("Choose whose games to explore."));
+                return Err(CoreError::new(
+                    kchess_contracts::said::CHOOSE_WHOSE_GAMES_TO_EXPLORE,
+                ));
             };
             Ok(LookupOptionsFields {
                 player: Some(player),
@@ -804,14 +829,16 @@ fn count(n: u64) -> i64 {
 }
 
 fn tablebase_result(variant: Variant, fen: &str, now: i64, raw: &Value) -> CoreResult<Cached> {
-    let unreadable = || CoreError::new("Position lookup returned unreadable data.");
+    let unreadable =
+        || CoreError::new(kchess_contracts::said::POSITION_LOOKUP_RETURNED_UNREADABLE_DATA);
     let tablebase = read::<RawTablebase>(raw)
         .filter(|tablebase| tablebase.moves.len() <= MAX_MOVES)
         .ok_or_else(unreadable)?;
     let mut moves = Vec::with_capacity(tablebase.moves.len());
     for item in tablebase.moves {
-        let san = legal_san(variant, fen, &item.uci)
-            .ok_or_else(|| CoreError::new("Position lookup returned an illegal move."))?;
+        let san = legal_san(variant, fen, &item.uci).ok_or_else(|| {
+            CoreError::new(kchess_contracts::said::POSITION_LOOKUP_RETURNED_AN_ILLEGAL_MOVE)
+        })?;
         moves.push(LookupMove {
             uci: item.uci.into(),
             san,
@@ -840,7 +867,8 @@ fn explorer_result(
     now: i64,
     raw: &Value,
 ) -> CoreResult<Cached> {
-    let unreadable = || CoreError::new("Position lookup returned unreadable data.");
+    let unreadable =
+        || CoreError::new(kchess_contracts::said::POSITION_LOOKUP_RETURNED_UNREADABLE_DATA);
     let explorer = read::<RawExplorer>(raw)
         .filter(|explorer| {
             explorer.moves.len() <= MAX_MOVES
@@ -855,8 +883,9 @@ fn explorer_result(
         .map(|opening| format!("{} · {}", opening.eco, opening.name));
     let mut moves = Vec::with_capacity(explorer.moves.len());
     for item in explorer.moves {
-        let san = legal_san(variant, fen, &item.uci)
-            .ok_or_else(|| CoreError::new("Position lookup returned an illegal move."))?;
+        let san = legal_san(variant, fen, &item.uci).ok_or_else(|| {
+            CoreError::new(kchess_contracts::said::POSITION_LOOKUP_RETURNED_AN_ILLEGAL_MOVE)
+        })?;
         moves.push(LookupMove {
             uci: item.uci.into(),
             san,

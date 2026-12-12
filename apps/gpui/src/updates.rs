@@ -1,3 +1,4 @@
+use kchess_ui::text;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -228,7 +229,7 @@ impl Updates {
         self.work = Some(cx.spawn(async move |this, cx| {
             let answer = answer
                 .await
-                .unwrap_or_else(|_| Err("The check stopped".into()));
+                .unwrap_or_else(|_| Err(text::app::THE_CHECK_STOPPED.into()));
             this.update(cx, |this, cx| {
                 this.checked_at = Some(crate::dates::now_millis());
                 match answer {
@@ -296,7 +297,7 @@ impl Updates {
         ));
         crate::notifications::centre::record(
             kchess_contracts::types::NotificationInputFields {
-                title: format!("KChess {version} is available"),
+                title: text::app::kchess_is_available(&version),
                 link: kchess_contracts::types::NotificationLink::Update {
                     version: version.clone(),
                 },
@@ -341,7 +342,7 @@ impl Updates {
         cx.notify();
         let Some(workspace) = self.workspace.as_ref() else {
             self.phase = Phase::Error;
-            self.error = Some("KChess has no private folder to download the update to".into());
+            self.error = Some(text::app::KCHESS_HAS_NO_PRIVATE_FOLDER_TO.into());
             cx.notify();
             return;
         };
@@ -378,7 +379,7 @@ impl Updates {
             }
             let done = done
                 .await
-                .unwrap_or_else(|_| Err("The download stopped".into()));
+                .unwrap_or_else(|_| Err(text::app::THE_DOWNLOAD_STOPPED.into()));
             this.update(cx, |this, cx| {
                 match done {
                     Ok(staged) => {
@@ -409,10 +410,7 @@ impl Updates {
         }
         if self.install.is_none() {
             self.phase = Phase::Error;
-            self.error = Some(
-                "This copy of KChess is not an installed package; install the update by hand"
-                    .into(),
-            );
+            self.error = Some(text::app::THIS_COPY_OF_KCHESS_IS_NOT.into());
             cx.notify();
             return;
         }
@@ -422,7 +420,7 @@ impl Updates {
         let (saved, cancelled) = (cx.entity().downgrade(), cx.entity().downgrade());
         crate::quit::prepare_quit(
             cx,
-            "Restart without saving",
+            text::app::RESTART_WITHOUT_SAVING.as_str(),
             move |cx| {
                 saved.update(cx, |this, cx| this.install_saved(cx)).ok();
             },
@@ -460,7 +458,10 @@ impl Updates {
         });
         self.work = Some(cx.spawn(async move |this, cx| {
             let done = done.await.unwrap_or_else(|_| {
-                Err(("The update could not be installed".into(), PathBuf::new()))
+                Err((
+                    text::app::THE_UPDATE_COULD_NOT_BE_INSTALLED.into(),
+                    PathBuf::new(),
+                ))
             });
             this.update(cx, |this, cx| match done {
                 Ok(()) => cx.quit(),
@@ -491,7 +492,7 @@ impl Updates {
         self.skipped_work = Some(cx.spawn(async move |this, cx| {
             let answer = answer
                 .await
-                .unwrap_or_else(|_| Err("The check stopped".into()));
+                .unwrap_or_else(|_| Err(text::app::THE_CHECK_STOPPED.into()));
             this.update(cx, |this, _| match answer {
                 Ok(releases) => {
                     let skipped = skipped(releases, &this.current, &version);

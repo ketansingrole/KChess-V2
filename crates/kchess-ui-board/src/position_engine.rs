@@ -48,8 +48,8 @@ pub(crate) fn stop_analysis(
     })
 }
 
-pub(crate) fn start_error(cause: CoreError) -> Option<String> {
-    (!cause.aborted).then_some(cause.message)
+pub(crate) fn start_error(cause: CoreError) -> Option<kchess_contracts::said::Said> {
+    (!cause.aborted).then_some(cause.said)
 }
 
 #[derive(Default)]
@@ -60,7 +60,7 @@ pub struct PositionEngine {
     started: Option<u64>,
     latest_id: u64,
     pub update: Option<AnalysisUpdate>,
-    pub error: Option<String>,
+    pub error: Option<kchess_contracts::said::Said>,
     pub busy: bool,
     _start: Option<Task<()>>,
 }
@@ -165,7 +165,7 @@ impl PositionEngine {
             return false;
         }
         self.latest_id = update.id;
-        self.error = update.error.clone();
+        self.error.clone_from(&update.error);
         self.update = self.error.is_none().then(|| update.clone());
         self.busy = !update.done;
         true

@@ -4,6 +4,7 @@ use gpui_kit::{App, Context, Window};
 use kchess_contracts::calls;
 use kchess_contracts::check::Username;
 use kchess_contracts::types::{LichessPreferences, Reply};
+use kchess_ui::text;
 
 use super::{AccountDetails, Accounts, say};
 use crate::core::AppCore;
@@ -151,7 +152,7 @@ impl Accounts {
                     Ok(Reply::NeedsReconnect) => say(
                         window,
                         cx,
-                        format!("Connect @{username} again to allow reading its settings"),
+                        text::services::connect_again_to_allow_reading_its(&username),
                     ),
                     Err(error) => say(window, cx, crate::loading::failure("accounts", &error)),
                 }
@@ -189,7 +190,7 @@ impl Accounts {
                     Ok(Reply::NeedsReconnect) => say(
                         window,
                         cx,
-                        format!("Connect @{username} again to allow kid mode"),
+                        text::services::connect_again_to_allow_kid_mode(&username),
                     ),
                     Err(error) => say(window, cx, crate::loading::failure("accounts", &error)),
                 }

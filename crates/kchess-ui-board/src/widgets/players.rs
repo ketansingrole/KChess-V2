@@ -1,7 +1,9 @@
 //! The player line above and below a board: names, avatars, clocks and material.
 
 use super::*;
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::chess;
 use kchess_ui::theme::font;
 use kchess_ui::theme::font::TextRole as _;
@@ -49,7 +51,7 @@ pub fn avatar(glyph: Icon, side: Side, active: bool, palette: &Palette) -> impl 
                 div()
                     .absolute()
                     .top(px(-2.))
-                    .left(px(-2.))
+                    .inset_start(px(-2.))
                     .size(px(34.))
                     .rounded(radii::BOX)
                     .border_2()
@@ -59,7 +61,7 @@ pub fn avatar(glyph: Icon, side: Side, active: bool, palette: &Palette) -> impl 
         .child(
             div()
                 .absolute()
-                .right(px(-4.))
+                .inset_end(px(-4.))
                 .bottom(px(-4.))
                 .size(px(13.))
                 .rounded_full()
@@ -86,14 +88,14 @@ pub fn clock(
 ) -> impl IntoElement + use<> {
     let low = low_time(&text);
     let owner = match side {
-        shakmaty::Color::White => "White",
-        shakmaty::Color::Black => "Black",
+        shakmaty::Color::White => text::SIDE_WHITE,
+        shakmaty::Color::Black => text::SIDE_BLACK,
     };
     div()
         .id(("clock", usize::from(side == shakmaty::Color::Black)))
         .test_support()
         .role(Role::Timer)
-        .aria_label(format!("{owner} clock, {}", spoken_time(&text)))
+        .aria_label(text::board::clock_2(owner, spoken_time(&text)))
         .min_w(px(72.))
         .px(space::S)
         .py(space::XS)
@@ -163,7 +165,7 @@ pub fn material(fen: &str, white: bool, set: &str, palette: &Palette) -> Option<
                         .path(path.clone())
                         .size(px(16.))
                         .text_color(palette.toned)
-                        .when(n > 0, |piece| piece.ml(-CAPTURED_OVERLAP))
+                        .when(n > 0, |piece| piece.margin_start(-CAPTURED_OVERLAP))
                 }))
             }))
             .when(lead > 0., |row| row.child(format!("+{lead}")))

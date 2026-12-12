@@ -4,6 +4,7 @@ use super::*;
 use crate::game::tree::TreePgn as _;
 use kchess_contracts::CoreError;
 use kchess_contracts::types::{StudyCommandFields, StudyCommandResult};
+use kchess_ui::text;
 
 impl AnalysisPage {
     /// Write the board to its study when it changed there; the answer, for a
@@ -55,7 +56,7 @@ impl AnalysisPage {
                         this.study.clear();
                         this.chapter.clear();
                         this.study_pgn.clear();
-                        this.study_error = Some(STALE_COPY.to_string());
+                        this.study_error = Some(STALE_COPY.into());
                     }
                     // The failure is the study's: shown while the board still holds it, and not on a
                     // game or study opened since.
@@ -63,7 +64,7 @@ impl AnalysisPage {
                         if this.study_pgn == text {
                             this.study_pgn = previous;
                         }
-                        this.study_error = Some(crate::loading::failure("study", &cause));
+                        this.study_error = Some(crate::loading::failed("study", &cause));
                     }
                     Err(_) => {}
                 }
@@ -79,14 +80,14 @@ impl AnalysisPage {
     pub(crate) fn flush_study(
         &mut self,
         cx: &mut Context<Self>,
-    ) -> impl Future<Output = Result<(), String>> + 'static + use<> {
+    ) -> impl Future<Output = Result<(), Said>> + 'static + use<> {
         // Nothing new to write: the write still on its way (an autosave) is what to wait for.
         let save = self
             .persist_study(cx)
             .or_else(|| self.study_writing.as_ref().map(|(_, save)| save.clone()));
         async move {
             match save {
-                Some(save) => save.await.map(|_| ()).map_err(|cause| cause.message),
+                Some(save) => save.await.map(|_| ()).map_err(|cause| cause.said),
                 None => Ok(()),
             }
         }
@@ -98,7 +99,7 @@ impl AnalysisPage {
         id: &str,
         chapter: Option<&str>,
         cx: &mut Context<Self>,
-    ) -> Result<(), String> {
+    ) -> Result<(), Said> {
         let library = cx.global::<StudyHandle>().0.clone();
         let opened = library.read(cx).study(id).and_then(|study| {
             chapter
@@ -110,7 +111,7 @@ impl AnalysisPage {
             .as_ref()
             .and_then(|chapter| TreeNode::from_pgn(&chapter.pgn));
         let (Some(opened), Some(tree)) = (opened, tree) else {
-            return Err("This study could not be opened".into());
+            return Err(text::analysis::THIS_STUDY_COULD_NOT_BE_OPENED.into());
         };
         self.take_board(tree, cx);
         self.study = id.to_string();
@@ -127,7 +128,7 @@ impl AnalysisPage {
         &mut self,
         name: String,
         cx: &mut Context<Self>,
-    ) -> Task<Result<String, String>> {
+    ) -> Task<Result<String, Said>> {
         self.persist_study(cx);
         self.navigation += 1;
         let navigation = self.navigation;
@@ -141,7 +142,10 @@ impl AnalysisPage {
         });
         cx.spawn(async move |this, cx| {
             let result = answer.await?;
-            let id = result.id.clone().ok_or("The study could not be saved")?;
+            let id = result
+                .id
+                .clone()
+                .ok_or(text::analysis::THE_STUDY_COULD_NOT_BE_SAVED)?;
             this.update(cx, |this, cx| {
                 library.update(cx, |library, cx| {
                     library.apply(&result);
@@ -157,7 +161,7 @@ impl AnalysisPage {
                     .study(&id)
                     .and_then(|study| Some(study.chapters.first()?.id.clone()));
                 let Some(chapter) = chapter else {
-                    return Err("The saved study has no chapter".to_string());
+                    return Err(text::analysis::THE_SAVED_STUDY_HAS_NO_CHAPTER.into());
                 };
                 this.study = id.clone();
                 this.chapter = chapter;
@@ -167,7 +171,7 @@ impl AnalysisPage {
                 cx.notify();
                 Ok(id)
             })
-            .map_err(|_| "The analysis board closed".to_string())?
+            .map_err(|_| Said::from(text::analysis::THE_ANALYSIS_BOARD_CLOSED))?
         })
     }
 

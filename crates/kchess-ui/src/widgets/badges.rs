@@ -2,6 +2,7 @@
 //! writes them, and figures of one width.
 
 use super::*;
+use crate::direction::LogicalEdges as _;
 use crate::space;
 use crate::theme::font;
 use crate::theme::icon_size;
@@ -19,10 +20,6 @@ pub fn format_count(count: f64) -> String {
     crate::locale::count(count.max(0.).round() as u64)
 }
 
-pub fn format_counted(count: f64, one: &str, many: &str) -> String {
-    crate::locale::counted(count.max(0.).round() as u64, one, many)
-}
-
 /// A percentage, `percent` out of 100: whole, "42%", but to one decimal under 10%, "7.5%",
 /// where rounding would hide a small share.
 pub fn format_percent(percent: f64) -> String {
@@ -36,40 +33,41 @@ pub fn format_percent(percent: f64) -> String {
 
 /// "312 MB", "1.5 GB".
 pub fn format_bytes(bytes: f64) -> String {
+    let units = [
+        text::size_bytes,
+        text::size_kilobytes,
+        text::size_megabytes,
+        text::size_gigabytes,
+    ];
     if !bytes.is_finite() || bytes <= 0. {
-        return "0 B".into();
+        return text::size_bytes(text::Decimal::new(0., 0));
     }
-    let units = ["B", "KB", "MB", "GB"];
     let exponent = ((bytes.ln() / 1024f64.ln()).floor() as usize).min(units.len() - 1);
     let value = bytes / 1024f64.powi(exponent as i32);
     let digits = if exponent == 0 || value >= 100. { 0 } else { 1 };
-    format!(
-        "{} {}",
-        crate::locale::decimal(value, digits),
-        units[exponent]
-    )
+    units[exponent](text::Decimal::new(value, digits))
 }
 
 /// "just now", "5 min ago", "3 h ago", "2 days ago", else the date.
 pub fn time_ago(timestamp: f64, now: f64) -> String {
     if timestamp <= 0. {
-        return "never".into();
+        return text::TIME_NEVER.text().into();
     }
     let seconds = ((now - timestamp) / 1000.).round().max(0.);
     if seconds < 45. {
-        return "just now".into();
+        return text::TIME_JUST_NOW.text().into();
     }
     let minutes = (seconds / 60.).round();
     if minutes < 60. {
-        return format!("{minutes} min ago");
+        return text::minutes_ago(minutes as u64);
     }
     let hours = (minutes / 60.).round();
     if hours < 24. {
-        return format!("{hours} h ago");
+        return text::hours_ago(hours as u64);
     }
     let days = (hours / 24.).round();
     if days < 31. {
-        return format!("{days} day{} ago", if days == 1. { "" } else { "s" });
+        return text::days_ago(days as u64);
     }
     crate::dates::local_format(timestamp, crate::locale::Form::NumericDate)
 }
@@ -166,13 +164,15 @@ pub fn result_row(
     } else {
         0.
     };
-    let games = format!(
-        "{} game{}",
-        format_count(total),
-        if total == 1. { "" } else { "s" }
-    );
-    let title = SharedString::from(format!(
-        "{label}: {games} · {win} won, {draw} drawn, {loss} lost · score {score}%"
+    let whole = |count: f64| count.max(0.).round() as u64;
+    let games = text::games_count(text::Count(whole(total)));
+    let title = SharedString::from(text::result_summary(
+        &label,
+        games.clone(),
+        whole(win),
+        whole(draw),
+        whole(loss),
+        whole(score),
     ));
     let parts = [
         (win, palette.win),
@@ -208,12 +208,14 @@ pub fn result_row(
                         } else {
                             "–".into()
                         })
-                        .when(total > 0., |value| value.child(caption("score", palette))),
+                        .when(total > 0., |value| {
+                            value.child(caption(text::SCORE, palette))
+                        }),
                 )
                 .child(
                     div()
                         .w(px(88.))
-                        .text_right()
+                        .text_align_end()
                         .text_color(palette.text_muted)
                         .child(games),
                 ),

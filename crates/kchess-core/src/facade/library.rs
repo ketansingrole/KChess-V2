@@ -33,7 +33,7 @@ fn stored_study(db: &rusqlite::Connection, id: &str) -> Result<Option<Study>> {
 /// as downloaded: only while no chapter was moved, added or removed since.
 fn on_lichess(study: &Study, index: usize) -> Result<(StudyCloud, String, String)> {
     let stale =
-        || CoreError::new("Download the study again before deleting its chapters on Lichess.");
+        || CoreError::new(kchess_contracts::said::DOWNLOAD_THE_STUDY_AGAIN_BEFORE_DELETING_ITS);
     let cloud = study
         .cloud
         .clone()
@@ -85,14 +85,16 @@ impl LibraryApi for Core {
                 stored_study(ctx.db, &wanted)
             })
             .await?
-            .ok_or_else(|| CoreError::new("That study no longer exists."))?;
+            .ok_or_else(|| CoreError::new(kchess_contracts::said::THAT_STUDY_NO_LONGER_EXISTS))?;
         let index = study
             .chapters
             .iter()
             .position(|entry| entry.id == chapter.as_str())
-            .ok_or_else(|| CoreError::new("That chapter no longer exists."))?;
+            .ok_or_else(|| CoreError::new(kchess_contracts::said::THAT_CHAPTER_NO_LONGER_EXISTS))?;
         if study.chapters.len() == 1 {
-            return Err(CoreError::new("A study must keep at least one chapter."));
+            return Err(CoreError::new(
+                kchess_contracts::said::A_STUDY_MUST_KEEP_AT_LEAST_ONE,
+            ));
         }
         let (cloud, remote_chapter, baseline) = on_lichess(&study, index)?;
         let deleted = crate::lichess::studies::delete_chapter(
@@ -134,8 +136,7 @@ impl LibraryApi for Core {
                 });
                 if !unchanged {
                     return Err(CoreError::new(
-                        "The chapter was deleted on Lichess, but the study changed here \
-                         meanwhile. Download it again.",
+                        kchess_contracts::said::THE_CHAPTER_WAS_DELETED_ON_LICHESS_BUT,
                     ));
                 }
                 let removed = library::run_study_command(
@@ -171,7 +172,7 @@ impl LibraryApi for Core {
 
     async fn save_archived_game(&self, game: ArchivedGame) -> Result<()> {
         let game = kchess_domain::library::decode_archived_game(game.get())
-            .ok_or_else(|| CoreError::new("This game cannot be saved."))?;
+            .ok_or_else(|| CoreError::new(kchess_contracts::said::THIS_GAME_CANNOT_BE_SAVED))?;
         self.database
             .write_async(move |ctx| library::write_game(ctx.db, &game))
             .await

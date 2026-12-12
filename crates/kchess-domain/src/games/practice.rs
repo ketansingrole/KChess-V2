@@ -23,13 +23,13 @@ pub enum Rating {
 }
 
 impl Rating {
-    pub fn label(self) -> &'static str {
+    pub fn label(self) -> crate::said::Said {
         match self {
-            Rating::Best => "Best move",
-            Rating::Good => "Good move",
-            Rating::Inaccuracy => "Inaccuracy",
-            Rating::Mistake => "Mistake",
-            Rating::Blunder => "Blunder",
+            Rating::Best => crate::said::BEST_MOVE,
+            Rating::Good => crate::said::GOOD_MOVE,
+            Rating::Inaccuracy => crate::said::INACCURACY,
+            Rating::Mistake => crate::said::MISTAKE,
+            Rating::Blunder => crate::said::BLUNDER,
         }
     }
 

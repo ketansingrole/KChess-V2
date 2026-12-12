@@ -18,7 +18,8 @@ pub(crate) const MOST_SCANNED: i64 = 100_000;
 /// The most games of an edition tabled.
 pub(crate) const MOST_GAMES: usize = 5_000;
 
-const TOO_MANY: &str = "This event has too many games for one table.";
+const TOO_MANY: kchess_contracts::said::Said =
+    kchess_contracts::said::THIS_EVENT_HAS_TOO_MANY_GAMES_FOR;
 
 struct Game {
     id: i64,
@@ -108,9 +109,7 @@ fn results_of(
         .collect()
 }
 
-/// The edition of game `game`'s event in `db`.
-pub(crate) fn report(db: &Connection, game: u64) -> Result<GameDbEventReport> {
-    let visible = search::visible(db)?;
+fn event_of(db: &Connection, game: u64, visible: i64) -> Result<(i64, Option<String>)> {
     let chosen: Option<(Option<i64>, Option<String>)> = db
         .query_row(
             "SELECT event, site FROM games WHERE id = ?1 AND import_id <= ?2",
@@ -120,11 +119,22 @@ pub(crate) fn report(db: &Connection, game: u64) -> Result<GameDbEventReport> {
         .optional()
         .sql()?;
     let Some((event, site)) = chosen else {
-        return Err(CoreError::new("That game is not in this database."));
+        return Err(CoreError::new(
+            kchess_contracts::said::THAT_GAME_IS_NOT_IN_THIS_DATABASE,
+        ));
     };
     let Some(event) = event else {
-        return Err(CoreError::new("That game names no event."));
+        return Err(CoreError::new(
+            kchess_contracts::said::THAT_GAME_NAMES_NO_EVENT,
+        ));
     };
+    Ok((event, site))
+}
+
+/// The edition of game `game`'s event in `db`.
+pub(crate) fn report(db: &Connection, game: u64) -> Result<GameDbEventReport> {
+    let visible = search::visible(db)?;
+    let (event, site) = event_of(db, game, visible)?;
     let name: String = db
         .query_row("SELECT name FROM events WHERE id = ?1", [event], |row| {
             row.get(0)
@@ -138,7 +148,7 @@ pub(crate) fn report(db: &Connection, game: u64) -> Result<GameDbEventReport> {
     let at = games
         .iter()
         .position(|candidate| candidate.id == game as i64)
-        .ok_or_else(|| CoreError::new("That game is not in this database."))?;
+        .ok_or_else(|| CoreError::new(kchess_contracts::said::THAT_GAME_IS_NOT_IN_THIS_DATABASE))?;
     let mut edition: Vec<&Game> = standings::edition(&days, at)
         .into_iter()
         .map(|i| &games[i])

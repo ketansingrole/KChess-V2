@@ -58,9 +58,16 @@ impl ComputerPage {
         };
         let board = cx
             .new(|_| ChessBoard::new(view::board_state(game.setup(), &[], 0, game.color(), None)));
-        let (levels, labels) = level_choices(cx);
+        let (levels, _) = level_choices(cx);
         let selected = levels.iter().position(|id| *id == game.level());
-        let level = cx.new(|cx| SelectState::new(labels, selected.map(IndexPath::new), window, cx));
+        let level = cx.new(|cx| {
+            kchess_ui::relabel::select(
+                |cx| level_choices(cx).1,
+                selected.map(IndexPath::new),
+                window,
+                cx,
+            )
+        });
         let (moves, typed) = MoveBox::new(Self::typed_move, window, cx);
         let voice = kchess_ui_board::voice::handle(cx);
         let subscriptions = vec![
@@ -221,7 +228,7 @@ pub(crate) fn level_choices(cx: &App) -> (Vec<EngineLevel>, Vec<SharedString>) {
         .clone();
     let labels = ids
         .iter()
-        .map(|id| SharedString::from(engine_levels::label(*id)))
+        .map(|id| SharedString::from(kchess_ui::text::said(&engine_levels::label(*id))))
         .collect();
     (ids, labels)
 }

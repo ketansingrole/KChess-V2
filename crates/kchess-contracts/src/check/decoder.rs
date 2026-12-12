@@ -12,6 +12,8 @@
 
 use std::fmt;
 
+use crate::said::Said;
+
 use serde::de::{
     self, DeserializeOwned, DeserializeSeed, Deserializer, IntoDeserializer, MapAccess, SeqAccess,
     Unexpected, Visitor,
@@ -41,10 +43,11 @@ pub(crate) enum Step {
 
 /// Why a value did not decode, and where. The path is empty when the value itself was rejected:
 /// a missing or unknown property is reported at the object that lacks or has it.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq)]
 pub(crate) struct Error {
     pub path: Vec<Step>,
     pub message: String,
+    pub refusal: Option<Said>,
 }
 
 impl Error {
@@ -59,15 +62,7 @@ impl Error {
             .collect()
     }
 
-    fn at(mut self, step: Step) -> Error {
-        self.path.insert(0, step);
-        self
-    }
-}
-
-impl fmt::Display for Error {
-    /// `speeds[0]: unknown variant …`, or only the message for the value itself.
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    pub(crate) fn path_text(&self) -> String {
         let mut path = String::new();
         for step in &self.path {
             match step {
@@ -79,6 +74,19 @@ impl fmt::Display for Error {
                 Step::Index(i) => path.push_str(&format!("[{i}]")),
             }
         }
+        path
+    }
+
+    fn at(mut self, step: Step) -> Error {
+        self.path.insert(0, step);
+        self
+    }
+}
+
+impl fmt::Display for Error {
+    /// `speeds[0]: unknown variant …`, or only the message for the value itself.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let path = self.path_text();
         if path.is_empty() {
             f.write_str(&self.message)
         } else {
@@ -91,9 +99,12 @@ impl std::error::Error for Error {}
 
 impl de::Error for Error {
     fn custom<T: fmt::Display>(msg: T) -> Self {
+        let message = msg.to_string();
+        let refusal = crate::said::take_refused(&message);
         Error {
             path: Vec::new(),
-            message: msg.to_string(),
+            message,
+            refusal,
         }
     }
 }

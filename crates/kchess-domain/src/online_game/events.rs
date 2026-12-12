@@ -11,6 +11,7 @@ use crate::misc::constants::NotificationKind;
 use crate::named::Named;
 use crate::records::games::GameStatus;
 use crate::result::GameResult;
+use crate::said::{self, Said};
 use crate::variant::Variant;
 
 const LICHESS_DAYS_PER_MOVE: [f64; 7] = [1.0, 2.0, 3.0, 5.0, 7.0, 10.0, 14.0];
@@ -68,7 +69,7 @@ impl Run<'_> {
             }
             self.m.online_phase = GamePhase::Idle;
             self.m.online_id.clear();
-            self.m.online_status = "No game in progress.".into();
+            self.m.online_status = Some(said::NO_GAME_IN_PROGRESS);
             self.clock_pause();
         }
         if report.lane == Lane::Game
@@ -84,23 +85,26 @@ impl Run<'_> {
         }
         if report.unreachable() {
             self.m.online_phase = GamePhase::Disconnected;
-            self.m.online_status = report.message.clone().unwrap_or_else(|| {
-                "Connection interrupted. Reconnect to recover your game.".into()
-            });
+            self.m.online_status = Some(
+                report
+                    .message
+                    .clone()
+                    .unwrap_or(said::CONNECTION_INTERRUPTED_RECONNECT_TO_RECOVER),
+            );
             self.clock_pause();
         }
     }
 
     pub(crate) fn checking(&mut self) {
         self.m.online_phase = GamePhase::Disconnected;
-        self.m.online_status = "Checking Lichess for an ongoing game…".into();
+        self.m.online_status = Some(said::CHECKING_LICHESS_FOR_AN_ONGOING_GAME);
         self.m.online_connection = Some(OnlineConnection {
             session: Number::from_f64(self.m.state_epoch).unwrap_or_else(|| Number::from(-1)),
             account: self.m.online_account.clone(),
             game_id: self.m.online_id.clone(),
             lane: Lane::Game,
             phase: OnlinePhase::Checking,
-            message: Some(self.m.online_status.clone()),
+            message: self.m.online_status.clone(),
             kind: None,
         });
         self.clock_pause();
@@ -134,7 +138,7 @@ impl Run<'_> {
     pub fn finish(&mut self, winner: Option<Color>, reason: &Named<GameStatus>, notify: bool) {
         let previous = self.m.online_phase;
         self.m.online_phase = GamePhase::Finished;
-        self.m.online_status = outcome_line(winner, reason, self.m.online_color);
+        self.m.online_status = Some(outcome_line(winner, reason, self.m.online_color));
         let aborted = reason.known().is_some_and(GameStatus::aborted);
         self.m.online_result = Some(if winner.is_none() && aborted {
             GameResult::Unknown
@@ -177,15 +181,19 @@ impl Run<'_> {
         }
         if notify && previous == GamePhase::Playing {
             let outcome = if *reason == GameStatus::Aborted {
-                "Game aborted"
+                said::GAME_ABORTED
             } else if winner.is_none() {
-                "Draw"
+                said::DRAW_RESULT
             } else if winner == Some(self.m.online_color) {
-                "You won"
+                said::YOU_WON_NOTICE
             } else {
-                "You lost"
+                said::YOU_LOST_NOTICE
             };
-            let body = format!("Against {} · {reason}.", self.m.online_opponent);
+            let how = reason
+                .known()
+                .and_then(GameStatus::label)
+                .unwrap_or_else(|| Said::data(reason.to_string()));
+            let body = said::against_opponent_how(&self.m.online_opponent, how);
             self.notify(NotificationKind::GameEvents, outcome, body);
         }
     }
@@ -203,22 +211,15 @@ impl Run<'_> {
         self.m.online_id = id;
         self.m.online_color = game.color.unwrap_or(Color::White);
         let opponent = game.opponent.clone().unwrap_or_default();
-        self.m.online_opponent = opponent.username.unwrap_or_else(|| "Opponent".into());
+        self.m.online_opponent = opponent.username.map_or(said::OPPONENT, Said::data);
         self.m.online_game_rated = game.rated.unwrap_or(false);
         self.m.opponent_id = opponent.id.unwrap_or_default();
         self.m.online_phase = GamePhase::Playing;
-        self.m.online_status = "Game in progress".into();
+        self.m.online_status = Some(said::GAME_IN_PROGRESS);
         if !game.correspondence() {
-            let body = format!(
-                "You are playing {} as {}.",
-                self.m.online_opponent,
-                if color::name(self.m.online_color) == "white" {
-                    "White"
-                } else {
-                    "Black"
-                }
-            );
-            self.notify(NotificationKind::GameEvents, "Game started", body);
+            let body =
+                said::you_are_playing_as(&self.m.online_opponent, color::name(self.m.online_color));
+            self.notify(NotificationKind::GameEvents, said::GAME_STARTED, body);
         }
     }
 
@@ -252,11 +253,11 @@ impl Run<'_> {
             .filter(|_| gone)
             .map(|seconds| self.ctx.now + seconds * 1000.0);
         self.m.claim_at = claim;
-        self.m.online_status = if gone {
-            "Opponent disconnected…".into()
+        self.m.online_status = Some(if gone {
+            said::OPPONENT_DISCONNECTED
         } else {
-            "Game in progress".into()
-        };
+            said::GAME_IN_PROGRESS
+        });
     }
 
     fn chat_line(&mut self, event: &ChatLine) {
@@ -318,11 +319,11 @@ impl Run<'_> {
             let opponent_moved = crate::rules::fen_turn(&replayed.setup.fen) == self.m.online_color;
             if opponent_moved {
                 let body = match &san {
-                    Some(san) => format!("{san}. Your move."),
-                    None => "Your move.".to_string(),
+                    Some(san) => said::san_your_move(san),
+                    None => said::YOUR_MOVE_NOTICE,
                 };
-                let title = format!("{} moved", self.m.online_opponent);
-                self.notify(NotificationKind::OpponentMove, &title, body);
+                let title = said::opponent_moved(&self.m.online_opponent);
+                self.notify(NotificationKind::OpponentMove, title, body);
                 self.m.takeback_offer = Offer::None;
             }
         }
@@ -330,8 +331,8 @@ impl Run<'_> {
         let their_draw = state.draw(!white);
         let my_draw = state.draw(white);
         if their_draw && self.m.draw_offer != Offer::Theirs && !full {
-            let body = format!("{} offers a draw.", self.m.online_opponent);
-            self.notify(NotificationKind::GameEvents, "Draw offered", body);
+            let body = said::opponent_offers_a_draw(&self.m.online_opponent);
+            self.notify(NotificationKind::GameEvents, said::DRAW_OFFERED, body);
         }
         self.m.draw_offer = if their_draw {
             Offer::Theirs
@@ -376,7 +377,7 @@ impl Run<'_> {
         if running {
             self.m.online_phase = GamePhase::Playing;
             if !self.m.opponent_gone {
-                self.m.online_status = "Game in progress".into();
+                self.m.online_status = Some(said::GAME_IN_PROGRESS);
             }
         } else if let Some(reason) = &state.status {
             self.finish(state.winner, reason, true);
@@ -453,37 +454,28 @@ impl Run<'_> {
     }
 }
 
-pub(crate) fn outcome_line(
-    winner: Option<Color>,
-    reason: &Named<GameStatus>,
-    ours: Color,
-) -> String {
+pub(crate) fn outcome_line(winner: Option<Color>, reason: &Named<GameStatus>, ours: Color) -> Said {
     let reason = reason.known();
     if reason.is_some_and(GameStatus::aborted) {
-        return "Game aborted".into();
+        return said::GAME_ABORTED;
     }
     let decided = winner.is_some();
     let how = match reason {
-        Some(GameStatus::Mate) if decided => "by checkmate",
-        Some(GameStatus::Resign) if decided => "by resignation",
-        Some(GameStatus::Timeout) if decided => "by abandonment",
-        Some(GameStatus::Cheat) if decided => "by cheat detection",
-        Some(GameStatus::VariantEnd) if decided => "by the variant's rules",
-        Some(GameStatus::Stalemate) if !decided => "by stalemate",
-        Some(GameStatus::Draw) if !decided => "by agreement",
-        Some(GameStatus::OutOfTime) => "on time",
-        _ => "",
+        Some(GameStatus::Mate) if decided => "checkmate",
+        Some(GameStatus::Resign) if decided => "resignation",
+        Some(GameStatus::Timeout) if decided => "abandonment",
+        Some(GameStatus::Cheat) if decided => "cheat",
+        Some(GameStatus::VariantEnd) if decided => "variant",
+        Some(GameStatus::Stalemate) if !decided => "stalemate",
+        Some(GameStatus::Draw) if !decided => "agreement",
+        Some(GameStatus::OutOfTime) => "time",
+        _ => "none",
     };
-    let result = match winner {
-        Some(side) if side == ours => "You won",
-        Some(_) => "You lost",
-        None if how.is_empty() => return "Game over".into(),
-        None => "Draw",
-    };
-    if how.is_empty() {
-        result.into()
-    } else {
-        format!("{result} {how}")
+    match winner {
+        Some(side) if side == ours => said::you_won(how),
+        Some(_) => said::you_lost(how),
+        None if how == "none" => said::GAME_OVER,
+        None => said::draw(how),
     }
 }
 
@@ -547,7 +539,7 @@ mod tests {
             game_id: game.into(),
             lane: Lane::Game,
             phase: OnlinePhase::Disconnected,
-            message: Some("Unavailable".into()),
+            message: Some(Said::data("Unavailable")),
             kind: None,
         };
         for answered in [false, true] {

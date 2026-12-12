@@ -191,7 +191,7 @@ impl ReviewStore {
             .failed
             .as_ref()
             .filter(|failed| failed.key == key)
-            .map(|failed| failed.message.clone())
+            .map(|failed| kchess_ui::text::said(&failed.message))
     }
 }
 

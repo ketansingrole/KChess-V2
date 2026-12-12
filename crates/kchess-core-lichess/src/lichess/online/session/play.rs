@@ -91,7 +91,9 @@ impl<'a> MoveInFlight<'a> {
     fn claim(session: &'a OnlineSession) -> CoreResult<MoveInFlight<'a>> {
         let mut st = session.st();
         if st.move_in_flight {
-            return Err(CoreError::new("A move is already being sent."));
+            return Err(CoreError::new(
+                kchess_contracts::said::A_MOVE_IS_ALREADY_BEING_SENT,
+            ));
         }
         st.move_in_flight = true;
         Ok(MoveInFlight { session })
@@ -285,9 +287,9 @@ impl OnlineSession {
         let account = {
             let st = self.st();
             if !st.is_live(id) {
-                return Err(CoreError::new(format!(
-                    "Reconnect to this game before {what}."
-                )));
+                return Err(CoreError::new(
+                    kchess_contracts::said::reconnect_to_this_game_before(what.to_string()),
+                ));
             }
             st.current_account.clone()
         };
@@ -389,7 +391,9 @@ impl OnlineSession {
         let playing = playing.0.unwrap_or_default();
         let game = each(&playing.now_playing)
             .find(|game| game.game_id.0.as_deref() == Some(id))
-            .ok_or_else(|| CoreError::new("This game is no longer in progress."))?;
+            .ok_or_else(|| {
+                CoreError::new(kchess_contracts::said::THIS_GAME_IS_NO_LONGER_IN_PROGRESS)
+            })?;
         let placement = |fen: &str| {
             fen.split_whitespace()
                 .next()
@@ -410,16 +414,19 @@ impl OnlineSession {
                 || {},
                 |line| {
                     full = Some(serde_json::from_str(line).map_err(|cause| {
-                        CoreError::caused_by("Lichess sent an unreadable game record.", cause)
+                        CoreError::caused_by(
+                            kchess_contracts::said::LICHESS_SENT_AN_UNREADABLE_GAME_RECORD,
+                            cause,
+                        )
                     })?);
-                    Err(CoreError::new("read"))
+                    Err(CoreError::new(kchess_contracts::said::READ))
                 },
             )
             .await;
         let Some(full) = full else {
-            return Err(read
-                .err()
-                .unwrap_or_else(|| CoreError::new("The game could not be read.")));
+            return Err(read.err().unwrap_or_else(|| {
+                CoreError::new(kchess_contracts::said::THE_GAME_COULD_NOT_BE_READ)
+            }));
         };
         let full = full.0.unwrap_or_default();
         let state = full
@@ -427,7 +434,9 @@ impl OnlineSession {
             .0
             .filter(|state| state.status.0.as_deref() == Some("started"));
         let Some(state) = state.filter(|_| full.kind.0.as_deref() == Some("gameFull")) else {
-            return Err(CoreError::new("This game is no longer in progress."));
+            return Err(CoreError::new(
+                kchess_contracts::said::THIS_GAME_IS_NO_LONGER_IN_PROGRESS,
+            ));
         };
         let moves = state.moves.0.as_deref().unwrap_or_default();
         Ok(u32::try_from(moves.split_whitespace().count()).unwrap_or(u32::MAX))
@@ -526,8 +535,7 @@ impl OnlineSession {
             .form(&[("room", room), ("text", text)])
             .read_json::<IgnoredAny>()
             .await;
-        let unsure = "Lichess may have sent your message. Look at the chat before sending it \
-                      again.";
+        let unsure = kchess_contracts::said::LICHESS_MAY_HAVE_SENT_YOUR_MESSAGE_LOOK;
         match (sent, before) {
             (Ok(_), _) => Ok(()),
             (Err(cause), Some(before)) if cause.may_have_been_done() => {
@@ -692,5 +700,5 @@ impl OnlineSession {
 }
 
 fn moved_on() -> CoreError {
-    CoreError::new("The game has moved on. Open it to see where it stands.")
+    CoreError::new(kchess_contracts::said::THE_GAME_HAS_MOVED_ON_OPEN_IT)
 }
