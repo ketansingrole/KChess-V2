@@ -1,7 +1,3 @@
-//! The arena schedule: one row per series, a bar per arena coloured by
-//! kind, the hours along the top and a line for now, scrolled to now when it opens. Under it,
-//! the Swiss events of the account's teams, one row each.
-
 use gpui_kit::component::Disableable as _;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -23,7 +19,6 @@ use kchess_ui_board::widgets::Pressable as _;
 use kchess_ui_data::event_rows::{describe, event_row, perf_icon};
 
 const MINUTE: f64 = 60_000.;
-/// About this much of the schedule fits across the box, so the scale follows the window.
 const VISIBLE_SPAN: f64 = 3. * 60.;
 const MIN_PX_PER_MINUTE: f64 = 9.;
 const MAX_PX_PER_MINUTE: f64 = 14.;
@@ -77,7 +72,6 @@ pub(crate) fn category_of(arena: &TournamentSummary) -> Category {
     }
 }
 
-/// Speeds first (as Lichess orders them), then rating-limited events, then variants.
 fn group_of(arena: &TournamentSummary) -> u8 {
     match category_of(arena) {
         Category::Capped => 1,
@@ -116,7 +110,6 @@ fn end_of(arena: &TournamentSummary) -> f64 {
     )
 }
 
-/// Second-level differences do not shift bars or split lanes, as on Lichess.
 fn minute_of(time: f64) -> f64 {
     (time / MINUTE).floor() * MINUTE
 }
@@ -130,8 +123,6 @@ fn series_of(arena: &TournamentSummary) -> String {
     )
 }
 
-/// The times the schedule spans: an hour before now to the last arena (3 to 8 hours ahead),
-/// on ten-minute marks.
 pub(crate) fn range(arenas: &[TournamentSummary], now: f64) -> (f64, f64) {
     let ten = 10. * MINUTE;
     let start = ((now - BEFORE_NOW) / ten).floor() * ten;
@@ -140,8 +131,6 @@ pub(crate) fn range(arenas: &[TournamentSummary], now: f64) -> (f64, f64) {
     (start, (end / ten).ceil() * ten)
 }
 
-/// Packs arenas into rows the way Lichess does: by group, in start order, each on the row that
-/// last held the same series when it fits, otherwise on the first row with room.
 pub(crate) fn rows(
     arenas: &[TournamentSummary],
     (start, end): (f64, f64),
@@ -199,7 +188,6 @@ pub(crate) fn rows(
     lanes.into_iter().map(|lane| lane.items).collect()
 }
 
-/// The colour key, beside the page's controls.
 pub(crate) fn legend(palette: &Palette) -> impl IntoElement {
     h_flex()
         .id("tournaments-legend")
@@ -222,7 +210,6 @@ pub(crate) fn legend(palette: &Palette) -> impl IntoElement {
 }
 
 impl TournamentsPage {
-    /// The arenas the schedule shows: every one listed, or only those the account may join.
     fn shown_arenas(&self) -> Vec<TournamentSummary> {
         self.list.as_ref().map_or_else(Vec::new, |list| {
             list.arenas
@@ -233,15 +220,11 @@ impl TournamentsPage {
         })
     }
 
-    /// The schedule's scale, in pixels a minute, for the width its box was last laid out at.
     fn per_minute(&self) -> f64 {
         let box_width = f64::from(self.schedule_area.size().width.as_f32());
         (box_width / VISIBLE_SPAN).clamp(MIN_PX_PER_MINUTE, MAX_PX_PER_MINUTE)
     }
 
-    /// Open the schedule on now, once: when there are arenas to show and the box's width (and
-    /// so the scale) is known. Called where either is learned: the list's arrival, the filter,
-    /// the box's measure, an event closed back to the schedule.
     pub(super) fn open_on_now(&mut self) {
         let arenas = self.shown_arenas();
         if self.scrolled_to_now || arenas.is_empty() || self.schedule_area.size().width <= px(0.) {
@@ -263,7 +246,6 @@ impl TournamentsPage {
         palette: &Palette,
     ) -> AnyElement {
         let mut body = v_flex().gap(space::M);
-        // With nothing listed, the failure takes the list's place, with the way to ask again.
         if let (None, Some(error)) = (&self.list, self.loading.error()) {
             return self.schedule_error(error.clone(), cx, palette);
         }
@@ -308,8 +290,6 @@ impl TournamentsPage {
         let account = Self::account(cx);
         let ticks = ticks((start, end), x);
         let height = AXIS + 8. + lanes.len() as f32 * (ROW + ROW_GAP) + 10.;
-        // How far the schedule is scrolled: a bar that began before it keeps its name in view
-        // (`.timeline-label { position: sticky; left: 10px }`).
         let scrolled = f32::from(-self.schedule.offset().x).max(0.);
         let mut index = 0usize;
         let bars: Vec<AnyElement> = lanes
@@ -341,7 +321,6 @@ impl TournamentsPage {
             .into_any_element()
     }
 
-    /// The failure in the list's place, with the way to ask again.
     fn schedule_error(
         &self,
         error: SharedString,
@@ -370,7 +349,6 @@ impl TournamentsPage {
             .into_any_element()
     }
 
-    /// The schedule's sideways-scrolling box around its canvas.
     fn schedule_box(&self, canvas: Div, cx: &mut Context<Self>, palette: &Palette) -> Div {
         let measured = self
             .schedule_area
@@ -380,13 +358,11 @@ impl TournamentsPage {
                 .id("arena-schedule")
                 .track_scroll(&self.schedule)
                 .overflow_x_scroll()
-                // A sideways scroll here moves the schedule, not between pages.
                 .on_scroll(cx.listener(|_, event: &ScrollEvent, _, cx| {
                     let delta = event.delta.pixel_delta(px(16.));
                     if delta.x.abs() > delta.y.abs() {
                         cx.stop_propagation();
                     }
-                    // Redraw so the pinned names follow the scroll.
                     cx.notify();
                 }))
                 .rounded(radii::BOX)
@@ -397,7 +373,6 @@ impl TournamentsPage {
         )
     }
 
-    /// One arena's bar on the schedule, in its lane, its name kept in view while scrolled.
     fn schedule_bar(
         &self,
         arena: &TournamentSummary,
@@ -474,7 +449,6 @@ impl TournamentsPage {
                             .text_size(font::BODY)
                             .opacity(kchess_ui::theme::fade::SUBDUED)
                             .child(div().truncate().child(sub))
-                            // "· 👤 23": the count after its icon.
                             .when(players > 0., |line| {
                                 line.child("·")
                                     .child(icon("user").size(icon_size::TINY))
@@ -488,7 +462,6 @@ impl TournamentsPage {
             .into_any_element()
     }
 
-    /// The Swiss events of the account's teams, soonest first; none, no card.
     fn swiss_list(
         &self,
         list: &kchess_contracts::types::TournamentList,
@@ -537,7 +510,6 @@ impl TournamentsPage {
     }
 }
 
-/// The schedule's time marks every ten minutes, the hours stressed.
 fn ticks((start, end): (f64, f64), x: impl Fn(f64) -> f32) -> Vec<(f32, bool, String)> {
     let mut ticks = Vec::new();
     let mut time = start;
@@ -559,7 +531,6 @@ fn ticks((start, end): (f64, f64), x: impl Fn(f64) -> f32) -> Vec<(f32, bool, St
     ticks
 }
 
-/// The schedule's canvas: the time axis, the arena bars and the line at now.
 fn schedule_canvas(
     (width, height): (f32, f32),
     ticks: Vec<(f32, bool, String)>,

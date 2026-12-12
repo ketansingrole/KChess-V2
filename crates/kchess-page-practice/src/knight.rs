@@ -1,7 +1,3 @@
-//! Knight paths: get the knight to the marked square in the fewest jumps. The
-//! shortest path is worked out by the rules and told up front; a timed run keeps a best per
-//! difficulty and length, untimed practice none.
-
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
@@ -27,10 +23,8 @@ use kchess_ui::icon;
 use kchess_ui_nav::play_layout::{PANEL_MAX, PANEL_MIN, PlayLayout, tab_bar_height};
 
 const DEFAULT_SECONDS: u32 = 60;
-/// The pause on a reached goal before the next round.
-const ADVANCE: Duration = Duration::from_millis(450);
+const PAUSE_BEFORE_NEXT_ROUND: Duration = Duration::from_millis(450);
 
-/// `LEVELS`: the record name, its label and the jumps the shortest path takes.
 const LEVELS: [(&str, kchess_ui::text::Message, u32, u32); 3] = [
     ("easy", text::practice::EASY_23_JUMPS, 2, 3),
     ("medium", text::practice::MEDIUM_34_JUMPS, 3, 4),
@@ -39,7 +33,6 @@ const LEVELS: [(&str, kchess_ui::text::Message, u32, u32); 3] = [
 
 use kchess_domain::training::board_vision::knight_moves;
 
-/// A start, a goal and the shortest path between them, from random draws.
 fn knight_challenge(min: u32, max: u32) -> (String, String, u32) {
     let mut draws: Vec<f64> = Vec::new();
     for _ in 0..64 {
@@ -61,8 +54,6 @@ fn knight_challenge(min: u32, max: u32) -> (String, String, u32) {
     ("b1".into(), "c3".into(), 1)
 }
 
-/// What reaching the goal in `jumps` says against the shortest path, `best` jumps: whether it was
-/// a shortest one, and the notice shown.
 fn arrival(jumps: u32, best: u32) -> (bool, String) {
     if jumps <= best {
         (true, text::practice::SHORTEST_PATH.into())
@@ -74,14 +65,10 @@ fn arrival(jumps: u32, best: u32) -> (bool, String) {
     }
 }
 
-/// What a phrase said asks of the knight.
 #[derive(Debug, PartialEq)]
 enum Heard {
-    /// No square was said.
     NoSquare,
-    /// A square the knight cannot jump to from where it stands.
     NotAJump(String),
-    /// A square to jump to.
     Jump(String),
 }
 
@@ -94,7 +81,6 @@ fn heard_jump(knight: &str, text: &str) -> Heard {
 }
 
 impl Heard {
-    /// What the voice bar says of it, the knight on `knight`.
     fn feedback(&self, knight: &str) -> String {
         match self {
             Heard::NoSquare => text::practice::SAY_A_SQUARE_SUCH_AS_F.to_string(),
@@ -119,14 +105,9 @@ pub struct KnightPaths {
     board: Entity<ChessBoard>,
     layout: PlayLayout,
     advance: Option<Task<()>>,
-    /// The square to jump to, typed under the board.
     square_box: SquareBox,
-    /// The square to jump to, said aloud.
     voice: Control,
     voice_log: DrillLog,
-    /// A start waiting for voice to load.
-    starting: bool,
-    /// Bumped each round, which with the jumps names what each phrase answered.
     round: u32,
     _subscriptions: Vec<Subscription>,
 }
@@ -163,7 +144,7 @@ impl KnightPaths {
                 |this, _, event: &VoiceEvent, cx| this.voice_heard(event, cx),
             ),
             cx.observe(&crate::voice::handle(cx), |this, _, cx| {
-                if this.starting && this.voice.gate(&mut this.starting, cx) {
+                if this.voice.ready_to_start(cx) {
                     this.start(cx);
                 }
                 cx.notify();
@@ -182,7 +163,6 @@ impl KnightPaths {
         let mut drill = KnightPaths {
             level: 1,
             run: DrillRun::loaded(RunKind::KnightPath, cx),
-            // The idle board: a knight in the centre.
             knight: "e4".into(),
             goal: "e4".into(),
             best: 0,
@@ -198,7 +178,6 @@ impl KnightPaths {
             square_box,
             voice: Control::new(false, cx),
             voice_log: DrillLog::default(),
-            starting: false,
             round: 0,
             _subscriptions: subscriptions,
         };
@@ -229,8 +208,7 @@ impl KnightPaths {
     }
 
     fn start(&mut self, cx: &mut Context<Self>) {
-        // The microphone and model are ready before the clock starts, as in Coordinates.
-        if self.run.running() || (self.voice.enabled && !self.voice.gate(&mut self.starting, cx)) {
+        if self.run.running() || self.voice.holds_start(cx) {
             cx.notify();
             return;
         }
@@ -244,7 +222,6 @@ impl KnightPaths {
         self.redraw(cx);
     }
 
-    /// Jump to `to`, clicked, typed or said; a square that is no knight jump from here is refused.
     fn jump(&mut self, to: &str, cx: &mut Context<Self>) {
         if !self.run.running()
             || self.knight == self.goal
@@ -265,14 +242,15 @@ impl KnightPaths {
                 self.missed += 1;
             }
             self.notice = Some(notice);
-            self.advance = Some(kchess_ui_app::timer::after(ADVANCE, cx, |this, cx| {
-                this.next_round(cx)
-            }));
+            self.advance = Some(kchess_ui_app::timer::after(
+                PAUSE_BEFORE_NEXT_ROUND,
+                cx,
+                |this, cx| this.next_round(cx),
+            ));
         }
         self.redraw(cx);
     }
 
-    /// A spoken square is where the knight jumps to.
     fn voice_heard(&mut self, event: &VoiceEvent, cx: &mut Context<Self>) {
         if !self.voice.owns(event) || !self.run.running() {
             return;
@@ -317,20 +295,17 @@ impl KnightPaths {
         cx.notify();
     }
 
-    /// Where the knight stands.
     #[cfg(any(test, feature = "test-support"))]
     pub fn knight_for_test(&self) -> &str {
         &self.knight
     }
 
-    /// Where the knight is to go.
     #[cfg(any(test, feature = "test-support"))]
     pub fn goal_for_test(&self) -> &str {
         &self.goal
     }
 
     fn skip(&mut self, cx: &mut Context<Self>) {
-        // The goal is already reached: only move on sooner.
         if self.knight != self.goal {
             self.missed += 1;
             self.notice = Some(text::practice::skipped_the_shortest_path_was_jumps(
@@ -355,7 +330,6 @@ impl KnightPaths {
         .unwrap_or_default();
         let movable = running && self.knight != self.goal;
         let mut state = BoardState::of(&position, Color::White, None, None);
-        // A lone knight is no legal position: the board draws the FEN's pieces.
         state.fen = fen;
         if movable && let Ok(from) = self.knight.parse::<Square>() {
             state.movable = Some(Color::White);
@@ -396,7 +370,6 @@ impl Drill for KnightPaths {
         }
         self.advance = None;
         self.redraw(cx);
-        // An untimed score only grows with time, so it is never a record.
         if self.run.clock.untimed {
             return;
         }
@@ -437,7 +410,6 @@ impl Render for KnightPaths {
                 h_flex()
                     .justify_between()
                     .gap(space::S)
-                    // The line wraps rather than push the toggles past a narrow panel's edge.
                     .child(
                         div()
                             .flex_1()
@@ -503,7 +475,6 @@ impl Render for KnightPaths {
 }
 
 impl KnightPaths {
-    /// The run under way: its clock and score, the square to reach, Skip and End run.
     fn with_run<E: ParentElement>(
         &self,
         mut panel: E,
@@ -564,7 +535,6 @@ impl KnightPaths {
         panel
     }
 
-    /// Between runs: the last run's result or the best, and Start.
     fn with_results<E: ParentElement>(
         &self,
         mut panel: E,
@@ -618,7 +588,7 @@ impl KnightPaths {
                 } else {
                     text::practice::START
                 })
-                .loading(self.starting)
+                .loading(self.voice.waiting_to_start())
                 .on_click(cx.listener(|this, _, window, cx| {
                     this.square_box.clear(window, cx);
                     this.start(cx)

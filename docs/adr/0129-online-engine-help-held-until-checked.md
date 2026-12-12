@@ -32,6 +32,10 @@ so its request is refused (`ErrorKind::Withheld`). The Database page kept that r
 filter changed (2026-11-25). Seeing help switch off and on is not a reliable cue to ask again:
 both changes can land in one notification, or while the refused request is still on its way.
 
+The Analysis page looks up the stored review of its main line through the core (`ReviewGet`).
+While engine help is held back the core would refuse that lookup. The page once marked the line as
+looked up even when the lookup was refused, so it was never asked for again.
+
 ## Decision
 The online state keeps the help the core last reported (`OnlineState::assistance`), starting
 locked (`Assistance::Unverified`), and treats the core's lock as the one that counts, not its own
@@ -76,6 +80,11 @@ The Books page observes the live game (`kchess_ui_board::live_game::handle`): th
 Lichess game starts its search stops and its arrows go, on screen too; once it is over, the
 engine follows the board again.
 
+`AnalysisPage::follow_review` asks for a main line's review only while help is lent
+(`AnalysisPage::assistance_allowed`), and marks the line as looked up (`looked_up`) only when it
+asks. The page observes the live game, and when help is lent again it calls `follow_review`, which
+makes the lookup it held back.
+
 ## Consequences
 The app must never unlock help on its own reading of the game's phase alone. A change to the
 check must keep a failed check retried by the app, or help stays locked for good.
@@ -92,3 +101,5 @@ check must keep a failed check retried by the app, or help stays locked for good
 - `crates/kchess-page-books/src/lib.rs`: `BooksPage::new`
 - `crates/kchess-ui-board/src/live_game.rs`: `Refused`, `Refused::watch`, `Refused::answered`, `init`
 - `crates/kchess-page-watch/src/broadcast_engine.rs`: `assistance` (no broadcast engine help during the player's own Lichess game)
+- `crates/kchess-page-analysis/src/review/data.rs`: `AnalysisPage::follow_review`
+- `crates/kchess-page-analysis/src/follow.rs`: `AnalysisPage::follow_app`

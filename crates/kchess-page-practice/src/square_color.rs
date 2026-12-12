@@ -42,7 +42,6 @@ pub struct SquareColors {
     voice: Control,
     voice_log: DrillLog,
     /// A start waiting for voice to load.
-    starting: bool,
     /// Bumped for each square asked, which names what each phrase answered.
     question: u32,
     _subscriptions: Vec<Subscription>,
@@ -69,7 +68,7 @@ impl SquareColors {
                 this.voice_heard(event, cx)
             }),
             cx.observe(&voice, |this, _, cx| {
-                if this.starting && this.voice.gate(&mut this.starting, cx) {
+                if this.voice.ready_to_start(cx) {
                     this.start(cx);
                 }
                 cx.notify();
@@ -83,7 +82,6 @@ impl SquareColors {
             flash_timer: None,
             voice: Control::new(false, cx),
             voice_log: DrillLog::default(),
-            starting: false,
             question: 0,
             _subscriptions: subscriptions,
         }
@@ -128,8 +126,7 @@ impl SquareColors {
     }
 
     fn start(&mut self, cx: &mut Context<Self>) {
-        // The microphone and model are ready before the clock starts, as in Coordinates.
-        if self.run.running() || (self.voice.enabled && !self.voice.gate(&mut self.starting, cx)) {
+        if self.run.running() || self.voice.holds_start(cx) {
             cx.notify();
             return;
         }
@@ -235,7 +232,7 @@ impl Render for SquareColors {
                     } else {
                         text::practice::START
                     })
-                    .loading(self.starting)
+                    .loading(self.voice.waiting_to_start())
                     .on_click(cx.listener(|this, _, _, cx| this.start(cx))),
             )
         };

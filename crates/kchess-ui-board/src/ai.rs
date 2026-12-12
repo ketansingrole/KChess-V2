@@ -1,7 +1,3 @@
-//! ChatGPT in the app: the connection, as the core keeps it, and `Explainer`, the one block every
-//! page explains with. It shows nothing until the person asks, and stays out of the way of anyone
-//! who has not connected a plan.
-
 use gpui_kit::component::Disableable as _;
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
 use gpui_kit::component::dialog::AlertDialog;
@@ -24,25 +20,16 @@ use crate::core::AppCore;
 use crate::theme::{Palette, radii};
 use kchess_ui::icon;
 
-/// Where a person manages what apps may spend of their plan.
 pub const USAGE_SETTINGS: &str = "https://chatgpt.com/#settings";
 
 pub const SENT_TO_OPENAI: kchess_ui::text::Message = text::board::WHEN_YOU_ASK_FOR_AN_EXPLANATION;
 
-/// The connection, and the models it may use.
 pub struct Ai {
     pub status: AiConnection,
-    /// Slug and display name.
     pub models: Vec<(String, String)>,
     pub busy: bool,
-    /// The reads of `status`: the core answers them in any order, so only the latest counts, and
-    /// connecting, disconnecting or choosing makes every earlier one out of date. A read from
-    /// before a disconnect showed ChatGPT connected again; one from before a choice undid it.
     reads: crate::loading::Epoch,
-    /// Connecting, disconnecting and choosing, each answered with the status it left: only the
-    /// latest one's answer counts. Two choices answered the other way round kept the first.
     writes: crate::loading::Epoch,
-    /// The reads of `models`, likewise; a disconnect makes them out of date.
     model_reads: crate::loading::Epoch,
 }
 
@@ -128,7 +115,6 @@ impl Ai {
         self.model_reads.hold(task);
     }
 
-    /// Signs in through the browser. The first time, says what it means for the plan.
     pub fn connect(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.busy {
             return;
@@ -181,7 +167,6 @@ impl Ai {
         .detach();
     }
 
-    /// The model and effort every AI feature uses.
     pub fn choose(&mut self, model: Option<String>, effort: AiEffort, cx: &mut Context<Self>) {
         let turn = self.writes.start();
         let call = model
@@ -216,21 +201,16 @@ fn welcome(window: &mut Window, cx: &mut App) {
     });
 }
 
-/// Runs when an answer is shown, not before: a failed request costs the player nothing.
 pub type OnAnswer = std::rc::Rc<dyn Fn(&mut App)>;
 
-/// How an explanation stands.
 #[derive(Clone, PartialEq)]
 enum Phase {
     Asking,
     Said(SharedString),
     Refused(AiProblem),
-    /// A failure's own message.
     Failed(String),
 }
 
-/// One explanation at a time: what was asked and how it stands. A page keeps one and hands
-/// `explain_block` the request of what it shows, so moving on simply shows another request.
 #[derive(Default)]
 pub struct Explainer {
     request: Option<AiRequestFields>,
@@ -279,7 +259,6 @@ impl Explainer {
     }
 }
 
-/// What a refusal says.
 fn refusal_text(problem: AiProblem) -> &'static str {
     match problem {
         AiProblem::Connect => text::board::SIGN_IN_TO_CHATGPT_AGAIN.as_str(),
@@ -299,8 +278,6 @@ fn manage_usage(id: &'static str) -> Button {
         .on_click(|_, _, cx| cx.open_url(USAGE_SETTINGS))
 }
 
-/// The lines an explanation was given, each from `request.fen`: the better line first, as the
-/// moves a reply names alone are most often the ones it recommends.
 fn given_lines(request: &AiRequestFields) -> Vec<Vec<String>> {
     let played = request
         .played
@@ -311,8 +288,6 @@ fn given_lines(request: &AiRequestFields) -> Vec<Vec<String>> {
     vec![request.best.clone(), request.moves.clone(), played]
 }
 
-/// An answer's text, each move it names from `request`'s lines showing the position it reaches
-/// on hover, seen from `orientation`.
 fn said(
     text: &str,
     request: &AiRequestFields,
@@ -327,7 +302,6 @@ fn said(
     let mut named = named.into_iter().enumerate().peekable();
     let mut words: Vec<AnyElement> = Vec::new();
     let mut at = 0;
-    // Word by word, so a move can be an element of its own and the text still wraps.
     for word in text.split_inclusive(char::is_whitespace) {
         let end = at + word.len();
         let mut parts: Vec<AnyElement> = Vec::new();
@@ -366,9 +340,6 @@ fn said(
         .into_any_element()
 }
 
-/// The explaining block for `request`: the button, then the answer, its moves previewed from
-/// `orientation`. `id` keeps pages apart; with no plan connected it is nothing at all, and
-/// `on_answer` runs once an answer arrives.
 #[allow(clippy::too_many_arguments)]
 pub fn explain_block(
     id: &'static str,
@@ -444,7 +415,6 @@ pub fn explain_block(
                         .into_any_element(),
                 ),
                 AiProblem::Limit => Some(manage_usage("ai-limit-usage").into_any_element()),
-                // Try again goes beside what went wrong, as on every card that failed to load.
                 AiProblem::Unavailable => {
                     return Some(
                         panel(
