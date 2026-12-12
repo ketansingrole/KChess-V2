@@ -14,6 +14,8 @@ archive is one compressed stream across all its files; and a 7-Zip dictionary ca
 as 1.5 GiB, which an archive could ask for to exhaust memory. A damaged file can also stop
 mid-game in a way that looks like a complete last game.
 
+FICS packs its game archives as `.pgn.bz2` of one or more bzip2 streams.
+
 ## Decision
 - A decoder thread (`start_decoder`) turns the packed file into one stream of PGN text that the
   import reads as it goes.
@@ -37,3 +39,4 @@ hostile archive takes the computer's memory. Encrypted archives cannot be import
 ## Where
 - `crates/kchess-core-gamedb/src/gamedb/import.rs`: `archived_pgn`, `unzip_pgn`, `un7z_pgn`,
   `SEVEN_ZIP_MEMORY_KB`, `bunzip_pgn`, `start_decoder`, `read_into`, `Counted`
+- `crates/kchess-contracts/src/check/gamedb.rs`: `PgnFilePath::packing`, `PgnPacking`

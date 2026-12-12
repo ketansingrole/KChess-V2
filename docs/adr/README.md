@@ -601,6 +601,9 @@ the old one's status `Superseded by NNNN`.
 | [0595](0595-tablebase-tables-opened-on-a-blocking-thread.md) | The offline tablebases are opened on a blocking thread |
 | [0596](0596-corpus-sessions-replay-recorded-read-protocol.md) | The corpus drives the typed game sessions through the recorded read-by-read protocol |
 | [0597](0597-analysis-move-list-scoresheet.md) | The analysis move list is a scoresheet, its variations in blocks under the row they branch from |
+| [0598](0598-books-pages-drawn-near-the-page-read.md) | A book's pages are drawn just around the page read, mostly ahead, and kept a little further |
+| [0599](0599-broadcast-organising-wire-meanings.md) | Broadcast organising and standings types carry Lichess's units, formats and meanings of absence |
+| [0600](0600-voice-recognizer-one-helper-serialized-requests.md) | The core keeps one voice helper, started on demand, and drops it when a request goes wrong |
 | [0601](0601-arena-schedule-laid-out-as-on-lichess.md) | The arena schedule lays out its bars the way Lichess does |
 | [0602](0602-clock-press-key-starts-a-standing-clock-as-start-does.md) | The chess clock's press key starts a standing clock as Start does |
 | [0603](0603-knight-paths-best-per-level-and-length-timed-only.md) | A knight-paths run keeps a best per level and length, and only when timed |

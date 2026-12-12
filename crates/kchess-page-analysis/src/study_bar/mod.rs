@@ -1,7 +1,3 @@
-//! One line above the analysis board: which study the board
-//! is, saved as you go, with its chapters; or a way to keep the board as one. The library itself is
-//! the Studies page.
-
 mod chapters;
 mod details;
 mod render;
@@ -20,27 +16,20 @@ use crate::studies::{MAX_CHAPTERS, StudyHandle, chapter_items};
 use crate::widgets::Choice;
 use kchess_contracts::said::Said;
 use kchess_contracts::types::{DatabaseSource, Study};
-// What the app's end-to-end tests name.
 #[cfg(feature = "test-support")]
 pub use saving::save_game;
 
-/// The bar's height and its gap to the board, which the board's size leaves room for.
 pub(crate) const STUDY_BAR: Pixels = px(48.);
-/// "Saved 2 min ago" is redrawn this often.
-const CLOCK: Duration = Duration::from_secs(30);
+const SAVED_AGO_REDRAW: Duration = Duration::from_secs(30);
 
-/// The study bar's menus and button, as Quick Pick offers them.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum StudyAction {
     SaveAsStudy,
-    /// Save the board's game in a game database.
     SaveToDatabase,
-    /// Save the board's game in the place of the database game it was opened from.
     SaveChanges,
     Details,
     SaveCopy,
     Close,
-    /// Delete the study, or a Lichess study's offline copy.
     Remove,
     AddChapter,
     RenameChapter,
@@ -48,7 +37,6 @@ pub enum StudyAction {
     MoveChapterUp,
     MoveChapterDown,
     RemoveChapter,
-    /// Delete a Lichess study's chapter there and here.
     RemoveCloudChapter,
     PreviousChapter,
     NextChapter,
@@ -60,14 +48,12 @@ pub struct StudyBar {
     pub(crate) name: Entity<InputState>,
     chapters: Entity<SelectState<Vec<Choice>>>,
     pub(crate) chapter_error: Option<Said>,
-    /// The study, chapter, name and chapter list the fields were last filled from.
     shown: (String, String, String, Vec<(String, String)>),
     _clock: Task<()>,
     _subscriptions: Vec<Subscription>,
 }
 
 impl StudyBar {
-    /// What the bar's menus allow now: with a study open, its own and its chapters' actions.
     pub(crate) fn actions(&self, cx: &App) -> Vec<StudyAction> {
         let open = self.open(cx);
         study_actions(
@@ -77,7 +63,6 @@ impl StudyBar {
         )
     }
 
-    /// The chapters before and after the one shown, by their ids.
     fn neighbours(&self, cx: &App) -> (Option<String>, Option<String>) {
         let Some((study, chapter)) = self.open(cx) else {
             return (None, None);
@@ -85,13 +70,11 @@ impl StudyBar {
         neighbours(&study, &chapter)
     }
 
-    /// Whether the open study is a Lichess study's offline copy, which _Remove_ forgets.
     pub(crate) fn cloud(&self, cx: &App) -> bool {
         self.open(cx)
             .is_some_and(|(study, _)| study.cloud.is_some())
     }
 
-    /// Run an action as its menu item does, if it is still allowed.
     pub(crate) fn act(&mut self, action: StudyAction, window: &mut Window, cx: &mut Context<Self>) {
         if !self.actions(cx).contains(&action) {
             return;
@@ -152,16 +135,8 @@ impl StudyBar {
                 cx.notify();
             }),
         ];
-        // The page the bar is made in is made once the bar is: it is followed from then on.
-        kchess_ui::with_window(cx, |this: &mut Self, window, cx| {
-            if let Some(page) = this.analysis.upgrade() {
-                this._subscriptions.push(
-                    cx.observe_in(&page, window, |this, _, window, cx| this.sync(window, cx)),
-                );
-            }
-            this.sync(window, cx);
-        });
-        let clock = crate::timer::redraw_every(CLOCK, cx);
+        Self::follow_page_once_made(cx);
+        let clock = crate::timer::redraw_every(SAVED_AGO_REDRAW, cx);
         StudyBar {
             analysis,
             name,
@@ -173,7 +148,17 @@ impl StudyBar {
         }
     }
 
-    /// The open study, and its chapter id.
+    fn follow_page_once_made(cx: &mut Context<Self>) {
+        kchess_ui::with_window(cx, |this: &mut Self, window, cx| {
+            if let Some(page) = this.analysis.upgrade() {
+                this._subscriptions.push(
+                    cx.observe_in(&page, window, |this, _, window, cx| this.sync(window, cx)),
+                );
+            }
+            this.sync(window, cx);
+        });
+    }
+
     fn open(&self, cx: &App) -> Option<(Study, String)> {
         let analysis = self.analysis.upgrade()?;
         let analysis = analysis.read(cx);
@@ -186,8 +171,6 @@ impl StudyBar {
         Some((study, analysis.chapter_id().to_string()))
     }
 
-    /// Refill the name and the chapters when another study, chapter or name is shown: as the
-    /// library or the page changes.
     fn sync(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((study, chapter)) = self.open(cx) else {
             return;
@@ -218,8 +201,6 @@ impl StudyBar {
         cx.global::<StudyHandle>().0.clone()
     }
 
-    /// The database game the board's game came from, while that database is listed and takes
-    /// changes, with the database's name.
     fn source(&self, cx: &App) -> Option<(DatabaseGame, String)> {
         let analysis = self.analysis.upgrade()?;
         let game = analysis.read(cx).database_game()?.clone();
@@ -232,10 +213,6 @@ impl StudyBar {
     }
 }
 
-/// What the bar's menus allow with `open`, the study shown and its chapter's id, if any: with
-/// none, keeping the board as a study or in a game database; with one, its own and its
-/// chapters' actions. `from_database`: the board's game was opened from a game database, whose
-/// place it can be saved back to.
 fn study_actions(open: Option<(&Study, &str)>, from_database: bool) -> Vec<StudyAction> {
     let mut saves = vec![StudyAction::SaveToDatabase];
     if from_database {
@@ -272,8 +249,6 @@ fn study_actions(open: Option<(&Study, &str)>, from_database: bool) -> Vec<Study
     }
     if count > 1 {
         actions.push(StudyAction::RemoveChapter);
-        // Only while its chapters stand as downloaded: a chapter's place says which it is on
-        // Lichess.
         if study
             .cloud
             .as_ref()
@@ -291,8 +266,6 @@ fn study_actions(open: Option<(&Study, &str)>, from_database: bool) -> Vec<Study
     actions
 }
 
-/// The chapters of `study` before and after `chapter`, by their ids; none for a chapter it does
-/// not have.
 fn neighbours(study: &Study, chapter: &str) -> (Option<String>, Option<String>) {
     let ids: Vec<String> = chapter_items(study).into_iter().map(|(id, _)| id).collect();
     let Some(index) = ids.iter().position(|id| *id == chapter) else {

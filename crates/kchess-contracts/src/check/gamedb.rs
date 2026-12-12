@@ -1,5 +1,3 @@
-//! The arguments of the game database methods.
-
 use serde::{Deserialize, Serialize};
 
 use super::*;
@@ -14,12 +12,10 @@ const POSITION: crate::said::Said = crate::said::CHECK_INVALID_POSITION;
 const MATERIAL: crate::said::Said = crate::said::CHECK_WRITE_THE_MATERIAL_AS_EACH_SIDES_PIECES_LIKE;
 const PIECES: crate::said::Said = crate::said::CHECK_WRITE_THE_PIECES_AS_EACH_SIDES_LIKE_ND5;
 
-/// A database's id, as `gameDbStatus` lists it: 1 to 40 lowercase letters, digits and dashes.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct DatabaseId(String);
 
-/// Whether `id` is a database id as the core makes them.
 pub fn is_database_id(id: &str) -> bool {
     (1..=40).contains(&id.len())
         && id
@@ -37,7 +33,6 @@ impl TryFrom<Value> for DatabaseId {
     }
 }
 
-/// A database's name as shown: 1 to 80 characters, trimmed.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct DatabaseName(String);
@@ -59,15 +54,11 @@ impl TryFrom<Value> for DatabaseName {
     }
 }
 
-/// A repertoire's positions with its moves there: up to `MOST_STEPS`, each with 1 to
-/// `MOST_STEP_MOVES` UCI moves.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct RepertoireSteps(Vec<crate::types::RepertoireStep>);
 
-/// The most positions of a repertoire checked at once.
 pub const MOST_STEPS: usize = 2_000;
-/// The most moves a repertoire plays from one position.
 pub(crate) const MOST_STEP_MOVES: usize = 32;
 
 impl TryFrom<Value> for RepertoireSteps {
@@ -92,7 +83,6 @@ impl TryFrom<Value> for RepertoireSteps {
     }
 }
 
-/// A player's name as a game's header gives it: 1 to 200 characters, trimmed.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct PlayerName(String);
@@ -114,7 +104,6 @@ impl TryFrom<Value> for PlayerName {
     }
 }
 
-/// Names of players to merge into another: 1 to 100 of them, each kept once.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct PlayerNames(Vec<String>);
@@ -147,7 +136,6 @@ impl TryFrom<Value> for PlayerNames {
     }
 }
 
-/// A game of a database, by the id a search listed.
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct GameDbGameId(u64);
@@ -163,7 +151,6 @@ impl TryFrom<Value> for GameDbGameId {
     }
 }
 
-/// Games of a database by the ids a search listed: 1 to 10,000 of them, each kept once.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct GameDbGameIds(Vec<u64>);
@@ -187,7 +174,6 @@ impl TryFrom<Value> for GameDbGameIds {
     }
 }
 
-/// Where to write a PGN file the user chose: an absolute path ending in `.pgn`.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct PgnSavePath(String);
@@ -211,30 +197,20 @@ impl TryFrom<Value> for PgnSavePath {
     }
 }
 
-/// A PGN file chosen to import: an absolute path ending in `.pgn`, `.pgn.zst`, `.zip` or `.7z`
-/// (an archive: the PGN files it holds). The core opens it itself (it may be gigabytes), and checks there that it is a
-/// readable file outside the profile.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct PgnFilePath(String);
 
-/// How a chosen file holds its PGN text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PgnPacking {
-    /// The text itself.
     Plain,
-    /// Zstandard-compressed (`.pgn.zst`).
     Zstd,
-    /// A zip archive: every `.pgn` file in it (`.zip`).
     Zip,
-    /// A 7-Zip archive: every `.pgn` file in it (`.7z`).
     SevenZip,
-    /// bzip2-compressed (`.pgn.bz2`, as FICS packs its games), of one or more streams.
     Bzip2,
 }
 
 impl PgnFilePath {
-    /// How the file holds its games, by its extension.
     pub fn packing(&self) -> PgnPacking {
         let lower = self.0.to_ascii_lowercase();
         if lower.ends_with(".zst") {
@@ -273,7 +249,6 @@ impl TryFrom<Value> for PgnFilePath {
     }
 }
 
-/// How many of the broadcast games archive's newest months to keep to: 1 to 600 (fifty years).
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct MasterMonths(u32);
@@ -299,8 +274,6 @@ struct SentPlayer {
     rated: Option<bool>,
 }
 
-/// A player's games to download: a username as its site allows them, 1 to 600 months, and at
-/// least one speed when speeds are given (each kept once).
 impl TryFrom<Value> for PlayerGames {
     type Error = Refusal;
 
@@ -341,12 +314,12 @@ impl TryFrom<Value> for PlayerGames {
     }
 }
 
-/// A month of Lichess's archive, `YYYY-MM`, from its first (2013-01).
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct LichessMonth(String);
 
 const MONTH: crate::said::Said = crate::said::CHECK_INVALID_MONTH;
+const LICHESS_ARCHIVE_FIRST_YEAR: u32 = 2013;
 
 fn lichess_month(month: &str) -> Result<String, Refusal> {
     let month = month.trim();
@@ -356,7 +329,7 @@ fn lichess_month(month: &str) -> Result<String, Refusal> {
     let year_ok = digits(year, 4)
         && year
             .parse::<u32>()
-            .is_ok_and(|y| (2013..=2200).contains(&y));
+            .is_ok_and(|y| (LICHESS_ARCHIVE_FIRST_YEAR..=2200).contains(&y));
     let number_ok = digits(number, 2) && number.parse::<u32>().is_ok_and(|m| (1..=12).contains(&m));
     ensure(year_ok && number_ok, Some(MONTH), "", String::new)?;
     Ok(month.to_string())
@@ -378,8 +351,6 @@ struct SentLichess {
     min_rating: u64,
 }
 
-/// Strong Lichess games to download: a month of the archive, and a rating floor of 1000 to 3000
-/// in hundreds.
 impl TryFrom<Value> for LichessGames {
     type Error = Refusal;
 
@@ -430,7 +401,6 @@ struct SentQuery {
     limit: u64,
 }
 
-/// A search text: trimmed, at most 80 characters; blank is no filter.
 fn search_text(text: Option<String>) -> Result<Option<String>, Refusal> {
     let Some(text) = text else {
         return Ok(None);

@@ -11,7 +11,12 @@ A page is drawn for the Book page to show and for diagram recognition (`kchess_r
 ## Consequences
 Drawing on a transparent or non-opaque background would require un-premultiplying the pixels. Raising the bounds costs memory per drawn page; lowering `MAX_WIDTH` risks diagrams too small to recognise.
 
+A page is white whatever the theme (`kchess_ui::theme::paper`), so a diagram's outline on it is the
+primary colour at `Tint::Heavy` when not chosen, seen against white rather than against the
+theme's background.
+
 ## Where
 - `crates/kchess-books/src/lib.rs`: `MAX_WIDTH`
 - `crates/kchess-books/src/lib.rs`: `MAX_HEIGHT`
 - `crates/kchess-books/src/lib.rs`: `Book::render`
+- `crates/kchess-page-books/src/pages.rs`: `BooksPage::render_page`

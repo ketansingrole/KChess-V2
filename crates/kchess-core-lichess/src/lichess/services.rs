@@ -1,7 +1,3 @@
-//! The Lichess services as one object the core owns: the Lichess service with its client, the
-//! online session (with its challenge inbox), the spectator, the position explorer and the cloud
-//! evaluation cache.
-
 use std::sync::Arc;
 
 use tokio_util::sync::CancellationToken;
@@ -20,7 +16,6 @@ use crate::host::Host;
 use crate::store::Database;
 use crate::usage::UsageBatch;
 
-/// The Lichess services of one core.
 pub struct Services {
     lichess: Arc<Lichess>,
     online: OnlineSession,
@@ -33,32 +28,25 @@ pub struct Services {
     lifetime: CancellationToken,
 }
 
-/// What the engines do with a live online game: `stops` ends the computer, the analysis and the
-/// review engine; `busy` is set while assistance is blocked (read by the review queue).
 pub struct LiveGame {
     pub stops: Arc<dyn Fn() + Send + Sync>,
     pub busy: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl Services {
-    /// The services over the core's database, capabilities and host (`host` is the usage-batching
-    /// host, so the policy's counters reach `kchess.db` through the batch).
     pub fn new(
         host: Arc<dyn Host>,
         database: Arc<Database>,
         capabilities: Arc<Capabilities>,
         usage: Arc<UsageBatch>,
         lifetime: CancellationToken,
-        origin: Option<String>,
+        test_origin: Option<String>,
         live: LiveGame,
     ) -> kchess_contracts::error::Result<Services> {
         let LiveGame {
             stops: game_stops,
             busy,
         } = live;
-        // A client that cannot start leaves the core unopened: one built without the host's
-        // builder lacks its TLS provider, and one without the host's transport sends a
-        // simulation's requests to the network.
         let http = crate::net::Http::build(http_client_builder(), None, None, host.as_ref())
             .map_err(|cause| {
                 kchess_contracts::error::CoreError::caused_by(
@@ -80,7 +68,7 @@ impl Services {
             meter.clone(),
             pictures_http,
             lifetime.clone(),
-            origin.as_deref(),
+            test_origin.as_deref(),
         );
         let policy = Policy::new(
             Arc::clone(&host),
@@ -88,11 +76,8 @@ impl Services {
             http.clone(),
             lifetime.clone(),
         );
-        // The engine host's long polls and streamed searches each hold a request until they
-        // end: under their own policy, they never take Lichess's lanes from everything else.
         let engine_policy = Policy::new(Arc::clone(&host), meter, http.clone(), lifetime.clone());
-        // A test origin replaces Lichess for every request (`origin` is only set by the tests).
-        let (client, endpoints, engine_host) = match &origin {
+        let (client, endpoints, engine_host) = match &test_origin {
             Some(base) => (
                 LichessClient::with_base(base, Arc::clone(&policy)),
                 Endpoints::at(base),
@@ -118,8 +103,6 @@ impl Services {
         ));
         let online = OnlineSession::new(Arc::clone(&lichess));
         let spectator = Spectators::new(Arc::clone(&lichess), host.clone());
-        // Before each state is reported: a live game (or the startup check) stops the engines and the
-        // watch, and the engines' busy state is taken from the session as it now is.
         {
             let watch = spectator.clone();
             online.set_state_hook(Arc::new(move |live_game, blocked| {
@@ -152,29 +135,22 @@ impl Services {
         })
     }
 
-    /// The Lichess service, for the review queue's analysis fetch.
     pub fn lichess(&self) -> &Arc<Lichess> {
         &self.lichess
     }
 
-    /// Lichess's external engine host.
     pub fn engine_host(&self) -> &EngineHost {
         &self.engine_host
     }
 
-    /// The online session, for the engines' busy check and the facade.
     pub fn online(&self) -> &OnlineSession {
         &self.online
     }
 
-    /// The spectator (the watch of a TV channel, a game or a broadcast round).
     pub fn spectator(&self) -> &Spectators {
         &self.spectator
     }
 
-    /// Cancels the Lichess requests and streams in flight when the core closes. The usage still
-    /// pending is kept for the core to flush.
-    /// Cancelled when the core closes (`abort`): what lives as long as the services stops then.
     pub fn lifetime(&self) -> CancellationToken {
         self.lifetime.clone()
     }
@@ -195,24 +171,17 @@ impl Services {
         &self.cloud
     }
 
-    /// Forgets the cloud evaluations and the Lichess session state, once the core closed.
     pub fn reset(&self) {
         self.cloud.clear();
         self.lichess.reset();
     }
 
-    /// Forgets the usage of accounts that were signed out: traffic still in flight
-    /// for them is no longer counted, and what is pending is dropped.
     pub fn forget_usage(&self, accounts: &[String]) {
         self.lichess.client().policy().forget_usage(accounts);
         self.usage.forget(accounts);
     }
 }
 
-/// The state hook: a live game (or the startup check) stops the engines and the watch, and
-/// assistance becoming blocked otherwise (a game played elsewhere) stops the engines too; then
-/// the engines' busy state is the session's. A game played elsewhere once only blocked new
-/// help, and an analysis already running went on through it.
 fn adopt_state(
     live_game: bool,
     blocked: bool,

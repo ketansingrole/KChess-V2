@@ -32,6 +32,11 @@ other constructors, which it resolves by type.
 process of its own. When it fails, reqwest has learnt to take rustls's own default: the check
 and clippy's four entries can then go.
 
+When the Lichess services cannot build their HTTP clients through the host's builder and
+transport, `Services::new` fails with `COULD_NOT_START_A_CONNECTION` and the core does not open: a
+client built without the host's builder lacks its TLS provider, and one without the host's
+transport would send a simulation's requests to the network.
+
 ## Consequences
 What a syntax check cannot see stays open: a bare `Default::default()` or `unwrap_or_default()`
 whose type is inferred as a reqwest client. Every slot such a value lands in names the client
@@ -42,3 +47,4 @@ type, so it shows in review.
 - `crates/kchess-host/tests/tls_provider.rs`: `reqwest_finds_the_tls_provider_only_once_kchess_host_has_installed_it`
 - `crates/kchess-host/src/http.rs`: `client`
 - `clippy.toml`: `disallowed-methods`
+- `crates/kchess-core-lichess/src/lichess/services.rs`: `Services::new`
