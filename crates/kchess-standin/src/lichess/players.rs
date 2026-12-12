@@ -1,6 +1,3 @@
-//! The public reads about players: their games, the opening explorer, name search, FIDE, who is
-//! online and the leaderboards.
-
 use std::net::TcpStream;
 
 use kchess_testkit::Request;
@@ -13,12 +10,8 @@ use super::showcase::{
 use super::watch::WATCHED_PLAYER;
 use super::{Handle, ndjson, ndjson_lines, not_found, reply};
 
-/// The FIDE player the stand-in Lichess knows, as its spec's example has him.
 pub const FIDE_PLAYER: u64 = 35009192;
 
-/// The answer to a FIDE request, as Lichess's spec examples have them: a search for a name with
-/// "erigaisi" in it lists two players (none for another), `FIDE_PLAYER` has a card and a history,
-/// and any other id is not found (none).
 fn fide(request: &Request) -> Option<Value> {
     let arjun = json!({
         "id": FIDE_PLAYER, "name": "Erigaisi Arjun", "federation": "IND", "year": 2003,
@@ -47,14 +40,11 @@ fn fide(request: &Request) -> Option<Value> {
     }
 }
 
-/// The public reads about players: their games, the opening explorer, name search and FIDE.
 pub(super) fn public_players(
     request: &Request,
     session: Option<&Handle>,
     out: &mut TcpStream,
 ) -> Option<std::io::Result<()>> {
-    // A player's games as PGN, as the Database page downloads them to prepare against them; a
-    // player Lichess does not know is not found.
     if request.method == "GET"
         && request.header("accept") == Some("application/x-chess-pgn")
         && let Some(name) = request.path().strip_prefix("/api/games/user/")
@@ -70,28 +60,24 @@ pub(super) fn public_players(
             not_found(out)
         });
     }
-    // A followed player's games are public too: they have none.
     if request.method == "GET"
         && request.path().starts_with("/api/games/user/")
         && session.is_none()
     {
         return Some(ndjson(out));
     }
-    // Name search is public: a few players whatever is typed, one of them online.
-    // The opening explorer's Lichess database: a Crazyhouse position's drop, players rated 1600's
-    // 1... d5 after 1. d4 (the computer playing like them asks for their band), or the usual 1. e4.
     if request.path() == "/explorer/lichess" {
         let crazyhouse = request
             .query_string()
             .split('&')
             .any(|pair| pair == "variant=crazyhouse");
-        let after_d4 = request.query("fen").is_some_and(|fen| {
+        let rated_1600_after_d4 = request.query("fen").is_some_and(|fen| {
             fen.replace("%2F", "/")
                 .starts_with("rnbqkbnr/pppppppp/8/8/3P4/")
         }) && request.query("ratings").as_deref() == Some("1600");
         let uci = if crazyhouse {
             "P@e3"
-        } else if after_d4 {
+        } else if rated_1600_after_d4 {
             "d7d5"
         } else {
             "e2e4"
@@ -115,28 +101,24 @@ pub(super) fn public_players(
             ] }),
         ));
     }
-    // FIDE's players are public: a search lists the Erigaisis, Arjun's card and his history.
     if let Some(reply_to) = fide(request) {
         return Some(reply(out, &reply_to));
     }
     None
 }
 
-/// The public reads of who is online, the leaderboards and the showcase account.
 pub(super) fn public_rankings(
     stand: &super::Stand,
     request: &Request,
     session: Option<&Handle>,
     out: &mut TcpStream,
 ) -> Option<std::io::Result<()>> {
-    // Presence is public: a row for each player asked about, as Lichess answers.
     if request.path() == "/api/users/status" {
         let asked = request.query("ids").unwrap_or_default().replace("%2C", ",");
         let rows: Vec<Value> = asked
             .split(',')
             .filter(|name| !name.is_empty())
             .map(|name| {
-                // The watched player is playing, which is all Watch needs to find their game.
                 let playing = name.eq_ignore_ascii_case(WATCHED_PLAYER);
                 json!({
                     "id": name.to_lowercase(), "name": name,
@@ -146,7 +128,6 @@ pub(super) fn public_rankings(
             .collect();
         return Some(reply(out, &json!(rows)));
     }
-    // Leaderboards are public, so they are asked for without the login.
     if let Some(perf) = request.path().strip_prefix("/api/player/top/100/") {
         let user = |username: &str, title: Option<&str>, rating: u32, progress: i32| {
             json!({
@@ -165,14 +146,11 @@ pub(super) fn public_rankings(
             ] }),
         ));
     }
-    // A showcase account's profile, rating history and games are public, as on Lichess.
     if let Some(reply_to) = showcase_public(stand, request.path()) {
         return Some(match reply_to {
             Showcase::Profile(name) => reply(out, &showcase_account(&name)),
             Showcase::History => reply(out, &showcase_history()),
             Showcase::Games(name) => {
-                // The download's own login holds it: several logins may be the showcase player at
-                // once, each with its own `hold_games`.
                 let mut games = showcase_games(&name);
                 if let Some(session) = &session {
                     hold_games(session);
@@ -185,9 +163,7 @@ pub(super) fn public_rankings(
     None
 }
 
-/// The player whose games the Database page downloads, and their games.
 pub const SCOUTED: &str = "Scouted_Player";
-/// Their games as Lichess exports them with clocks and evals: both clocked, the first analysed.
 pub const SCOUTED_GAMES: &str = "[Event \"Rated blitz game\"]\n[Date \"2026.11.02\"]\n\
      [White \"Scouted_Player\"]\n[Black \"Rival\"]\n[Result \"1-0\"]\n\
      [UTCDate \"2026.11.02\"]\n[UTCTime \"18:00:00\"]\n\
