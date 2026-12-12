@@ -133,12 +133,6 @@ analysis-event = Event
 
 ## Notes
 
-analysis-good-move = Good move
-analysis-mistake = Mistake
-analysis-brilliant-move = Brilliant move
-analysis-blunder = Blunder
-analysis-interesting-move = Interesting move
-analysis-dubious-move = Dubious move
 analysis-the-starting-position = the starting position
 analysis-starting-position = Starting position
 analysis-comment-on = Comment on { $subject }
