@@ -244,10 +244,8 @@ fn build_opening_tree(lines: &[Line]) -> Vec<OpeningNode> {
     roots
 }
 
-const WIKIBOOKS_PLIES: usize = 40;
-
 pub fn wikibooks_title<S: AsRef<str>>(moves: &[S]) -> Option<String> {
-    if moves.is_empty() || moves.len() > WIKIBOOKS_PLIES {
+    if moves.is_empty() {
         return None;
     }
     let start = rules::setup_start(Variant::Standard, START)?;
