@@ -26,6 +26,14 @@ every saved token unreadable. Opening never creates a key; sealing creates one o
 reads it back and fails the login when the store did not keep it. A store error is reported by kind
 only, never with the platform's detail.
 
+OS credential stores block and may prompt, so `Capabilities` runs every `Credentials` call
+(`available`, `seal`, `open`, `forget`) on a blocking thread (`blocking`), off the core's worker
+threads. With the profile's credentials, a login without `kcs1:` (such as one the Electron app
+sealed with `safeStorage`, prefix `v10`) is not sent to a host, which could not open it since the
+Electron takeover was removed: `Capabilities::decrypt` refuses it and asks to reconnect the
+account, while the profile's own logins still open. Without the profile's credentials, a `kcs1:`
+login is refused as saved by another KChess rather than sent to the host.
+
 ## Consequences
 The service name, the account format, the id file and the `kcs1:` prefix are on users' machines:
 changing one makes every saved login unreadable. A new `KeyStore` must keep "no key" apart from
@@ -35,3 +43,4 @@ changing one makes every saved login unreadable. A new `KeyStore` must keep "no 
 - `crates/kchess-core-base/src/secrets.rs`: `Credentials`, `KeyStore`, `SystemKeys`, `FileKeys`, `SEALED`, `SERVICE`, `ID_FILE`, `TEST_KEY_FILE`, `write_private`
 - `crates/kchess-core-base/src/capabilities.rs`: `Capabilities::decrypt`
 - `crates/kchess-core/src/core.rs`: `Credentials::for_profile`
+- `crates/kchess-core-base/src/capabilities.rs`: `Capabilities::decrypt`, `blocking`

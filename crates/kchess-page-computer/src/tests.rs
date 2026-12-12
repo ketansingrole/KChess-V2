@@ -1,10 +1,3 @@
-//! Play with computer over a scripted core, in a shell holding only it: a new game at a level and
-//! side, your moves and the engine's replies, taking back, resigning and starting again, the game
-//! saved and resumed, a position sent by link, spoken commands, and what the page does when the
-//! engine is missing, fails, or a live Lichess game holds it back. The app's end-to-end tests
-//! (`apps/gpui/src/e2e/computer.rs`) drive what needs the whole app: its keys, Quick Pick, a
-//! restart, the game databases and Lichess.
-
 use std::time::Duration;
 
 use gpui_kit::test::TestWindowExt as _;
@@ -21,8 +14,6 @@ use shakmaty::Color;
 
 use super::ComputerPage;
 
-/// The game both sides play, in order: the scripted engine answers each position with its
-/// move here, whichever side it has.
 const PLAN: [&str; 6] = ["e2e4", "e7e5", "d2d4", "b8c6", "g1f3", "g8f6"];
 
 fn engine_status(ready: bool) -> EngineStatus {
@@ -41,8 +32,6 @@ fn engine_status(ready: bool) -> EngineStatus {
     }
 }
 
-/// An unfinished game against Stockfish, as the profile keeps it: you have White, and the
-/// first `plies` moves of `PLAN` are played.
 fn saved_game(plies: usize) -> SessionDocument {
     let host = Host {
         now: 0.,
@@ -62,8 +51,6 @@ fn saved_game(plies: usize) -> SessionDocument {
     SessionDocument::Computer(game.session(0.))
 }
 
-/// The core as the page needs it: no Lichess game, the engine ready and answering as `PLAN`
-/// says, saves kept, and `saved` the unfinished game the profile holds.
 fn script_core(script: &Script, saved: Option<SessionDocument>) {
     script
         .on::<calls::Session>(move |call| {
@@ -86,11 +73,9 @@ fn script_core(script: &Script, saved: Option<SessionDocument>) {
         .answer::<calls::RecordNotification>(Vec::new());
 }
 
-/// The page as its tests drive it (`PageWindow`).
 struct Computer(PageWindow<ComputerPage>);
 
 impl Computer {
-    /// A move made on the board, as the board reports it.
     fn play(&mut self, uci: &str) {
         let board = self.read(|page| page.board.clone());
         let uci = uci.to_string();
@@ -100,7 +85,6 @@ impl Computer {
         self.settle();
     }
 
-    /// The moves the list shows, in SAN.
     fn moves(&mut self) -> Vec<String> {
         self.drawn(|window, _| {
             (0usize..)
@@ -110,7 +94,6 @@ impl Computer {
         })
     }
 
-    /// Let a save waiting for more changes go.
     fn saved(&mut self) {
         self.wait(kchess_ui_board::game::session::SAVE_DELAY + Duration::from_millis(1));
     }
@@ -130,14 +113,10 @@ impl std::ops::DerefMut for Computer {
     }
 }
 
-/// `open_with`, the profile holding no unfinished game.
 fn open(cx: &mut gpui_kit::TestAppContext) -> Computer {
     open_with(cx, None, |_| {})
 }
 
-/// The page in a window of its own, in a shell holding only it, over a scripted core that
-/// answers as `script_core` does and then as `change` says, with `saved` the profile's
-/// unfinished game. Drawn, once the saved game is read.
 fn open_with(
     cx: &mut gpui_kit::TestAppContext,
     saved: Option<SessionDocument>,
@@ -146,7 +125,6 @@ fn open_with(
     let (mut app, script) = Started::scripted(cx);
     script_core(&script, saved);
     change(&script);
-    // What the app starts beside the board that this page reads.
     app.with_window(|_, cx| {
         kchess_ui_app::played::init(&kchess_contracts::types::Library::default(), cx)
     });
@@ -158,7 +136,6 @@ fn open_with(
     computer
 }
 
-/// A clicked move is played and Stockfish replies; Take back is offered from then on.
 #[gpui_kit::test]
 fn a_clicked_move_is_played_and_the_engine_replies(cx: &mut gpui_kit::TestAppContext) {
     let mut computer = open(cx);
@@ -194,8 +171,6 @@ fn resigning_asks_first_then_ends_the_game(cx: &mut gpui_kit::TestAppContext) {
     assert!(!computer.read(ComputerPage::takes_moves));
 }
 
-/// Each change is saved shortly after it, as the profile's unfinished game, and the game keeps
-/// its place in Game history.
 #[gpui_kit::test]
 fn the_game_is_saved_as_it_changes(cx: &mut gpui_kit::TestAppContext) {
     let mut computer = open(cx);
@@ -221,7 +196,6 @@ fn the_game_is_saved_as_it_changes(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(kept, Some(vec!["e2e4".to_string(), "e7e5".to_string()]));
 }
 
-/// The profile's unfinished game is resumed where it was left, your move.
 #[gpui_kit::test]
 fn an_unfinished_game_is_resumed(cx: &mut gpui_kit::TestAppContext) {
     let mut computer = open_with(cx, Some(saved_game(2)), |_| {});
@@ -232,9 +206,6 @@ fn an_unfinished_game_is_resumed(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(computer.moves(), ["e4", "e5", "d4", "Nc6"]);
 }
 
-/// A saved game holding a move the rules refuse goes on from the last legal move. The moves from
-/// that one were kept and never played, so the board took none of yours and the engine was asked
-/// about moves it could not play.
 #[gpui_kit::test]
 fn a_saved_game_goes_on_from_its_last_legal_move(cx: &mut gpui_kit::TestAppContext) {
     let SessionDocument::Computer(mut session) = saved_game(2) else {
@@ -251,8 +222,6 @@ fn a_saved_game_goes_on_from_its_last_legal_move(cx: &mut gpui_kit::TestAppConte
     assert_eq!(computer.moves(), ["e4", "e5", "d4", "Nc6"]);
 }
 
-/// Sent with Black to move, the position is played as Black; a game in progress is only thrown
-/// away when you say so.
 #[gpui_kit::test]
 fn a_position_sent_by_link_asks_before_replacing_a_game(cx: &mut gpui_kit::TestAppContext) {
     let mut computer = open(cx);
@@ -283,7 +252,6 @@ fn a_position_sent_by_link_asks_before_replacing_a_game(cx: &mut gpui_kit::TestA
     assert!(computer.read(ComputerPage::takes_moves));
 }
 
-/// The Export menu copies the game's PGN and the position shown as a FEN.
 #[gpui_kit::test]
 fn the_export_menu_copies_the_pgn_and_the_fen(cx: &mut gpui_kit::TestAppContext) {
     let mut computer = open(cx);

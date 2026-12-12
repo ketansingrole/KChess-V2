@@ -1,14 +1,9 @@
-//! The move list: the main line as the game pages' scoresheet, its comments and variations in
-//! blocks under the row they branch from, as Lichess's analysis board shows them, and the menu on
-//! each move.
-
 use super::*;
 use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
 
-/// What a move's menu needs to know of it.
 #[derive(Clone)]
 pub(super) struct MoveMenu {
     commented: bool,
@@ -17,11 +12,9 @@ pub(super) struct MoveMenu {
     fen: String,
 }
 
-/// What a menu item does to the page.
 pub(super) type PageAction =
     Box<dyn Fn(&mut AnalysisPage, &mut Window, &mut Context<AnalysisPage>)>;
 
-/// Right-click a move to comment on it, annotate it, promote or delete it.
 pub(super) fn move_menu(
     page: &WeakEntity<AnalysisPage>,
     path: &str,
@@ -122,22 +115,15 @@ pub(super) struct TreeView<'a> {
     pub(super) current: &'a str,
     pub(super) page: WeakEntity<AnalysisPage>,
     pub(super) palette: Palette,
-    /// The review's label on each main-line move, by path.
     pub(super) marks: review::Marks,
-    /// The novelty's move, by path, and what its N says.
     pub(super) novelty: Option<(String, SharedString)>,
-    /// Paths on the main line.
     pub(super) mainline: std::rc::Rc<std::collections::HashSet<String>>,
-    /// Bring the move shown into view after it changes (`block: 'nearest'`).
     pub(super) reveal: std::rc::Rc<std::cell::Cell<bool>>,
     pub(super) scroll: ScrollHandle,
-    /// Moves shown with piece symbols.
     pub(super) figurine: crate::notation::Figurine,
 }
 
 impl TreeView<'_> {
-    /// A move's click, menu, reveal and what it shows after its SAN, on the shell a main-line
-    /// cell or a variation's move gives it.
     fn dress(
         &self,
         shell: gpui_kit::base::ObservedElement<Stateful<Div>>,
@@ -174,7 +160,6 @@ impl TreeView<'_> {
                     page.update(cx, |page, cx| page.go_to(&target, cx)).ok();
                 }
             })
-            // A right-click shows the move it is about, then its menu.
             .on_mouse_down(MouseButton::Right, {
                 let (page, target) = (page.clone(), target.clone());
                 move |_, _, cx| {
@@ -195,7 +180,6 @@ impl TreeView<'_> {
                     .font_weight(FontWeight::MEDIUM)
                     .child(glyph)
             }))
-            // Without an annotation, the review's label.
             .when(!annotated, |chip| {
                 chip.children(
                     self.marks
@@ -223,7 +207,6 @@ impl TreeView<'_> {
                         }),
                 )
             })
-            // As ChessBase marks a novelty: N, the first move the databases have not seen.
             .children(novelty.map(|said| {
                 div()
                     .id(SharedString::from(format!("novelty-{path}")))
@@ -243,7 +226,6 @@ impl TreeView<'_> {
             .into_any_element()
     }
 
-    /// What the novelty's N says, on the novelty's move.
     fn novelty_at(&self, path: &str) -> Option<SharedString> {
         self.novelty
             .as_ref()
@@ -251,7 +233,6 @@ impl TreeView<'_> {
             .map(|(_, said)| said.clone())
     }
 
-    /// The move's name: its SAN, and whether it is the novelty.
     fn label(&self, node: &TreeNode, path: &str) -> SharedString {
         match self.novelty_at(path) {
             Some(_) => text::analysis::novelty(&node.san).into(),
@@ -263,7 +244,6 @@ impl TreeView<'_> {
         format!("tree-{path}").into()
     }
 
-    /// A main-line move: its cell in the sheet's row.
     fn sheet_move(&self, node: &TreeNode, path: &str) -> AnyElement {
         let active = path == self.current;
         let shell = widgets::sheet_move(
@@ -275,7 +255,6 @@ impl TreeView<'_> {
         self.dress(shell, node, path, active)
     }
 
-    /// A variation's move, after its number when it opens the line or follows a branch.
     fn variation_move(&self, node: &TreeNode, path: &str, number: String) -> AnyElement {
         let palette = &self.palette;
         let active = path == self.current;
@@ -334,7 +313,6 @@ impl TreeView<'_> {
             .into_any_element()
     }
 
-    /// The comments on a move, joined.
     fn comment_of(node: &TreeNode) -> String {
         node.comments
             .iter()
@@ -345,18 +323,16 @@ impl TreeView<'_> {
             .join(" ")
     }
 
-    /// The main line from `root` as the game pages' scoresheet: numbered rows of White's and
-    /// Black's moves. A move's comment and the alternatives to it break the line after it, in a
-    /// block under its row; the line resumes on a row of its own, "…" holding White's place.
     pub(super) fn sheet(&self, root: &TreeNode) -> impl IntoElement + use<> {
         let palette = &self.palette;
         let mut out: Vec<AnyElement> = Vec::new();
         let mut row: Vec<AnyElement> = Vec::new();
-        // The sheet's rows so far, for its stripes.
-        let mut rows = 0;
+        let mut rows_drawn = 0;
         let mut end_row = |row: &mut Vec<AnyElement>, out: &mut Vec<AnyElement>| {
-            out.push(widgets::sheet_row(std::mem::take(row), rows, palette).into_any_element());
-            rows += 1;
+            out.push(
+                widgets::sheet_row(std::mem::take(row), rows_drawn, palette).into_any_element(),
+            );
+            rows_drawn += 1;
         };
         let (mut parent, mut parent_path) = (root, String::new());
         let mut node = root.children.first();
@@ -400,8 +376,6 @@ impl TreeView<'_> {
         widgets::sheet_text(div().id("analysis-sheet").test_support().w_full()).children(out)
     }
 
-    /// Under a main-line move's row: its comment, then each alternative to it as a line of its
-    /// own, indented under the row.
     fn interruption(
         &self,
         parent: &TreeNode,
@@ -444,8 +418,6 @@ impl TreeView<'_> {
             .into_any_element()
     }
 
-    /// A variation from `first`, an alternative to the main move from `parent`: its moves run
-    /// on, a comment in their flow, the alternatives to a move in brackets after it.
     fn line(
         &self,
         parent: &TreeNode,
@@ -465,13 +437,11 @@ impl TreeView<'_> {
                 out.push(self.comment(comment, &path, false));
             }
             numbered = false;
-            // The node itself, not its move: a tree with two siblings of one move drew the second
-            // as the main line's alternatives again, without end.
-            let is_main = parent
+            let is_main_node = parent
                 .children
                 .first()
                 .is_some_and(|main| std::ptr::eq(main, current));
-            if is_main && parent.children.len() > 1 {
+            if is_main_node && parent.children.len() > 1 {
                 for alternative in &parent.children[1..] {
                     out.push(self.paren("("));
                     self.line(parent, &parent_path, alternative, out);

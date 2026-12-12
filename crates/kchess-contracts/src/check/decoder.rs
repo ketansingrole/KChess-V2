@@ -1,15 +1,3 @@
-//! A serde [`Deserializer`] over an argument as sent, so the checks decode arguments into typed
-//! structs. An error names the path of the value it rejected, for the checks that map it to their
-//! own message.
-//!
-//! It reads JSON as the checks have always read it:
-//! - `null` at the top is an argument not given (`undefined` in a message): an optional argument
-//!   takes it as absent, nothing else accepts it. Inside a value, `null` is a value, which an
-//!   optional field refuses as it refuses any other wrong type: a field not given is left out.
-//! - A whole number is an integer however it was written (`7.0` as `7`), so integer fields accept
-//!   a number a frontend wrote from a float; beyond 2^53 it is a float, which they refuse.
-//! - A list read as a struct or a map is an object of its indices, never a struct by position.
-
 use std::fmt;
 
 use crate::said::Said;
@@ -20,13 +8,10 @@ use serde::de::{
 };
 use serde_json::{Map, Value};
 
-/// `value` as sent decoded as `T`; a `null` there is an argument not given.
 pub(crate) fn decode<T: DeserializeOwned>(value: Value) -> Result<T, Error> {
     T::deserialize(Sent { value, top: true })
 }
 
-/// A property of a value as sent, taken out of it, decoded as `T`: `None` when the value has no
-/// such property, which reads as an argument not given does; a `null` there is a value.
 pub(crate) fn decode_property<T: DeserializeOwned>(value: Option<Value>) -> Result<T, Error> {
     match value {
         None => decode(Value::Null),
@@ -34,15 +19,12 @@ pub(crate) fn decode_property<T: DeserializeOwned>(value: Option<Value>) -> Resu
     }
 }
 
-/// One step of the path to a rejected value.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Step {
     Key(String),
     Index(usize),
 }
 
-/// Why a value did not decode, and where. The path is empty when the value itself was rejected:
-/// a missing or unknown property is reported at the object that lacks or has it.
 #[derive(Debug, PartialEq)]
 pub(crate) struct Error {
     pub path: Vec<Step>,
@@ -51,7 +33,6 @@ pub(crate) struct Error {
 }
 
 impl Error {
-    /// The property names on the path, with `[]` for any list position.
     pub(crate) fn keys(&self) -> Vec<&str> {
         self.path
             .iter()
@@ -84,7 +65,6 @@ impl Error {
 }
 
 impl fmt::Display for Error {
-    /// `speeds[0]: unknown variant …`, or only the message for the value itself.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let path = self.path_text();
         if path.is_empty() {
@@ -109,10 +89,8 @@ impl de::Error for Error {
     }
 }
 
-/// The largest integer a float holds exactly (`Number.MAX_SAFE_INTEGER`).
-const SAFE: f64 = 9_007_199_254_740_991.0;
+const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
 
-/// A value as sent, and whether it is an argument itself (where `null` is one not given).
 pub(crate) struct Sent {
     value: Value,
     top: bool,
@@ -123,7 +101,6 @@ impl Sent {
         Sent { value, top: false }
     }
 
-    /// Whether it is an argument not given.
     fn absent(&self) -> bool {
         self.top && self.value.is_null()
     }
@@ -151,16 +128,12 @@ impl Sent {
 impl<'de> Deserializer<'de> for Sent {
     type Error = Error;
 
-    /// An argument not given and `null` have no Rust counterpart a field accepts: an optional
-    /// argument takes the first as absent ([`Self::deserialize_option`]), and nothing takes the
-    /// second. Whole numbers are integers, so integer fields accept them.
     fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
         match self.value {
             Value::Bool(b) => visitor.visit_bool(b),
             Value::Number(n) => {
-                // As a float first, as a JavaScript number: an integer beyond 2^53 is not exact.
                 let n = n.as_f64().unwrap_or(f64::NAN);
-                if n.fract() == 0.0 && n.abs() <= SAFE {
+                if n.fract() == 0.0 && n.abs() <= MAX_SAFE_INTEGER {
                     if n >= 0.0 {
                         visitor.visit_u64(n as u64)
                     } else {
@@ -194,7 +167,6 @@ impl<'de> Deserializer<'de> for Sent {
         }
     }
 
-    /// Unit variants are named by a string.
     fn deserialize_enum<V: Visitor<'de>>(
         self,
         _name: &'static str,
@@ -207,8 +179,6 @@ impl<'de> Deserializer<'de> for Sent {
         }
     }
 
-    /// An object or a list decodes as a struct or a map, by its own entries (a list by its
-    /// indices, not by position), as `Object.keys` sees them.
     fn deserialize_struct<V: Visitor<'de>>(
         self,
         _name: &'static str,
@@ -259,7 +229,6 @@ impl<'de> Deserializer<'de> for Sent {
     }
 }
 
-/// A list's items, each error marked with its position.
 struct Items {
     items: std::iter::Enumerate<std::vec::IntoIter<Value>>,
 }
@@ -285,7 +254,6 @@ impl<'de> SeqAccess<'de> for &mut Items {
     }
 }
 
-/// An object's properties, each error marked with its key.
 struct Fields {
     fields: std::vec::IntoIter<(String, Value)>,
     pending: Option<(String, Value)>,
