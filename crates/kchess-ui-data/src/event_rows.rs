@@ -1,6 +1,3 @@
-//! A Lichess tournament as the pages list it: its clock, its kind's icon, and a row that opens it
-//! (Tournaments' Swiss events, a player's tournaments on Players, a team's events on Teams).
-
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::{Icon, v_flex};
 use gpui_kit::*;
@@ -16,7 +13,6 @@ use kchess_ui::theme::icon_size;
 use crate::widgets::{self, KeyboardFocus as _};
 use kchess_ui::theme::{Palette, radii};
 
-/// "3+2", "½+0": an event's clock.
 pub fn control(clock: &TournamentClock) -> String {
     widgets::time_control(
         clock.limit.as_f64().unwrap_or_default() / 60.,
@@ -24,8 +20,6 @@ pub fn control(clock: &TournamentClock) -> String {
     )
 }
 
-/// The icon of a Lichess speed or variant by its key ("blitz", "chess960"), and of a TV channel
-/// ("best", "bot", "computer").
 pub fn channel_icon(key: &str) -> Icon {
     match key {
         "best" => icon("crown"),
@@ -48,7 +42,6 @@ pub fn channel_icon(key: &str) -> Icon {
     }
 }
 
-/// An event's icon: a shield for a shield arena, else its speed's or variant's.
 pub fn perf_icon(event: &TournamentSummary) -> Icon {
     if event.freq.as_deref() == Some("shield") {
         return icon("shield");
@@ -59,7 +52,6 @@ pub fn perf_icon(event: &TournamentSummary) -> Icon {
     }
 }
 
-/// "Hourly Blitz Arena, 3+0 rated, 120 players, running".
 pub fn describe(event: &TournamentSummary) -> String {
     let state = match event.status {
         TournamentStatus::Finished => text::data::EVENT_FINISHED.to_string(),
@@ -83,8 +75,6 @@ pub fn describe(event: &TournamentSummary) -> String {
     }
 }
 
-/// One event as a row that opens it: its icon, name, clock, start, and `detail` (a player's
-/// rank and score, say) at the end.
 pub fn event_row(
     id: impl Into<ElementId>,
     event: &TournamentSummary,

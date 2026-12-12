@@ -1,6 +1,3 @@
-//! The keyboard shortcuts, listed in a dialog (View → Keyboard Shortcuts, ⌘/ or Quick Pick): the
-//! app's, and the keys the boards take while no text field has them.
-
 use crate::theme::font;
 use gpui_kit::component::v_flex;
 use gpui_kit::*;
@@ -14,14 +11,11 @@ use kchess_ui::keys::keystroke;
 
 pub(crate) use kchess_ui_nav::page::PageKey;
 
-/// A page's keys as the list's rows.
 fn rows<A>(keys: &[PageKey<A>]) -> impl Iterator<Item = (Message, String)> + '_ {
     keys.iter()
         .map(|entry| (entry.does, entry.shown.to_string()))
 }
 
-/// Each group's heading and its rows: what a key does, and the keys (space-separated chips). The
-/// app's keys read from their bindings; the boards' own keys are their pages'.
 pub(crate) fn groups(cx: &App) -> Vec<(Message, Vec<(Message, String)>)> {
     use crate::menu::{self, *};
     use gpui_kit::component::input::{Redo, Undo};
@@ -143,11 +137,9 @@ fn editor_keys() -> (Message, Vec<(Message, String)>) {
     )
 }
 
-/// Open the list over the window.
 pub(crate) fn open(window: &mut Window, cx: &mut App) {
     crate::widgets::open_dialog(window, cx, move |dialog, window, cx| {
         let palette = *cx.global::<Palette>();
-        // A short window scrolls the list rather than cut it off.
         let room = (window.viewport_size().height - px(180.)).max(px(160.));
         dialog
             .title(text::app::KEYBOARD_SHORTCUTS_2)

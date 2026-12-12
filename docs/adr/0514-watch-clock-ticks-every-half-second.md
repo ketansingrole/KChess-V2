@@ -3,9 +3,11 @@
 Status: Accepted. Recorded from code comments, 2026-12-11.
 
 ## Context
-The app's shared tick (`timer::TICK`) is 100 ms. On the Watch page a broadcast's tick redraws
-every board of the round, so ticking at the shared rate redraws the whole round ten times a
-second.
+The app's shared tick (`timer::TICK`) is 100 ms, because a clock's face shows tenths of a second in
+its last ten seconds ([0449](0449-low-time-shown-by-tenths.md)). The games played in the app (the
+computer, over the board) redraw a clock only when a face's text changed (`Faces::changed`), not
+the whole page. On the Watch page a broadcast's tick redraws every board of the round, so ticking
+at the shared rate redraws the whole round ten times a second.
 
 ## Decision
 - The page ticks at its own `TICK`, 500 ms, while it is shown.
@@ -21,3 +23,4 @@ round on each tick.
 - `crates/kchess-page-watch/src/page.rs`: `TICK`, `WatchPage::start_ticking`,
   `WatchPage::redraw_faces_if_ticked`
 - `crates/kchess-ui-app/src/timer.rs`: `TICK`
+- `crates/kchess-ui-board/src/game/surface.rs`: `Faces::changed`

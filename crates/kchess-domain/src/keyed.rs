@@ -1,9 +1,5 @@
-//! A JSON object kept in its keys' order with every value typed.
-
 use serde::{Deserialize, Serialize};
 
-/// A JSON object read and written in its keys' order, every value a `V` (values by game id,
-/// by kind…); a key read twice keeps its first place and its last value, as in JavaScript.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Keyed<V>(pub Vec<(String, V)>);
 
@@ -18,7 +14,6 @@ impl<V> Keyed<V> {
         self.0.iter().find(|(k, _)| k == key).map(|(_, v)| v)
     }
 
-    /// Sets `key` to `value`: in its place when it is there, else last.
     pub fn insert(&mut self, key: String, value: V) {
         match self.0.iter_mut().find(|(k, _)| *k == key) {
             Some((_, known)) => *known = value,
@@ -26,7 +21,6 @@ impl<V> Keyed<V> {
         }
     }
 
-    /// The value of `key`, added last with `V::default()` when it is missing.
     pub fn entry(&mut self, key: &str) -> &mut V
     where
         V: Default,
@@ -54,7 +48,6 @@ impl<V> Keyed<V> {
     }
 }
 
-/// Its schema: an object whose every value is a `V`.
 impl<V: schemars::JsonSchema> schemars::JsonSchema for Keyed<V> {
     fn schema_name() -> std::borrow::Cow<'static, str> {
         format!("Keyed_{}", V::schema_name()).into()
@@ -110,7 +103,6 @@ impl<'de, V: Deserialize<'de>> Deserialize<'de> for Keyed<V> {
 mod tests {
     use super::*;
 
-    /// Keys come back in the order first read, each with its last value.
     #[test]
     fn reads_its_entries_in_their_first_order() {
         let empty = Keyed::<u32>::default();

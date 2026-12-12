@@ -1,31 +1,20 @@
-//! What a study's card shows. The frontends remember results per PGN; the summary itself is
-//! worked out here.
-
 use serde::{Deserialize, Serialize};
 
 use crate::tree::summarize_pgn;
 
-/// What a study's card shows.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct StudySummary {
-    /// The position at the end of the main line.
     pub fen: String,
-    /// Half-moves in the main line.
     pub plies: u32,
-    /// Moves with a comment, the start's included.
     pub comments: usize,
     pub variations: usize,
-    /// "White – Black", '' when neither is known.
     pub players: String,
     pub event: String,
 }
 
-/// The card of a study's PGN, or none when the PGN cannot be imported. Read without building
-/// the study's tree (`tree::summarize_pgn`); the answer is the tree's.
 pub fn summarize_study(pgn: &str) -> Option<StudySummary> {
     let summary = summarize_pgn(pgn)?;
-    // A header's value as the card shows it: '' when empty, '?' or missing.
-    let known = |name: &str| {
+    let known_header = |name: &str| {
         summary
             .headers
             .iter()
@@ -34,7 +23,7 @@ pub fn summarize_study(pgn: &str) -> Option<StudySummary> {
             .filter(|value| !value.is_empty() && *value != "?")
             .unwrap_or("")
     };
-    let (white, black) = (known("White"), known("Black"));
+    let (white, black) = (known_header("White"), known_header("Black"));
     let players = if white.is_empty() && black.is_empty() {
         String::new()
     } else {
@@ -50,7 +39,7 @@ pub fn summarize_study(pgn: &str) -> Option<StudySummary> {
         comments: summary.comments,
         variations: summary.variations,
         players,
-        event: known("Event").to_string(),
+        event: known_header("Event").to_string(),
     })
 }
 
@@ -60,8 +49,7 @@ mod tests {
     use crate::tree::{TreeNode, tree_from_pgn};
     use serde_json::{Value, json};
 
-    /// The summary as it was read from the whole tree, which the summary must still answer.
-    fn from_tree(pgn: &str) -> Value {
+    fn summary_from_whole_tree(pgn: &str) -> Value {
         let Some(root) = tree_from_pgn(pgn) else {
             return Value::Null;
         };
@@ -106,9 +94,6 @@ mod tests {
         })
     }
 
-    /// Read without the tree, a study's summary is the tree's: positions set up and in variants,
-    /// comments before and after moves, nested variations, headers left unknown, and documents the
-    /// tree refuses (an illegal move deep in a variation, two games, no PGN).
     #[test]
     fn the_summary_is_the_trees() {
         let documents = [
@@ -130,7 +115,7 @@ mod tests {
         ];
         let mut read = 0;
         for pgn in documents {
-            let tree = from_tree(pgn);
+            let tree = summary_from_whole_tree(pgn);
             read += usize::from(!tree.is_null());
             assert_eq!(json!(summarize_study(pgn)), tree, "{pgn:?}");
         }

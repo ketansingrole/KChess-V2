@@ -1,6 +1,3 @@
-//! Opening a game on the board to review it: a game document, a played game, a puzzle with the
-//! moves tried instead of its solution, or a reviewed game to practise.
-
 use crate::prefs::ViewPreference;
 use kchess_contracts::calls;
 use kchess_contracts::types::{
@@ -19,8 +16,6 @@ use crate::game::tree::moves_of;
 use crate::reviews::ReviewHandle;
 
 impl AnalysisPage {
-    /// Open a game document on the board, as `opening` says: at a move, facing as it was played,
-    /// with where it came from, and reviewed when asked.
     pub fn open_pgn(&mut self, pgn: &str, opening: Opening, cx: &mut Context<Self>) -> bool {
         if !self.load_pgn(pgn, cx) {
             return false;
@@ -29,7 +24,6 @@ impl AnalysisPage {
             self.orientation = orientation;
         }
         self.review.origin = opening.origin;
-        // Its own game, which a database it came from holds, is no novelty against it.
         self.find_novelty(cx);
         self.go_to_ply(opening.ply, cx);
         if opening.review {
@@ -38,8 +32,6 @@ impl AnalysisPage {
         true
     }
 
-    /// Open a game a page played or showed, at the move it shows, facing as it does; `review`
-    /// reviews it.
     pub(crate) fn open_played(
         &mut self,
         game: &PlayedGame,
@@ -58,9 +50,6 @@ impl AnalysisPage {
         self.open_pgn(&pgn, opening, cx)
     }
 
-    /// Study a puzzle: its solution is the line, each move tried
-    /// instead in that attempt a variation beside it marked "Your move", and the solution is
-    /// reviewed like a game.
     pub(crate) fn open_puzzle(
         &mut self,
         puzzle: &kchess_contracts::types::Puzzle,
@@ -106,9 +95,6 @@ impl AnalysisPage {
         true
     }
 
-    /// Judge a move tried instead of the puzzle's solution from the position before it, and label
-    /// its variation (?!, ?, ??) once that review is done. Without an engine the move stays marked
-    /// as yours, unlabelled.
     fn label_tried(
         &mut self,
         start: String,
@@ -155,7 +141,6 @@ impl AnalysisPage {
                     let Some(review) = store.read(cx).get(&key).cloned() else {
                         return;
                     };
-                    // Once labelled, the move is done; its subscription goes with the next puzzle.
                     this.apply_tried(&start, &path, &review, cx);
                 });
                 this.tried_labels.push(watching);
@@ -165,7 +150,6 @@ impl AnalysisPage {
         .detach();
     }
 
-    /// Label the tried move at `path` from its completed review; false while it is not complete.
     fn apply_tried(
         &mut self,
         start: &str,
@@ -183,10 +167,9 @@ impl AnalysisPage {
         let judgment = kchess_domain::review::analyse(review)
             .ok()
             .and_then(|analysis| analysis.moves.first()?.judgment);
-        // The board still holds this puzzle and the variation was not deleted.
-        let held =
+        let puzzle_variation_kept =
             self.root.fen == start && self.root.nodes_along(path).len() == moves_of(path).len() + 1;
-        if let (Some(nag), true) = (judgment.map(tried_nag), held) {
+        if let (Some(nag), true) = (judgment.map(tried_nag), puzzle_variation_kept) {
             let node = self.root.node_at_mut(path);
             node.nags = crate::notes::with_glyph(node.nags.as_deref(), Some(nag));
             self.redraw(cx);
@@ -196,9 +179,6 @@ impl AnalysisPage {
         true
     }
 
-    /// Practise a reviewed game's positions on the board: `game` is a
-    /// `MistakeGame`, `items` the positions in practice. A game already on the board is kept as
-    /// it is, variations and all.
     pub(crate) fn practise_game(
         &mut self,
         game: &MistakeGame,

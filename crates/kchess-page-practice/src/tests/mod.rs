@@ -1,8 +1,3 @@
-//! The Practice page over a scripted core, in a shell holding only it (`PageWindow`), driven as
-//! a person would: each tab drawn, its drill started, answered right and wrong, finished, and
-//! what the page asked of the core read back. The app's end-to-end tests
-//! (`apps/gpui/src/e2e/practice.rs`) drive the same over a real core.
-
 mod mistakes;
 
 use gpui_kit::Pixels;
@@ -14,7 +9,6 @@ use serde_json::json;
 
 use super::{PracticePage, Tab};
 
-/// The page as its tests drive it.
 pub(super) struct Practice {
     driver: PageWindow<PracticePage>,
 }
@@ -39,7 +33,6 @@ fn size() -> gpui_kit::Size<Pixels> {
     gpui_kit::size(gpui_kit::px(1400.), gpui_kit::px(1000.))
 }
 
-/// A drill's saved runs: `best` as the best of `variant`.
 pub(super) fn summary(kind: RunKind, variant: &str, best: f64) -> RunSummary {
     serde_json::from_value(json!({
         "kind": kind, "best": { variant: { "score": best, "playedAt": 0 } },
@@ -48,8 +41,6 @@ pub(super) fn summary(kind: RunKind, variant: &str, best: f64) -> RunSummary {
     .expect("a summary")
 }
 
-/// Practice at `tab`, shown, over a scripted core whose drills have no runs saved yet; `script`
-/// says what else the core answers before the page is made.
 pub(super) fn open(
     cx: &mut gpui_kit::TestAppContext,
     tab: Tab,
@@ -58,7 +49,6 @@ pub(super) fn open(
     open_with(cx, tab, &Library::default(), script)
 }
 
-/// `open`, with the studies and the rest of `library` saved.
 pub(super) fn open_with(
     cx: &mut gpui_kit::TestAppContext,
     tab: Tab,

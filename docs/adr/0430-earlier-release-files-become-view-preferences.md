@@ -21,7 +21,12 @@ anything.
 Taking the file costs a file read before the window opens (it is marked as a slow call). A file
 whose value the profile cannot keep is read again at every start until it can.
 
+Each file is removed off the main thread once the core has saved its value, so it can still be
+there just after the value reads back; a test must wait for the removal rather than look at once (a
+busy macOS runner still had `window-state.json`, 2026-11-27).
+
 ## Where
 - `crates/kchess-ui-app/src/prefs.rs`: `take_file`, test `an_earlier_releases_file_becomes_the_preference_once`, test `an_earlier_releases_file_stays_until_its_value_is_saved`
 - `crates/kchess-ui-nav/src/interface_zoom.rs`: `init`, `LEGACY_FILE`, `LegacyFile`, `Setting::from_legacy_file` (the file holds `{"zoom": …}`: a percent, or `"auto"` or anything else, which reads as Auto; `init` runs once, after the view preferences are read and before the window opens)
-- `apps/gpui/src/window_state.rs`
+- `apps/gpui/src/window_state.rs`: `init`, `LEGACY_FILE`, `parse` (the file is the profile's `window-state.json`; `init` runs once, after the view preferences are read and before the window opens)
+- `apps/gpui/src/e2e/settings.rs`: test `an_earlier_releases_window_and_interface_size_move_into_the_core`

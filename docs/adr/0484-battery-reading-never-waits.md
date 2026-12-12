@@ -23,3 +23,5 @@ refresh). A change must never make lease admission wait on the OS.
 ## Where
 - `crates/kchess-core-engine/src/engine/bridge.rs`: `Battery`, `REFRESH_EVERY`
 - `crates/kchess-core-engine/src/engine/scheduler.rs`: `Power`, `Scheduler::acquire`
+- `crates/kchess-core-base/src/power.rs`: `on_battery` (the blocking OS read `Battery::refresh`
+  runs off the async workers; how each OS is read is ADR 0715)

@@ -17,6 +17,9 @@ it then takes back. The connection's `total_changes` counts every changed row, w
 not, and restarts from zero on each new connection. A change by another process writing
 `kchess.db` is seen by neither.
 
+Every frontend reads the whole library to start, and pages read it again to resume their
+sessions.
+
 ## Decision
 The core owns the file through `Database`: one connection on one `Lane`, opened and migrated on
 first use, through which every storage function runs (`Database::read`, `Database::write` and
@@ -39,6 +42,15 @@ back to `remember_insights`, so a write made meanwhile makes the report stale. A
 `INSIGHTS_KEPT` reports are kept, one per filter recently shown. Opening a connection clears every
 kept read.
 
+The storage figures (`game_storage`) are kept in `StoreCache` (`StoreCache::storage`,
+`StoreCache::remember_storage`) until the games change, and are summed with SQLite's
+`octet_length`, which reads each value's size from its row header instead of decoding the text.
+
+`with_library` answers a part of the library (its games, its studies) from the kept snapshot
+without copying the rest, and `cached_library` clones it. A snapshot read afresh is remembered
+after the read, so a read that migrated an earlier release's studies (`migrate_studies`) is kept
+as of after that write and the migration's own changes do not make it stale.
+
 ## Consequences
 A write to the settings keeps the library, and a played game's move keeps the synced games'
 totals. Any change the hook is not told of makes every kept read stale, never wrong. A new table
@@ -47,5 +59,6 @@ this one holds the connection is not seen; a connection opened afresh reads anew
 
 ## Where
 - `crates/kchess-core-store/src/store/mod.rs`: `Database`, `StoreCache`, `StoreCache::watch`, `Changes`, `Stamp`, `Database::write_admitted`
-- `crates/kchess-core-store/src/store/library_import.rs`: `cached_library`
+- `crates/kchess-core-store/src/store/library_import.rs`: `cached_library`, `with_library`
 - `crates/kchess-core-store/src/store/insights.rs`: `REPLAY_LIMIT`
+- `crates/kchess-core-store/src/store/usage.rs`: `game_storage`

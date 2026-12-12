@@ -1,6 +1,3 @@
-//! The drill itself: the tree it walks, the lines due, the other side's replies, your moves by
-//! board, keyboard or voice, and showing or reviewing the answer.
-
 use super::lines::*;
 use super::{
     EXTRA_PLIES, FIRST_REPLY, Feedback, Kind, LOOKUP_BUDGET, NEXT_LINE, REPLY, Repertoire,
@@ -23,7 +20,6 @@ use std::collections::VecDeque;
 use std::time::Duration;
 
 impl Repertoire {
-    /// The trees for what is chosen, the opening's built first when it changed; then a new line.
     pub(super) fn rebuild(&mut self, cx: &mut Context<Self>) {
         self.built_for = Some(Self::choices(cx));
         if Self::drills_opening(cx) {
@@ -49,9 +45,6 @@ impl Repertoire {
         self.start_line(cx);
     }
 
-    /// The named line, then the explorer's most played move for the player and
-    /// its popular replies for the opponent. Without the explorer the named line alone is drilled,
-    /// and the note says why.
     fn build_drill(&mut self, cx: &mut Context<Self>) {
         self.drill = None;
         self.note.clear();
@@ -96,7 +89,6 @@ impl Repertoire {
                             "opening-drill",
                             &format!("Looking up popular replies failed: {}", cause.message),
                         );
-                        // The named line is still worth drilling; a drill cut short says why.
                         note = if path == line {
                             text::practice::only_the_named_line(&cause.message)
                         } else {
@@ -136,8 +128,6 @@ impl Repertoire {
         }));
     }
 
-    /* ── The drill ────────────────────────────────────────────────────── */
-
     pub(super) fn node(&self) -> Option<&TreeNode> {
         let (root, path) = self.at.as_ref()?;
         Some(self.roots.get(*root)?.node_at(path))
@@ -157,7 +147,6 @@ impl Repertoire {
         self.reply = Some(kchess_ui_app::timer::after(delay, cx, step));
     }
 
-    /// Every line of the trees: its tree, its path and its name in the schedule.
     fn lines(&self) -> Vec<(usize, String, String)> {
         self.roots
             .iter()
@@ -171,7 +160,6 @@ impl Repertoire {
             .collect()
     }
 
-    /// How this repertoire's lines stand in the schedule now.
     pub(super) fn summary(&self, cx: &App) -> repetition::Summary {
         let lines = self.lines();
         let table = self.schedule.get(&self.miss_key(cx));
@@ -182,7 +170,6 @@ impl Repertoire {
         )
     }
 
-    /// The most overdue line, if any is due.
     pub(super) fn due_line(&self, cx: &App) -> Option<(usize, String)> {
         let lines = self.lines();
         let ids: Vec<&str> = lines.iter().map(|(_, _, id)| id.as_str()).collect();
@@ -192,7 +179,6 @@ impl Repertoire {
         Some((root, path))
     }
 
-    /// Review the due lines, most overdue first, until none is left.
     pub(super) fn review_due(&mut self, cx: &mut Context<Self>) {
         self.reviewing = true;
         self.start_line(cx);
@@ -251,7 +237,6 @@ impl Repertoire {
         let table = self.misses.get(&self.miss_key(cx)).cloned();
         let node = self.roots[root].node_at(&path);
         let children: Vec<&TreeNode> = node.children.iter().collect();
-        // The line chosen for review, while the moves are on it; otherwise the weak lines.
         let on_target = self.target.as_ref().and_then(|target| {
             children
                 .iter()
@@ -289,7 +274,6 @@ impl Repertoire {
 
     pub(super) fn play(&mut self, uci: &str, cx: &mut Context<Self>) {
         let Some((root, path)) = self.at.clone() else {
-            // No line to drill yet: the board played the move at once, and it goes back.
             self.board.update(cx, |board, cx| board.undo_move(cx));
             return;
         };
@@ -325,7 +309,6 @@ impl Repertoire {
             });
             self.hint = Self::arrows(node, Arrow::solution);
             self.record_miss(fen, cx);
-            // The wrong move goes back.
             self.redraw(cx);
             self.board.update(cx, |board, cx| board.undo_move(cx));
             return;
@@ -357,9 +340,6 @@ impl Repertoire {
         }
     }
 
-    /// The trainer's buttons voice can press: Show move (“show move” or “hint”) and Restart
-    /// line (“restart line”, “retry” or “try again”). A line ended goes on to the next by itself,
-    /// so there is no “next”; Forget mistakes and Save as study stay buttons.
     pub(super) fn voice_offers(&self, cx: &App) -> Vec<Offer> {
         let actions = self.actions(cx);
         let show = actions.contains(&RepertoireAction::ShowMove);
@@ -387,7 +367,6 @@ impl Repertoire {
             .collect()
     }
 
-    /// A spoken move belongs to this position of the line; another drops a choice waiting.
     fn sync_voice(&mut self, cx: &mut Context<Self>) {
         let context = self
             .at
@@ -423,13 +402,11 @@ impl Repertoire {
         cx.notify();
     }
 
-    /// The moves the board shows as hints or answers.
     #[cfg(any(test, feature = "test-support"))]
     pub fn hint_shown(&self) -> usize {
         self.hint.len()
     }
 
-    /// `text` said clearly, with voice on: as the recognizer's phrase reaches the trainer.
     #[cfg(any(test, feature = "test-support"))]
     pub fn hear(&mut self, text: &str, cx: &mut Context<Self>) {
         let heard = self.voice.control.hear_clearly(text);
@@ -451,7 +428,6 @@ impl Repertoire {
             .collect()
     }
 
-    /// What the trainer's buttons can do now; nothing before there is a study or opening.
     pub(crate) fn actions(&self, cx: &App) -> Vec<RepertoireAction> {
         if self.studies.is_empty() && Self::opening(cx).is_none() {
             return Vec::new();
@@ -473,7 +449,6 @@ impl Repertoire {
         actions
     }
 
-    /// Run an action as its button does, if it is still allowed.
     pub(crate) fn act(
         &mut self,
         action: RepertoireAction,
@@ -501,13 +476,11 @@ impl Repertoire {
         }
         if let Some(node) = self.node() {
             self.hint = Self::arrows(node, Arrow::hint);
-            // A shown move was not remembered.
             self.line_missed = true;
         }
         self.redraw(cx);
     }
 
-    /// The finished line answered in the schedule: right when it had no wrong or shown move.
     fn review_line(&mut self, cx: &mut Context<Self>) {
         let Some((root, path)) = self.at.clone() else {
             return;
@@ -519,7 +492,6 @@ impl Repertoire {
             return;
         }
         let (key, line, correct) = (self.miss_key(cx), line_id(tree, &path), !self.line_missed);
-        // At once here, so the next line is chosen by it; the core's answer replaces it.
         let mut schedule = self.schedule.clone();
         if let Err(cause) = repetition::record(
             &mut schedule,

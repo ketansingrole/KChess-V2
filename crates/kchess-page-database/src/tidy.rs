@@ -1,7 +1,3 @@
-//! Tidying a database: removing the copies of its games that came in twice, and merging the
-//! spellings of one player's name ("Carlsen, M" and "Carlsen, Magnus") that different sources
-//! wrote, so a search for the player finds all their games.
-
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -23,7 +19,6 @@ use crate::loading::{self, Loading};
 use crate::theme::Palette;
 use crate::widgets::{self, Pill};
 
-/// Counts the copies in `info`'s database, then asks before removing them.
 pub(crate) fn remove_duplicates(info: DatabaseInfo, window: &mut Window, cx: &mut App) {
     let count = cx.global::<AppCore>().request(calls::build(|| {
         Ok(calls::GameDbDuplicates {
@@ -66,7 +61,6 @@ fn ask_remove(info: DatabaseInfo, count: u64, window: &mut Window, cx: &mut App)
     );
 }
 
-/// Lists the names of `info`'s database that look like one player's, to merge.
 pub(crate) fn merge_names(info: DatabaseInfo, window: &mut Window, cx: &mut App) {
     let dialog = cx.new(|cx| NamesDialog::new(info, cx));
     widgets::open_dialog(window, cx, move |dialog_box, _, _| {
@@ -77,15 +71,13 @@ pub(crate) fn merge_names(info: DatabaseInfo, window: &mut Window, cx: &mut App)
     });
 }
 
-/// One player's spellings, and the one kept.
-struct Group {
+struct SpellingsOfOnePlayer {
     names: Vec<GameDbName>,
     keep: usize,
 }
 
-impl Group {
-    /// The name kept, and the names it replaces.
-    fn merge(&self) -> (String, Vec<String>) {
+impl SpellingsOfOnePlayer {
+    fn kept_and_replaced(&self) -> (String, Vec<String>) {
         let kept = self.names[self.keep].name.clone();
         let gone = self
             .names
@@ -98,12 +90,10 @@ impl Group {
 }
 
 pub(crate) struct NamesDialog {
-    /// The scroll of the list inside it, kept to the list (`widgets::nested_scroll`).
     list_scroll: widgets::NestedScroll,
     database: String,
-    groups: Vec<Group>,
+    groups: Vec<SpellingsOfOnePlayer>,
     loading: Loading,
-    /// A merge runs: nothing else is merged until it ends.
     merging: bool,
     error: Option<kchess_contracts::said::Said>,
 }
@@ -132,7 +122,7 @@ impl NamesDialog {
                 dialog.groups = answer
                     .unwrap_or_default()
                     .into_iter()
-                    .map(|group| Group {
+                    .map(|group| SpellingsOfOnePlayer {
                         names: group.names,
                         keep: 0,
                     })
@@ -142,7 +132,6 @@ impl NamesDialog {
         dialog
     }
 
-    /// Merges the groups `which` lists, one after another; each leaves the list once merged.
     fn merge(&mut self, which: Vec<usize>, cx: &mut Context<Self>) {
         if self.merging {
             return;
@@ -150,7 +139,7 @@ impl NamesDialog {
         let merges: Vec<(String, Vec<String>)> = which
             .into_iter()
             .filter_map(|index| self.groups.get(index))
-            .map(Group::merge)
+            .map(SpellingsOfOnePlayer::kept_and_replaced)
             .filter(|(_, gone)| !gone.is_empty())
             .collect();
         if merges.is_empty() {
@@ -195,7 +184,6 @@ impl NamesDialog {
             }
             this.update(cx, |this, cx| {
                 this.merging = false;
-                // The page lists the games again under their names.
                 let db = cx.global::<GameDbHandle>().0.clone();
                 db.update(cx, |db, cx| db.refresh(cx));
                 cx.notify();
@@ -208,7 +196,7 @@ impl NamesDialog {
     fn render_group(
         &self,
         index: usize,
-        group: &Group,
+        group: &SpellingsOfOnePlayer,
         cx: &mut Context<Self>,
         palette: &Palette,
     ) -> impl IntoElement + use<> {

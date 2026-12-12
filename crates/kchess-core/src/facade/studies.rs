@@ -1,5 +1,3 @@
-//! Lichess studies, positions and the opening explorer.
-
 use kchess_contracts::check::{
     Bounded, ChapterName, Fen, GameId, LichessId, Moves, PgnText, Position, StudyId, Username,
 };
@@ -23,15 +21,12 @@ impl StudiesApi for Core {
         fen: Fen,
         options: Option<LookupOptions>,
     ) -> Result<PositionLookup> {
-        // A game database is on this computer: nothing to fetch, so nothing to keep.
         if kind == PositionLookupKind::Database {
             return self
                 .gamedb
                 .lookup(fen.into_string(), options.unwrap_or_default().into_inner())
                 .await;
         }
-        // The tablebases on this computer answer what they cover, in standard chess (Chess960
-        // endgames are standard ones); Lichess's the rest, and every other variant's.
         let variant = options
             .as_ref()
             .and_then(|options| options.variant)
@@ -150,13 +145,11 @@ impl StudiesApi for Core {
     }
 
     async fn cloud_eval(&self, fen: Position, lines: Bounded<1, 5>) -> Result<Option<CloudEval>> {
-        // Each request sends the position to Lichess, so it needs the setting turned on.
         if !self.get_settings().await?.core.cloud_eval {
             return Err(CoreError::new(
                 kchess_contracts::said::CLOUD_EVALUATION_IS_OFF_TURN_IT_ON,
             ));
         }
-        // A game starting while settings loaded still blocks, as `bestMove` rechecks.
         self.assistance_allowed(Assist::Analysis)?;
         let lichess = self.services.lichess();
         lookups::cloud_eval(

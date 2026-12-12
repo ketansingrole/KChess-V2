@@ -17,6 +17,9 @@ reproduce that on purpose and still finish cleanly:
   first would miss the report.
 - The end-to-end tests (`Harness::settle`) let real time pass for the core's threads only while
   the app waits on something, and an event in flight must not make a call's count one off.
+- A fast machine almost never shows answers and events out of order, but CI's runners did: a
+  sync's answer that came after a follow dropped the followed player, and a download's last
+  progress event arriving after its answer left the download showing as under way (#487).
 
 ## Decision
 - `CoreBridge::hold` lets a test hold back the answers to one method until released, after the
@@ -28,6 +31,14 @@ reproduce that on purpose and still finish cleanly:
   ahead of it, so a burst is not delayed by the sum of its delays. Events are taken and counted
   under the same lock `Order::sent` reads them under. The delivered-count watch ends only once no
   event will come.
+- `KCHESS_TEST_JITTER=<ms>` (set by `cargo xtask check-fast --slow`) is the longest delay; unset,
+  zero or not a number turns the delays off (`longest_delay`). The delays come from `SEED` when it
+  is set, else from a fresh seed (`fresh_seed`, zero when the system gives none) that
+  `Jitter::from_switches` prints into the test's own output, which is shown when it fails, so
+  `SEED=<n>` gives a failing test the same delays again (the machine's own timing still varies).
+- Answers and events draw from two separate generators: answers in the order the calls are sent,
+  events in the order they come. The calls are sent from other threads, so sharing one sequence
+  would interleave them differently each run; apart, a seed gives each the same sequence again.
 - Calls in flight and delayed events are counted apart (`waiting` is their sum), so `waiting`
   is zero only when the app waits on nothing.
 - The answer is handed over through a oneshot channel the delay fills before it ends, never read
@@ -53,6 +64,6 @@ carries none of this: `end_own_work` is empty and `run` spawns the work directly
 
 ## Where
 - `crates/kchess-ui-app/src/core.rs`: `CoreBridge::hold`, `HeldAnswers`, `CoreBridge::deliver`, `CoreBridge::spawn`, `CoreBridge::run`, `CoreBridge::jittered`, `CoreBridge::held_back`, `CoreBridge::waiting`, `CoreBridge::close`, `CoreBridge::end_own_work`, `Order`, `delayed`
-- `crates/kchess-ui-app/src/jitter.rs`
+- `crates/kchess-ui-app/src/jitter.rs`: `Jitter`, `Jitter::from_switches`, `longest_delay`, `fresh_seed`
 - `apps/gpui/src/e2e/mod.rs`: `Harness::settle`
 - `crates/kchess-ui-app/src/scripted.rs`: `Script::hold`, `Hold`, `Hold::waiting`, `Hold::release_one`

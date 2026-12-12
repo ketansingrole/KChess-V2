@@ -1,6 +1,3 @@
-//! Square colours: is this square light or dark? Answer with the buttons
-//! L and D, or by voice, for thirty seconds; the best score stays on this computer.
-
 use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::text;
@@ -37,17 +34,13 @@ pub struct SquareColors {
     tally: Tally,
     square: String,
     flash: Option<bool>,
-    /// Clears the answer's flash; the next answer replaces it, so a long run keeps only one.
     flash_timer: Option<Task<()>>,
     voice: Control,
     voice_log: DrillLog,
-    /// A start waiting for voice to load.
-    /// Bumped for each square asked, which names what each phrase answered.
     question: u32,
     _subscriptions: Vec<Subscription>,
 }
 
-/// The colour a phrase names: "light" or "dark", said anywhere in it.
 fn heard_color(text: &str) -> Option<&'static str> {
     let text = text.to_lowercase();
     let words: Vec<&str> = text.split_whitespace().collect();
@@ -87,7 +80,6 @@ impl SquareColors {
         }
     }
 
-    /// The recognizer takes a fresh phrase for each square, during a run.
     fn sync_voice(&mut self, cx: &mut Context<Self>) {
         let running = self.run.running();
         self.voice.sync(grammar(), running, cx);
@@ -159,7 +151,6 @@ impl SquareColors {
         cx.notify();
     }
 
-    /// The timers the drill keeps: its clock and the flash of the last answer.
     #[cfg(any(test, feature = "test-support"))]
     pub fn timer_count(&self) -> usize {
         usize::from(self.run.ticking()) + usize::from(self.flash_timer.is_some())
@@ -290,8 +281,6 @@ impl Render for SquareColors {
 }
 
 impl SquareColors {
-    /// The middle of the card: the clock, the square and the score while running, the result
-    /// once over, and the best before a run.
     fn render_stage(&self, palette: &Palette) -> Vec<AnyElement> {
         let best = self.run.best("standard");
         let muted = |text: String| div().text_color(palette.text_muted).child(text);
@@ -352,7 +341,6 @@ impl SquareColors {
     }
 }
 
-/// A key that answers, beside its answer.
 fn shortcut_key(key: &'static str, palette: &Palette) -> Div {
     div()
         .margin_start(space::S_NUDGE)
@@ -364,8 +352,6 @@ fn shortcut_key(key: &'static str, palette: &Palette) -> Div {
         .child(key)
 }
 
-// The answers in the squares' own colors (the light one a solid neutral button):
-// GPUI Kit's custom buttons only tint, so these are drawn here.
 fn answer(
     (id, label, shortcut): (&'static str, &'static str, &'static str),
     light: bool,

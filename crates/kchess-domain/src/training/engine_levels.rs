@@ -1,13 +1,9 @@
-//! Engine strength levels: the ladder from weakest to
-//! strongest, and how a chosen set of levels is kept and substituted.
-
 use serde::{Deserialize, Serialize};
 
 use super::data::data;
 use crate::js;
 use crate::misc::constants::EngineLevel;
 
-/// One rung of the ladder (`EngineLevelInfo`), from `data/training.json`.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct EngineLevelInfo {
@@ -23,17 +19,14 @@ pub struct EngineLevelInfo {
     pub time: f64,
 }
 
-/// The ladder from the weakest level to the strongest.
 pub fn ladder() -> &'static [EngineLevelInfo] {
     &data().engine_ladder
 }
 
-/// The levels a new profile enables.
 pub fn default_levels() -> &'static [EngineLevel] {
     &data().default_engine_levels
 }
 
-/// The ladder entry for a level; a test holds the built-in ladder to every level.
 pub fn info(level: EngineLevel) -> &'static EngineLevelInfo {
     ladder()
         .iter()
@@ -51,7 +44,6 @@ pub fn label(level: EngineLevel) -> crate::said::Said {
     }
 }
 
-/// The levels of `levels`, in ladder order; the default levels when there are none.
 pub fn normalize(levels: &[EngineLevel]) -> Vec<EngineLevel> {
     let kept: Vec<EngineLevel> = ladder()
         .iter()
@@ -65,8 +57,6 @@ pub fn normalize(levels: &[EngineLevel]) -> Vec<EngineLevel> {
     }
 }
 
-/// The level of `levels` whose rating is nearest `rating`, the weaker on a tie; full strength
-/// (no rating) only when nothing else is offered.
 pub fn nearest(levels: &[EngineLevel], rating: u32) -> Option<EngineLevel> {
     let rated = levels
         .iter()

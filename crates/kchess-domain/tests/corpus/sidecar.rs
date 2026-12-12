@@ -1,6 +1,3 @@
-//! The sidecar of a recorded call: where `undefined`, NaN, the infinities and binary data sat in
-//! its arguments, since JSON cannot carry them.
-
 use serde_json::Value;
 
 pub fn json_inputs(user: &[Value], sidecar: &Value) -> Result<Vec<Option<Value>>, String> {
@@ -44,14 +41,12 @@ pub fn json_inputs(user: &[Value], sidecar: &Value) -> Result<Vec<Option<Value>>
     Ok(values)
 }
 
-/// A step from a value to one of its properties or items.
 #[derive(Clone)]
 enum Seg {
     Key(String),
     Index(usize),
 }
 
-/// The argument position and the path inside it of a sidecar entry.
 fn segments(at: &[Value]) -> Result<(usize, Vec<Seg>), String> {
     let (first, rest) = at.split_first().ok_or("a sidecar path is empty")?;
     let arg = first
@@ -71,7 +66,6 @@ fn segments(at: &[Value]) -> Result<(usize, Vec<Seg>), String> {
     Ok((arg, path))
 }
 
-/// The value at `path` below `value`, if the path exists.
 fn navigate<'a>(value: &'a mut Value, path: &[Seg]) -> Option<&'a mut Value> {
     let mut current = value;
     for seg in path {

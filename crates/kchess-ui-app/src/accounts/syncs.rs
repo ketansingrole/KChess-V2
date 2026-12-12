@@ -1,5 +1,3 @@
-//! Lichess game syncs.
-
 use gpui_kit::{Context, Window};
 use kchess_contracts::calls;
 use kchess_contracts::check::Username;
@@ -9,14 +7,10 @@ use super::{Accounts, say};
 use crate::core::AppCore;
 
 impl Accounts {
-    /// `sync`: download one account's games (all when `None`), and say what that cost.
-    /// Syncing everyone waits for no other sync but starts only when none runs; one account's sync
-    /// always starts (a player just followed is not in a sync of everyone already running).
     pub fn sync(&mut self, username: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
         if username.is_none() && self.syncing() {
             return;
         }
-        // Everyone's games: the Chess.com players' too.
         if username.is_none() && !self.chesscom().is_empty() {
             self.sync_chesscom(None, window, cx);
         }

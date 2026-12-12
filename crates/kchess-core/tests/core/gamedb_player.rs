@@ -1,6 +1,3 @@
-//! A player's games downloaded into a database of their own, through the core's methods,
-//! against local stand-ins for Lichess's game export and Chess.com's monthly archives.
-
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -20,11 +17,8 @@ fn game(white: &str, black: &str, result: &str, moves: &str) -> String {
     )
 }
 
-/// A Chess.com player's months, each its `YYYY/MM` and the games it answers.
 type Months = Vec<(String, Value)>;
 
-/// What the stand-ins answer: Lichess's export of each player (its body, or a stream a test
-/// feeds), and each Chess.com player's months.
 #[derive(Clone, Default)]
 struct Sites {
     lichess: Arc<Mutex<HashMap<String, String>>>,
@@ -38,7 +32,6 @@ impl Sites {
         fixtures::serve(move |request| {
             let path = request.path().to_string();
             if let Some(name) = path.strip_prefix("/api/games/user/") {
-                // Lichess reads a name without its case.
                 let name = name.to_lowercase();
                 if let Some(stream) = sites.streams.lock().unwrap().remove(&name) {
                     return Reply::StreamText(200, "application/x-chess-pgn", stream);
@@ -91,14 +84,12 @@ fn open(profile: &Path, base: &str) -> (Arc<Core>, Arc<support::Recording>) {
     )
 }
 
-/// The core knows no game is live, so it shows games (`gameDbGames` is withheld until then).
-async fn ready(core: &Core) {
+async fn check_no_game_is_live(core: &Core) {
     core.call("resumeOnline", vec![])
         .await
         .expect("no game is live");
 }
 
-/// What the databases folder holds besides the databases themselves.
 fn leftovers(profile: &Path) -> Vec<String> {
     std::fs::read_dir(profile.join("databases"))
         .map(|entries| {
@@ -156,7 +147,7 @@ async fn a_lichess_players_games_make_their_database_and_a_second_download_repla
     );
     let fixture = sites.serve().await;
     let (core, host) = open(profile.path(), &fixture.base);
-    ready(&core).await;
+    check_no_game_is_live(&core).await;
     let request = json!({
         "site": "lichess", "username": " Some_Player ", "months": 3,
         "speeds": ["rapid", "blitz", "blitz"], "rated": true
@@ -172,7 +163,6 @@ async fn a_lichess_players_games_make_their_database_and_a_second_download_repla
     assert_eq!(database["name"], "Some_Player · Lichess");
     assert_eq!(database["source"], "player");
     assert_eq!(database["games"], 3);
-    // The request is kept as checked, for the next update.
     assert_eq!(
         database["player"],
         json!({
@@ -193,7 +183,6 @@ async fn a_lichess_players_games_make_their_database_and_a_second_download_repla
         .collect();
     assert_eq!(reported.first().map(String::as_str), Some("downloading"));
     assert_eq!(reported.last().map(String::as_str), Some("done"));
-    // Preparing against them: their games with White, then with Black.
     assert_eq!(players(&core, &id, "white").await.len(), 2);
     assert_eq!(
         players(&core, &id, "black").await,
@@ -201,7 +190,6 @@ async fn a_lichess_players_games_make_their_database_and_a_second_download_repla
     );
     assert!(leftovers(profile.path()).is_empty());
 
-    // A second download of the same player, now with one game, replaces their games.
     sites.lichess.lock().unwrap().insert(
         "some_player".into(),
         game("Some_Player", "Newcomer", "1-0", "1. c4 e5"),

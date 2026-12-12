@@ -163,7 +163,6 @@ fn setup_fen(args: &[Value]) -> Out {
     Ok(Value::String(setup.fen()))
 }
 
-/// The side a turn names: White for `white`, Black for anything else, as the editor read it.
 fn side(turn: &str) -> shakmaty::Color {
     if turn == "white" {
         shakmaty::Color::White

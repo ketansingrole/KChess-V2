@@ -1,8 +1,3 @@
-//! Running broadcasts on Lichess as an account: the rounds it is a member of, its tournaments and
-//! rounds created and changed, a round reset or sent games; and a broadcast's games downloaded
-//! as PGN. Nothing here is tried again on its own: a write Lichess may already have taken is the
-//! organiser's to repeat.
-
 use serde::Deserialize;
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
@@ -18,10 +13,8 @@ use kchess_contracts::types::{
     MyBroadcastRound, Reply, UsageKind,
 };
 
-/// How many of the account's rounds are listed.
 const MY_ROUNDS: usize = 100;
 
-/// A round the account is a member of, with its tournament and whether it may change it.
 #[derive(Deserialize)]
 struct MyRoundRaw {
     round: RoundRaw,
@@ -42,7 +35,6 @@ struct StudyRaw {
     writeable: Loose<bool>,
 }
 
-/// `myBroadcastRounds(account)`: the broadcast rounds the account is a member of.
 pub async fn my_rounds(
     lichess: &Lichess,
     account: &str,
@@ -73,8 +65,6 @@ pub async fn my_rounds(
         .await
 }
 
-/// A tournament's form as Lichess's web form names its fields: every one, so an edit empties
-/// nothing the form had.
 fn tour_fields(form: &BroadcastForm) -> Vec<(&'static str, String)> {
     let info = &form.info;
     let text = |value: &Option<String>| value.clone().unwrap_or_default();
@@ -96,12 +86,10 @@ fn tour_fields(form: &BroadcastForm) -> Vec<(&'static str, String)> {
         ("visibility", form.visibility.as_str().to_string()),
     ]
     .into_iter()
-    // An empty field the form never had is left out: Lichess refuses an empty address.
     .filter(|(key, value)| !value.is_empty() || !key.starts_with("info."))
     .collect()
 }
 
-/// `createBroadcast(account, form)`: a new broadcast tournament run by the account.
 pub async fn create(
     lichess: &Lichess,
     account: &str,
@@ -127,14 +115,12 @@ pub async fn create(
         .await
 }
 
-/// An answer that says whether Lichess did it: `{ "ok": true }`.
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct Done {
     ok: Loose<bool>,
 }
 
-/// `{ "ok": true }`, or a failure saying Lichess did not.
 fn ok(raw: &Object<Done>, what: &str) -> CoreResult<bool> {
     if raw.0.as_ref().and_then(|raw| raw.ok.0) == Some(true) {
         Ok(true)
@@ -145,7 +131,6 @@ fn ok(raw: &Object<Done>, what: &str) -> CoreResult<bool> {
     }
 }
 
-/// `updateBroadcast(account, tourId, form)`: the whole of a tournament the account runs.
 pub async fn update(
     lichess: &Lichess,
     account: &str,
@@ -167,7 +152,6 @@ pub async fn update(
         .await
 }
 
-/// A round's form as Lichess's web form names its fields: only those the form has.
 fn round_fields(form: &BroadcastRoundForm) -> Vec<(&'static str, String)> {
     let mut fields = vec![("name", form.name.clone())];
     if let Some(source) = &form.source {
@@ -192,7 +176,6 @@ fn round_fields(form: &BroadcastRoundForm) -> Vec<(&'static str, String)> {
     fields
 }
 
-/// A round as Lichess answers a round created or changed: `{ round, tour, study, … }`.
 #[derive(Deserialize)]
 struct RoundAnswerRaw {
     round: RoundRaw,
@@ -206,7 +189,6 @@ fn round_answer(raw: &Value) -> CoreResult<BroadcastRoundRef> {
         })
 }
 
-/// `createBroadcastRound(account, tourId, round)`: a new round of a tournament the account runs.
 pub async fn create_round(
     lichess: &Lichess,
     account: &str,
@@ -228,8 +210,6 @@ pub async fn create_round(
         .await
 }
 
-/// `updateBroadcastRound(account, roundId, round)`: what the form names of a round the account
-/// runs, the rest left as it is (`patch`).
 pub async fn update_round(
     lichess: &Lichess,
     account: &str,
@@ -252,7 +232,6 @@ pub async fn update_round(
         .await
 }
 
-/// `resetBroadcastRound(account, roundId)`: every game of the round removed.
 pub async fn reset_round(lichess: &Lichess, account: &str, round: &str) -> CoreResult<Reply<bool>> {
     let path = format!("/api/broadcast/round/{}/reset", path_segment(round));
     lichess
@@ -268,7 +247,6 @@ pub async fn reset_round(lichess: &Lichess, account: &str, round: &str) -> CoreR
         .await
 }
 
-/// A game Lichess read from pushed PGN, or why it could not.
 #[derive(Deserialize)]
 struct PushedGameRaw {
     #[serde(default)]
@@ -281,7 +259,6 @@ struct PushedRaw {
     games: Loose<Vec<Loose<PushedGameRaw>>>,
 }
 
-/// `pushBroadcastRound(account, roundId, pgn)`: games sent to a round without a source.
 pub async fn push(
     lichess: &Lichess,
     account: &str,
@@ -318,8 +295,6 @@ pub async fn push(
         .await
 }
 
-/// A broadcast's games as PGN, one round's or every round's, handed to `on_text` as they arrive,
-/// with their clocks and comments; as a connected account, whose private rounds it may see.
 pub async fn broadcast_games(
     lichess: &Lichess,
     scope: BroadcastScope,
@@ -331,7 +306,6 @@ pub async fn broadcast_games(
         BroadcastScope::Round => format!("/api/broadcast/round/{}.pgn", path_segment(id)),
         BroadcastScope::Tour => format!("/api/broadcast/{}.pgn", path_segment(id)),
     };
-    // Read again only when Lichess refuses the login, before any game has come.
     let on_text = std::sync::Mutex::new(on_text);
     let on_text = &on_text;
     lichess

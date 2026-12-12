@@ -1,5 +1,3 @@
-//! Writing to a player: the message dialog.
-
 use super::*;
 use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::notice::PushNotice as _;
@@ -8,13 +6,10 @@ use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
 
-/// The message dialog: a private message from the active account.
 pub(crate) struct MessageDialog {
     account: String,
     username: String,
     pub(super) text: Entity<TextareaState>,
-    /// Sending, and its answer: a failure, or that the account was connected before messaging
-    /// was asked for and must connect again (`needs_reconnect`).
     sending: Loading,
     _subscriptions: Vec<Subscription>,
 }
@@ -46,8 +41,6 @@ impl MessageDialog {
         if text.is_empty() || self.sending.busy() {
             return;
         }
-        // Each try says for itself whether the account must reconnect (as creating a
-        // tournament does): an earlier banner stayed over a later, different failure.
         let turn = self.sending.start();
         cx.notify();
         let send = cx.global::<AppCore>().request(calls::build(|| {

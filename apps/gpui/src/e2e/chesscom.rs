@@ -1,10 +1,6 @@
-//! Chess.com players: added by name in Settings → Accounts, their games listed in History's
-//! Online tab and counted in Insights, and removed with their games.
-
 use super::Harness;
 use crate::pages::Page;
 
-/// The Online tab's games, once listed: the total and each game's opening.
 fn listed(app: &mut Harness, what: &str, ready: impl Fn(usize) -> bool) {
     app.wait_for(what, |_, cx| {
         crate::shell::view::<crate::pages::history::HistoryPage>(cx)
@@ -23,7 +19,6 @@ fn a_chesscom_player_is_synced_listed_counted_and_removed(cx: &mut gpui_kit::Tes
     app.click("chesscom-add");
     app.find("chesscom-sync-e2e_carol");
 
-    // Both games are in History, under the player's Chess.com account.
     app.with_window(|window, cx| crate::shell::open(Page::History, window, cx));
     app.click(("history-source", 2usize));
     listed(&mut app, "the Chess.com games", |total| total == 2);
@@ -32,7 +27,6 @@ fn a_chesscom_player_is_synced_listed_counted_and_removed(cx: &mut gpui_kit::Tes
     app.click("go-back");
     app.find(("lichess-game", 0usize));
 
-    // Insights count them for that account.
     app.open("Insights");
     app.wait_for("the Chess.com report", |_, cx| {
         crate::shell::view::<crate::pages::insights::InsightsPage>(cx).is_some_and(|page| {
@@ -43,7 +37,6 @@ fn a_chesscom_player_is_synced_listed_counted_and_removed(cx: &mut gpui_kit::Tes
         })
     });
 
-    // Removing the player removes their games.
     app.open_settings("Accounts");
     app.click("chesscom-remove-e2e_carol");
     app.click("ok");

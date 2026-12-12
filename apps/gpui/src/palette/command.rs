@@ -1,5 +1,3 @@
-//! The palette's entries, the groups they are shown in, and their ranking against a query.
-
 use std::rc::Rc;
 
 use gpui_kit::component::Icon;
@@ -12,37 +10,26 @@ use crate::pages::settings::SectionExt as _;
 use crate::pages::{PageCommand, Run};
 use crate::quick_pick;
 
-/// What sort of entry a command is, where a list takes some of them alone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Kind {
     Command,
-    /// A page, as the sidebar lists it.
     Page,
-    /// A category of Settings.
     Section,
-    /// Stockfish at a level as Black or a random side: the unsearched list shows each level once.
     OtherSide,
 }
 
-/// One entry the palette can run.
 #[derive(Clone)]
 pub(super) struct Command {
     pub(super) kind: Kind,
     pub(super) id: String,
     pub(super) label: String,
     pub(super) icon: Icon,
-    /// Dimmed text after the label.
     pub(super) detail: Option<String>,
-    /// Right-aligned state: "On", "Current", "In progress".
     pub(super) hint: Option<String>,
-    /// Words that find it but are not shown.
     pub(super) keywords: SharedString,
-    /// The keys that run it too, as its chips show them.
     pub(super) kbds: Option<String>,
     pub(super) run: Run,
-    /// Switches the palette's mode instead of running.
     pub(super) prefix: Option<&'static str>,
-    /// A Settings category's rows, any of which a search may open it at.
     rows: Option<(Section, Vec<&'static str>)>,
 }
 
@@ -93,7 +80,6 @@ impl Command {
         self
     }
 
-    /// A page's action or place, run as its page runs it.
     pub(super) fn of(command: PageCommand) -> Command {
         let PageCommand { info, detail, run } = command;
         Command {
@@ -111,14 +97,11 @@ impl Command {
         }
     }
 
-    /// The category's rows a search finds it by, as its own results.
     pub(super) fn rows(mut self, section: Section, rows: Vec<&'static str>) -> Command {
         self.rows = Some((section, rows));
         self
     }
 
-    /// A category found by one of its rows rather than its name: the result is that row, named
-    /// as Settings names it with the matched letters lit, and it opens the category there.
     fn at_row(&self, text: &str) -> Option<(Command, quick_pick::Match)> {
         let (section, rows) = self.rows.as_ref()?;
         if quick_pick::match_query(text, &self.label, "").is_some() {
@@ -144,13 +127,11 @@ impl Command {
     }
 }
 
-/// A group of results: its heading, and each entry with the ranges of its label to highlight.
 #[derive(Clone)]
 pub(super) struct Group {
     pub(super) label: Option<&'static str>,
     pub(super) items: Vec<(Command, Vec<(usize, usize)>)>,
     pub(super) score: f64,
-    /// Its list's place among those searched, which equal scores keep (`Made::Search`).
     pub(super) order: usize,
 }
 
@@ -170,8 +151,6 @@ pub(super) fn group(label: Option<&'static str>, commands: Vec<Command>) -> Opti
     })
 }
 
-/// Each command once, in the first group that has it: a page's own setting (Zen mode) is a
-/// setting too.
 pub(super) fn once_each(groups: Vec<Group>) -> Vec<Group> {
     let mut seen = std::collections::HashSet::new();
     groups

@@ -24,6 +24,10 @@ recompiled GPUI's chain in most of the 8 minutes its test build took.
 - on every platform of `.config/hakari.toml`, each package from outside the workspace that both the
   app and the rest of the workspace build has the same features in both `cargo tree`s.
 
+The app declares the shell's AppUserModelID property key itself (`PKEY_APP_USER_MODEL_ID`, as
+windows-rs's `Win32_Storage_EnhancedStorage` feature declares it), as GPUI's jump list declares its
+`PKEY_TITLE`, rather than enabling that feature, which GPUI's Windows crate does not.
+
 ## Consequences
 The app may not enable a feature of a shared dependency that the other packages do not; it enables
 only what they do, or the check names the package and both feature lists. Each check runs
@@ -35,3 +39,5 @@ only what they do, or the check names the package and both feature lists. Each c
   `tests::one_feature_set_for_the_app_and_the_rest`
 - `tooling/xtask/src/members.rs`
 - `.config/hakari.toml`
+- `apps/gpui/src/notifications/windows_shortcuts.rs`: `PKEY_APP_USER_MODEL_ID`
+- `vendor/gpui-pre-windows/src/destination_list.rs`: `PKEY_TITLE`

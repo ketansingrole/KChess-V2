@@ -1,27 +1,24 @@
-//! The game as played: the player's moves, the position shown and what follows a change.
-
 use super::*;
 
 impl ComputerPage {
     pub(crate) fn play(&mut self, uci: &str, cx: &mut Context<Self>) {
-        // Not before the saved game is restored, which would replace the move.
         if !self.saver.loaded() {
-            self.after_change(cx);
-            return self.board.update(cx, |board, cx| board.undo_move(cx));
+            return self.put_back_refused_move(cx);
         }
         let host = self.host();
         let (played, effects) = self.game.play(uci, &host);
         self.perform(Ok(effects), cx);
         if !played {
-            // Put the piece back where the position says it is: the board played it at once,
-            // and a refusal while it is still your turn redraws the same position.
-            self.after_change(cx);
-            self.board.update(cx, |board, cx| board.undo_move(cx));
+            self.put_back_refused_move(cx);
         }
         self.changed(cx);
     }
 
-    /// A move typed as SAN or UCI.
+    fn put_back_refused_move(&mut self, cx: &mut Context<Self>) {
+        self.after_change(cx);
+        self.board.update(cx, |board, cx| board.undo_move(cx));
+    }
+
     pub(crate) fn typed_move(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.interactive() {
             return;
@@ -40,7 +37,6 @@ impl ComputerPage {
         self.game.ply()
     }
 
-    /// Sound the low-time warning as the player's clock runs low.
     fn warn_low_time(&mut self, cx: &mut Context<Self>) {
         let host = self.host();
         if self.game.over() {
@@ -56,7 +52,6 @@ impl ComputerPage {
         self.game.color()
     }
 
-    /// The side at the bottom of the board: the player's, unless turned.
     pub(crate) fn orientation(&self) -> Color {
         if self.flipped {
             !self.user_color()
@@ -70,7 +65,6 @@ impl ComputerPage {
         self.game.setup().variant
     }
 
-    /// The FEN the game started from.
     #[cfg(any(test, feature = "test-support"))]
     pub fn setup_fen(&self) -> String {
         self.game.setup().fen.clone()
@@ -80,7 +74,6 @@ impl ComputerPage {
         self.game.thinking()
     }
 
-    /// The position after the first `ply` moves.
     pub(crate) fn position_at(&self, ply: usize) -> Option<shakmaty::variant::VariantPosition> {
         view::board_position_at(self.game.board(), ply)
     }
@@ -89,8 +82,6 @@ impl ComputerPage {
         self.game.board().sans().to_vec()
     }
 
-    /// The player may move now: it is their turn at the latest position, and not before the
-    /// saved game is restored, which would replace the move (and nothing is saved before then).
     pub(crate) fn interactive(&self) -> bool {
         self.saver.loaded()
             && self.engine == Engine::Ready
@@ -102,7 +93,6 @@ impl ComputerPage {
                 .is_some_and(|position| shakmaty::Position::turn(&position) == self.user_color())
     }
 
-    /// A move of the player's is on the board.
     pub(crate) fn can_takeback(&self) -> bool {
         let moves = self.moves().len();
         let user_to_move = self
@@ -115,8 +105,6 @@ impl ComputerPage {
         !self.moves().is_empty() && self.game.result().is_none()
     }
 
-    /// The game changed: show it, keep the clocks running, save it shortly and keep its place in
-    /// Game history up to date.
     pub(crate) fn changed(&mut self, cx: &mut Context<Self>) {
         let player = self.user_color();
         self.end_sound
@@ -130,8 +118,6 @@ impl ComputerPage {
         }
     }
 
-    /// A new game starts: the one before keeps its place in history and this one gets its own.
-    /// After a saved game that could not be read, this one is the player's to keep.
     pub(crate) fn reset_archive(&mut self, cx: &mut Context<Self>) {
         self.saver.open();
         if self.history.is_none() {
@@ -154,8 +140,6 @@ impl ComputerPage {
             self.orientation(),
             interactive.then_some(self.user_color()),
         );
-        // While Stockfish thinks, a move can be queued for the next turn, from the moment the
-        // player's move is on the board.
         let premove = (live && self.ply() == self.moves().len()).then_some(self.user_color());
         surface::board_options(&mut state, live, premove, cx);
         self.board

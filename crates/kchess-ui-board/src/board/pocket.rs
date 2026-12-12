@@ -1,7 +1,3 @@
-//! Crazyhouse pockets: the pieces a side has captured and may drop back onto the board, shown
-//! beside that side's name as Lichess shows them. Click one to pick it (the board then marks
-//! where it can land) or drag it onto a square.
-
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::h_flex;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -16,8 +12,7 @@ use crate::theme::{Palette, Tint, radii, tint};
 use crate::widgets::KeyboardFocus as _;
 use crate::widgets::Pressable as _;
 
-/// The droppable roles, in Lichess's pocket order.
-const ROLES: [Role; 5] = [
+const LICHESS_POCKET_ORDER: [Role; 5] = [
     Role::Pawn,
     Role::Knight,
     Role::Bishop,
@@ -25,10 +20,8 @@ const ROLES: [Role; 5] = [
     Role::Queen,
 ];
 
-/// A pocket piece dragged towards the board.
 pub(super) struct PocketPiece(pub Role);
 
-/// The piece a dragged spare or pocket piece shows under the pointer.
 pub struct PieceGhost {
     pub image: SharedString,
 }
@@ -39,13 +32,12 @@ impl Render for PieceGhost {
     }
 }
 
-/// The pocket of `color` for the position on `board`; `None` outside Crazyhouse.
 pub fn pocket(board: &Entity<ChessBoard>, color: Color, cx: &App) -> Option<AnyElement> {
     let shown = board.read(cx);
     let held = *shown.state.pockets.as_ref()?.get(color);
     let movable = shown.state.movable == Some(color);
     let picked = shown.selected_drop.filter(|_| movable);
-    let drops: Vec<Role> = ROLES
+    let drops: Vec<Role> = LICHESS_POCKET_ORDER
         .into_iter()
         .filter(|role| movable && shown.state.drops.contains_key(role))
         .collect();
@@ -57,7 +49,7 @@ pub fn pocket(board: &Entity<ChessBoard>, color: Color, cx: &App) -> Option<AnyE
         text::SIDE_BLACK
     };
     let cell = px(28.);
-    let slots = ROLES.into_iter().map(|role| {
+    let slots = LICHESS_POCKET_ORDER.into_iter().map(|role| {
         let count = *held.get(role);
         let image = SharedString::from(looks::piece_path(&set, Piece { color, role }));
         let can_drop = drops.contains(&role);

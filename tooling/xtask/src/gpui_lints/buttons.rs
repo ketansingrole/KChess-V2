@@ -1,13 +1,6 @@
-//! `small_target`, `unnamed_button` and `loading_grows`: a kit button's chain, judged once.
-
 use super::*;
 
 impl Lints {
-    /// The kit button `call`'s chain builds, judged once, from the whole chain: its shorter tails
-    /// are visited after it, and would miss a `min_h` or a `label` that follows. An `.xsmall()`
-    /// without a `min_h` that keeps it a 24 px target, no name anywhere in the chain (its
-    /// `when` closures too) unless the call it is given to names it (`named`), and a `.loading`
-    /// with no icon for its spinner to stand in.
     pub(super) fn button(&mut self, call: &syn::ExprMethodCall, named: bool) {
         let mut methods = Vec::new();
         let mut links = Vec::new();
@@ -110,7 +103,6 @@ impl Lints {
     }
 }
 
-/// Whether a button chain names its button anywhere: `.label(…)`, `.accessibility_label(…)`.
 struct Named(bool);
 
 impl<'ast> Visit<'ast> for Named {
@@ -120,7 +112,6 @@ impl<'ast> Visit<'ast> for Named {
     }
 }
 
-/// Whether a button chain calls the method `.0` anywhere, its `when` closures too.
 struct Calls(&'static str, bool);
 
 impl<'ast> Visit<'ast> for Calls {

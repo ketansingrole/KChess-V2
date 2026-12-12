@@ -1,8 +1,3 @@
-//! The app's log: core and app lines, `[scope] message`, to stderr and to the profile's bounded
-//! `logs/kchess.log`, for Settings → Storage → Export diagnostics. Lines are
-//! redacted as they are written: tokens, credentials and email addresses never reach the file.
-//! Debug lines appear only with `KCHESS_DEBUG=1`.
-
 use std::fs::{self, File, OpenOptions};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -10,8 +5,7 @@ use std::sync::{Mutex, OnceLock};
 
 use kchess_contracts::Level;
 
-/// Each file's bound; two older files are kept beside it.
-const MAX_BYTES: u64 = 512 * 1024;
+const MAX_FILE_BYTES: u64 = 512 * 1024;
 
 struct FileLog {
     dir: PathBuf,
@@ -26,8 +20,8 @@ impl FileLog {
     }
 
     fn append(&mut self, line: &str) -> std::io::Result<()> {
-        let bytes = &line.as_bytes()[..line.len().min(MAX_BYTES as usize)];
-        if self.size + bytes.len() as u64 > MAX_BYTES {
+        let bytes = &line.as_bytes()[..line.len().min(MAX_FILE_BYTES as usize)];
+        if self.size + bytes.len() as u64 > MAX_FILE_BYTES {
             if fs::metadata(self.path(0)).is_ok_and(|meta| meta.len() > 0) {
                 let _ = fs::remove_file(self.path(2));
                 let _ = fs::rename(self.path(1), self.path(2));
@@ -57,7 +51,6 @@ fn open(path: &Path) -> std::io::Result<File> {
     options.open(path)
 }
 
-/// Start writing to `<data dir>/logs`; until then lines go to stderr only.
 pub fn init(data_dir: &Path) {
     let dir = data_dir.join("logs");
     if let Err(cause) = fs::create_dir_all(&dir) {
@@ -74,7 +67,6 @@ pub fn write(level: Level, scope: &str, message: &str) {
     if level == Level::Debug && kchess_host::env::var("KCHESS_DEBUG").as_deref() != Some("1") {
         return;
     }
-    // Not `eprintln!`: it panics when stderr is gone (a terminal closed under a running app).
     let _ = writeln!(std::io::stderr(), "{} [{scope}] {message}", level.name());
     if let Some(log) = LOG.get()
         && let Ok(mut log) = log.lock()
@@ -84,12 +76,10 @@ pub fn write(level: Level, scope: &str, message: &str) {
             "{time} {} [{scope}] {message}\n",
             level.name().to_uppercase()
         ));
-        // Disk trouble never stops the app or recurses into the log.
         let _ = log.append(&line);
     }
 }
 
-/// This launch's id, so a shared log can be split by session when handed over.
 pub fn session_id() -> &'static str {
     static ID: OnceLock<String> = OnceLock::new();
     ID.get_or_init(|| {
@@ -102,7 +92,6 @@ pub fn session_id() -> &'static str {
     })
 }
 
-/// The log files, oldest first, redacted again.
 pub fn read() -> Vec<String> {
     let Some(log) = LOG.get() else {
         return Vec::new();
@@ -140,14 +129,9 @@ pub fn diagnostics_file_name() -> String {
     format!("kchess-diagnostics-{}.json", kchess_ui::dates::today_iso())
 }
 
-/// A failure nobody returns is logged, with the file and line that dropped it and the cause behind
-/// it, rather than lost to `let _ =` (Zed's `log_err`). The value comes back as an `Option` for the caller to go on with.
 pub trait ResultExt<T> {
-    /// The value, or `None` with the error logged as an error: a failure needing attention.
     #[track_caller]
     fn log_err(self) -> Option<T>;
-    /// The value, or `None` with the error logged as a warning: a failure the app recovers from
-    /// (a leftover file, a cache it rebuilds).
     #[track_caller]
     fn warn_on_err(self) -> Option<T>;
 }
@@ -166,8 +150,6 @@ impl<T, E: std::fmt::Display> ResultExt<T> for Result<T, E> {
     }
 }
 
-/// The error as a log line says it: `{:#}`, so a core error's cause (`CoreError::detail`), or an
-/// error chain's, is written beside its message.
 fn dropped(level: Level, error: &dyn std::fmt::Display, at: &std::panic::Location<'_>) {
     write(
         level,
@@ -176,9 +158,7 @@ fn dropped(level: Level, error: &dyn std::fmt::Display, at: &std::panic::Locatio
     );
 }
 
-/// Removing what may already be gone: its absence is success.
 pub(crate) trait IoResultExt {
-    /// `Ok` when the operation failed only because the file or folder is not there.
     fn ok_if_missing(self) -> std::io::Result<()>;
 }
 

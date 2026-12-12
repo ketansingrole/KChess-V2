@@ -1,5 +1,3 @@
-//! Which connected account plays online.
-
 use gpui_kit::{App, Context};
 use kchess_domain::records::accounts::{ListedAccount, connected_account_index};
 
@@ -7,7 +5,6 @@ use super::Accounts;
 use crate::prefs::ViewPreference;
 
 impl Accounts {
-    /// The account that plays online.
     pub fn active(&self, cx: &App) -> Option<String> {
         active_account(self.all(), cx)
     }
@@ -21,8 +18,6 @@ impl Accounts {
     }
 }
 
-/// The account Lichess actions use: the one chosen for online play when it
-/// is connected, else the first connected one.
 pub(crate) fn active_account(
     accounts: &[kchess_contracts::types::Account],
     cx: &App,
@@ -42,7 +37,6 @@ pub(crate) fn active_account(
     listed[index].username.map(str::to_string)
 }
 
-/// Which connected account plays.
 pub fn set_active_account(account: &str, cx: &mut App) {
     crate::prefs::set(cx, ViewPreference::OnlineAccount(Some(account.to_string())));
 }
@@ -51,8 +45,6 @@ pub fn set_active_account(account: &str, cx: &mut App) {
 mod tests {
     use crate::accounts::testing::*;
 
-    /// Lichess actions use the account chosen for online play while it is connected, else the
-    /// first connected one; a player only followed never plays.
     #[gpui_kit::test]
     fn the_active_account_is_the_one_chosen_while_it_is_connected(
         cx: &mut gpui_kit::TestAppContext,

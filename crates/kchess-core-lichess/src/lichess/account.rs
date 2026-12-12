@@ -1,6 +1,3 @@
-//! An account's own settings on Lichess: the preferences KChess has settings for, its email
-//! address, and kid mode.
-
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 
@@ -9,15 +6,12 @@ use super::decode::Loose;
 use kchess_contracts::error::Result as CoreResult;
 use kchess_contracts::types::{LichessPreferences, UsageKind};
 
-/// `GET /api/account/preferences`: `{ prefs: {…}, language }`.
 #[derive(Deserialize, Default)]
 struct PreferencesAnswer {
     #[serde(default)]
     prefs: Loose<PrefsRaw>,
 }
 
-/// The preferences read; Lichess sends some as numbers, others as booleans, and changed a few
-/// from one to the other over the years, so each is read loosely.
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 struct PrefsRaw {
@@ -43,7 +37,6 @@ struct PrefsRaw {
     theme: Loose<String>,
 }
 
-/// A yes or no that Lichess sends as `true` or as `1`.
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Flag {
@@ -67,7 +60,6 @@ struct KidAnswer {
 }
 
 impl Lichess {
-    /// `account`'s preferences that KChess has settings for. Needs `preference:read`.
     pub async fn account_preferences(
         &self,
         account: &str,
@@ -96,7 +88,6 @@ impl Lichess {
         .await
     }
 
-    /// Whether `account` is in kid mode. Needs `preference:read`.
     pub async fn account_kid(&self, account: &str) -> CoreResult<Reply<bool>> {
         self.as_account(account, UsageKind::Profile, |auth| async move {
             let answer: KidAnswer = self
@@ -109,7 +100,6 @@ impl Lichess {
         .await
     }
 
-    /// Turn `account`'s kid mode on or off. Needs `preference:write`.
     pub async fn set_account_kid(&self, account: &str, on: bool) -> CoreResult<Reply<bool>> {
         self.as_account(account, UsageKind::Profile, |auth| async move {
             self.client()

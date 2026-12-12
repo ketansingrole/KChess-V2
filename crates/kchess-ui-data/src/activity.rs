@@ -1,6 +1,3 @@
-//! Lines of Lichess activity by day: a player's activity on Players, and the Following list's
-//! timeline on Following, each name in them a link to the player (`player_search::player_link`).
-
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -21,20 +18,16 @@ use crate::widgets;
 
 const PAST_PICTURE: Pixels = px(22.);
 
-/// One line (`ActivityItem`) and, on a timeline, the player it is about.
 pub struct ActivityRow {
     pub player: Option<String>,
     pub item: ActivityItem,
 }
 
-/// One day and its lines.
 pub struct ActivityGroup {
     pub label: String,
     pub rows: Vec<ActivityRow>,
 }
 
-/// The day as people say it: today, yesterday, a weekday this week, then the date (with its year
-/// when it is not this one).
 fn day_label(millis: f64, today: jiff::civil::Date) -> String {
     let Some(day) = crate::dates::local(millis) else {
         return String::new();
@@ -53,7 +46,6 @@ fn today() -> jiff::civil::Date {
     jiff::ZonedDateTime::now().date()
 }
 
-/// A player's activity (`ActivityDay`s), one heading per day.
 pub fn activity_groups(days: &[ActivityDay]) -> Vec<ActivityGroup> {
     let today = today();
     days.iter()
@@ -71,7 +63,6 @@ pub fn activity_groups(days: &[ActivityDay]) -> Vec<ActivityGroup> {
         .collect()
 }
 
-/// Timeline entries (newest first) under the day they happened.
 pub fn timeline_groups(entries: &[TimelineEntry]) -> Vec<ActivityGroup> {
     timeline_groups_on(entries, today())
 }
@@ -111,7 +102,6 @@ fn glyph(kind: ActivityKind) -> &'static str {
     }
 }
 
-/// What happened, a name in it a profile link.
 fn line(id: (&'static str, usize), item: &ActivityItem, palette: &Palette) -> Div {
     let text = text::said(&item.text);
     let named = item
@@ -148,7 +138,6 @@ fn line(id: (&'static str, usize), item: &ActivityItem, palette: &Palette) -> Di
     }
 }
 
-/// The rating a line ended at and how far it moved, in columns as on the leaderboard.
 fn rating(item: &ActivityItem, palette: &Palette) -> Div {
     let cells = h_flex()
         .w(px(104.))
@@ -181,7 +170,6 @@ fn rating(item: &ActivityItem, palette: &Palette) -> Div {
     )
 }
 
-/// A player's picture and name, a profile link.
 fn player(id: ElementId, name: &str, palette: &Palette) -> Div {
     h_flex()
         .min_w_0()
@@ -196,9 +184,6 @@ fn player(id: ElementId, name: &str, palette: &Palette) -> Div {
         )
 }
 
-/// The groups as a table: the day once in its column, on a timeline the player once a day beside
-/// their lines, what happened, and the rating it moved. When `narrow`, the day heads its lines and
-/// each player heads theirs, so the text keeps the width.
 pub fn activity_list(
     id: &'static str,
     groups: &[ActivityGroup],
@@ -226,10 +211,9 @@ pub fn activity_list(
             let mut rows = Vec::new();
             for row in &group.rows {
                 index += 1;
-                // A player's lines of the day follow each other: their name heads the first.
-                let first = row.player.as_deref() != shown;
+                let heads_their_lines = row.player.as_deref() != shown;
                 shown = row.player.as_deref();
-                let name = row.player.as_deref().filter(|_| first);
+                let name = row.player.as_deref().filter(|_| heads_their_lines);
                 let link = ElementId::NamedInteger(format!("{id}-player").into(), index as u64);
                 if narrow && let Some(name) = name {
                     rows.push(
@@ -262,7 +246,6 @@ pub fn activity_list(
                                     }),
                             )
                         })
-                        // Under its player's name, past the picture.
                         .when(players && narrow, |line| line.margin_start(PAST_PICTURE))
                         .child(line((id, index), &row.item, palette))
                         .child(rating(&row.item, palette))
@@ -279,7 +262,6 @@ pub fn activity_list(
                 h_flex()
                     .gap(space::S)
                     .items_start()
-                    // On the lines' first baseline.
                     .child(day.w(px(88.)).pt(space::XS).pad_start(space::S))
                     .child(lines)
             };

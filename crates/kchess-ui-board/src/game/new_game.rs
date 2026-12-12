@@ -1,7 +1,3 @@
-//! What both new-game dialogs share (Play with computer's options, Over the board's new game):
-//! the variant list and its hint, the Chess960 number with a random one, the optional FEN, the
-//! clock list (`CLOCKS`), and Cancel and Start.
-
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::select::{Select, SelectState};
@@ -19,10 +15,8 @@ use super::{CLOCKS, chess960, drawn};
 use crate::theme::Palette;
 use crate::widgets;
 
-/// A list of labels, as both dialogs' selects hold them.
 pub type Choices = Entity<SelectState<Vec<SharedString>>>;
 
-/// The row chosen in `select`: the first while none is.
 pub fn row(select: &Choices, cx: &App) -> usize {
     select
         .read(cx)
@@ -30,7 +24,6 @@ pub fn row(select: &Choices, cx: &App) -> usize {
         .map_or(0, |index| index.row)
 }
 
-/// The Chess960 position number typed, from 0 to 959.
 pub fn number960(text: &str) -> Option<i64> {
     text.trim()
         .parse::<i64>()
@@ -38,17 +31,14 @@ pub fn number960(text: &str) -> Option<i64> {
         .filter(|n| (0..=959).contains(n))
 }
 
-/// The number of the Chess960 start `fen`, when it is one.
 pub fn chess960_number(fen: &str) -> Option<i64> {
     (0..960).find(|&n| chess960(n) == fen)
 }
 
-/// "Crazyhouse start": what an empty FEN field starts from.
 pub fn start_label(variant: Variant) -> String {
     text::board::start(text::variant_named(variant).as_str())
 }
 
-/// `variants`' list, on the one at `row`.
 pub fn variant_select<T: 'static, I: Iterator<Item = Variant>>(
     variants: impl Fn() -> I + 'static,
     row: usize,
@@ -69,7 +59,6 @@ pub fn variant_select<T: 'static, I: Iterator<Item = Variant>>(
     })
 }
 
-/// The clocks' list (`CLOCKS`), on the one at `row`.
 pub fn clock_select<T: 'static>(row: usize, window: &mut Window, cx: &mut Context<T>) -> Choices {
     cx.new(|cx| {
         SelectState::new(
@@ -84,12 +73,10 @@ pub fn clock_select<T: 'static>(row: usize, window: &mut Window, cx: &mut Contex
     })
 }
 
-/// The minutes and increment of the clock at `row` of `CLOCKS`; none for "∞".
 pub fn clock_at(row: usize) -> Option<(f64, f64)> {
     CLOCKS.get(row).and_then(|(_, clock)| *clock)
 }
 
-/// A random Chess960 number put in `number`; false when the system had none to give.
 pub fn draw_number(number: &Entity<InputState>, window: &mut Window, cx: &mut App) -> bool {
     let Some(n) = drawn(kchess_games::random_chess960()) else {
         return false;
@@ -98,7 +85,6 @@ pub fn draw_number(number: &Entity<InputState>, window: &mut Window, cx: &mut Ap
     true
 }
 
-/// The variant's list, with what is different about the variant chosen under it.
 pub fn variant_field(variant: &Choices, hint: Option<String>, palette: &Palette) -> Div {
     widgets::field(
         text::board::VARIANT.as_str(),
@@ -114,7 +100,6 @@ pub fn variant_field(variant: &Choices, hint: Option<String>, palette: &Palette)
     }))
 }
 
-/// Chess960's position number, and Random, which runs `on_random`.
 pub fn chess960_field(
     number: &Entity<InputState>,
     problem: Option<SharedString>,
@@ -142,7 +127,6 @@ pub fn chess960_field(
         )
 }
 
-/// The FEN a variant game starts from, its usual start while it is empty.
 pub fn start_fen_field(
     fen: &Entity<InputState>,
     problem: Option<SharedString>,
@@ -156,7 +140,6 @@ pub fn start_fen_field(
     )
 }
 
-/// Cancel, and the button that starts the game, `start` (its id and label), unless `blocked`.
 pub fn actions(
     cancel: &'static str,
     (start, label): (&'static str, &'static str),

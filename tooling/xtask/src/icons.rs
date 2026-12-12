@@ -1,15 +1,3 @@
-//! The icons the app names (`icon("name")` in its sources, `members::APP_SOURCES`, or a table's
-//! `"name"` that is in `ICONS`), as SVG files in `apps/gpui/assets/icons`: Microsoft's Fluent UI
-//! System Icons (MIT, `THIRD_PARTY_NOTICES.md`), each drawn for its own sizes on that size's
-//! pixel grid, and KChess's own drawings in
-//! `tooling/xtask/icons` for what Fluent has no icon for (chess pieces, swords, variants), drawn
-//! the same way on the 16 px grid. The app keeps its names (`ICONS` maps each to its drawing).
-//!
-//! `name.svg` is the 16 px drawing and `name@N.svg` the one for N px; GPUI draws an icon with the
-//! drawing that fits its size on screen (`vendor/gpui-pre/KCHESS-PATCH.md`). Writing fetches the
-//! pinned package; `check` needs no network: every named icon has its files and every file is
-//! named.
-
 use std::collections::{BTreeSet, HashMap};
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
@@ -19,13 +7,11 @@ use sha2::Digest as _;
 
 use crate::util::{Result, root, say};
 
-/// `@fluentui/svg-icons`, pinned by npm's integrity hash.
 const PACKAGE: &str = "https://registry.npmjs.org/@fluentui/svg-icons/-/svg-icons-1.1.345.tgz";
 const INTEGRITY: &str = "sha512-Mz5e5BFKtvRN5Yiwrs5JqZRKgd8Rt8S3YiCAuwOWudmm7NA14Y8Ijr8QzMrE6gtNdoUP6/om7ue0lBQJLL57Mw==";
 
 const SIZES: [u32; 7] = [12, 16, 20, 24, 28, 32, 48];
 
-/// Each icon the app names, and the Fluent icon drawn for it (`None`: KChess's own drawing).
 const ICONS: &[(&str, Option<&str>)] = &[
     ("arrow-left", Some("arrow_left")),
     ("arrow-left-right", Some("arrow_swap")),
@@ -235,8 +221,6 @@ pub fn named(text: &str) -> BTreeSet<String> {
     names
 }
 
-/// The `ICONS` names `text` writes as a whole string literal: the tables that keep an icon's
-/// name beside its label (`("Sound", "volume-2", …)`) and hand it to `icon` later.
 pub fn listed(text: &str) -> BTreeSet<String> {
     text.split('"')
         .filter(|piece| ICONS.iter().any(|(name, _)| name == piece))
@@ -260,12 +244,10 @@ fn folder() -> PathBuf {
     root().join("apps/gpui/assets/icons")
 }
 
-/// KChess's own drawing of `name`.
 fn drawing(name: &str) -> PathBuf {
     root().join(format!("tooling/xtask/icons/{name}.svg"))
 }
 
-/// The icon a file draws: `name` for `name.svg` and `name@16.svg`.
 fn icon_of(file: &str) -> Option<&str> {
     let stem = file.strip_suffix(".svg")?;
     Some(stem.split_once('@').map_or(stem, |(name, _)| name))
@@ -280,7 +262,6 @@ fn present() -> BTreeSet<String> {
         .collect()
 }
 
-/// `icons --check`: the files match the names in the sources, and each name has its drawing.
 pub fn check() -> Result {
     let (wanted, present) = (wanted(), present());
     let missing: Vec<&String> = wanted.difference(&present).collect();
@@ -318,7 +299,6 @@ pub fn check() -> Result {
     ))
 }
 
-/// The Fluent package's regular drawings of `names`, by name and size.
 fn fluent(names: &BTreeSet<&str>) -> Result<HashMap<(String, u32), Vec<u8>>> {
     let cache = root().join("target/fluent-svg-icons-1.1.345.tgz");
     if !cache.exists() {
@@ -362,7 +342,6 @@ fn fluent(names: &BTreeSet<&str>) -> Result<HashMap<(String, u32), Vec<u8>>> {
     Ok(drawings)
 }
 
-/// `icons`: write the files the sources name, and remove the rest.
 pub fn write() -> Result {
     let wanted = wanted();
     let icons: Vec<(&str, Option<&str>)> = ICONS

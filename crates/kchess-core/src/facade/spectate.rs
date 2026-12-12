@@ -1,5 +1,3 @@
-//! Lichess TV and broadcasts.
-
 use kchess_contracts::check::{
     BroadcastPageNumber, BroadcastPlayerId, BroadcastQuery, GameId, GameIds, LichessId,
     LichessPictureUrl, PgnText, StreamUsers, TvChannelKey, Username, WatchSession,
@@ -137,8 +135,8 @@ impl SpectateApi for Core {
             tour_id.into_string(),
             round_id.map(|round| round.into_string()),
         );
-        // Turning one on, or one round of a whole tournament's off, needs its rounds as they are.
-        let detail = if on || round.is_some() {
+        let needs_rounds_as_they_are = on || round.is_some();
+        let detail = if needs_rounds_as_they_are {
             Some(watch::broadcast_tour(self.services.lichess(), &tour).await?)
         } else {
             None

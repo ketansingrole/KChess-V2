@@ -70,3 +70,9 @@ Only reads are held. A write must finish, so its wait is detached, never held.
 - `crates/kchess-page-computer/src/page.rs`: `ComputerPage::check_engine`,
   `ComputerPage::engine_checked` (only the latest check's answer counts)
 - `crates/kchess-ui-board/src/ai.rs`: `Ai`, `Ai::refresh`, `Ai::adopt`, `Ai::connect`, `Ai::disconnect`, `Ai::choose`
+- `crates/kchess-page-database/src/search.rs`: `DatabasePage::load` (a search a newer one
+  replaces before its answer is dropped by `Loading::load`, which stops it in the core rather
+  than counting a million games for nobody)
+- `crates/kchess-page-settings/src/voice_history.rs`: `VoiceHistory::load` (a reload, after
+  clearing the history or on Refresh, replaces a read still on its way, which would otherwise
+  bring back what was cleared)

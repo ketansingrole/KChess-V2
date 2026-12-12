@@ -1,6 +1,3 @@
-//! Tidying a database through the core: its copies of a game removed, the first kept, and one
-//! player's spellings merged into one name, which searches and the games' PGN then use.
-
 use kchess_core::{Config, Core};
 use serde_json::{Value, json};
 
@@ -44,10 +41,8 @@ async fn a_database_drops_its_copies_and_merges_a_player_s_spellings() {
     let ruy = "1. e4 e5 2. Nf3 Nc6 3. Bb5 a6";
     let pgn = [
         game("Carlsen, Magnus", "Caruana, Fabiano", "2024.01.02", ruy),
-        // The same game from another source, twice.
         game("Carlsen, Magnus", "Caruana, Fabiano", "2024.01.02", ruy),
         game("Carlsen, Magnus", "Caruana, Fabiano", "2024.01.02", ruy),
-        // Not copies: another day, other moves, another opponent.
         game("Carlsen, Magnus", "Caruana, Fabiano", "2024.01.03", ruy),
         game(
             "Carlsen, Magnus",
@@ -56,7 +51,6 @@ async fn a_database_drops_its_copies_and_merges_a_player_s_spellings() {
             "1. d4 d5",
         ),
         game("Carlsen, Magnus", "Ding, Liren", "2024.01.02", ruy),
-        // Other spellings, one game with a variation, which keeps its whole text.
         game(
             "Carlsen, M",
             "Ding, Liren",
@@ -97,7 +91,6 @@ async fn a_database_drops_its_copies_and_merges_a_player_s_spellings() {
     assert_eq!(duplicates, json!(0));
     let status = core.call("gameDbStatus", vec![]).await.expect("status");
     assert_eq!(status["databases"][0]["games"], json!(6));
-    // The tree counts the Ruy Lopez's games once each: three were left of five.
     let lookup = core
         .call(
             "gameDbNovelty",
@@ -154,7 +147,6 @@ async fn a_database_drops_its_copies_and_merges_a_player_s_spellings() {
         .await
         .expect("groups");
     assert_eq!(groups, json!([]));
-    // Every game opens with the merged name, the one kept as its text too.
     let page = core
         .call(
             "gameDbGames",

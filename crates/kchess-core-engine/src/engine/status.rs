@@ -1,7 +1,3 @@
-//! Engine status, identity and trust: which engine would run, the command that starts it, a key that changes when the executable
-//! does, the engine paths the frontends may persist, and whether the computer is playing.
-//! Searches run in `search.rs`.
-
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -14,28 +10,18 @@ use super::managed::{Target, can_download, executable_name, managed_engine};
 use crate::host::{Host, Level};
 use kchess_contracts::error::{CoreError, Result};
 
-/// The identity of the bundled engine, the official Stockfish shipped beside the app. It never
-/// changes within a build, and differs from the WebAssembly build's (`stockfish-19-lite`) that early
-/// releases bundled, so analyses cached in a profile it used never mix the two engines.
 pub(crate) const BUNDLED_ENGINE_IDENTITY: &str = "stockfish-native";
 
-/// What the host supplies to find and start engines.
 #[derive(Clone, Debug)]
 pub struct EngineLocations {
-    /// The managed engine directory (`managed::default_dir`).
     pub managed_dir: PathBuf,
-    /// The platform whose official build may be downloaded.
     pub target: Target,
-    /// The Stockfish executable shipped beside the app.
     pub bundled: PathBuf,
-    /// The Fairy-Stockfish executable shipped beside the app, for variants other than Chess960.
     pub variant: PathBuf,
 }
 
 pub(crate) use kchess_contracts::types::EngineStatus;
 
-/// The engine the computer would use: a configured executable that is executable, else the
-/// bundled one. Not ready when neither is.
 pub async fn engine_status(
     host: &dyn Host,
     locations: &EngineLocations,
@@ -82,8 +68,6 @@ pub async fn engine_status(
     }
 }
 
-/// The bundled Fairy-Stockfish, which analyses the other variants: ready when it is executable.
-/// Its identity is its path, size and modification time, so caches never mix it with Stockfish.
 pub async fn variant_engine_status(host: &dyn Host, locations: &EngineLocations) -> EngineStatus {
     let ready = is_executable_file(host, &locations.variant).await;
     if !ready {
@@ -123,8 +107,6 @@ async fn is_executable_file(host: &dyn Host, path: &Path) -> bool {
     }
 }
 
-/// The command that starts the engine `status` names: the bundled executable or the configured
-/// one. The command is not spawned; the caller chooses its stdio.
 pub(crate) fn engine_command(locations: &EngineLocations, status: &EngineStatus) -> Command {
     if status.bundled {
         Command::new(&locations.bundled)
@@ -133,8 +115,6 @@ pub(crate) fn engine_command(locations: &EngineLocations, status: &EngineStatus)
     }
 }
 
-/// A key that changes when the selected executable does: the bundled identity, or the path with
-/// its size and modification time.
 pub async fn engine_identity(status: &EngineStatus) -> Result<String> {
     if status.bundled {
         return Ok(BUNDLED_ENGINE_IDENTITY.to_string());
@@ -158,19 +138,14 @@ pub async fn engine_identity(status: &EngineStatus) -> Result<String> {
     ))
 }
 
-/// The downloaded engine's executable in `managed_dir`.
 pub(crate) fn managed_path(managed_dir: &Path) -> PathBuf {
     managed_dir.join(executable_name())
 }
 
-/// Whether a search is running, or a move was computed within `within_ms` of `now` (milliseconds
-/// since the epoch). `last_move_at` is 0 before any move.
 pub(crate) fn computer_playing(active: bool, last_move_at: i64, within_ms: i64, now: i64) -> bool {
     active || now.saturating_sub(last_move_at) < within_ms
 }
 
-/// The engine paths the frontends may persist: the managed engine, or one the user picked in the
-/// native file dialog this session (or that is already saved).
 #[derive(Default)]
 pub(crate) struct EngineTrust {
     paths: Mutex<HashSet<OsString>>,
@@ -183,7 +158,6 @@ impl EngineTrust {
         });
     }
 
-    /// True for the managed executable and for every path trusted since the last `clear`.
     pub(crate) fn is_trusted(&self, path: &Path, managed_dir: &Path) -> bool {
         if path.as_os_str() == managed_path(managed_dir).as_os_str() {
             return true;
@@ -201,8 +175,6 @@ impl EngineTrust {
     }
 }
 
-/// Whether `path` may be executed (`access(2)` with `X_OK`). Windows has no such bit: there the
-/// check is existence.
 #[cfg(unix)]
 fn executable(path: &Path) -> bool {
     rustix::fs::access(path, rustix::fs::Access::EXEC_OK).is_ok()

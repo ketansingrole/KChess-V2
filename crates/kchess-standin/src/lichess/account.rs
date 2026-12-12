@@ -1,6 +1,3 @@
-//! The account itself: its profile and settings, its chats and synced games, and the public reads
-//! about accounts (permissions, profiles, activity).
-
 use std::net::TcpStream;
 use std::time::Duration;
 
@@ -9,15 +6,15 @@ use serde_json::{Value, json};
 
 use super::{GAME, Handle, Stand, ndjson_lines, reply};
 
-/// The public reads about accounts: which permissions logins have, the server's version, a
-/// player's activity and profiles.
+const OLD_LOGIN_SCOPES: &str = "board:play,challenge:read,challenge:write";
+const AUTO_QUEEN_ALWAYS: u8 = 3;
+const COORDINATES_OUTSIDE: u8 = 2;
+
 pub(super) fn public_accounts(
     stand: &Stand,
     request: &Request,
     out: &mut TcpStream,
 ) -> Option<std::io::Result<()>> {
-    // Lichess says which permissions each login has, by the logins in the body: every one KChess
-    // asks for, or the first few for a login granted before the rest were added.
     if (request.method.as_str(), request.path()) == ("POST", "/api/token/test") {
         let sessions = kchess_host::lock(&stand.sessions);
         let answer: serde_json::Map<String, Value> = request
@@ -29,7 +26,7 @@ pub(super) fn public_accounts(
                     .and_then(|code| sessions.get(code))
                     .map(|session| {
                         let scopes = if session.lock().old_login {
-                            "board:play,challenge:read,challenge:write".to_string()
+                            OLD_LOGIN_SCOPES.to_string()
                         } else {
                             stand.every_scope.clone()
                         };
@@ -48,7 +45,6 @@ pub(super) fn public_accounts(
             &json!({ "server": { "date": "2026-11-30T16:36:04Z", "commit": "090c812efcf2" } }),
         ));
     }
-    // A player's activity is public too: a few weeks of it, which each name staggers.
     if let Some(name) = request
         .path()
         .strip_prefix("/api/user/")
@@ -56,7 +52,6 @@ pub(super) fn public_accounts(
     {
         return Some(reply(out, &activity(name)));
     }
-    // Profiles are public: many at once, by the comma-separated names in the body.
     if request.method == "POST" && request.path() == "/api/users" {
         let played = kchess_host::lock(&stand.played);
         let users: Vec<Value> = request
@@ -79,7 +74,6 @@ pub(super) fn public_accounts(
     None
 }
 
-/// The account's chats, crosstables, synced games and settings.
 pub(super) fn own_account(
     request: &Request,
     session: &Handle,
@@ -117,21 +111,18 @@ pub(super) fn own_account(
                 .push(format!("POST /api/account/kid?{}", request.query_string()));
             reply(out, &json!({ "ok": true }))
         }
-        // Merida pieces on the blue board, always a queen, coordinates outside; the rest as a new
-        // KChess profile has it.
         ("GET", "/api/account/preferences") => reply(
             out,
             &json!({ "prefs": {
-                "pieceSet": "merida", "theme": "blue", "autoQueen": 3, "coords": 2,
+                "pieceSet": "merida", "theme": "blue",
+                "autoQueen": AUTO_QUEEN_ALWAYS, "coords": COORDINATES_OUTSIDE,
                 "premove": true, "destination": true, "highlight": true
             }, "language": "en-GB" }),
         ),
-
         _ => return None,
     })
 }
 
-/// The account's game download waits while `hold_games` is set: a sync still running.
 pub(super) fn hold_games(session: &Handle) {
     while session.lock().hold_games {
         std::thread::sleep(Duration::from_millis(5));
@@ -150,8 +141,6 @@ pub(super) fn account(username: &str) -> Value {
     })
 }
 
-/// A player's recent activity as Lichess sends it, days ago from today, different for each name
-/// so a merged timeline interleaves and its ratings go both ways.
 fn activity(name: &str) -> Value {
     const DAY: u64 = 86_400_000;
     let now = std::time::SystemTime::now()

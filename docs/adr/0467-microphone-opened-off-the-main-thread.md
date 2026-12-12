@@ -21,6 +21,9 @@ not stay on for the rest of the session.
   by `play_file` in the microphone's place, in real time, in chunks of `CHUNK_TIME`, so the app
   can be driven without a microphone. After the recording it sends two seconds of silence, so the
   recognizer hears the utterance end, then silence until the capture is dropped.
+- Settings' microphone test waits for `Opening::wait` on a background task
+  (`SettingsPage::toggle_mic_test`), and counts an opening microphone as running, so Stop drops
+  the opening before it answers.
 
 ## Consequences
 Nothing may call `Opening::wait` on the main thread. A change to `listen` must keep the stream on
@@ -29,3 +32,4 @@ stay real-time and end in silence, or the recognizer never closes the utterance.
 
 ## Where
 - `crates/kchess-ui-audio/src/voice/capture.rs`: `start`, `Opening`, `Opening::wait`, `listen`, `await_open`, `OPEN_TIMEOUT`, `Capture`, `play_file`, `TestAudio`
+- `crates/kchess-page-settings/src/voice.rs`: `SettingsPage::toggle_mic_test`, `SettingsPage::voice`

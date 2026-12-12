@@ -1,6 +1,3 @@
-//! The databases themselves: the list of them, the one run that may write into one (an import
-//! or a download), and their renaming and deletion.
-
 use std::path::PathBuf;
 use std::sync::Arc;
 #[cfg(test)]
@@ -27,7 +24,6 @@ impl GameDbService {
             match self.inner.info(&id).await {
                 Ok(Some(info)) => databases.push(info),
                 Ok(None) => {}
-                // One unreadable file must not hide the others: it is logged and left out.
                 Err(error) => {
                     self.inner.logged("status", Err::<(), _>(error)).ok();
                 }
@@ -37,8 +33,6 @@ impl GameDbService {
         Ok(GameDbStatus { databases, busy })
     }
 
-    /// The one run (an import or the broadcast games download) that may write, claimed for the
-    /// database `id`; refused while another runs.
     pub(super) fn claim(&self, id: &str) -> Result<Importing<'_>> {
         let running = Arc::new(Running {
             cancel: CancellationToken::new(),
@@ -51,7 +45,6 @@ impl GameDbService {
             ));
         }
         *slot = Some(Arc::clone(&running));
-        // A rebuild of "Your games" gives way, and runs again once this run has ended.
         if let Some(build) = lock(&self.inner.own.build).as_ref() {
             build.cancel();
         }
@@ -62,9 +55,6 @@ impl GameDbService {
         })
     }
 
-    /// Runs `work` as the one run that may write, into the database `id`: its last report says
-    /// whether it was done, failed or cancelled, a failure is logged as `what`'s, and its answer
-    /// is the database as the run left it.
     async fn write_run<Fut>(
         &self,
         what: &str,
@@ -99,8 +89,6 @@ impl GameDbService {
         self.inner.logged(what, result)
     }
 
-    /// `write_run` for a download: once Cancel came, it was cancelled, whatever failure the stop
-    /// caused on the way.
     pub(super) async fn download_run<Fut>(
         &self,
         what: &str,
@@ -120,7 +108,6 @@ impl GameDbService {
         .await
     }
 
-    /// Reads the PGN file at `path` into the database `into`, or a new one named `name`.
     pub async fn import(
         &self,
         path: String,
@@ -211,7 +198,6 @@ impl GameDbService {
         }
         self.inner.release(id).await;
         import::remove_files(&self.inner.file(id));
-        // A database made again under this id (the broadcast games) counts its imports afresh.
         self.inner.listed.forget();
         self.status().await
     }
@@ -225,7 +211,6 @@ impl GameDbService {
                 kchess_contracts::said::THAT_DATABASE_IS_NOT_ON_THIS_COMPUTER,
             ));
         }
-        // Two databases of one name could not be told apart in a picker.
         let taken = self.status().await?.databases.into_iter().any(|other| {
             other.id != id && other.name.trim().to_lowercase() == name.trim().to_lowercase()
         });
@@ -252,11 +237,9 @@ impl GameDbService {
 
 #[cfg(test)]
 mod tests {
-
     use super::super::tests::{GAMES, imported, service, source};
     use super::*;
 
-    /// The databases the list shows: each one's id and games.
     async fn listed(games: &GameDbService) -> Vec<(String, u64)> {
         let status = games.status().await.unwrap();
         status
@@ -266,8 +249,6 @@ mod tests {
             .collect()
     }
 
-    /// A database file that cannot be read is left out of the list, and logged, while the
-    /// others are listed.
     #[tokio::test]
     async fn an_unreadable_database_does_not_hide_the_others() {
         let (profile, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
@@ -285,7 +266,6 @@ mod tests {
             host.logs()
         );
         assert!(games.game("broken-000000", 1).await.is_err());
-        // The file stays: it is the person's, and deleting it is theirs to ask.
         assert!(broken.is_file());
     }
 }

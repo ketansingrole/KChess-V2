@@ -23,6 +23,12 @@ A nested build that inherits the variables Cargo sets for the test's own package
 rebuild for it, and the next outer build rebuild them back (2026-11-10: about 7 s for every test
 that built). `cargo llvm-cov` moves the target folder with a flag a nested build does not inherit.
 
+xtask is itself started by `cargo run`, so whatever it builds inherited xtask's own package
+variables. A build under xtask and a plain one (a CLI test's nested build of the scripted engine)
+then rebuilt ring, kchess-core and its binaries back and forth: the scripted engine kchess-core's
+tests were running changed on disk under them, and the warm engine restarted for the new
+executable (2026-11-11, in a test of the warm engine since renamed, under `check-fast`).
+
 ## Decision
 `workspace_binary` builds once per run, under `.kchess-test-builds.lock` in the profile folder,
 which every test process of the target folder shares; a stamp file records the run. The run is
@@ -34,6 +40,14 @@ The build removes the package variables (`is_package_variable`) and passes `--ta
 folder the test runs from. The returned `Built` holds the lock until dropped, and `copy_to`
 copies whole under another name first, so a test starting at the same time never runs half a
 copy, and only when the copy differs, as Windows refuses to replace a program that is running.
+
+The command line's tests copy the scripted engine into a folder of each call's own (the process
+ID and a counter), because the tests of one test binary run at once in one process, so no test
+ever runs or replaces another's half-written copy.
+
+xtask removes the package variables (`is_package_variable`) from its own environment before
+anything else (`forget_package_variables`, first in `main`), so what it runs builds as a plain
+`cargo` does; `CARGO`, the Cargo that ran xtask, stays.
 
 ## Consequences
 Callers copy the binary before dropping `Built`. A change to how the profile folder is found must
@@ -48,3 +62,5 @@ hold for both Cargo layouts and a copied target folder.
 - `crates/kchess-testkit/src/build.rs`: `build_command`
 - `crates/kchess-testkit/src/build.rs`: `is_package_variable`
 - `apps/gpui/src/e2e/mod.rs`: `engine`
+- `apps/cli/tests/cli.rs`: `scripted_engine_in`
+- `tooling/xtask/src/main.rs`: `forget_package_variables`

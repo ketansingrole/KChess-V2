@@ -1,8 +1,3 @@
-//! A game's result as PGN writes it: `1-0`, `0-1`, `1/2-1/2`, or `*` when there is none.
-//!
-//! Every result that crosses the core boundary or is stored in a document is this type, written
-//! as its PGN string, so a field that was a string reads and writes exactly as before.
-
 use std::fmt;
 
 use shakmaty::Color;
@@ -10,8 +5,6 @@ use shakmaty::Color;
 use crate::records::games::Outcome;
 
 crate::union!(
-    /// A game's result, as the PGN `Result` tag and the end of its movetext write it; `*`
-    /// (`Unknown`) when the game goes on, was abandoned, or its result is not known.
     GameResult {
         WhiteWins = "1-0",
         BlackWins = "0-1",
@@ -21,8 +14,6 @@ crate::union!(
 );
 
 impl GameResult {
-    /// A result as a PGN may write it: an en or em dash for the hyphen reads as the hyphen,
-    /// anything else as `*`.
     pub fn parse(text: &str) -> GameResult {
         match text {
             "1-0" | "1–0" | "1—0" => GameResult::WhiteWins,
@@ -32,12 +23,10 @@ impl GameResult {
         }
     }
 
-    /// Whether the text is a result token of a PGN's movetext, `*` included.
     pub fn is_token(text: &str) -> bool {
         text == "*" || GameResult::parse(text) != GameResult::Unknown
     }
 
-    /// The side that won; none for a draw or no result.
     pub fn winner(self) -> Option<Color> {
         match self {
             GameResult::WhiteWins => Some(Color::White),
@@ -46,7 +35,6 @@ impl GameResult {
         }
     }
 
-    /// The side `winner` names won: a win for it, else a draw.
     pub fn won_by(winner: Option<Color>) -> GameResult {
         match winner {
             Some(Color::White) => GameResult::WhiteWins,
@@ -55,12 +43,10 @@ impl GameResult {
         }
     }
 
-    /// A side won or the game was drawn.
     pub fn is_decided(self) -> bool {
         self != GameResult::Unknown
     }
 
-    /// The finished game's outcome; none for `*`.
     pub fn outcome(self) -> Option<Outcome> {
         match self {
             GameResult::WhiteWins => Some(Outcome::Wins(Color::White)),
@@ -71,7 +57,6 @@ impl GameResult {
     }
 }
 
-/// A finished game's result, or `*` while it goes on.
 impl From<Option<Outcome>> for GameResult {
     fn from(outcome: Option<Outcome>) -> Self {
         match outcome {
@@ -88,8 +73,6 @@ impl fmt::Display for GameResult {
     }
 }
 
-/// An optional result written as its string, and absence as the empty string, for a field that
-/// has always been a string empty while no result is known (`#[serde(with = "…")]`).
 pub mod empty_as_none {
     use super::GameResult;
     use serde::{Deserialize, Serialize};
@@ -118,8 +101,6 @@ pub mod empty_as_none {
 mod tests {
     use super::*;
 
-    /// What the PGN reader accepted before the type: the dashes typesetting puts in a result,
-    /// and nothing else (`½-½` and spaces included) read as a result.
     #[test]
     fn parse_reads_what_a_pgn_writes() {
         for (text, result) in [

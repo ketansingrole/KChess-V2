@@ -1,7 +1,3 @@
-//! Merge into a study: the games a search finds as one chapter whose moves are all of theirs,
-//! the most played the main line (`gameDbMergeGames`), in a new study or one picked; the chapter
-//! then opens on the analysis board.
-
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseId, LibraryId, StudyName};
@@ -17,7 +13,6 @@ use crate::core::AppCore;
 use crate::loading;
 use crate::target;
 
-/// Asks which study, then merges the `chosen` games of `from` into a new chapter of it.
 pub(crate) fn merge(from: DatabaseInfo, chosen: Chosen, window: &mut Window, cx: &mut App) {
     let library = cx.global::<StudyHandle>().0.read(cx);
     let ask = target::Ask {
@@ -90,8 +85,6 @@ fn start(
         .detach();
 }
 
-/// What the merge did: "Merged 12 games into “Najdorf games”", and the games left out when some
-/// were.
 pub(crate) fn summary(merged: &GameDbMerged, study: &str) -> String {
     let mut summary = text::database::merged_into(
         text::games_count(text::Count::of(merged.merged as f64)),

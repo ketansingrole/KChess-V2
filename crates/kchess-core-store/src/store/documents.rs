@@ -1,6 +1,3 @@
-//! One bounded JSON document per key: raw text access, parsing, decoding, and the damaged-study
-//! guard.
-
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Deserialize;
 use serde::de::IgnoredAny;
@@ -26,7 +23,6 @@ pub(crate) fn read_document_text(db: &Connection, key: &str) -> Result<Option<St
     .sql()
 }
 
-/// The parsed document; None when it is missing or not JSON.
 pub(crate) fn read_document(host: &dyn Host, db: &Connection, key: &str) -> Result<Option<Value>> {
     let Some(body) = read_document_text(db, key)? else {
         return Ok(None);
@@ -44,7 +40,6 @@ pub(crate) fn read_document(host: &dyn Host, db: &Connection, key: &str) -> Resu
     }
 }
 
-/// A document within its size limit, stored with its update time.
 pub(crate) fn write_document(
     db: &Connection,
     key: &str,
@@ -77,13 +72,9 @@ pub(crate) fn decode_archived_game_text(text: &str) -> Option<kchess_domain::lib
     parse_text(text).and_then(|raw| kchess_domain::library::decode_archived_game(&raw))
 }
 
-/// A document this release cannot read in full is never replaced: a mutation would write what
-/// it could read (often nothing) over it.
 pub(crate) const DAMAGED_DOCUMENT: kchess_contracts::said::Said =
     kchess_contracts::said::THIS_SAVED_DATA_IS_DAMAGED_OR_FROM;
 
-/// A versioned document's `version`: None when it is not a number, or the document is not an
-/// object.
 pub(crate) fn version(raw: &Value) -> Option<f64> {
     #[derive(Deserialize)]
     struct Versioned {
@@ -93,8 +84,6 @@ pub(crate) fn version(raw: &Value) -> Option<f64> {
     object::<Versioned>(raw).and_then(|document| document.version.0)
 }
 
-/// A document of `items`, counted (never copied): None when they are not a list, or the
-/// document is not an object.
 pub(crate) fn item_count(raw: &Value) -> Option<usize> {
     #[derive(Deserialize)]
     struct Listing {
@@ -103,13 +92,10 @@ pub(crate) fn item_count(raw: &Value) -> Option<usize> {
     object::<Listing>(raw).map(|document| document.items.len())
 }
 
-/// The stored document's `version` when it is newer than `known`.
 fn newer_version(raw: &Value, known: u64) -> bool {
     version(raw).is_some_and(|version| version > known as f64)
 }
 
-/// Refuses a mutation of `key` when its stored text is not JSON, is of a newer version than this
-/// release writes, or does not have the shape `readable` expects. A missing document is writable.
 pub(crate) fn assert_replaceable(
     db: &Connection,
     key: &str,
@@ -129,7 +115,6 @@ pub(crate) fn assert_replaceable(
     }
 }
 
-/// The study library could not be read, told apart by its kind, not its words.
 pub(crate) fn damaged_studies() -> CoreError {
     CoreError::new(DAMAGED_STUDIES).with_kind(kchess_contracts::ErrorKind::Damaged)
 }
@@ -137,7 +122,6 @@ pub(crate) fn damaged_studies() -> CoreError {
 pub(crate) const DAMAGED_STUDIES: kchess_contracts::said::Said =
     kchess_contracts::said::THE_SAVED_STUDY_LIBRARY_IS_DAMAGED_ITS;
 
-/// Stored documents must not silently discard invalid or excess studies on the next mutation.
 pub(crate) fn stored_studies(text: &str) -> Result<Vec<Study>> {
     if utf16_len(text) > MAX_DOCUMENT {
         return Err(damaged_studies());

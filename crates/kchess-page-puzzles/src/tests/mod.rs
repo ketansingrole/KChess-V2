@@ -1,9 +1,3 @@
-//! The Puzzles page over a scripted core, in a shell holding only it (`PageWindow`), driven as a
-//! person would: a puzzle loaded, solved right and wrong, hinted, given up and followed by the
-//! next, the modes and difficulty chosen, the puzzle database waited for and failures shown;
-//! what the page asked of the core read back. The app's end-to-end tests
-//! (`apps/gpui/src/e2e/puzzles.rs`) drive the same over a real core.
-
 mod choices;
 mod train;
 
@@ -20,7 +14,6 @@ use serde_json::{Value, json};
 use super::{PuzzlesPage, Tab, as_contract};
 use kchess_contracts::types::LocalLadderQuery;
 
-/// The page as its tests drive it.
 pub(super) struct Page {
     driver: PageWindow<PuzzlesPage>,
 }
@@ -43,7 +36,6 @@ fn size() -> gpui_kit::Size<Pixels> {
     gpui_kit::size(gpui_kit::px(1400.), gpui_kit::px(1000.))
 }
 
-/// Scholar's mate: White's queen takes f7, one move.
 pub(super) fn mate_in_one(id: &str) -> Puzzle {
     puzzle(
         id,
@@ -52,7 +44,6 @@ pub(super) fn mate_in_one(id: &str) -> Puzzle {
     )
 }
 
-/// From the start: e4, the reply e5, then Nf3; two moves of White's.
 pub(super) fn two_movers(id: &str) -> Puzzle {
     puzzle(
         id,
@@ -69,7 +60,6 @@ pub(super) fn puzzle(id: &str, fen: &str, solution: &[&str]) -> Puzzle {
     .expect("a puzzle")
 }
 
-/// Lichess's next puzzle, with the account's rating.
 pub(super) fn drawn(puzzle: Puzzle) -> Reply<PuzzleDraw> {
     Reply::Done(PuzzleDraw {
         puzzle: Some(puzzle),
@@ -77,7 +67,6 @@ pub(super) fn drawn(puzzle: Puzzle) -> Reply<PuzzleDraw> {
     })
 }
 
-/// The profile's data with `accounts` connected.
 pub(super) fn data(accounts: &[&str]) -> AppData {
     AppData {
         settings: kchess_contracts::defaults::default_settings().core(),
@@ -95,7 +84,6 @@ pub(super) fn data(accounts: &[&str]) -> AppData {
     }
 }
 
-/// The puzzle database as the core reports it: downloaded or not.
 pub(super) fn database(installed: bool) -> PuzzleDbStatus {
     PuzzleDbStatus {
         installed,
@@ -106,9 +94,6 @@ pub(super) fn database(installed: bool) -> PuzzleDbStatus {
     }
 }
 
-/// Puzzles at `tab`, shown, over a scripted core with no account, no database downloaded, no
-/// attempts logged and every write taken; `script` says what else the core answers, and may
-/// answer these again, before the page is made.
 pub(super) fn open(
     cx: &mut gpui_kit::TestAppContext,
     tab: Tab,
@@ -133,7 +118,6 @@ pub(super) fn open(
     Page { driver }
 }
 
-/// The first argument of each call to `C`, in order.
 pub(super) fn args<C: kchess_contracts::calls::CoreCall>(page: &Page) -> Vec<Value> {
     page.script
         .calls::<C>()
@@ -142,9 +126,6 @@ pub(super) fn args<C: kchess_contracts::calls::CoreCall>(page: &Page) -> Vec<Val
         .collect()
 }
 
-/// The session writes its numbers as floats (`1500.0`); read as JSON into the contract's
-/// integer fields they were refused, so a ladder never reached the core. The contract's own
-/// check reads them as the core reads what is sent to it.
 #[test]
 fn the_sessions_whole_floats_reach_the_core_as_integers() {
     let ladder: LocalLadderQuery =

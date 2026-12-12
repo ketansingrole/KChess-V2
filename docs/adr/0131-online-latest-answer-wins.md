@@ -27,13 +27,17 @@ reported on `online:assistance` (`Inner::assistance_reported`) is held while the
 out and sent, so the reports leave in the order they were true. `State` is never held across an
 await.
 
+`OnlineState::refresh_ongoing` with no account connected stops `ongoing_loading` and clears the
+games, so an answer from before signing out, like a poll overtaken by a change, cannot bring back
+older games or notify their moves.
+
 ## Consequences
 A new request of one of these kinds, or a push that replaces its answer, must move its turn on.
 An answer that arrives late is lost, never merged.
 
 ## Where
 - `crates/kchess-page-online/src/state/mod.rs`: `OnlineState`, `resume_quietly`
-- `crates/kchess-page-online/src/state/challenges.rs`: `OnlineState::stay_connected`, `OnlineState::load_challenges`
+- `crates/kchess-page-online/src/state/challenges.rs`: `OnlineState::stay_connected`, `OnlineState::load_challenges`, `OnlineState::refresh_ongoing`
 - `crates/kchess-page-online/src/state/assistance.rs`: `OnlineState::read_assistance`
 - `crates/kchess-ui-board/src/testing.rs`: `follow_assistance`, `Reports`
 - `crates/kchess-core-lichess/src/lichess/online/state.rs`: `Inner`, `State`

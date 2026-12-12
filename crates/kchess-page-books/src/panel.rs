@@ -1,6 +1,3 @@
-//! The panel under the board: the side to move and the ways to edit or analyse the position,
-//! the engine, the moves played, and what went wrong.
-
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -19,7 +16,6 @@ use crate::engine::LINES;
 use crate::theme::Palette;
 use crate::{BooksPage, widgets};
 
-/// Where the moves from a diagram start, to number them as the book does.
 fn first_move(start: &VariantPosition) -> widgets::FirstMove {
     widgets::FirstMove {
         number: usize::try_from(start.fullmoves().get()).unwrap_or(1),
@@ -28,14 +24,12 @@ fn first_move(start: &VariantPosition) -> widgets::FirstMove {
 }
 
 impl BooksPage {
-    /// The side to move, flipping, and leaving with the position to edit or analyse it.
     fn render_position_row(
         &self,
         has_position: bool,
         cx: &Context<Self>,
     ) -> impl IntoElement + use<> {
-        // The side to move now; switched only at the diagram, which starts its moves again.
-        let turn = self
+        let side_to_move = self
             .study
             .as_ref()
             .map(|study| {
@@ -49,8 +43,6 @@ impl BooksPage {
             .study
             .as_ref()
             .is_some_and(|study| study.moves.is_empty());
-        // Leaving for another page takes what it needs first: the switch hides this page,
-        // which stops its engine, and must not happen inside an update of this page.
         let page = cx.entity().downgrade();
         let leave = |take: fn(&Self) -> Option<(Setup, Color)>,
                      run: fn((Setup, Color), &mut Window, &mut App)| {
@@ -70,7 +62,7 @@ impl BooksPage {
                     .small()
                     .outline()
                     .icon(icon("arrow-left-right"))
-                    .label(if turn == Color::White {
+                    .label(if side_to_move == Color::White {
                         text::books::WHITE_TO_MOVE
                     } else {
                         text::books::BLACK_TO_MOVE
@@ -124,7 +116,6 @@ impl BooksPage {
             )
     }
 
-    /// Taking a move back, or all of them.
     fn render_move_actions(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         h_flex()
             .gap(space::S)
@@ -146,7 +137,6 @@ impl BooksPage {
             )
     }
 
-    /// Stockfish's switch, score and lines; the moves played; what to do with the position.
     pub(crate) fn render_panel(
         &self,
         palette: &Palette,
@@ -177,7 +167,6 @@ impl BooksPage {
             )
         });
         let has_position = self.study.is_some();
-        // The moves played from the diagram, as the game pages list them; a click goes back to one.
         let moves = self
             .study
             .as_ref()
@@ -206,7 +195,6 @@ impl BooksPage {
             .as_ref()
             .filter(|study| study.moves.is_empty() && !study.doubtful.is_empty())
             .is_some();
-        // Flat in the column the dividers already frame: a card there was a box in a box.
         v_flex()
             .id("books-panel")
             .size_full()
@@ -214,7 +202,6 @@ impl BooksPage {
             .p(space::L)
             .gap(space::M)
             .overflow_y_scroll()
-            // The position first, as it is the board's; then the engine on it.
             .child(position_row)
             .child(head)
             .children(lines)

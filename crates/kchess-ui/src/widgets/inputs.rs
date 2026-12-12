@@ -1,14 +1,8 @@
-//! Text fields with more than GPUI Kit's own: a search field, and a secret's field with a
-//! full-size reveal button.
-
 use crate::theme::icon_size;
 use gpui_kit::component::input::{Input, InputState};
 
 use super::*;
 
-/// A field for a secret (an entry code), masked until its eye button shows it. GPUI Kit's own
-/// `mask_toggle` draws that button 12 px square, too small a target, so this draws a small kit
-/// button in the field instead. `state` starts masked (`InputState::masked(true)`).
 pub fn secret_input(state: &Entity<InputState>, label: impl Into<SharedString>, cx: &App) -> Input {
     let label = label.into();
     let masked = state.read(cx).presentation().is_masked();
@@ -31,7 +25,6 @@ pub fn secret_input(state: &Entity<InputState>, label: impl Into<SharedString>, 
     )
 }
 
-/// A search field named `label`: a search icon before what is typed, and a button that clears it.
 pub fn search_input(state: &Entity<InputState>, label: impl Into<SharedString>) -> Input {
     Input::new(state)
         .prefix(icon("search").size(icon_size::SMALL))

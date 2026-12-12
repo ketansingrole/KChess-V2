@@ -1,7 +1,3 @@
-//! The recognizer's side of the `kchess-voice` protocol, against a scripted helper
-//! (`tests/support/fake_voice.rs`): startup, ordering, results, and recovery from a helper that
-//! refuses, crashes or hangs.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -25,8 +21,6 @@ fn model(mode: &str) -> tempfile::TempDir {
 fn recognizer(folder: &Path) -> (VoiceRecognizer, Arc<TestHost>) {
     let logs = TestHost::new();
     let recognizer = VoiceRecognizer::new(logs.clone(), Some(helper()), folder.to_path_buf())
-        // A healthy answer is a pipe round trip; a second is ample even on a loaded runner, and
-        // still short enough that the hung-helper case stays quick.
         .with_deadlines(Duration::from_secs(10), Duration::from_secs(1));
     (recognizer, logs)
 }
@@ -92,7 +86,6 @@ async fn recognizes_in_order_and_reuses_one_helper() {
         finished.result.map(|result| result.text),
         Some(String::new())
     );
-    // A new grammar goes to the same helper.
     voice.start(&grammar(), 16_000.0).await.expect("restart");
     assert_eq!(requests(folder.path()), "GAAFG");
 }

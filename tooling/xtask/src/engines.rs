@@ -1,15 +1,9 @@
-//! The engines development, CI and packaging run: the Stockfish KChess ships, fetched by
-//! kchess-core's own installer (its `fetch_stockfish` example), and Fairy-Stockfish, built from
-//! its pinned source (`fairy`). `cargo xtask engines` gives both to CI's tests.
-
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use crate::util::{Result, root, say};
 
-/// The shipped Stockfish's program in `dir` when the folder already holds the pinned release
-/// (the core's installer records its tag in `VERSION`).
-fn fetched(dir: &Path) -> Option<PathBuf> {
+fn pinned_release_in(dir: &Path) -> Option<PathBuf> {
     let program = dir.join(kchess_delta::installed::program(
         kchess_delta::installed::STOCKFISH,
     ));
@@ -17,12 +11,8 @@ fn fetched(dir: &Path) -> Option<PathBuf> {
     (program.is_file() && version.trim() == crate::pinned::stockfish_tag()).then_some(program)
 }
 
-/// The shipped Stockfish in `dir`, fetched there unless it already is; its path. Fetching builds
-/// the core's installer, so a folder that holds the release is answered without it (CI's kept
-/// engines). `release` builds the fetcher as packaging builds everything else, so it reuses that
-/// build.
 pub fn stockfish(dir: &Path, release: bool) -> Result<PathBuf> {
-    if let Some(program) = fetched(dir) {
+    if let Some(program) = pinned_release_in(dir) {
         return Ok(program);
     }
     say(&format!("Fetching Stockfish into {}…", dir.display()));
@@ -60,9 +50,6 @@ fn variables(stockfish: &Path, fairy: &Path) -> String {
     )
 }
 
-/// `engines [--github-env] <stockfish folder>`: fetch Stockfish into the folder and build
-/// Fairy-Stockfish, then print the variables that name them, or with `--github-env` add them to
-/// the file `GITHUB_ENV` names, so the job's later steps have them.
 pub fn run(args: &[String]) -> Result {
     let fetch = |dir: &Path| Ok((stockfish(dir, false)?, crate::fairy::build()?));
     if let Some(text) = run_with(args, fetch, std::env::var_os("GITHUB_ENV"))? {
@@ -71,8 +58,6 @@ pub fn run(args: &[String]) -> Result {
     Ok(())
 }
 
-/// `run` with `fetch` making the engines for a Stockfish folder and `github_env` the job's
-/// environment file; the text to print, when it goes to no file.
 fn run_with(
     args: &[String],
     fetch: impl FnOnce(&Path) -> Result<(PathBuf, PathBuf)>,

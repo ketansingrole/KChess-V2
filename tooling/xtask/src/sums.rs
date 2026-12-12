@@ -1,19 +1,13 @@
-//! `SHA256SUMS.txt` (`kchess_delta::sums`): what packaging writes beside the packages, the
-//! release writes over all its assets (`cargo xtask sums`), the release key signs, and installed
-//! apps check every download against.
-
 use std::path::Path;
 
 pub use kchess_delta::sums::{FILE, SIGNATURE, listed};
 
 use crate::util::{Result, say};
 
-/// The SHA-256 of the file at `path`, in lowercase hex.
 pub fn file(path: &Path) -> Result<String> {
     kchess_delta::file_digest(path).map_err(|cause| format!("{}: {cause}", path.display()))
 }
 
-/// Write `dir/SHA256SUMS.txt` listing every other file in `dir`, by name; its text.
 pub fn write(dir: &Path) -> Result<String> {
     let mut files: Vec<_> = std::fs::read_dir(dir)
         .map_err(|cause| format!("{}: {cause}", dir.display()))?
@@ -35,7 +29,6 @@ pub fn write(dir: &Path) -> Result<String> {
     Ok(sums)
 }
 
-/// `sums <dir>`: write the release's checksums (release CI, before they are signed).
 pub fn run(dir: &Path) -> Result {
     let sums = write(dir)?;
     say(&format!(

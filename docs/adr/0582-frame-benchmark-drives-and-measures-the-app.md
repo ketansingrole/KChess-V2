@@ -16,8 +16,10 @@ Several of its figures are only meaningful if the run is arranged a certain way:
   an idle board for most of their run.
 - The shell redraws whenever its network, account and update observers notify it; in use that is
   up to about ten times a second, and the openings grid has to hold up under it.
-- Signing in to Lichess opens its login page in a browser. With the stand-in Lichess (the core's
-  test switches), the core writes the page it opens to `opened-urls.txt` in the profile instead.
+- Signing in to Lichess opens its login page in a browser. With the stand-in Lichess (the test
+  switches set `lichess_origin`), the app's `answer_host`, not the core, appends the page a
+  sign-in opens to `opened-urls.txt` in the profile instead of opening the person's browser. The
+  end-to-end tests read the same file (`apps/gpui/src/e2e/mod.rs`, `apps/gpui/src/e2e/screens.rs`).
 - `getrusage`'s peak resident memory is in bytes on macOS (kilobytes on Linux).
 
 ## Decision
@@ -32,13 +34,20 @@ Several of its figures are only meaningful if the run is arranged a certain way:
 - `openings-shell` notifies the shell every 100 ms, standing in for its observers.
 - `lichess-login` signs in with Connect as a person would: it reads the login page from
   `opened-urls.txt` and, as the browser, returns to the core's callback with its `state` and a
-  code.
+  code. The stand-in signs `BENCH_USERNAME` in with `BENCH_CODE`, the code `return_from_login`
+  returns from the login page with; the two must match.
+- `LINE_MOVE_EVERY` (1.5 s) makes the scripted line last the benchmark's warm-up and its 30 s run
+  (`tooling/xtask/src/bench.rs`). `line_state` runs each side's clock as `full` in
+  `crates/kchess-standin/src/lichess/board.rs` sets it (ten minutes, five seconds a move), for that
+  side's own moves only. `line_game_next` and `line_tv_next` count the lines `stream` has sent,
+  `gameFull` or `featured` first, so the count is the number of plies due; a TV clock loses a
+  second a move.
 - `max_rss_mib` reads the peak in bytes, so it is macOS only, as is `cpu_time`; elsewhere both
   report nothing.
 
 ## Consequences
-A change to how pages are made, to the infinite search preference, to the core's test switch for
-opened pages or to the login callback's parameters must keep these scenarios working. Removing
+A change to how pages are made, to the infinite search preference, to the app's record of opened
+pages (`answer_host`) or to the login callback's parameters must keep these scenarios working. Removing
 the first-opening pass would mix page creation into `page_open_ms` and its budget. Reporting
 memory or CPU time on another platform needs that platform's unit.
 
@@ -47,4 +56,5 @@ memory or CPU time on another platform needs that platform's unit.
   `return_from_login`, `Totals`, `cpu_time`, `max_rss_mib`
 - `apps/gpui/src/core.rs`: `answer_host`
 - `apps/gpui/src/shell.rs`: `notify_shell`
-- `crates/kchess-standin/src/lichess/bench.rs`: `LINE_MOVE_EVERY`
+- `crates/kchess-standin/src/lichess/bench.rs`: `LINE_MOVE_EVERY`, `BENCH_CODE`, `line_state`,
+  `line_game_next`, `line_tv_next`

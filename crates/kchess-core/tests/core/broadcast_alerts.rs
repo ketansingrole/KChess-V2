@@ -1,13 +1,9 @@
-//! Broadcast alerts: the core keeps the rounds the player chose and watches Lichess's schedule
-//! for them, telling each one once when it goes live and never a round nobody chose.
-
 use kchess_contracts::types::{BroadcastRoundRef, BroadcastTourDetail};
 use kchess_core_lichess::lichess::watch::alerts::{self};
 
 const TOUR: &str = "tourAAAA";
 const ROUNDS: [&str; 3] = ["roundA01", "roundA02", "roundA03"];
 
-/// A round as Lichess lists it: under way, over, or due at `starts_at`.
 #[derive(Clone, Copy, Default)]
 struct State {
     ongoing: bool,
@@ -42,7 +38,6 @@ fn detail(rounds: &[(&str, State, Option<i64>)]) -> BroadcastTourDetail {
     }
 }
 
-/// Turning one round off under a whole tournament's alert keeps the rounds still to come.
 #[test]
 fn one_round_off_under_a_tournaments_alert_keeps_the_others() {
     let tour = detail(&[
@@ -53,7 +48,6 @@ fn one_round_off_under_a_tournaments_alert_keeps_the_others() {
     let mut alerts_set = Vec::new();
     alerts::set(&mut alerts_set, TOUR, None, true, Some(&tour)).unwrap();
     assert_eq!(alerts_set[0].told, [ROUNDS[0]]);
-    // A round's alert under the tournament's changes nothing.
     alerts::set(&mut alerts_set, TOUR, Some(ROUNDS[1]), true, Some(&tour)).unwrap();
     assert_eq!(alerts_set.len(), 1);
     alerts::set(&mut alerts_set, TOUR, Some(ROUNDS[1]), false, Some(&tour)).unwrap();

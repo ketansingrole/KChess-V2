@@ -1,7 +1,3 @@
-//! The settings themselves: choices in each category, switches that depend on another, the
-//! computer levels, saving through the core and opening again as saved, the search's revealed
-//! row, ChatGPT, and the updater's switches.
-
 use kchess_contracts::calls;
 use kchess_contracts::types::{AiConnection, AiEffort, AiModel, AiModelList};
 
@@ -18,7 +14,6 @@ fn chatgpt(connected: bool) -> AiConnection {
     }
 }
 
-/// ChatGPT connects, shows its model and effort, and disconnects.
 #[gpui_kit::test]
 fn chatgpt_connects_and_disconnects(cx: &mut gpui_kit::TestAppContext) {
     let mut settings = open_with(cx, |script| {

@@ -1,5 +1,3 @@
-//! The Cargo executables and pinned Stockfish that release CI passes to the packagers.
-
 use std::fs::{self, File};
 use std::io;
 use std::path::Path;
@@ -67,8 +65,6 @@ fn restore(file: File, target: &Path) -> io::Result<()> {
         let path = staged.path().join(path);
         entry.unpack(path)?;
     }
-    // Check the whole archive before replacing any executable. The tar preserves executable bits
-    // through GitHub's artifact service, which would reset permissions on individual files.
     for name in &names {
         let path = staged.path().join(name);
         if !path.is_file() {
@@ -77,7 +73,6 @@ fn restore(file: File, target: &Path) -> io::Result<()> {
             )));
         }
     }
-    // Older archives leave both engine files out. A partial engine cannot be reused.
     let [engine, version] = stockfish.each_ref().map(|name| staged.path().join(name));
     let has_stockfish = engine.is_file();
     if has_stockfish != version.is_file() {

@@ -32,5 +32,5 @@ row outside `dialog_footer` or `ask` breaks the Windows order.
 - `apps/gpui/src/menu.rs`: `MenuState`, `menus`, `follow`
 - `apps/gpui/src/primary_menu.rs`
 - `apps/gpui/src/shell.rs`: `menu_state`, `follow_in_menus`, `close_settings`, `focus_other_pane`
-- `crates/kchess-ui/src/widgets/dialogs.rs`: `ask`, `return_confirms`, `platform_order`
+- `crates/kchess-ui/src/widgets/dialogs.rs`: `ask`, `return_confirms`, `platform_order`, `confirm_danger` (its danger button beside Cancel, so Return cancels)
 - `crates/kchess-ui/src/keys.rs`: `keystroke_label`

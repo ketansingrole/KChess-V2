@@ -1,7 +1,3 @@
-//! The Lichess client over local fixtures: error messages and kinds, `urlencoded`, the request
-//! readers (text, JSON, NDJSON lines) with cancellation and deadlines, byte accounting and the
-//! redaction of tokens from the host log.
-
 use crate::fixtures;
 
 use std::sync::Arc;
@@ -66,7 +62,6 @@ async fn the_token_is_sent_as_a_bearer_header_and_never_logged() {
     );
     assert!(!rejected.message.contains("lip_secret"));
     assert!(!host.logged().contains("lip_secret"));
-    // Without a login, no header at all.
     client
         .get("/api/user/alice", &nobody(&client))
         .read_json::<Value>()

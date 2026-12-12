@@ -1,6 +1,3 @@
-//! The game kept: its history entry, archive, export and review, the board's steps, and the
-//! unfinished game resumed.
-
 use super::*;
 use kchess_ui::text;
 
@@ -50,7 +47,6 @@ impl Resumes for ComputerPage {
 }
 
 impl ComputerPage {
-    /// The game keeps its place in Game history from `identity` (none: a place of its own).
     pub(crate) fn keep_history(&mut self, identity: Option<Identity>, cx: &mut Context<Self>) {
         let source = self.game.archive_snapshot();
         let has_play = !self.game.moves().is_empty();
@@ -64,8 +60,6 @@ impl ComputerPage {
         ));
     }
 
-    /// The game as its Export saves it and the analysis board opens it: "You" against
-    /// `engine`.
     fn played_game(&self, engine: &str) -> PlayedGame {
         let user = self.user_color();
         let (white, black) = computer::players(user, engine);
@@ -82,13 +76,10 @@ impl ComputerPage {
         game
     }
 
-    /// The game an Export saves, named "You" and "Stockfish" (or the player it imitated).
     pub(crate) fn game_export(&self) -> PlayedGame {
         self.played_game(&self.opponent_name())
     }
 
-    /// Who the computer's side is: Stockfish, the player whose openings it plays, or the people
-    /// it plays like ("Players rated 1600").
     #[doc(hidden)]
     pub fn opponent_name(&self) -> SharedString {
         match self.game.opponent() {
@@ -98,21 +89,17 @@ impl ComputerPage {
         }
     }
 
-    /// Who the computer plays as.
     #[doc(hidden)]
     pub fn opponent(&self) -> Opponent {
         self.game.opponent()
     }
 
-    /// Whether the imitated player's games ran out at the move shown; none without one.
     #[doc(hidden)]
     pub fn out_of_their_games(&self) -> Option<bool> {
         self.game.opponent().sparring()?;
         Some(self.out_of_games.is_some_and(|at| at <= self.moves().len()))
     }
 
-    /// Review the game on the analysis board, opened at the move being looked at, with the
-    /// level Stockfish played at (or the people it played like).
     pub(crate) fn review_game(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let level =
             || text::computer::stockfish_3(text::said(&engine_levels::label(self.game.level())));

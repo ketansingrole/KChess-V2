@@ -27,3 +27,6 @@ set to their rating, or say what the strength then means.
 - `crates/kchess-page-computer/src/options.rs`: `GameOptions::chosen`, `GameOptions::match_rating`,
   `subscribe`, `Render for GameOptions`
 - `crates/kchess-domain/src/training/engine_levels.rs`: `nearest`
+- `crates/kchess-page-computer/src/draw.rs`: `ComputerPage::render_opponent_identity` (the level
+  picker on the opponent's line is hidden for people of a band, who play at their own strength;
+  the line says whether a player's moves still come from their games or Stockfish took over)

@@ -13,6 +13,9 @@ and now and then a real blunder, while a 2200 rarely leaves the best two moves.
 - In the opening, to move 20 (40 plies), the computer plays the moves people of the band played
   from the position, as often as they played them, from the Lichess opening explorer. A position
   reached in fewer than 10 games is too rare to copy, and the search plays from there.
+- When the opening explorer cannot answer at all (refused, offline, no login), the search plays
+  for the rest of the game (`ComputerPage::out_of_games` set to the first ply) rather than asking
+  the explorer again each move; a position with too few games hands over from that ply on.
 - After it, one search compares 5 lines (MultiPV). Its time and depth grow with the rating,
   because a shallow search misjudges the deeper tactics, as people of a low rating do.
 - Each line's loss is the expected score it gives up against the best line, on the same
@@ -35,3 +38,5 @@ never answers nothing while a move is playable.
 - `crates/kchess-domain/src/games/human.rs`: `BANDS`, `OPENING_PLIES`, `MIN_GAMES`, `LINES`,
   `SEES_MATE_IN_ONE`, `temperature`, `movetime`, `depth`, `chances`, `pick`, `Candidate`
 - `crates/kchess-domain/src/review.rs`: `winning_chances`
+- `crates/kchess-page-computer/src/search.rs`: `ComputerPage::move_from_explorer`,
+  `ComputerPage::computer_turn`

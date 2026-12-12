@@ -1,15 +1,9 @@
-//! The board from the keyboard: Tab reaches it, the arrows move a cursor square as the viewer
-//! sees the board (up is toward the opponent), Enter or Space presses the square under it as a
-//! click does, and Escape lets go. Each square is named for a screen reader ("e4, white
-//! knight"), and the cursor's square is the one it reads.
 use kchess_ui::text;
 
 use shakmaty::{Color, File, Piece, Rank, Role, Square};
 
-/// The key context the board's element carries while it has the keys.
 pub(super) const CONTEXT: &str = kchess_ui::keys::BOARD_CONTEXT;
 
-/// The promotion picker's pieces, in the order it shows them from the last rank (lila's).
 pub(super) const PROMOTION: [(Role, kchess_ui::text::Message); 4] = [
     (Role::Queen, text::board::QUEEN),
     (Role::Knight, text::board::KNIGHT),
@@ -17,8 +11,6 @@ pub(super) const PROMOTION: [(Role, kchess_ui::text::Message); 4] = [
     (Role::Bishop, text::board::BISHOP),
 ];
 
-/// Where an arrow key takes the cursor from `square`, on a board seen from `orientation`'s side;
-/// the edge holds it. `None` for any other key.
 pub(super) fn step(square: Square, orientation: Color, key: &str) -> Option<Square> {
     let (file, rank) = match key {
         "up" => (0, 1),
@@ -42,7 +34,6 @@ pub(super) fn step(square: Square, orientation: Color, key: &str) -> Option<Squa
     ))
 }
 
-/// Where the cursor starts: on the last move's square, or else in front of the viewer's king.
 pub(super) fn start(orientation: Color, last_move: Option<(Square, Square)>) -> Square {
     match (last_move, orientation) {
         (Some((_, to)), _) => to,
@@ -51,8 +42,6 @@ pub(super) fn start(orientation: Color, last_move: Option<(Square, Square)>) -> 
     }
 }
 
-/// A square's name for a screen reader: the square and what stands on it, which blindfold play
-/// keeps to itself, and whether the piece picked can go there.
 pub(super) fn square_name(
     square: Square,
     piece: Option<Piece>,
@@ -82,17 +71,13 @@ pub(super) fn square_name(
     name
 }
 
-/// A key while the promotion picker is open.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum PromotionKey {
-    /// The arrows move between the pieces.
     Highlight(usize),
-    /// Enter or Space takes the highlighted piece; Q, R, B or N takes that piece.
     Pick(Role),
     Cancel,
 }
 
-/// What `key` does in the promotion picker with the piece at `highlighted` marked.
 pub(super) fn promotion_key(highlighted: usize, key: &str) -> Option<PromotionKey> {
     let count = PROMOTION.len();
     let highlighted = highlighted % count;

@@ -1,8 +1,3 @@
-//! Bulk pairings: games Lichess creates at once between the accounts connected here, scheduled
-//! by the active account. Lichess takes each player's own login, so only connected accounts can
-//! be paired. The dialog lists the account's pairings, with their clocks, games and actions, and
-//! schedules new ones.
-
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::select::{Select, SelectState};
@@ -24,7 +19,8 @@ use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui_nav::link::{Link, follow};
 
-use super::create::{CLOCKS, INCREMENTS};
+use super::create::clocks;
+use kchess_domain::misc::constants::ARENA_INCREMENTS;
 use kchess_ui::icon;
 use kchess_ui::theme::{Palette, radii};
 use kchess_ui_app::core::AppCore;
@@ -33,11 +29,9 @@ use kchess_ui_board::widgets::{self, Choice};
 
 type Choices = Entity<SelectState<Vec<Choice>>>;
 
-/// The clock choice that makes correspondence games.
 const CORRESPONDENCE: &str = "correspondence";
 const DAYS: [u32; 7] = [1, 2, 3, 5, 7, 10, 14];
-/// Minutes from now the games are created.
-const PAIR_IN: [(u32, kchess_ui::text::Message); 8] = [
+const PAIR_IN_MINUTES: [(u32, kchess_ui::text::Message); 8] = [
     (0, text::tournaments::NOW),
     (5, text::tournaments::IN_5_MIN),
     (15, text::tournaments::IN_15_MIN),
@@ -47,7 +41,6 @@ const PAIR_IN: [(u32, kchess_ui::text::Message); 8] = [
     (720, text::tournaments::IN_12_H),
     (1440, text::tournaments::IN_24_H),
 ];
-/// When the clocks start: when the players move, or minutes after the games are created.
 const WHEN_THEY_MOVE: &str = "move";
 const CLOCKS_START: [(&str, kchess_ui::text::Message); 4] = [
     (WHEN_THEY_MOVE, text::tournaments::WHEN_THE_PLAYERS_MOVE),
@@ -66,7 +59,6 @@ fn rule_label(rule: BulkRule) -> &'static str {
     }
 }
 
-/// "5+2", "½+0", or "3 days" for correspondence.
 fn clock_label(bulk: &BulkPairing) -> String {
     match bulk.clock {
         Some(clock) => format!(
@@ -82,13 +74,11 @@ fn time_label(millis: i64) -> String {
     kchess_ui::dates::local_format(millis as f64, kchess_ui::locale::Form::DateTime)
 }
 
-/// Two players of a game to schedule.
 struct PairRow {
     white: Choices,
     black: Choices,
 }
 
-/// A bulk pairing being written.
 struct Form {
     pairs: Vec<PairRow>,
     clock: Choices,
@@ -99,7 +89,6 @@ struct Form {
     clocks_start: Choices,
     fen: Entity<InputState>,
     rated: bool,
-    /// Lichess messages each player their game's link; off sends no message.
     message: bool,
     rules: Vec<BulkRule>,
 }
@@ -108,7 +97,6 @@ pub(crate) struct BulkPairings {
     account: String,
     list: Option<Vec<BulkPairing>>,
     loading: Loading,
-    /// An action on a pairing or a game, or the scheduling of one, while Lichess answers.
     acting: Loading,
     form: Option<Form>,
     _subscriptions: Vec<Subscription>,
@@ -136,7 +124,6 @@ impl BulkPairings {
         });
     }
 
-    /// The accounts that can play: every connected one.
     fn players(cx: &App) -> Vec<String> {
         kchess_ui_app::accounts::handle(cx).read(cx).connected()
     }
@@ -160,8 +147,6 @@ impl BulkPairings {
         );
     }
 
-    /// Runs an action that answers `Reply<T>`; `done` takes its answer, and the list is read
-    /// again, after a failure too: Lichess may have acted on a request whose answer was lost.
     fn act<T: 'static>(
         &mut self,
         request: impl std::future::Future<Output = Result<Reply<T>, kchess_contracts::CoreError>>
@@ -186,8 +171,7 @@ impl BulkPairings {
                         done(this, value, window, cx);
                         this.refresh(cx);
                     }
-                    // Asked to reconnect: `reconnect_notice` says so.
-                    Ok(_) => {}
+                    Ok(Reply::NeedsReconnect) => {}
                     Err(_) => this.refresh(cx),
                 }
                 cx.notify();
@@ -279,12 +263,11 @@ impl BulkPairings {
             state
         };
         let clock = select(
-            CLOCKS
-                .iter()
+            clocks()
                 .map(|m| {
                     Choice::new(
                         m.to_string(),
-                        text::tournaments::min_2(widgets::clock_minutes(*m)),
+                        text::tournaments::min_2(widgets::clock_minutes(m)),
                     )
                 })
                 .chain(std::iter::once(Choice::new(
@@ -296,7 +279,7 @@ impl BulkPairings {
             cx,
         );
         let increment = select(
-            INCREMENTS
+            ARENA_INCREMENTS
                 .iter()
                 .map(|s| Choice::new(s.to_string(), format!("+{s} s")))
                 .collect(),
@@ -321,7 +304,7 @@ impl BulkPairings {
             cx,
         );
         let pair_in = select(
-            PAIR_IN
+            PAIR_IN_MINUTES
                 .iter()
                 .map(|(minutes, label)| Choice::new(minutes.to_string(), *label))
                 .collect(),
@@ -361,7 +344,6 @@ impl BulkPairings {
         cx.notify();
     }
 
-    /// Another game, between the next two players not yet paired.
     fn add_pair(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let players = Self::players(cx);
         let Some(form) = &self.form else {
@@ -468,7 +450,6 @@ impl BulkPairings {
         );
     }
 
-    /// Reading the list or acting on it asked the account to connect again.
     fn needs_reconnect(&self) -> bool {
         self.loading.needs_reconnect() || self.acting.needs_reconnect()
     }
@@ -484,7 +465,6 @@ impl BulkPairings {
         })
     }
 
-    /// A bulk pairing's actions: start its clocks and save its games once paired, else cancel it.
     fn bulk_actions(&self, index: usize, bulk: &BulkPairing, cx: &Context<Self>) -> Div {
         let busy = self.acting.busy();
         let paired = bulk.paired_at.is_some();
@@ -550,7 +530,6 @@ impl BulkPairings {
             })
     }
 
-    /// A game of a bulk pairing, to open or start the clocks of once paired.
     fn bulk_game(
         &self,
         (index, game_index): (usize, usize),
@@ -709,7 +688,6 @@ impl BulkPairings {
                         .primary()
                         .icon(icon("plus"))
                         .label(text::tournaments::NEW_BULK_PAIRING)
-                        // Two players at least, each a connected account.
                         .disabled(players.len() < 2 || self.needs_reconnect())
                         .on_click(cx.listener(|this, _, window, cx| this.new_pairing(window, cx)))
                         .into_any_element(),
@@ -718,7 +696,6 @@ impl BulkPairings {
             ))
     }
 
-    /// A game to schedule: White and Black, and removing it when there are others.
     fn pair_row(&self, index: usize, row: &PairRow, several: bool, cx: &Context<Self>) -> Div {
         h_flex()
             .gap(space::S)
@@ -762,7 +739,6 @@ impl BulkPairings {
             })
     }
 
-    /// What went wrong, Back, and Schedule games.
     fn form_footer(&self, form: &Form, palette: &Palette, cx: &Context<Self>) -> impl IntoElement {
         let busy = self.acting.busy();
         widgets::dialog_footer(
@@ -891,7 +867,6 @@ impl Render for BulkPairings {
     }
 }
 
-/// A switch of the form, writing its choice into the form.
 fn form_switch(
     (id, label): (&'static str, &'static str),
     on: bool,
@@ -913,7 +888,6 @@ fn form_switch(
     .text_size(font::LARGE)
 }
 
-/// A rule of the games, on or off.
 fn rule_switch(rule: BulkRule, on: bool, cx: &Context<BulkPairings>) -> Div {
     widgets::switch_row(
         format!("bulk-rule-{}", rule.key()),

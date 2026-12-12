@@ -1,13 +1,9 @@
-//! How the game database holds up at scale: import time, file size, tree lookups and searches on
-//! a real file. Ignored by default; set `KCHESS_GAMEDB_SCALE` to a `.pgn` or `.pgn.zst` file and
-//! run `cargo test --release -p kchess-core-gamedb --test gamedb gamedb_scale -- --ignored --nocapture`.
-//! Monthly `.pgn.zst` files concatenate into one: zstd frames follow each other.
-
 use std::time::{Duration, Instant};
 
 use kchess_contracts::types::{DatabaseSource, GameDbQueryFields, GameDbSort};
 use kchess_core_base::host::Config;
 use kchess_core_gamedb::gamedb::{GameDbService, schema};
+use kchess_testkit::random::Rng;
 use rusqlite::OptionalExtension as _;
 
 use crate::support;
@@ -24,15 +20,6 @@ fn percentiles(mut samples: Vec<Duration>) -> String {
     )
 }
 
-/// SplitMix64, so a run's samples can be repeated.
-fn next(state: &mut u64) -> u64 {
-    *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
-    let mut z = *state;
-    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    z ^ (z >> 31)
-}
-
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs a large PGN file: KCHESS_GAMEDB_SCALE"]
 async fn gamedb_scale() {
@@ -46,9 +33,6 @@ async fn gamedb_scale() {
     let host = support::host();
     let games = GameDbService::new(&Config::new(profile.path().to_path_buf()), host.clone());
     let started = Instant::now();
-    // The process's memory every few seconds beside the import's phase, to see what grows. On
-    // macOS the footprint (what the process holds, without memory freed but kept by malloc for
-    // reuse, which the resident size still counts) comes from `footprint`.
     let sampler = {
         let host = host.clone();
         tokio::spawn(async move {
@@ -71,7 +55,6 @@ async fn gamedb_scale() {
                     .parse::<f64>()
                     .unwrap_or(0.0)
                     / 1024.0;
-                // "zsh [91370]: 64-bit    Footprint: 1920 KB (16384 bytes per page)"
                 let footprint = run("footprint", &[&pid])
                     .await
                     .split("Footprint: ")
@@ -144,7 +127,6 @@ async fn gamedb_scale() {
         "tree: {tree_rows} rows ({:.1} a game)",
         tree_rows as f64 / imported.added.max(1) as f64
     );
-    // How many positions' moves only one game played, and how many count no game (unfinished).
     let by_games = |condition: &str| -> i64 {
         db.query_row(
             &format!("SELECT COUNT(*) FROM tree WHERE {condition}"),
@@ -187,11 +169,10 @@ async fn gamedb_scale() {
             println!("  {table}: {:.0} MB", bytes as f64 / 1e6);
         }
     }
-    let mut seed = 7;
-    // Tree lookups: positions drawn from the tree, each read as the explorer reads one.
+    let mut rng = Rng::new(7);
     let mut keys = Vec::new();
     for _ in 0..2_000 {
-        let probe = next(&mut seed) as i64;
+        let probe = rng.next_u64() as i64;
         let key: Option<i64> = db
             .query_row(
                 "SELECT key FROM tree WHERE key >= ?1 LIMIT 1",
@@ -215,7 +196,6 @@ async fn gamedb_scale() {
         samples.push(begun.elapsed());
     }
     println!("tree lookup: {}", percentiles(samples));
-    // Searches: by a player drawn from the names, by event words, by rating, and every game.
     let players: i64 = db
         .query_row("SELECT MAX(id) FROM players", [], |r| r.get(0))
         .expect("players");
@@ -227,7 +207,7 @@ async fn gamedb_scale() {
     };
     let mut by_player = Vec::new();
     for _ in 0..200 {
-        let id = 1 + (next(&mut seed) % players.max(1) as u64) as i64;
+        let id = 1 + (rng.next_u64() % players.max(1) as u64) as i64;
         let name: Option<String> = db
             .query_row("SELECT norm FROM players WHERE id = ?1", [id], |r| r.get(0))
             .optional()
@@ -293,7 +273,6 @@ async fn gamedb_scale() {
     games.close().await;
 }
 
-/// The start of a `.pgn.zst` file's text, to see what its games hold.
 #[test]
 #[ignore = "needs a .pgn.zst file: KCHESS_GAMEDB_SAMPLE"]
 fn gamedb_sample() {
@@ -302,7 +281,6 @@ fn gamedb_sample() {
         panic!("set KCHESS_GAMEDB_SAMPLE to a .pgn.zst file");
     };
     let bytes = std::fs::read(file).expect("reads");
-    // Lichess's files start with a skippable frame (magic 0x184D2A5?, a length, its payload).
     let mut at = 0;
     while bytes.len() >= at + 8
         && u32::from_le_bytes(bytes[at..at + 4].try_into().expect("four bytes")) & 0xFFFF_FFF0

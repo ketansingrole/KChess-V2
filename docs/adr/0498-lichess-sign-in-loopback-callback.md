@@ -31,6 +31,15 @@ stalling a sign-in, and keep the state check constant-time. A seventeenth connec
 pending head to end, at most `HEAD_TIMEOUT`. The same server serves the ChatGPT sign-in through
 `wait_for_redirect`.
 
+The end-to-end sign-in test checks the page the browser lands on by its text ("Signed in to
+Lichess"), never by the absence of script: a filtering proxy on the PC (AdGuard for Windows) adds
+its own scripts to the page on the way, so the served page can carry script that KChess did not
+write. That the page KChess writes carries no script is held by a unit test of `callback_page`
+itself (`the_pages_the_browser_shows_carry_no_script`).
+
 ## Where
 - `crates/kchess-core-lichess/src/lichess/oauth.rs`: `OAUTH_CLIENT_ID`, `CALLBACK_TIMEOUT`, `HEAD_TIMEOUT`, `HEAD_LIMIT`, `PENDING_HEADS`, `new_pkce`, `new_state`, `wait_for_redirect`, `same_secret_in_constant_time`, `page_response`
 - `crates/kchess-core/src/facade/ai.rs`: `ai_sign_in`
+- `crates/kchess-core-lichess/tests/lichess/lichess_oauth.rs`: `a_login_completes_through_the_loopback_callback`
+- `crates/kchess-core-lichess/src/lichess/oauth/page.rs`: `callback_page`, test
+  `the_pages_the_browser_shows_carry_no_script`

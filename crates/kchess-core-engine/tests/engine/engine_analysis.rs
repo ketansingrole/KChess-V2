@@ -1,7 +1,3 @@
-//! Analysis through the scripted engine: streamed
-//! lines, MultiPV, the repetition context, superseded requests, interrupted and completed output,
-//! and the payload shape of `engine:analysis`.
-
 use crate::support;
 
 use std::sync::{Arc, Mutex};
@@ -40,7 +36,6 @@ async fn requests_that_are_not_positions_are_refused() {
     assert!(!analysis.analysis_running());
 }
 
-/// A drop that is no legal move there, or a variant KChess does not know, is refused.
 #[tokio::test]
 async fn a_variant_request_is_checked_under_its_rules() {
     let log = log_path("analysis-variant-invalid");

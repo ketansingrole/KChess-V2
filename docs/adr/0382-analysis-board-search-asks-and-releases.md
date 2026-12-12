@@ -25,3 +25,5 @@ on a pause pays an engine start each time the pause ends.
 ## Where
 - `crates/kchess-page-analysis/src/engine.rs`: `AnalysisPage::analyse`
 - `crates/kchess-ui-board/src/position_engine.rs`: `PositionEngine::restart`, `PositionEngine::stop`
+- `crates/kchess-page-analysis/src/follow.rs`: `AnalysisPage::follow_app` (the engine pauses
+  while this game is reviewed and `analyse` runs only when `paused_for_review` flips)

@@ -183,7 +183,6 @@ pub(crate) fn answer(value: impl Serialize) -> Result<Value, CoreError> {
         .map_err(|cause| CoreError::wrap(crate::said::COULD_NOT_SEND_THE_ANSWER, cause))
 }
 
-/// and the answer. An argument is checked by its type's `Deserialize`. `#[check(f)]` checks
 macro_rules! core_api {
     (@assist) => { None };
     (@assist $gate:ident) => { Some(Assist::$gate) };

@@ -25,6 +25,9 @@ The [design guidelines scorecard](../design-guidelines-scorecard.md) scored cons
 **One component per role.** `TextRole::text_label()` is the 14 pt medium label, and `raw_text_role`
 holds the large size to it. `widgets::spinner` takes a `SpinnerSize` (beside a caption, beside
 text, a page's wait), as the HIG's progress indicators come in small, regular and large.
+Every wait turns: the loader icon is drawn only by `widgets::spinner`, and a "Loading…" is
+`widgets::loading`, which carries a spinner, never a plain hint; the Lichess seek card once showed
+a loader that never moved.
 `space::CARD_GAP` separates cards in a grid. The top bar has one breakpoint
 (`shell::top_bar_roomy`), and a page lays out by its size class ([0081](0081-window-minimum-follows-interface-size.md)).
 Try again is `widgets::try_again` (in a failed load's place), `try_again_beside` (among other
@@ -33,7 +36,11 @@ actions) or `try_again_inline` (in a line of text). Showing more of a list is "S
 and a segmented choice in a panel; the compact pill takes the segment's sizes. The component
 gallery shows the tokens themselves (the type scale, text roles, spacing, radii, elevation, icon
 sizes and colour roles), inputs and a dialog's footer, and a test draws every sample in light and
-dark.
+dark. The gallery draws every shared widget with sample content, as Zed's component preview shows
+its components, so a change to a widget is seen in every state it is drawn in, in the current
+theme, without finding a page that draws it in each. A development build opens it from Quick Pick
+("Component gallery", `apps/gpui/src/gallery.rs`). A new shared widget adds its samples to
+`samples`, one for each state a page draws it in.
 
 **Keys where the control is.** A control whose action has a key shows it in its tooltip with the
 kit's key chip (`tooltip_with_action`), never written into the text, and a menu item whose action
@@ -42,7 +49,11 @@ do. A key with no action (the arrows on the board) is listed in Keyboard Shortcu
 
 **Targets.** An icon-only button is 28 px (`widgets::ICON_TARGET`) with its small icon, the HIG's
 default for a macOS control and inside Fluent's 32. A reveal button inside a text field stays
-24 px: the field is the target around it.
+24 px: the field is the target around it. `widgets::secret_input` draws that button itself, a small
+ghost button as the field's suffix with a `small_icon_button` allowance, because the kit's own
+`mask_toggle` draws an extra-small text button, too small a target. The field starts masked
+(`InputState::masked(true)`) and the button is out of the tab order. Moving to the kit's toggle
+needs it to draw a target of full size.
 
 **Context menus.** A sidebar row's menu opens its page, its help article, and hides or shows the
 sidebar. GPUI Kit's sidebar keeps one Tab stop and moves a focused row inside it with the arrows,
@@ -74,3 +85,11 @@ icon-only `.small()` button without its target). The wording check refuses "View
 A new label, spinner, card grid or retry takes the shared one, and the lints say which. A new
 page adds its help article, or the test fails. The vendored GPUI Kit is pinned with GPUI; a newer
 kit takes the sidebar patch (`vendor/gpui-component/KCHESS-PATCH.md`) until it does the same.
+
+## Where
+- `crates/kchess-ui/src/widgets/status.rs`: `spinner`
+- `crates/kchess-ui/src/widgets/panel.rs`: `loading`
+- `tooling/xtask/src/boundaries/look.rs`: `still_loaders`, `every_loader_in_the_app_is_the_turning_spinner`
+- `crates/kchess-ui/src/gallery.rs`: `samples`, `Gallery`, `Sample`
+- `apps/gpui/src/gallery.rs`
+- `crates/kchess-ui/src/widgets/inputs.rs`: `secret_input`

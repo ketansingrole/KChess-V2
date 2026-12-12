@@ -1,5 +1,3 @@
-//! The arguments of the review methods: a game to review, a review's key and games' ids.
-
 use serde::Serialize;
 
 use kchess_domain::misc::patterns;
@@ -10,7 +8,6 @@ use crate::types::{ReviewRequest, ReviewRequestFields};
 
 const HISTORY: crate::said::Said = crate::said::CHECK_INVALID_GAME_POSITION_OR_MOVE_HISTORY;
 
-/// Up to one history page of Lichess game ids.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct GameIds(Vec<String>);
@@ -37,8 +34,6 @@ impl TryFrom<Value> for GameIds {
     }
 }
 
-/// The request's moves replay from its position, by its variant's rules for a variant game; a
-/// variant with standard rules is dropped and the account is trimmed.
 pub(crate) fn review_request(mut request: ReviewRequestFields) -> Result<ReviewRequest, Refusal> {
     let variant = other_variant(request.variant);
     match variant {
@@ -109,8 +104,6 @@ impl TryFrom<Value> for ReviewRequest {
     }
 }
 
-/// `reviewGet`'s position and moves: without a variant the position alone is checked first, as
-/// analysis would take it; then they must make a review.
 pub(crate) fn review_get(
     (Fen(fen), moves, variant): &(Fen, Moves, Option<Variant>),
 ) -> Result<(), Refusal> {

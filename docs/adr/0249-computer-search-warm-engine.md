@@ -27,6 +27,13 @@ newer search can arrive before the asking future is first polled.
   dropping that future ends it.
 - A search's `Finish` is dropped before its `Place` (it is declared after it), so the search is
   removed from the active ones before the next search in line may start.
+- A service's jobs run in the order they were asked for, through a `Line` of numbered tickets:
+  a `Place` dropped once its turn has come passes the turn to the next place still in line; one
+  dropped while it waits only leaves the line, so the place after it still waits for the job
+  running now. `Place::turn` holds the line's sender, so its wait ends only when the turn comes.
+- `job::configured` ends a job still waiting for its engine settings when it is stopped.
+- Engines run a game without a Fairy-Stockfish variant in `UCI_Chess960` mode
+  (`job::rules_option`), as the moves write castling king-takes-rook.
 
 ## Consequences
 Each search pays for sending a few options it might not need. A change that sends options only
@@ -39,3 +46,4 @@ start while the previous one still counts as active.
   `search_under_lease`, `human_search`, `prepare`, `Search::register`,
   `Search::search_with_settings`, `Search::best_move_with_settings`, `Finish`
 - `crates/kchess-domain/src/replay.rs`: `engine_line`
+- `crates/kchess-core-engine/src/engine/job.rs`: `Line`, `Place`, `configured`, `rules_option`

@@ -1,6 +1,3 @@
-//! What the board follows: quitting, its settings and the app's events, and the engine lines
-//! chosen.
-
 use super::engine::prefs_lines;
 use super::{AnalysisPage, LinesChoice};
 use crate::board::{BoardEvent, ChessBoard};
@@ -18,7 +15,6 @@ use kchess_ui::text;
 use kchess_ui_explorer::{ExplorerEvent, PositionExplorer};
 
 impl AnalysisPage {
-    /// The session is the saver's to save on quit; the open study's chapter is the page's.
     pub(super) fn persist_on_quit(cx: &mut Context<Self>) {
         let weak = cx.entity().downgrade();
         crate::quit::on_quit(cx, move |cx| {
@@ -31,8 +27,6 @@ impl AnalysisPage {
         });
     }
 
-    /// What the page follows in its own parts (the explorer, the comment, the board, voice,
-    /// the move box and the lines choice), then outside itself.
     pub(super) fn subscribe(
         (explorer, notes_field, board, lines_choice): (
             &Entity<PositionExplorer>,
@@ -83,12 +77,9 @@ impl AnalysisPage {
         subscriptions
     }
 
-    /// What the page follows outside itself: settings, Lichess's engines, the live game,
-    /// the game databases, reviews, the study library and the core's analysis.
     fn follow_app(cx: &mut Context<Self>) -> Vec<Subscription> {
         let library = cx.global::<StudyHandle>().0.clone();
         let settings = cx.global::<SettingsHandle>().0.clone();
-        // Engine help as the live Lichess game lends it.
         let live_game = kchess_ui_board::live_game::handle(cx);
         let events = cx.global::<AppCore>().events.clone();
         vec![
@@ -106,16 +97,12 @@ impl AnalysisPage {
                     this.assisted = assisted;
                     this.follow_review(cx);
                     this.find_novelty(cx);
-                    // Practice held back shows again, its arrows too.
                     this.redraw(cx);
                 }
             }),
-            // A database imported, changed or deleted: the novelty is looked up again.
             cx.observe(&cx.global::<GameDbHandle>().0.clone(), |this, _, cx| {
                 this.find_novelty(cx)
             }),
-            // Reviews streaming in, and the review queue: labels follow, and the engine makes way
-            // while this game is reviewed.
             cx.observe(&cx.global::<ReviewHandle>().0.clone(), |this, _, cx| {
                 this.follow_review(cx);
                 this.check_practice(cx);
@@ -126,7 +113,6 @@ impl AnalysisPage {
                 }
                 this.redraw(cx);
             }),
-            // A study removed from the library (here or on the Studies page) gets no more edits.
             cx.observe(&library, |this, library, cx| {
                 if !this.study.is_empty() && library.read(cx).study(&this.study).is_none() {
                     this.study.clear();
@@ -136,14 +122,12 @@ impl AnalysisPage {
             }),
             cx.subscribe(&events, |this, _, event: &ClientEvent, cx| match event {
                 ClientEvent::Event(CoreEvent::Analysis(update)) => this.receive(update.clone(), cx),
-                // A search on a lost connection ended with it: the board's is started again.
                 ClientEvent::Reconnected => this.analyse(cx),
                 _ => {}
             }),
         ]
     }
 
-    /// A number of engine lines chosen: kept, and a notice offers to undo it.
     fn lines_chosen(
         &mut self,
         state: &Entity<LinesChoice>,

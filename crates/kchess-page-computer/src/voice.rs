@@ -1,11 +1,7 @@
-//! Voice on the page: when it listens, what it listens for, and what a heard move or command
-//! does.
-
 use super::*;
 use kchess_ui::text;
 
 impl ComputerPage {
-    /// Spoken moves are taken on your turn; commands whenever Stockfish is there to play.
     pub(super) fn voice_taking(&self) -> bool {
         self.interactive() && !self.thinking() && self.asked.is_none()
     }
@@ -31,7 +27,6 @@ impl ComputerPage {
         );
     }
 
-    /// What voice input says while no move is taken.
     fn voice_idle(&self) -> &'static str {
         if self.game.result().is_some() {
             text::computer::THE_GAME_IS_OVER_SAY_NEW.as_str()

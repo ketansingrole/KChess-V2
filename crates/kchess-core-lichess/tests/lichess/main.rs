@@ -1,20 +1,13 @@
-//! The Lichess service's integration tests as one test binary, built against this crate alone:
-//! they ran in `kchess-core`'s, so an edit here rebuilt the whole core before they could run.
-//! What starts a `Core` stays in `kchess-core`'s tests.
-
 #![allow(
     clippy::disallowed_types,
     reason = "Lichess answers JSON; its tests write it so"
 )]
 
-// The fixtures and helpers `kchess-core`'s tests share (`kchess-core-testkit`).
 use kchess_core_testkit::lichess_http as fixtures;
 
-/// Helpers shared by the Lichess tests.
 mod support {
     pub use kchess_core_testkit::waits::until;
 
-    /// The wire recordings' check, on this crate's `tests/wire`.
     pub mod wire {
         kchess_core_testkit::wire_recordings!();
     }

@@ -1,10 +1,6 @@
-//! A side of the board: shakmaty's `Color`, which the wire and stored documents write as
-//! `"white"` or `"black"`.
-
 pub use shakmaty::Color;
 
 crate::union!(
-    /// The side a player asks for: one, or either drawn at random.
     ColorChoice {
         White = "white",
         Black = "black",
@@ -28,7 +24,6 @@ pub fn from_name(name: &str) -> Option<Color> {
 }
 
 crate::union!(
-    /// A `Color` as the wire and a `by_name` field write it: `"white"` or `"black"`.
     ColorName {
         White = "white",
         Black = "black",
@@ -53,7 +48,6 @@ impl From<Color> for ColorName {
     }
 }
 
-/// `#[serde(with = "crate::color::by_name")]` for a `Color` field.
 pub mod by_name {
     use serde::{Deserialize, Deserializer, Serializer, de};
 
@@ -70,7 +64,6 @@ pub mod by_name {
     }
 }
 
-/// `#[serde(with = "crate::color::option_by_name")]` for an `Option<Color>` field.
 pub mod option_by_name {
     use serde::{Deserialize, Deserializer, Serializer, de};
 

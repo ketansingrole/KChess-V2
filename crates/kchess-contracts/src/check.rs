@@ -43,6 +43,8 @@ pub use tournaments::*;
 
 pub(crate) type Refusal = crate::said::Said;
 
+pub(crate) const MAX_EXACT_JSON_INTEGER: u64 = 9_007_199_254_740_991;
+
 pub fn check<T: DeserializeOwned>(value: Value) -> Result<T, Refusal> {
     decode(value, plain)
 }
@@ -343,7 +345,7 @@ impl<'de, const MIN: u64, const MAX: u64> Deserialize<'de> for Bounded<MIN, MAX>
     }
 }
 
-pub type AnalysisClient = Bounded<1, 9_007_199_254_740_991>;
+pub type AnalysisClient = Bounded<1, MAX_EXACT_JSON_INTEGER>;
 
 pub type Rating = Bounded<400, 3000>;
 

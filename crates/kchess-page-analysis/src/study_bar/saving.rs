@@ -1,6 +1,3 @@
-//! Keeping the board's game: as a study or a copy of one, in a game database or back in the
-//! place it came from; renaming, closing and deleting the study, and its game details.
-
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
 use kchess_ui::dialog_size::DialogSize;
@@ -56,7 +53,6 @@ impl StudyBar {
         .detach();
     }
 
-    /// Asks which database, then saves the board's game in it.
     pub(super) fn save_to_database(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(analysis) = self.analysis.upgrade() else {
             return;
@@ -82,7 +78,6 @@ impl StudyBar {
         });
     }
 
-    /// Saves the board's game in the place of the database game it was opened from.
     pub(super) fn save_changes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (Some(analysis), Some((game, _))) = (self.analysis.upgrade(), self.source(cx)) else {
             return;
@@ -147,22 +142,16 @@ impl StudyBar {
         window
             .spawn(cx, async move |cx| {
                 let saved = saved.await;
-                cx.update(|window, cx| {
-                    // The board now edits the copy; say so, since the original stops changing.
-                    match saved {
-                        Ok(_) => window.push_notice(
-                            Notice::success(text::analysis::now_editing_the_original_is_unchanged(
-                                &copy,
-                            ))
-                            .title(text::analysis::SAVED_A_COPY),
-                            cx,
-                        ),
-                        Err(cause) => kchess_ui_app::notifications::error(
-                            None,
-                            text::said(&cause),
-                            window,
-                            cx,
-                        ),
+                cx.update(|window, cx| match saved {
+                    Ok(_) => window.push_notice(
+                        Notice::success(text::analysis::now_editing_the_original_is_unchanged(
+                            &copy,
+                        ))
+                        .title(text::analysis::SAVED_A_COPY),
+                        cx,
+                    ),
+                    Err(cause) => {
+                        kchess_ui_app::notifications::error(None, text::said(&cause), window, cx)
                     }
                 })
                 .ok();
@@ -178,7 +167,6 @@ impl StudyBar {
         }
     }
 
-    /// Delete the open study; the board keeps its moves, and Undo brings the study back.
     pub(super) fn remove(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (Some(analysis), Some((study, chapter))) = (self.analysis.upgrade(), self.open(cx))
         else {
@@ -258,7 +246,6 @@ impl StudyBar {
     }
 }
 
-/// Undo a deleted study, and link the board to it again while it still holds its moves.
 fn restore(
     library: &Entity<crate::studies::StudyLibrary>,
     analysis: &Entity<AnalysisPage>,
@@ -293,9 +280,6 @@ fn restore(
         .detach();
 }
 
-/// Saves the board's game in the database `into`, or a new one named `name`, in the place of
-/// game `replacing` when given; the board's game is then that database's game, while the board
-/// still holds it.
 #[cfg_attr(
     not(feature = "test-support"),
     allow(unreachable_pub, reason = "public for the end-to-end tests")

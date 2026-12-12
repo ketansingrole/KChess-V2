@@ -1,17 +1,12 @@
-//! The game's actions: Quick Pick's live actions, the row under the moves, and analysing the
-//! game once it is over.
-
 use super::*;
 use kchess_ui::space;
 use kchess_ui::text;
 
-/// What the live game's buttons do, for Quick Pick to offer the same.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum LiveAction {
     Berserk,
     Takeback,
     OfferDraw,
-    /// Fifteen seconds on the opponent's clock.
     AddTime,
     Resign,
     Abort,
@@ -24,7 +19,6 @@ pub enum LiveAction {
     CopyPgn,
 }
 
-/// The actions the game's buttons allow now: while it is sought, played, or once it is over.
 pub(crate) fn live_actions(online: &OnlineState) -> Vec<LiveAction> {
     match online.phase {
         Phase::Playing => playing_actions(online),
@@ -33,7 +27,6 @@ pub(crate) fn live_actions(online: &OnlineState) -> Vec<LiveAction> {
             let model = online.model();
             let mut actions = Vec::new();
             let tournament = !model.online_tournament.is_empty();
-            // A rematch on its way is not sent twice: its button shows it loading meanwhile.
             if model.last_game.is_some() && !tournament && !online.busy {
                 actions.push(LiveAction::Rematch);
                 if online.new_opponent_form().is_some() {
@@ -50,8 +43,7 @@ pub(crate) fn live_actions(online: &OnlineState) -> Vec<LiveAction> {
 
 fn playing_actions(online: &OnlineState) -> Vec<LiveAction> {
     let model = online.model();
-    // Before each side has moved the game is aborted, not resigned.
-    let started = view::sans(online.setup(), &online.moves()).len() >= 2;
+    let both_sides_moved = view::sans(online.setup(), &online.moves()).len() >= 2;
     let berserk = !model.online_tournament.is_empty()
         && model.online_clock_config.is_some()
         && !model.berserked
@@ -60,14 +52,12 @@ fn playing_actions(online: &OnlineState) -> Vec<LiveAction> {
     if berserk {
         actions.push(LiveAction::Berserk);
     }
-    if started && model.takeback_offer == Offer::None {
+    if both_sides_moved && model.takeback_offer == Offer::None {
         actions.push(LiveAction::Takeback);
     }
-    if started && model.draw_offer == Offer::None {
+    if both_sides_moved && model.draw_offer == Offer::None {
         actions.push(LiveAction::OfferDraw);
     }
-    // Time is given only on a running clock, to a player (Lichess's computer takes none), and not
-    // in an arena, whose clocks are its own.
     if !online.correspondence()
         && !model.opponent_id.is_empty()
         && model.online_clock_config.is_some()
@@ -75,7 +65,7 @@ fn playing_actions(online: &OnlineState) -> Vec<LiveAction> {
     {
         actions.push(LiveAction::AddTime);
     }
-    actions.push(if started {
+    actions.push(if both_sides_moved {
         LiveAction::Resign
     } else {
         LiveAction::Abort
@@ -84,7 +74,6 @@ fn playing_actions(online: &OnlineState) -> Vec<LiveAction> {
     actions
 }
 
-/// Run an action as its button does, if the game still allows it; resigning asks first.
 pub(crate) fn run_live_action(action: LiveAction, window: &mut Window, cx: &mut App) {
     let online = crate::state::handle(cx);
     if !live_actions(online.read(cx)).contains(&action) {
@@ -114,7 +103,6 @@ pub(crate) fn run_live_action(action: LiveAction, window: &mut Window, cx: &mut 
     online.update(cx, |online, cx| online.action(name, cx));
 }
 
-/// The board turned round, as its button does.
 pub(super) fn flip(cx: &mut App) {
     crate::state::handle(cx).update(cx, |online, cx| {
         online.flipped = !online.flipped;
@@ -151,17 +139,12 @@ fn ask_draw(window: &mut Window, cx: &mut App) {
     );
 }
 
-/// One of the game's actions under the moves: they share the row, each at least wide enough
-/// for its label, and wrap evenly when the panel is narrow.
 fn action_button(id: &'static str) -> Button {
     // gpui-lints: allow(unnamed_button) each caller gives it its label
     Button::new(id).flex_1().min_w(px(120.))
 }
 
 impl OnlinePage {
-    /// The row under the moves: a live game's Berserk, Takeback, Offer draw and Resign or Abort;
-    /// a finished one's Rematch, New opponent, Analyse, Export, Tournament and New game. Sharing
-    /// the row equally, as the computer's do, wrapping evenly in a narrow panel.
     pub(super) fn actions(&self, online: &OnlineState, model: &Model, cx: &App) -> Div {
         let playing = online.phase == Phase::Playing;
         let finished = online.phase == Phase::Finished;
@@ -182,7 +165,6 @@ impl OnlinePage {
                             .primary()
                             .icon(icon("repeat"))
                             .label(text::online::REMATCH)
-                            .loading(online.busy)
                             .on_click(|_, _, cx| {
                                 crate::state::handle(cx).update(cx, |online, cx| online.rematch(cx))
                             }),
@@ -271,7 +253,6 @@ fn game_export(online: &OnlineState) -> PlayedGame {
     }
 }
 
-/// The finished game on the analysis board, at the move looked at, reviewed (`analyse`).
 fn analyse(window: &mut Window, cx: &mut App) {
     let online = crate::state::handle(cx).read(cx);
     let model = online.model();
@@ -297,7 +278,6 @@ fn analyse(window: &mut Window, cx: &mut App) {
     );
 }
 
-/// A live game's Berserk, Takeback, Offer draw, +15 seconds, Resign or Abort, and Close game.
 fn live_row(online: &OnlineState, live: &[LiveAction]) -> Div {
     h_flex()
         .flex_wrap()
@@ -312,9 +292,6 @@ fn live_row(online: &OnlineState, live: &[LiveAction]) -> Div {
                     .on_click(action(OnlineAction::Berserk)),
             )
         })
-        // Takeback and Offer draw keep their places, off while they cannot be asked
-        // (before the second move, or with an offer waiting above): leaving the row,
-        // they let Resign slide under the pointer that had just offered a draw.
         .child(
             action_button("online-takeback")
                 .outline()

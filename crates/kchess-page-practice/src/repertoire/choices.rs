@@ -1,6 +1,3 @@
-//! The drill's choices: the studies, chapter, side and opening it drills, the databases it
-//! checks against, and the selects that offer them.
-
 use super::{Choices, Repertoire, Sources, check, player_names, your_games};
 use crate::studies::StudyHandle;
 use crate::widgets::Choice;
@@ -11,12 +8,9 @@ use kchess_ui_board::game::OpeningChoice;
 use shakmaty::Color;
 
 impl Repertoire {
-    /// The saved studies, as the library has them.
     pub(super) fn studies_of(cx: &App) -> Vec<Study> {
         cx.global::<StudyHandle>().0.read(cx).items().to_vec()
     }
-
-    /* ── What is drilled ──────────────────────────────────────────────── */
 
     pub(super) fn opening(cx: &App) -> Option<OpeningChoice> {
         crate::prefs::get(cx).repertoire_opening.clone()
@@ -28,14 +22,12 @@ impl Repertoire {
             .map_or(Color::White, Color::from)
     }
 
-    /// The repertoire's moves checked against the game databases, in a dialog.
     #[doc(hidden)]
     pub fn check_against_databases(&self, window: &mut Window, cx: &mut App) {
         let steps = check::steps(&self.roots, Self::color(cx));
         check::open(steps, self.target(cx), window, cx);
     }
 
-    /// The repertoire followed through your games with its side, in a dialog.
     #[doc(hidden)]
     pub fn check_against_your_games(&self, window: &mut Window, cx: &mut App) {
         let steps = check::every_step(&self.roots);
@@ -43,8 +35,6 @@ impl Repertoire {
         your_games::open(steps, self.target(cx), Self::color(cx), whose, window, cx);
     }
 
-    /// The repertoire followed through the games of `name` (their database from Player's games,
-    /// `database`) with the other side, in a dialog: what they play where it waits for them.
     #[doc(hidden)]
     pub fn check_against_player(
         &self,
@@ -58,7 +48,6 @@ impl Repertoire {
         your_games::open(steps, self.target(cx), Self::color(cx), whose, window, cx);
     }
 
-    /// The study drilled and the chapters its lines come from, which a check's moves join.
     fn target(&self, cx: &App) -> check::Target {
         let chapters = match self.chapter(cx) {
             Some(chapter) => vec![chapter.clone()],
@@ -73,9 +62,6 @@ impl Repertoire {
         }
     }
 
-    /// The game databases to check the lines against: whether there are any but Your games,
-    /// whether there is Your games, and each player's from Player's games (its id and the name its
-    /// menu item gives the player: their username, or the database's name when two share one).
     pub(super) fn databases(cx: &App) -> Sources {
         use kchess_contracts::types::DatabaseSource;
         let handle = cx
@@ -134,7 +120,6 @@ impl Repertoire {
         self.studies.iter().find(|study| study.id == id)
     }
 
-    /// The chosen chapter; one that is gone (or from another study) means all chapters.
     pub(super) fn chapter(&self, cx: &App) -> Option<&Chapter> {
         let id = Self::chapter_id(cx);
         self.study(cx)?
@@ -143,7 +128,6 @@ impl Repertoire {
             .find(|chapter| chapter.id == id)
     }
 
-    /// Where missed moves are counted: by study (or opening) and side.
     pub(super) fn miss_key(&self, cx: &App) -> String {
         let color = kchess_domain::color::name(Self::color(cx));
         match Self::opening(cx).filter(|_| Self::drills_opening(cx)) {
@@ -171,8 +155,6 @@ impl Repertoire {
         }
     }
 
-    /// The trees follow choices made elsewhere (Openings' Train, a study edited), when they
-    /// change rather than when the page is next drawn.
     pub(super) fn follow_choices(&mut self, cx: &mut Context<Self>) {
         if self.built_for.as_ref() != Some(&Self::choices(cx)) {
             self.refresh_selects_soon(cx);
@@ -181,8 +163,6 @@ impl Repertoire {
         }
     }
 
-    /// Rebuild the selects' items once the update under way ends, once for however many changes
-    /// it makes: they need the window, which a subscription does not bring.
     pub(super) fn refresh_selects_soon(&mut self, cx: &mut Context<Self>) {
         if std::mem::replace(&mut self.stale_selects, true) {
             return;
@@ -193,7 +173,6 @@ impl Repertoire {
         });
     }
 
-    /// The selects' items and choices, as the studies and preferences now are.
     pub(super) fn refresh_selects(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let choice = |value: &str, label: String| Choice {
             value: value.to_string().into(),

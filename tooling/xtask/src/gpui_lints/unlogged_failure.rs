@@ -1,9 +1,6 @@
-//! `unlogged_failure`: a failure's message shown but not logged, and the calls that log.
-
 use super::*;
 
 impl Lints {
-    /// A failure bound by `pattern` (`Err(cause)`) whose message `body` reads without logging it.
     pub(super) fn unlogged(&mut self, pattern: &syn::Pat, body: impl FnOnce(&mut FailureUse<'_>)) {
         let mut bound = Vec::new();
         failures(pattern, &mut bound);
@@ -27,7 +24,6 @@ impl Lints {
     }
 }
 
-/// The names `Err(…)` binds anywhere in `pattern`.
 pub(super) fn failures(pattern: &syn::Pat, bound: &mut Vec<String>) {
     match pattern {
         syn::Pat::TupleStruct(tuple) => {
@@ -47,14 +43,11 @@ pub(super) fn failures(pattern: &syn::Pat, bound: &mut Vec<String>) {
         syn::Pat::Or(or) => or.cases.iter().for_each(|inner| failures(inner, bound)),
         syn::Pat::Reference(reference) => failures(&reference.pat, bound),
         syn::Pat::Paren(paren) => failures(&paren.pat, bound),
-        // syn 3 keeps an arm's guard in its pattern: `Err(cause) if !cause.aborted`.
         syn::Pat::Guard(guarded) => failures(&guarded.pat, bound),
         _ => {}
     }
 }
 
-/// Calls that log a failure: the log itself and the views' wrappers of it (`log`, `log_warn`),
-/// `Loading`'s and `loading::failure`.
 const LOGGING_CALLS: [&str; 8] = [
     "write",
     "log",
@@ -66,19 +59,16 @@ const LOGGING_CALLS: [&str; 8] = [
     "warn_on_err",
 ];
 
-/// Whether `name` is one of the calls that log a failure.
 fn is_logging(name: &syn::Ident) -> bool {
     LOGGING_CALLS.iter().any(|logging| name == logging)
 }
 
-/// Whether running `node` logs: it calls one of `LOGGING_CALLS`.
 pub(super) fn logs(node: impl FnOnce(&mut Logs)) -> bool {
     let mut found = Logs(false);
     node(&mut found);
     found.0
 }
 
-/// Whether a logging call was seen.
 pub(super) struct Logs(bool);
 
 impl<'ast> Visit<'ast> for Logs {
@@ -101,7 +91,6 @@ impl<'ast> Visit<'ast> for Logs {
     }
 }
 
-/// Where a failure's `.message` is read, and whether the same arm logs.
 pub(super) struct FailureUse<'a> {
     bound: &'a [String],
     message: Option<Span>,
@@ -143,7 +132,6 @@ impl<'ast> Visit<'ast> for FailureUse<'_> {
     }
 
     fn visit_macro(&mut self, mac: &'ast syn::Macro) {
-        // `format!("…{}", cause.message)` reads it as an expression list.
         if let Ok(args) = mac.parse_body_with(
             syn::punctuated::Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated,
         ) {

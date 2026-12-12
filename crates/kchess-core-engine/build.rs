@@ -1,7 +1,3 @@
-//! The tests that need a real engine run only when its path is set when they are built
-//! (`KCHESS_ENGINE_PATH` for Stockfish, `KCHESS_VARIANT_ENGINE_PATH` for Fairy-Stockfish); without
-//! it they are ignored, so the run reports them as skipped rather than passed.
-
 #![expect(
     clippy::disallowed_methods,
     reason = "Cargo hands a build script its variables in the environment"

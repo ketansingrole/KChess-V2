@@ -1,7 +1,3 @@
-//! Variant analysis with the real Fairy-Stockfish (`support::fairy_stockfish`): a Crazyhouse
-//! position analysed with drops in its lines, an Atomic one under Atomic's rules, and a
-//! Crazyhouse game reviewed, and the computer playing Crazyhouse and Horde.
-
 use crate::support;
 
 use std::sync::Arc;
@@ -10,8 +6,6 @@ use kchess_core_engine::engine::EngineContext;
 use kchess_domain::misc::constants::EngineLevel;
 use serde_json::json;
 
-/// The computer's search over the real Fairy-Stockfish, which `random` makes play its random
-/// move (the weakest levels) or its best.
 fn variant_search(
     engine: std::path::PathBuf,
     random: f64,
@@ -28,8 +22,6 @@ fn variant_search(
     kchess_core_engine::engine::search::Search::with_random(ctx, Arc::new(move || random))
 }
 
-/// The computer plays Crazyhouse and Horde by their rules, from their own starts: its moves
-/// (best or random) are legal there, and a drop is among the moves it is given.
 #[tokio::test]
 #[cfg_attr(
     not(kchess_fairy_stockfish),

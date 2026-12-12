@@ -1,15 +1,11 @@
-//! The game sounds KChess makes itself: a game won, lost or drawn, a berserk and an Atomic
-//! explosion. Each is drawn from a few tones (or noise) in code, so no recording ships for them.
-
 use std::f32::consts::TAU;
 
-/// The rate every made clip is drawn at.
 pub(super) const RATE: u32 = 44_100;
 
-/// The loudest sample of a made clip, about as loud as the move clips.
 const PEAK: f32 = 0.6;
 
-/// A bell-like note: `freq` Hz from `start` seconds, fading over `length` seconds.
+const REPEATABLE_NOISE_SEED: u32 = 0x9E37_79B9;
+
 struct Note {
     freq: f32,
     start: f32,
@@ -24,7 +20,6 @@ const fn note(freq: f32, start: f32, length: f32) -> Note {
     }
 }
 
-/// Notes summed into one clip, each with a short attack and an exponential fade.
 fn notes(notes: &[Note]) -> Vec<f32> {
     let end = notes
         .iter()
@@ -41,8 +36,8 @@ fn notes(notes: &[Note]) -> Vec<f32> {
             let attack = (t / 0.005).min(1.);
             let fade = (-t * 5. / note.length).exp();
             let phase = TAU * note.freq * t;
-            // A quieter octave above gives the tone a bell's brightness.
-            *sample += attack * fade * (phase.sin() + 0.3 * (2. * phase).sin());
+            let bell = phase.sin() + 0.3 * (2. * phase).sin();
+            *sample += attack * fade * bell;
         }
     }
     samples
@@ -52,7 +47,6 @@ fn seconds(seconds: f32) -> usize {
     (seconds * RATE as f32).round() as usize
 }
 
-/// Scaled so its loudest sample is [`PEAK`].
 fn normalized(mut samples: Vec<f32>) -> Vec<f32> {
     let loudest = samples.iter().map(|s| s.abs()).fold(0., f32::max);
     if loudest > 0. {
@@ -63,7 +57,6 @@ fn normalized(mut samples: Vec<f32>) -> Vec<f32> {
     samples
 }
 
-/// A game won: a major chord rising to its octave.
 pub(super) fn victory() -> Vec<f32> {
     normalized(notes(&[
         note(523.25, 0., 0.3),
@@ -73,7 +66,6 @@ pub(super) fn victory() -> Vec<f32> {
     ]))
 }
 
-/// A game lost: a minor chord falling, slower and lower.
 pub(super) fn defeat() -> Vec<f32> {
     normalized(notes(&[
         note(392.0, 0., 0.35),
@@ -82,12 +74,10 @@ pub(super) fn defeat() -> Vec<f32> {
     ]))
 }
 
-/// A game drawn: two notes a fourth apart, neither rising far nor falling.
 pub(super) fn draw() -> Vec<f32> {
     normalized(notes(&[note(587.33, 0., 0.35), note(783.99, 0.16, 0.55)]))
 }
 
-/// A berserk: a quick rising sweep with a hard edge.
 pub(super) fn berserk() -> Vec<f32> {
     let length = 0.22;
     let mut phase = 0f32;
@@ -96,21 +86,18 @@ pub(super) fn berserk() -> Vec<f32> {
             let t = i as f32 / RATE as f32;
             let progress = t / length;
             phase += TAU * (220. + 880. * progress * progress) / RATE as f32;
-            // Odd harmonics make it buzz, as a square wave does.
-            let tone = phase.sin() + (3. * phase).sin() / 3. + (5. * phase).sin() / 5.;
+            let square_buzz = phase.sin() + (3. * phase).sin() / 3. + (5. * phase).sin() / 5.;
             let envelope = (t / 0.01).min(1.) * (1. - progress).powf(0.6);
-            tone * envelope
+            square_buzz * envelope
         })
         .collect();
     normalized(samples)
 }
 
-/// An Atomic explosion: a burst of noise that darkens as it fades, over a low thump.
 pub(super) fn explosion() -> Vec<f32> {
     let length = 0.6;
-    // A fixed xorshift, so the clip is the same at every start.
-    let mut state = 0x9E37_79B9u32;
-    let mut low = 0f32;
+    let mut state = REPEATABLE_NOISE_SEED;
+    let mut low_passed = 0f32;
     let samples = (0..seconds(length))
         .map(|i| {
             let t = i as f32 / RATE as f32;
@@ -118,12 +105,11 @@ pub(super) fn explosion() -> Vec<f32> {
             state ^= state >> 17;
             state ^= state << 5;
             let noise = state as f32 / u32::MAX as f32 * 2. - 1.;
-            // A one-pole low-pass whose cutoff falls from bright to dull.
-            let cutoff = 0.5 * (-t * 6.).exp() + 0.02;
-            low += cutoff * (noise - low);
+            let falling_cutoff = 0.5 * (-t * 6.).exp() + 0.02;
+            low_passed += falling_cutoff * (noise - low_passed);
             let thump = (TAU * 55. * t).sin() * (-t * 9.).exp();
             let envelope = (t / 0.003).min(1.) * (-t * 7.).exp();
-            envelope * (low * 2.5) + thump
+            envelope * (low_passed * 2.5) + thump
         })
         .collect();
     normalized(samples)

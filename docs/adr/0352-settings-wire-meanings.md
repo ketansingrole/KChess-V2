@@ -50,11 +50,19 @@ Board and play
 - `FrontendPreferences.notify_active` alerts in the app while KChess is the window in use;
   `notify_background` sends a system notification while it is unfocused, minimised or hidden;
   `notify_sound` lets the system play its own sound, apart from KChess's game sounds.
+- `FrontendPreferences.promotion` defaults to `PromotionMode::Premove`, as on Lichess: a premove
+  cannot stop to ask which piece, so it becomes a queen, while a move made on your turn still asks.
 - `FrontendPreferences.update_install_on_quit` applies a downloaded update when the user quits and
   never restarts during play.
 
 `premove_queue` is off by default, as Lichess plays one premove; `notify_following` is on by
 default, as the other alerts are.
+
+Settings added after the first set are optional on the wire. A frontend that does not send one
+keeps its default: `confirmCorrespondence`, `showTrayIcon`, `updateShowNotes`, `highlightMoves`
+and `notifyFollowing` default to on; `figurineNotation`, `openAtLogin`, `premoveQueue`,
+`reduceMotion` and `confirmEveryMove` default to off; and `closeAction` defaults to `default`. A
+newer setting must be optional in the same way, so an older frontend's save is still accepted.
 
 ## Consequences
 A change to the code that fills or reads these settings keeps each meaning, or changes every
@@ -75,3 +83,4 @@ reader in the same change. Settings saved by an earlier release are read with th
 - `apps/gpui/src/background.rs`: `starts_hidden`
 - `crates/kchess-ui-board/src/board/input/pointer.rs`: `queue_mode`
 - `apps/gpui/src/background.rs`: `window_closed`
+- `crates/kchess-contracts/src/check/accounts.rs`: `SentSettings`

@@ -29,6 +29,9 @@ can, and once written the label naming a game sits inside a PGN comment, which e
 - Each game's main line ends with a comment naming it: its players, the result when decided, its
   event and year, leaving out what its headers leave unknown, and without `{` or `}` so the
   comment stays one comment when written as PGN.
+- A merge that would not fit a chapter is refused before anything is saved: the facade writes the
+  merged tree as PGN and checks it with `kchess_domain::tree::valid_pgn`, which applies the limits
+  the reader applies when a chapter is opened, so whatever is saved can be opened again.
 
 ## Consequences
 A change to the merge must keep a slot after its parent's and siblings in the order met, or the
@@ -40,3 +43,4 @@ position would change the tree's meaning and its paths. The test
 ## Where
 - `crates/kchess-domain/src/tree/merge.rs`: `Merger`, `Slot`, `Merger::finish`, `Merger::join`,
   `MOMENT_COMMANDS`, `without_moment`, `label`
+- `crates/kchess-core/src/facade/gamedb.rs`: the merge into a study chapter (`valid_pgn` before saving)

@@ -1,10 +1,5 @@
-//! Release versions: `YEAR.MONTH.COUNTER` in the UTC release month (2026.10.0, 2026.10.1, …
-//! 2026.11.0), without zero padding, so the version stays valid semver for Cargo and the update
-//! manifests. Tags are the version after a `v`.
-
 use std::fmt;
 
-/// A release version, ordered as releases are.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Version {
     pub year: u32,
@@ -13,7 +8,6 @@ pub struct Version {
 }
 
 impl Version {
-    /// `text` as a release version; none for anything else (`1.2`, `2026.10.1-beta`, `2026.01.0`).
     pub fn parse(text: &str) -> Option<Version> {
         let mut parts = text.split('.');
         let (year, month, counter) = (parts.next()?, parts.next()?, parts.next()?);
@@ -39,18 +33,15 @@ impl Version {
         (1..=12).contains(&version.month).then_some(version)
     }
 
-    /// A release tag (`v2026.10.12`) or version, surrounding space ignored.
     pub fn of_tag(tag: &str) -> Option<Version> {
         let text = tag.trim();
         Version::parse(text.strip_prefix('v').unwrap_or(text))
     }
 
-    /// The version a release tag names: exactly `v` and the version (`v2026.10.12`).
     pub fn of_release_tag(tag: &str) -> Option<Version> {
         Version::parse(tag.strip_prefix('v')?)
     }
 
-    /// The release after this one in the same month.
     pub fn next(self) -> Version {
         Version {
             counter: self.counter + 1,

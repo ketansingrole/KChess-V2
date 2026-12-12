@@ -1,5 +1,3 @@
-//! Synced games, profiles and friends.
-
 use std::sync::Arc;
 
 use kchess_contracts::check::{FriendList, GameAccount, GameId, OptionalAccount, Username};
@@ -38,9 +36,6 @@ impl GamesApi for Core {
     async fn insights(&self, query: InsightsQuery) -> Result<InsightsReport> {
         let now = now_ms() as f64;
         let tablebases = self.tablebases.clone();
-        // A filter shown before is answered as it was, until its games or reviews change. Else
-        // its games are read, and replayed for their endgames and structures off the database,
-        // which meanwhile serves every other call.
         let read = self
             .database
             .read_async(move |ctx| {
@@ -65,7 +60,6 @@ impl GamesApi for Core {
         };
         let (rows, tables) = (read.rows.take(), read.tables.take());
         let pinned = tables.clone();
-        // On the core's tracker, so closing the core waits for a replay its caller left.
         (read.report.endgames, read.report.structures) = self
             .tracker
             .spawn_blocking(move || insights::replay(rows.as_deref(), tables.as_deref()))
@@ -124,7 +118,6 @@ impl GamesApi for Core {
     }
 
     async fn connect_lichess(&self) -> Result<ConnectedLichess> {
-        // The window is focused when the browser returns.
         let capabilities = Arc::clone(&self.capabilities);
         let focus = move || {
             let capabilities = Arc::clone(&capabilities);
@@ -189,14 +182,11 @@ impl GamesApi for Core {
     }
 }
 
-/// An Insights report as the database answers it: kept from before, or read with its games to
-/// replay.
 enum Insights {
     Kept(InsightsReport),
     Read(InsightsRead),
 }
 
-/// An Insights report read from the database, its games still to replay.
 struct InsightsRead {
     stamp: crate::store::InsightsStamp,
     key: String,

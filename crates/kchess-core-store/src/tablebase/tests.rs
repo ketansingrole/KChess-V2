@@ -5,7 +5,6 @@ use super::*;
 use crate::test_host::TestHost;
 use crate::usage::Unmetered;
 
-/// The tables of the fixtures, as `FILES` lists them.
 fn fixture_files() -> Vec<TableFile> {
     parse_files(FILES)
         .unwrap()
@@ -18,7 +17,6 @@ fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tablebase/fixtures")
 }
 
-/// Tablebases in a fresh folder holding the fixtures' tables, listing `files`.
 fn installed(files: Vec<TableFile>) -> (tempfile::TempDir, Tablebases) {
     let dir = tempfile::tempdir().unwrap();
     for file in fixture_files() {
@@ -61,7 +59,6 @@ fn a_list_line_that_could_name_another_folder_is_refused() {
 #[tokio::test]
 async fn a_won_position_lists_the_mate_first_from_the_loser_s_side() {
     let (_dir, tables) = installed(fixture_files());
-    // Qb8 mates at once; the rest win more slowly.
     let found = looked_up(&tables, "7k/8/6K1/8/8/8/8/1Q6 w - - 0 1")
         .await
         .expect("covered");
@@ -73,7 +70,6 @@ async fn a_won_position_lists_the_mate_first_from_the_loser_s_side() {
     assert_eq!((best.san.as_str(), best.uci.as_str()), ("Qb8#", "b1b8"));
     assert_eq!(best.category, Some(TablebaseCategory::Loss));
     assert_eq!(best.dtz, Some(Some(0)));
-    // Every move, the winning ones before the rest.
     let legal = "7k/8/6K1/8/8/8/8/1Q6 w - - 0 1"
         .parse::<Fen>()
         .unwrap()
@@ -93,7 +89,6 @@ async fn a_won_position_lists_the_mate_first_from_the_loser_s_side() {
         .collect();
     assert!(ranks.is_sorted(), "{ranks:?}");
 
-    // The same material with the other side to move is lost for it.
     let lost = looked_up(&tables, "7k/8/8/8/8/8/1Q6/K7 b - - 0 1")
         .await
         .expect("covered");
@@ -125,13 +120,9 @@ async fn taking_the_rook_saves_the_draw() {
 async fn a_position_the_tables_on_disk_do_not_cover_is_left_to_lichess() {
     let (_dir, tables) = installed(fixture_files());
     for fen in [
-        // A pawn ending: its table is not on disk.
         "8/8/8/8/8/8/4P3/4K2k w - - 0 1",
-        // Six pieces.
         "7k/8/8/8/8/8/PPPP4/K7 w - - 0 1",
-        // Castling rights.
         "4k3/8/8/8/8/8/8/R3K3 w Q - 0 1",
-        // Not a position.
         "not a fen",
     ] {
         assert!(looked_up(&tables, fen).await.is_none(), "{fen}");

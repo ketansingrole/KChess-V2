@@ -1,6 +1,3 @@
-//! Settings → My accounts: connecting Lichess, disconnecting (asked first), which account plays
-//! online, kid mode, taking an account's Lichess settings, and the Chess.com players synced.
-
 use std::sync::{Arc, Mutex};
 
 use kchess_contracts::calls;
@@ -8,7 +5,6 @@ use kchess_contracts::types::{Account, ChesscomAccount, ConnectedLichess, Reply}
 
 use super::{Section, Settings, account, app_data, open_with};
 
-/// The core as signing in and out changes it: `accounts` are what it holds now.
 fn accounts_core(script: &kchess_ui_app::scripted::Script, accounts: &Arc<Mutex<Vec<Account>>>) {
     let (read, synced, removed) = (accounts.clone(), accounts.clone(), accounts.clone());
     script
@@ -22,7 +18,6 @@ fn accounts_core(script: &kchess_ui_app::scripted::Script, accounts: &Arc<Mutex<
         .answer::<calls::AccountKid>(Reply::Done(false));
 }
 
-/// Accounts with `alice` connected.
 fn with_alice(
     cx: &mut gpui_kit::TestAppContext,
     change: impl FnOnce(&kchess_ui_app::scripted::Script),
@@ -36,7 +31,6 @@ fn with_alice(
     settings
 }
 
-/// Connect signs in on Lichess; the new account is listed with Sync and Disconnect, and synced.
 #[gpui_kit::test]
 fn connecting_lists_the_account_and_syncs_it(cx: &mut gpui_kit::TestAppContext) {
     let accounts = Arc::new(Mutex::new(Vec::new()));
@@ -76,7 +70,6 @@ fn connecting_lists_the_account_and_syncs_it(cx: &mut gpui_kit::TestAppContext) 
     );
 }
 
-/// Disconnect asks first: Cancel keeps the account; Disconnect signs it out and removes it.
 #[gpui_kit::test]
 fn disconnecting_asks_first(cx: &mut gpui_kit::TestAppContext) {
     let mut settings = with_alice(cx, |_| {});
@@ -95,7 +88,6 @@ fn disconnecting_asks_first(cx: &mut gpui_kit::TestAppContext) {
     );
 }
 
-/// A Chess.com player typed is added and the field emptied; Remove asks first.
 #[gpui_kit::test]
 fn chesscom_players_are_added_and_removed(cx: &mut gpui_kit::TestAppContext) {
     let players = Arc::new(Mutex::new(Vec::<ChesscomAccount>::new()));

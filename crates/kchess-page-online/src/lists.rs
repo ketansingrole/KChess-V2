@@ -1,6 +1,3 @@
-//! Beside the form: the challenges to and from the connected accounts and
-//! the games in progress.
-
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
@@ -24,7 +21,6 @@ use kchess_ui_data::player_search::player_link;
 use kchess_ui_nav::link::{Link, follow};
 use kchess_ui_nav::page::Page;
 
-/// The reasons a challenge can be declined with (`DECLINE`).
 const DECLINE: [(DeclineReason, kchess_ui::text::Message); 9] = [
     (DeclineReason::Generic, text::online::DECLINE),
     (DeclineReason::Later, text::online::NOT_NOW_MAYBE_LATER),
@@ -51,12 +47,10 @@ const DECLINE: [(DeclineReason, kchess_ui::text::Message); 9] = [
 
 pub(crate) use crate::state::describe_control;
 
-/// A player's rating as it reads: "1800", not "1800.0".
 fn rating(rating: &Option<Number>) -> Option<f64> {
     rating.as_ref().and_then(Number::as_f64)
 }
 
-/// "you play white", "random colours": the colour is the challenger's.
 pub(crate) fn color_text(challenge: &ChallengeInfo) -> String {
     let color = challenge.color.as_str();
     if color == "random" {
@@ -72,7 +66,6 @@ pub(crate) fn color_text(challenge: &ChallengeInfo) -> String {
     text::online::you_play(yours)
 }
 
-/// "2d 3h left", "4h 10m left", "12m left".
 pub(crate) fn time_left(seconds: Option<f64>) -> Option<String> {
     let seconds = seconds?;
     Some(if seconds >= 86_400. {
@@ -109,7 +102,6 @@ impl OnlinePage {
                         kchess_ui_nav::shell::open(Page::Tournaments, window, cx)
                     }),
             )
-            // Last: however many bots come, nothing under them moves as they load.
             .child(self.bot_list(cx, palette))
     }
 
@@ -225,7 +217,6 @@ impl OnlinePage {
     }
 }
 
-/// What the lobby's connection says about challenges, and its colour.
 fn lobby_status(lobby: Option<&LobbyState>, receive: bool, palette: &Palette) -> (String, Hsla) {
     match lobby {
         _ if !receive => (
@@ -263,7 +254,6 @@ fn lobby_status(lobby: Option<&LobbyState>, receive: bool, palette: &Palette) ->
     }
 }
 
-/// A challenge's row, after its icon.
 fn challenge_row(glyph: &'static str, palette: &Palette) -> Div {
     h_flex()
         .gap(space::S)
@@ -274,7 +264,6 @@ fn challenge_row(glyph: &'static str, palette: &Palette) -> Div {
         .child(icon(glyph).size(icon_size::MEDIUM).flex_none())
 }
 
-/// A challenge to you: who, what game, and Accept or Decline with a reason.
 fn incoming_row(
     index: usize,
     challenge: &ChallengeInfo,
@@ -378,7 +367,6 @@ fn incoming_row(
     )
 }
 
-/// The reasons to decline a challenge.
 fn decline_menu(menu: PopupMenu, decline: &ChallengeInfo) -> PopupMenu {
     DECLINE.iter().fold(menu, |menu, (reason, label)| {
         let challenge = decline.clone();
@@ -390,7 +378,6 @@ fn decline_menu(menu: PopupMenu, decline: &ChallengeInfo) -> PopupMenu {
     })
 }
 
-/// A challenge you sent, waiting, to withdraw.
 fn outgoing_row(index: usize, challenge: &ChallengeInfo, busy: &str, palette: &Palette) -> Div {
     let id = challenge.id.clone();
     let withdraw = challenge.clone();
@@ -439,7 +426,6 @@ fn outgoing_row(index: usize, challenge: &ChallengeInfo, busy: &str, palette: &P
         )
 }
 
-/// A game of yours in progress: its board, opponent, whose move, and Play, Open or Watch.
 fn ongoing_row(
     index: usize,
     game: &OngoingGame,
@@ -461,7 +447,6 @@ fn ongoing_row(
     if several {
         sub.push_str(&format!(" · @{}", game.account));
     }
-    // Lichess lets apps play only some games; the others are watched here.
     let playable = game.playable;
     let mut turn = if !playable {
         text::online::PLAYED_ELSEWHERE.to_string()

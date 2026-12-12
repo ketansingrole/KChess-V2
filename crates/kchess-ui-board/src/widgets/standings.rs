@@ -1,7 +1,3 @@
-//! A ranked list of players: place, title, name (which opens the player), rating, a short line of
-//! detail, and score; the account's own row lit. A team battle's teams draw with it too. Arena, Swiss, team-battle and broadcast standings
-//! all draw with it, with `widgets::pager` for their pages.
-
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui::direction::LogicalEdges as _;
@@ -14,26 +10,19 @@ use kchess_ui::theme::icon_size;
 use crate::theme::{Palette, Tint, radii, tint};
 use kchess_ui_data::player_search::player_link;
 
-/// One player's line in the standings.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Standing {
     pub rank: u32,
     pub title: Option<SharedString>,
     pub name: String,
     pub rating: Option<i64>,
-    /// A short line after the name: an arena's score sheet, a Swiss tiebreak, a team.
     pub detail: Option<SharedString>,
     pub score: SharedString,
-    /// On a streak (an arena's fire): the score is lit.
     pub hot: bool,
-    /// The account's own line.
     pub mine: bool,
-    /// A team's line (a team battle's): its name is shown as it is, not as a player to open.
     pub team: bool,
 }
 
-/// The standings' rows, each player's name a link that opens them; `id` tells this list's links
-/// from another's.
 pub fn standings_rows<'a>(
     id: &'static str,
     rows: &'a [Standing],
@@ -42,8 +31,6 @@ pub fn standings_rows<'a>(
     standings_rows_linked(id, rows, |_| true, palette)
 }
 
-/// `standings_rows`, where only the players `linked` says have a profile to open: a name
-/// Lichess made up for an anonymous player is plain text.
 pub fn standings_rows_linked<'a>(
     id: &'static str,
     rows: &'a [Standing],

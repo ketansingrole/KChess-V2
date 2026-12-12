@@ -1,10 +1,6 @@
-//! Pictures drawn here with bundled sets, read whole. How well the app's own pictures are read,
-//! on every set and board, is measured in `kchess-ui-board`'s `picture` tests.
-
 use super::*;
 use shakmaty::Role;
 
-/// A bundled set, read from the app's assets.
 fn set(name: &str) -> PieceSet {
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../apps/gpui/assets/pieces")
@@ -36,8 +32,6 @@ fn recogniser() -> &'static Recogniser {
     &RECOGNISER
 }
 
-/// `board` drawn with `pieces` on light and dark squares of `square` pixels, from White's side
-/// or Black's, with `margin` pixels of white page around it.
 fn picture(
     board: &Board,
     pieces: &PieceSet,
@@ -55,7 +49,6 @@ fn picture(
     )
 }
 
-/// `picture`, each piece's drawing passed through `redraw` first.
 fn picture_redrawn(
     board: &Board,
     pieces: &PieceSet,
@@ -115,8 +108,6 @@ fn picture_redrawn(
     image
 }
 
-/// Through the PNG encoder itself: `write_to` would compile every encoder the workspace's `image`
-/// has into the tests, AVIF's rav1e among them.
 fn png(image: &image::RgbaImage) -> Vec<u8> {
     let mut bytes = Vec::new();
     image
@@ -125,8 +116,6 @@ fn png(image: &image::RgbaImage) -> Vec<u8> {
     bytes
 }
 
-/// A position drawn with a bundled set is read square for square, from either side, with
-/// castling where king and rook stand at home.
 #[test]
 fn a_drawn_position_is_read_from_either_side() {
     let fen = "r1bq1rk1/pp2bppp/2n1pn2/3p4/2PP4/2N1PN2/PP1B1PPP/R2QKB1R w KQ - 0 1";
@@ -155,11 +144,8 @@ fn a_drawn_position_is_read_from_either_side() {
     );
 }
 
-/// Finds the boards on the pages `KCHESS_RECOGNISE_PAGES` names (separated by `:`) and reads
-/// each, printing its area and position: for trying the finder on pages of books that cannot be
-/// in the repository.
 #[test]
-#[ignore = "reads files named in KCHESS_RECOGNISE_PAGES"]
+#[ignore = "reads book pages kept out of the repository, named in KCHESS_RECOGNISE_PAGES (a:b)"]
 fn read_pages() {
     let files = kchess_host::env::var("KCHESS_RECOGNISE_PAGES").unwrap_or_default();
     for path in files.split(':').filter(|path| !path.is_empty()) {

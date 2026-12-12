@@ -1,11 +1,7 @@
-//! The studies' cards in a grid, of which only the rows in view are made.
 use kchess_ui::text;
 
 use super::*;
 
-/// The rows' heights as laid out at one width of card: at another, a card's text wraps
-/// otherwise, so a row measured before (one made at the first frame's width, then scrolled out of
-/// view) no longer stands for its height.
 #[derive(Default)]
 pub(super) struct RowHeights {
     card_width: Pixels,
@@ -13,7 +9,6 @@ pub(super) struct RowHeights {
 }
 
 impl RowHeights {
-    /// `rows` rows of cards `card_width` wide: measurements at another width are let go.
     pub(super) fn fit(&mut self, card_width: Pixels, rows: usize) {
         if self.card_width != card_width {
             self.card_width = card_width;
@@ -22,7 +17,6 @@ impl RowHeights {
         self.heights.resize(rows, Pixels::ZERO);
     }
 
-    /// A row laid out at `height`; whether that is new.
     pub(super) fn record(&mut self, row: usize, height: Pixels) -> bool {
         match self.heights.get_mut(row) {
             Some(kept) if *kept != height => {
@@ -34,14 +28,11 @@ impl RowHeights {
     }
 }
 
-/// A row of cards' height before any is laid out: the square picture and the text under it.
 #[doc(hidden)]
 pub fn estimated_row(card_width: Pixels) -> Pixels {
     card_width + px(150.)
 }
 
-/// Each row's height as measured, or as tall as the first measured row for one not yet laid out
-/// (`ZERO`); `estimate` before any is.
 pub(super) fn resolved_heights(measured: &[Pixels], estimate: Pixels) -> Vec<Pixels> {
     let usual = measured
         .iter()
@@ -60,9 +51,6 @@ pub(super) fn resolved_heights(measured: &[Pixels], estimate: Pixels) -> Vec<Pix
         .collect()
 }
 
-/// What of the grid to make, from its top: what the page's viewport shows of it and as much again
-/// (at least 200 px) above and below, so a scroll finds its cards made. Before the first layout,
-/// the window's height from the top.
 pub(super) fn view_span(
     viewport: Bounds<Pixels>,
     grid: Bounds<Pixels>,
@@ -77,8 +65,6 @@ pub(super) fn view_span(
     (top - margin, bottom + margin)
 }
 
-/// The rows of a grid to make: those reaching into `top..bottom` (from the grid's top), with the
-/// heights the rows left out take above and below them. Rows are `gap` apart.
 pub(super) fn rows_in_view(
     heights: &[Pixels],
     gap: Pixels,
@@ -102,15 +88,12 @@ pub(super) fn rows_in_view(
         y = end;
     }
     if first >= last {
-        // Nothing reaches into view (an empty grid): every row is space above.
         return (0..0, y, Pixels::ZERO);
     }
     (first..last, above, below)
 }
 
 impl StudiesPage {
-    /// A study's card: its picture, where it is kept, its chapters and when it was edited, its
-    /// menu and its upload.
     fn study_card(
         &mut self,
         study: &Study,
@@ -207,7 +190,6 @@ impl StudiesPage {
     ) -> AnyElement {
         let (count, card_width) = widgets::columns(width, CARD_MIN, CARD_GAP);
         let now = now_ms() as f64;
-        // Pictures of studies no longer listed are let go as the list changes (`let_go`).
         let rows = studies.len().div_ceil(count);
         let heights = {
             let mut measured = self.row_heights.borrow_mut();
@@ -230,7 +212,6 @@ impl StudiesPage {
                 .collect();
             let heights = std::rc::Rc::clone(&self.row_heights);
             let entity = cx.entity().downgrade();
-            // The row's height as laid out, for the rows' spacing while it is out of view.
             let probe = canvas(
                 move |area, window, _| {
                     if heights.borrow_mut().record(row, area.size.height) {

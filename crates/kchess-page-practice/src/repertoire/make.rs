@@ -1,5 +1,3 @@
-//! Making a repertoire: from your games or a player's, or saving the opening drilled as a study.
-
 use super::{Repertoire, train_study};
 use crate::core::AppCore;
 use crate::game::tree::TreePgn as _;
@@ -13,8 +11,6 @@ use kchess_ui::text;
 use shakmaty::Color;
 
 impl Repertoire {
-    /// A repertoire of `color`, made from the games of `database` (Your games, or `name`'s from
-    /// Player's games) and saved as a study, which is then drilled with that side.
     #[doc(hidden)]
     pub fn make_from_games(
         &mut self,
@@ -122,7 +118,6 @@ impl Repertoire {
         .detach();
     }
 
-    /// Keep the drilled opening, with the replies found for it, as a study to edit or drill later.
     pub(super) fn save_opening(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (Some(mut tree), Some(opening)) = (self.drill.clone(), Self::opening(cx)) else {
             return;

@@ -1,5 +1,3 @@
-//! The puzzle session's transitions and the analysis tree's helpers.
-
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
@@ -16,8 +14,6 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
     puzzle_session(method, args).or_else(|| analysis_tree(method, args))
 }
 
-/// The session's transitions as the recorded suites called them: `{ state, internal, day, … }`
-/// in, `{ state, internal, call, record, warn }` out.
 fn puzzle_session(method: &str, args: &[Value]) -> Option<Out> {
     let input = args.first().unwrap_or(&Value::Null);
     Some(match method {
@@ -75,7 +71,6 @@ fn take<T: DeserializeOwned>(arg: &Map<String, Value>, key: &str) -> Result<T, S
         .map_err(|error| format!("{key}: {error}"))
 }
 
-/// A reply as `{ ok: value }` or `{ error: message }`; an unreadable shape is an error.
 fn reply(arg: &Map<String, Value>) -> Result<Reply, String> {
     let outcome = arg
         .get("outcome")
@@ -83,8 +78,6 @@ fn reply(arg: &Map<String, Value>) -> Result<Reply, String> {
         .ok_or("outcome must be an object")?;
     if let Some(text) = outcome.get("error") {
         let message = text.as_str().unwrap_or_default().to_string();
-        // The recorded suites told a missing puzzle database by the core's words, which carry
-        // their kind now.
         let kind = message
             .contains("Download the puzzle database")
             .then_some(ErrorKind::NoPuzzleDatabase);
@@ -111,7 +104,6 @@ fn reply(arg: &Map<String, Value>) -> Result<Reply, String> {
     Ok(Ok(answer))
 }
 
-/// A field that may be absent or null.
 fn take_or_none<T: DeserializeOwned>(value: &Value, key: &str) -> Result<Option<T>, String> {
     match value.get(key) {
         None | Some(Value::Null) => Ok(None),
@@ -121,7 +113,6 @@ fn take_or_none<T: DeserializeOwned>(value: &Value, key: &str) -> Result<Option<
     }
 }
 
-/// One step over the `{ state, internal, day, … }` input.
 fn step(
     input: &Value,
     body: impl FnOnce(&mut PuzzleSession, &Map<String, Value>, &str) -> Result<Step, String>,
@@ -145,7 +136,6 @@ fn step(
     Ok(out)
 }
 
-/// A step as the recorded suites wrote it: its call by method name and argument.
 fn step_json(step: Step) -> Result<Value, String> {
     let call = match step.call {
         None => Value::Null,
@@ -168,7 +158,6 @@ fn number(value: Option<&Value>) -> Option<f64> {
     value.and_then(Value::as_f64)
 }
 
-/// A JSON array of numbers; absent or null is empty.
 fn numbers(value: Option<&Value>) -> Vec<f64> {
     value
         .and_then(Value::as_array)
@@ -188,7 +177,6 @@ fn texts(value: Option<&Value>) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// Child indices along a path, as unsigned numbers.
 fn indices(value: Option<&Value>) -> Vec<u64> {
     value
         .and_then(Value::as_array)
@@ -217,7 +205,6 @@ fn add_move_plan(input: Option<&Value>) -> Out {
     serde_json::to_value(plan).map_err(|e| e.to_string())
 }
 
-/// The score of an engine line (`{ cp, mate, … }`); none when it is not an object.
 fn score_of_line(line: &Value) -> Option<Score> {
     let line = line.as_object()?;
     Some(Score {

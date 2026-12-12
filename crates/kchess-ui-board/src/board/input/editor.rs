@@ -1,9 +1,6 @@
-//! Editing a position: putting pieces down, taking them off and moving them.
-
 use super::*;
 
 impl ChessBoard {
-    /// The editor's press: put a piece down or take it off, or pick one up to move it.
     pub(super) fn edit_press(
         &mut self,
         tool: EditTool,
@@ -42,7 +39,6 @@ impl ChessBoard {
         cx.notify();
     }
 
-    /// A spare piece dropped on the board.
     pub(in crate::board) fn drop_spare(
         &mut self,
         piece: Piece,
@@ -63,8 +59,6 @@ impl ChessBoard {
         cx.notify();
     }
 
-    /// The editor from the keyboard: its tool puts down or takes off a piece, and its pointer
-    /// picks a piece up on one press and puts it down on the next.
     pub(super) fn edit_key(&mut self, tool: EditTool, square: Square, cx: &mut Context<Self>) {
         match tool {
             EditTool::Place(_) | EditTool::Trash => {

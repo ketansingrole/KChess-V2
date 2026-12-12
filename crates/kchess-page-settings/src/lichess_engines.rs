@@ -1,7 +1,3 @@
-//! Settings → Chess engine → Lichess engines: the engines registered on the connected accounts'
-//! Lichess, registering this computer's, renaming and deleting one, and whether this computer
-//! answers their analysis requests.
-
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, v_flex};
@@ -56,7 +52,6 @@ fn ask_delete(registered: Registered, window: &mut Window, cx: &mut App) {
     );
 }
 
-/// Renaming or deleting a registered engine.
 fn engine_buttons(registered: &Registered, busy: bool, palette: &Palette) -> Vec<AnyElement> {
     let engine = &registered.engine;
     let id = &engine.id;
@@ -84,7 +79,6 @@ fn engine_buttons(registered: &Registered, busy: bool, palette: &Palette) -> Vec
     ]
 }
 
-/// Registering this computer's engine on each account that need not connect again.
 fn register_buttons(
     accounts: &[String],
     reconnect: &[String],
@@ -120,7 +114,6 @@ fn register_buttons(
 }
 
 impl SettingsPage {
-    /// The card, once an account is connected.
     pub(super) fn lichess_engines(&self, cx: &mut Context<Self>, palette: &Palette) -> Option<Div> {
         let accounts = kchess_ui_app::accounts::handle(cx).read(cx).connected();
         if accounts.is_empty() {

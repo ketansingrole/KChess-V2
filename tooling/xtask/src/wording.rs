@@ -1,13 +1,9 @@
-//! Rules once written only as prose, checked as tests (CI runs them in `check`;
-//! `cargo nextest run -p xtask wording` runs them alone): the repository is Rust alone, the next
-//! release's notes are written for players, and the app's text carries no boilerplate.
-
 use std::path::Path;
 
 use crate::members::APP_SOURCES;
 use crate::util::{Result, git, root, sources_under};
+use kchess_delta::notes::MAX_ITEM;
 
-/// The extensions of the languages the repository dropped for Rust, and Node's manifests.
 const NOT_RUST: [&str; 9] = [
     ".js",
     ".mjs",
@@ -20,7 +16,6 @@ const NOT_RUST: [&str; 9] = [
     "package-lock.json",
 ];
 
-/// Each tracked file of a JavaScript, TypeScript or Node project, as `path: why`.
 fn not_rust(tracked: &str) -> Vec<String> {
     tracked
         .lines()
@@ -41,14 +36,8 @@ fn the_repository_holds_no_javascript_typescript_or_node() {
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
 
-/// The groups an item of the next release's notes can be in, by its file's name.
 const GROUPS: [&str; 3] = [".added.md", ".changed.md", ".fixed.md"];
 
-/// The longest item the app shows (`kchess_delta::notes`, `MAX_ITEM`).
-const MAX_ITEM: usize = 280;
-
-/// Words a player has no reason to know: the notes say what the app does, never how it is built.
-/// Matched as whole words, ignoring case.
 const DEVELOPER_WORDS: [&str; 22] = [
     "api",
     "apis",
@@ -74,7 +63,6 @@ const DEVELOPER_WORDS: [&str; 22] = [
     "dependency",
 ];
 
-/// What is wrong with the item in the file `name`, as the failure says it.
 fn item_problems(name: &str, text: &str) -> Vec<String> {
     let mut found = Vec::new();
     let text = text.trim();
@@ -93,19 +81,7 @@ fn item_problems(name: &str, text: &str) -> Vec<String> {
             "{name}: {length} characters, over {MAX_ITEM}: one plain sentence, two at most"
         ));
     }
-    // A sentence ends at a stop followed by a space and a capital, or at the end: "Chess.com"
-    // and "lichess.org/fide" end none.
-    let chars: Vec<char> = text.chars().collect();
-    let sentences = chars
-        .iter()
-        .enumerate()
-        .filter(|(at, c)| {
-            matches!(c, '.' | '!' | '?')
-                && (*at + 1 == chars.len()
-                    || (chars.get(at + 1) == Some(&' ')
-                        && chars.get(at + 2).is_some_and(|next| next.is_uppercase())))
-        })
-        .count();
+    let sentences = sentence_count(text);
     if sentences > 2 {
         found.push(format!("{name}: {sentences} sentences; one, two at most"));
     }
@@ -138,7 +114,30 @@ fn item_problems(name: &str, text: &str) -> Vec<String> {
     found
 }
 
-/// The next release's items: each file in `apps/gpui/whats-new/` but its README.
+fn sentence_count(text: &str) -> usize {
+    let chars: Vec<char> = text.chars().collect();
+    chars
+        .iter()
+        .enumerate()
+        .filter(|(at, c)| {
+            matches!(c, '.' | '!' | '?')
+                && (*at + 1 == chars.len()
+                    || (chars.get(at + 1) == Some(&' ')
+                        && chars.get(at + 2).is_some_and(|next| next.is_uppercase())))
+        })
+        .count()
+}
+
+#[test]
+fn a_stop_ends_a_sentence_only_before_a_capital_or_at_the_end() {
+    assert_eq!(
+        sentence_count("Chess.com and lichess.org/fide games open."),
+        1
+    );
+    assert_eq!(sentence_count("Boards flip. Clocks stay! Why? no"), 2);
+    assert_eq!(sentence_count("Version 2.5 is out"), 0);
+}
+
 fn next_items(repo: &Path) -> Result<Vec<(String, String)>> {
     let mut items = Vec::new();
     for entry in std::fs::read_dir(repo.join("apps/gpui/whats-new")).map_err(|e| e.to_string())? {
@@ -169,8 +168,6 @@ fn the_next_releases_items_are_written_for_players() {
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
 
-/// Text the app must not show: it explains nothing a player needs to act on .
-/// Matched in string literals, ignoring case.
 const BOILERPLATE: [&str; 6] = [
     "internet required",
     "requires an internet connection",
@@ -180,32 +177,27 @@ const BOILERPLATE: [&str; 6] = [
     "nothing is sent",
 ];
 
-/// The string literals on one line of Rust, roughly: the text between each pair of quotes.
-fn literals(line: &str) -> Vec<&str> {
-    let code = line.trim_start();
-    if code.starts_with("//") {
-        return Vec::new();
-    }
-    line.split('"').skip(1).step_by(2).collect()
-}
-
-/// Each line of the app's shipped code that shows boilerplate, as `path:line: why`.
 fn boilerplate(files: &[(String, String)]) -> Vec<String> {
     let mut found = Vec::new();
     for (path, text) in files {
         if crate::boundaries::is_test_file(path) {
             continue;
         }
-        for (index, line) in crate::boundaries::shipped(text).lines().enumerate() {
-            for literal in literals(line) {
-                let lower = literal.to_ascii_lowercase();
-                if let Some(phrase) = BOILERPLATE.iter().find(|phrase| lower.contains(*phrase)) {
-                    found.push(format!(
-                        "{path}:{}: shows \"{phrase}\": keep the interface quiet; show connection \
-                         or account guidance only when it blocks the current action",
-                        index + 1
-                    ));
-                }
+        let literals = match string_literals(text) {
+            Ok(literals) => literals,
+            Err(cause) => {
+                found.push(format!("{path}: not readable as Rust ({cause})"));
+                continue;
+            }
+        };
+        for literal in literals {
+            let lower = literal.text.to_ascii_lowercase();
+            if let Some(phrase) = BOILERPLATE.iter().find(|phrase| lower.contains(*phrase)) {
+                found.push(format!(
+                    "{path}:{}: shows \"{phrase}\": keep the interface quiet; show connection \
+                     or account guidance only when it blocks the current action",
+                    literal.line
+                ));
             }
         }
     }

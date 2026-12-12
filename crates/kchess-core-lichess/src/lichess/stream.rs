@@ -1,8 +1,3 @@
-//! Bounded NDJSON line decoding: lines split across
-//! chunks are reassembled, heartbeats (blank lines) are skipped, a line longer than the limit is
-//! an error, a stream that stalls past its idle deadline is an error, and cancellation stops the
-//! reader and drops the body.
-// Stream bodies are outside input: read them without indexing that can panic.
 #![cfg_attr(not(test), deny(clippy::indexing_slicing))]
 
 use std::fmt::Display;
@@ -13,9 +8,7 @@ use tokio_util::sync::CancellationToken;
 
 use kchess_contracts::error::CoreError;
 
-/// The default limit for one line, in bytes.
 pub(crate) const MAX_LINE_BYTES: usize = 2_000_000;
-/// The default idle deadline between chunks.
 pub const IDLE: Duration = Duration::from_secs(45);
 pub const EVENTS_KEEP_ALIVE: Duration = Duration::from_secs(7);
 pub const SEEK_KEEP_ALIVE: Duration = Duration::from_secs(10);
@@ -28,12 +21,8 @@ pub use kchess_core_base::retry::Backoff;
 
 #[derive(Clone, Debug)]
 pub(crate) struct LineOptions {
-    /// Longest line accepted, measured in bytes from its first byte.
     pub max_line_bytes: usize,
-    /// How long the stream may stay silent before it counts as stalled.
     pub idle: Duration,
-    /// Pass keep-alive blank lines on as empty lines, for a reader that counts them as signs
-    /// that the connection is alive.
     pub heartbeats: bool,
 }
 
@@ -49,14 +38,9 @@ impl Default for LineOptions {
 
 const OVERSIZED: kchess_contracts::said::Said =
     kchess_contracts::said::LICHESS_SENT_AN_OVERSIZED_STREAM_RECORD;
-/// What a stall says once it is a failure (`Followed::ended`).
 const STALLED: kchess_contracts::said::Said =
     kchess_contracts::said::LICHESS_STREAM_STALLED_RECONNECTING;
 
-/// How a stream that did not fail stopped: its body ended, or it was silent past its idle
-/// deadline. A feed with no keep-alive (TV, a watched game) is silent while a player thinks, and
-/// its reader asks again on a stall; every other reader takes a stall as a failure
-/// (`LichessClient`'s `lines`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Followed {
     Ended,
@@ -64,7 +48,6 @@ pub(crate) enum Followed {
 }
 
 impl Followed {
-    /// The stream's end as a reader that does not ask again takes it: a stall is a failure.
     pub(crate) fn ended(self) -> kchess_contracts::error::Result<()> {
         match self {
             Followed::Ended => Ok(()),
@@ -75,20 +58,11 @@ impl Followed {
     }
 }
 
-/// The error of a connection that broke while Lichess was sending.
-fn dropped() -> CoreError {
+fn connection_dropped() -> CoreError {
     CoreError::new(kchess_contracts::said::THE_CONNECTION_TO_LICHESS_DROPPED)
         .with_kind(kchess_contracts::error::ErrorKind::Offline)
 }
 
-/// Read `body` to its end, calling `on_line` for every non-empty trimmed line as it arrives, and
-/// with an empty line for each blank one when `options.heartbeats` says so. A body silent past
-/// `options.idle` stops the read as `Followed::Stalled`.
-///
-/// `on_line` may fail: the read stops at that line, so a malformed record surfaces when it
-/// arrives rather than at the end of the stream.
-/// `cancel` (when given) stops the read with an abort error; the body is dropped on every exit,
-/// so a cancelled or failed read releases the connection.
 pub(crate) async fn read_lines<S, B, E, F, Err>(
     body: S,
     cancel: Option<&CancellationToken>,
@@ -122,7 +96,7 @@ where
         let chunk = match next {
             Err(_) => return Ok(Followed::Stalled),
             Ok(None) => break,
-            Ok(Some(Err(_))) => return Err(dropped().into()),
+            Ok(Some(Err(_))) => return Err(connection_dropped().into()),
             Ok(Some(Ok(chunk))) => chunk,
         };
         tail.extend_from_slice(chunk.as_ref());
@@ -192,7 +166,7 @@ where
         let Some(item) = next.map_err(Err::from)? else {
             break;
         };
-        let chunk = item.map_err(|_| dropped())?;
+        let chunk = item.map_err(|_| connection_dropped())?;
         pending.extend_from_slice(chunk.as_ref());
         let complete = match std::str::from_utf8(&pending) {
             Ok(_) => pending.len(),
@@ -213,8 +187,6 @@ where
     Ok(())
 }
 
-/// One line: decoded as UTF-8 (invalid bytes become U+FFFD, as `TextDecoder` does), trimmed,
-/// and passed on when it is not empty, or with `heartbeats`.
 fn emit<F, Err>(line: &[u8], heartbeats: bool, on_line: &mut F) -> std::result::Result<(), Err>
 where
     F: FnMut(&str) -> std::result::Result<(), Err>,

@@ -1,15 +1,9 @@
-//! The Dock, app switcher and Mission Control icon: the light or dark tile
-//! `cargo xtask app-icon` writes, following the system appearance. A development build has no
-//! bundle to take an icon from, and a packaged one shows its `.icns` until this applies.
-
 use gpui_kit::{App, Global, WindowAppearance};
 
-/// Whether the dark tile is the one shown.
 struct Shown(bool);
 
 impl Global for Shown {}
 
-/// Show the tile for the system's appearance now, unless it already shows.
 pub(crate) fn apply(cx: &mut App) {
     let dark = matches!(
         cx.window_appearance(),
@@ -52,8 +46,6 @@ fn set(dark: bool) -> bool {
     true
 }
 
-/// Windows and Linux take the icon from the package (the executable's resources, the desktop
-/// entry).
 #[cfg(not(target_os = "macos"))]
 fn set(_: bool) -> bool {
     true

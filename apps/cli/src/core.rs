@@ -1,8 +1,3 @@
-//! The profile's core, as the CLI reaches it (`kchess_client::CoreHandle`): the shared core
-//! service the app also uses (started when none runs), or, with `--embedded`, a core in this
-//! process. Its host requests are answered here as they arrive (`answer`), and its errors are
-//! told with the command line's own fix (`told`).
-
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -14,7 +9,6 @@ use tokio::sync::mpsc;
 pub use kchess_contracts::CoreEvent;
 pub use kchess_service::ClientEvent;
 
-/// How the login page reaches the person.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Browser {
     Open,
@@ -33,12 +27,10 @@ pub struct CoreClient {
     handle: CoreHandle,
 }
 
-/// The app's profile, which the CLI shares: `KCHESS_USER_DATA_DIR`, else the app's own folder.
 pub fn default_data_dir() -> PathBuf {
     Layout::current().profile()
 }
 
-/// Diagnostics go to stderr, so JSON on stdout stays usable in pipelines.
 fn log(level: Level, scope: &str, message: &str) {
     if matches!(level, Level::Warn | Level::Error) {
         eprintln!("[{scope}] {}", kchess_host::redact(message));
@@ -46,7 +38,6 @@ fn log(level: Level, scope: &str, message: &str) {
 }
 
 impl CoreClient {
-    /// Opens the profile's core and starts delivering its events.
     pub async fn open(
         options: &Options,
     ) -> Result<(CoreClient, mpsc::UnboundedReceiver<ClientEvent>), String> {
@@ -74,8 +65,6 @@ impl CoreClient {
         Ok((CoreClient { handle }, events))
     }
 
-    /// A `CoreApi` method by name: only for `call`, which takes any method; every other command
-    /// makes a typed call (`request`).
     #[expect(
         clippy::disallowed_types,
         reason = "`call` takes any method: its arguments and answer are JSON passed through"
@@ -91,8 +80,6 @@ impl CoreClient {
             .map_err(|cause| told(&cause))
     }
 
-    /// A typed core call (`kchess_contracts::calls`): its method with its arguments, and its
-    /// answer read in its shape.
     pub async fn request<C: CoreCall>(&self, call: C) -> Result<C::Answer, String> {
         self.handle
             .request(call)
@@ -105,9 +92,6 @@ impl CoreClient {
     }
 }
 
-/// A core error as the command line tells it: the core's advice names the app's Settings, which
-/// share this profile; the command line's own way to the same fix follows it. The cause behind
-/// the message (`CoreError::detail`) goes to the diagnostics on stderr, beside the message.
 fn told(error: &CoreError) -> String {
     told_with(error, log)
 }
@@ -124,8 +108,6 @@ fn told_with(error: &CoreError, log: impl Fn(Level, &str, &str)) -> String {
     format!("{} {fix}", error.message)
 }
 
-/// The answer to a host request, opening a web page with `open` when `browser` says so and
-/// telling the person on stderr.
 fn answer(
     request: HostRequest,
     browser: Browser,
@@ -178,9 +160,8 @@ pub fn absolute(path: &Path) -> PathBuf {
 mod tests {
     use super::*;
 
-    /// A web page opens in the browser only when asked to, and nothing else opens at all.
     #[test]
-    fn host_requests_are_answered() {
+    fn only_web_pages_open_and_only_when_asked() {
         let page = || HostRequest::OpenExternal("https://lichess.org/".into());
         let opened = std::cell::RefCell::new(Vec::new());
         let open = |url: &str| {

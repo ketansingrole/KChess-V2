@@ -28,6 +28,10 @@ group's icon; a release from before the groups lists its titled items as publish
 as wide as the window less its margins, within `DialogSize::Large`, so most notes take a line or
 two; a short window scrolls the notes rather than cut them off.
 
+Settings → Updates always shows the `update-show-notes` switch, even where the updater's own
+switches (auto check, auto download, install on quit) are hidden because this installation cannot
+check for updates: every installation shows what an update brought, however it was updated.
+
 ## Consequences
 The mark must never move backwards, or read notes reappear. Anything that opens the notes
 unasked must check `updateShowNotes` and a live Lichess game, and record the mark as it shows
@@ -38,3 +42,4 @@ them.
 - `apps/gpui/src/updates/view.rs`
 - `crates/kchess-ui-app/src/prefs.rs`: `used`
 - `crates/kchess-contracts/src/types/view_preferences.rs`: `WhatsNewSeen`
+- `crates/kchess-page-settings/src/updates.rs`: `SettingsPage::updates`

@@ -1,6 +1,3 @@
-//! Rating-history keys, display names, histories rebuilt from
-//! games and the merge of Lichess's own histories with them.
-
 use crate::perf::Speed;
 use crate::variant::Variant;
 use std::collections::HashSet;
@@ -19,7 +16,6 @@ const fn speed(speed: Speed) -> (&'static str, &'static str) {
     (speed.as_str(), speed.label())
 }
 
-/// The label for each rating-history key.
 pub const DISPLAY_NAMES: &[(&str, &str)] = &[
     speed(Speed::UltraBullet),
     speed(Speed::Bullet),
@@ -38,7 +34,6 @@ pub const DISPLAY_NAMES: &[(&str, &str)] = &[
     ("puzzle", "Puzzles"),
 ];
 
-/// Lowercase names without spaces, `_` or `-`, to their key.
 const KEY_BY_NORMALIZED: &[(&str, &str)] = &[
     ("ultrabullet", "ultraBullet"),
     ("bullet", "bullet"),
@@ -62,8 +57,6 @@ fn lookup(table: &'static [(&'static str, &'static str)], key: &str) -> Option<&
     table.iter().find(|(k, _)| *k == key).map(|(_, v)| *v)
 }
 
-/// The rating-history key of a Lichess perf or history name ("King of the Hill" is
-/// `kingOfTheHill`); an unknown name is kept as it is.
 pub fn normalize_rating_key(name: &str) -> String {
     if name.is_empty() {
         return String::new();
@@ -76,7 +69,6 @@ pub fn normalize_rating_key(name: &str) -> String {
     lookup(KEY_BY_NORMALIZED, &key).map_or_else(|| name.to_string(), str::to_string)
 }
 
-/// The label of a rating category's key ("kingOfTheHill" is "King of the Hill").
 pub fn perf_label(key: &str) -> Option<&'static str> {
     DISPLAY_NAMES
         .iter()
@@ -84,19 +76,15 @@ pub fn perf_label(key: &str) -> Option<&'static str> {
         .map(|(_, label)| *label)
 }
 
-/// The label of a rating history, or the name itself when it has none.
 pub fn rating_display_name(name: &str) -> String {
     lookup(DISPLAY_NAMES, &normalize_rating_key(name))
         .map_or_else(|| name.to_string(), str::to_string)
 }
 
-/// Whether a rating history is the puzzle rating's.
 pub fn is_puzzle_history(name: &str) -> bool {
     normalize_rating_key(name) == "puzzle"
 }
 
-/// One rating category's rating, the last rated one each day: `[year, month (0–11), day,
-/// rating]`, as Lichess sends its rating history.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 pub struct RatingSeries {
     pub name: String,
@@ -104,19 +92,15 @@ pub struct RatingSeries {
 }
 
 impl RatingSeries {
-    /// Its rating-history key: `blitz`, `puzzle`, `kingOfTheHill`…
     pub fn key(&self) -> String {
         normalize_rating_key(&self.name)
     }
 
-    /// The puzzle rating's, which is no speed of play.
     pub fn is_puzzles(&self) -> bool {
         is_puzzle_history(&self.name)
     }
 }
 
-/// A rated game as a rating history counts it: when it was played, its rating category and the
-/// player's rating after it.
 #[derive(Clone, Copy, Debug)]
 pub struct RatedGame<'a> {
     pub created_at: i64,
@@ -124,8 +108,6 @@ pub struct RatedGame<'a> {
     pub rating: i64,
 }
 
-/// Rating histories rebuilt from rated games: one point per UTC day per rating category, the
-/// day's last game, the categories in the order first played.
 pub fn rating_series<'a>(games: impl IntoIterator<Item = RatedGame<'a>>) -> Vec<RatingSeries> {
     let mut games: Vec<RatedGame> = games.into_iter().collect();
     games.sort_by_key(|game| game.created_at);
@@ -161,8 +143,6 @@ pub fn rating_series<'a>(games: impl IntoIterator<Item = RatedGame<'a>>) -> Vec<
         .collect()
 }
 
-/// Lichess's rating histories, then the ones rebuilt from games for the categories Lichess has
-/// no points for.
 pub fn merge_rating_series(
     official: &[RatingSeries],
     from_games: &[RatingSeries],
@@ -205,8 +185,6 @@ mod tests {
         }
     }
 
-    /// A day's last game is its point, whatever order the games come in; each category keeps
-    /// its own points, in the order first played.
     #[test]
     fn a_days_last_game_is_its_point() {
         let series = rating_series([
@@ -230,7 +208,6 @@ mod tests {
         );
     }
 
-    /// Games fill only the categories Lichess has no points for.
     #[test]
     fn lichess_points_win_over_games() {
         let series = |name: &str, points: Vec<[i64; 4]>| RatingSeries {

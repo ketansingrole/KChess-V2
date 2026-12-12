@@ -1,7 +1,3 @@
-//! The endgame tablebases as Settings → Storage lists them: what is on disk, or the download's
-//! progress, with Download (Resume after a stop), Cancel and Delete. Once on disk they answer the
-//! analysis board's tablebase for up to five pieces without a connection.
-
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, Sizable as _};
 use gpui_kit::*;
@@ -16,19 +12,15 @@ use crate::widgets::{self, DownloadRow, format_bytes};
 use kchess_ui::icon;
 
 impl SettingsPage {
-    /// Read what the profile holds of the tablebases again (Storage was shown): the failure of
-    /// the last download or delete is no longer shown.
     pub(super) fn refresh_tablebases(&mut self, cx: &mut Context<Self>) {
         self.tablebase_error = None;
         self.tablebases.update(cx, |status, cx| status.refresh(cx));
     }
 
-    /// What the profile holds of the tablebases (`tablebaseStatus`), as last read.
     pub(super) fn tablebase_status<'a>(&self, cx: &'a App) -> Option<&'a TablebaseStatus> {
         self.tablebases.read(cx).value()
     }
 
-    /// A download's progress, from this window or another.
     pub(super) fn tablebase_progress(
         &mut self,
         progress: &TablebaseProgress,
@@ -138,18 +130,15 @@ impl SettingsPage {
         .detach();
     }
 
-    /// What an install or a delete left: newer than every read asked before it.
     fn tablebases_changed(&mut self, status: TablebaseStatus, cx: &mut Context<Self>) {
         self.tablebases
             .update(cx, |live, cx| live.adopt(status, cx));
     }
 
-    /// The bytes the tablebases take on disk.
     pub(super) fn tablebase_bytes(&self, cx: &App) -> u64 {
         self.tablebase_status(cx).map_or(0, |status| status.bytes)
     }
 
-    /// The tablebases' row: what is on disk, or how far the download has come.
     pub(super) fn tablebase_row(&self, cx: &mut Context<Self>) -> DownloadRow {
         let row = |detail: String| {
             DownloadRow::new(

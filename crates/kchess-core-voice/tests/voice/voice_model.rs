@@ -1,8 +1,3 @@
-//! The voice model cache: its install check, shared preparation,
-//! offline reuse, checksum and corruption handling, failed and interrupted downloads, unsafe
-//! archives, and responsiveness while a large model is prepared. A local HTTP server stands in
-//! for the model's host, and archives are generated in the test.
-
 use std::fs;
 use std::io::{Cursor, Write};
 use std::path::Path;
@@ -15,8 +10,6 @@ use sha2::{Digest, Sha256};
 
 const NAME: &str = "test-model";
 
-/// A zip with the given members, deflated unless `stored` (large fixtures are stored, so the
-/// test measures the preparation rather than the compression).
 fn zip_of(entries: &[(&str, &[u8])], stored: bool) -> Vec<u8> {
     use zip::write::SimpleFileOptions;
     let method = if stored {
@@ -75,7 +68,6 @@ fn model_zip() -> Vec<u8> {
     )
 }
 
-/// The size of everything `model_zip` unpacks.
 fn model_bytes() -> u64 {
     (MODEL_FILE.len() + b"--sample-frequency=16000".len()) as u64
 }

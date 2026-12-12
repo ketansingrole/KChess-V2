@@ -1,13 +1,7 @@
-//! Opening dialogs and alert dialogs the way every page does, and their row of buttons.
-
 use super::*;
 use crate::space;
 use crate::theme::font;
 
-/// How a dialog appears: at once when a key opened it (a shortcut, Enter on a focused button, a
-/// command from the palette), as a command repeated many times a day should; after a click, a
-/// fade settling from just above its place (the theme's 180 ms ease-out). The kit's default
-/// slides the dialog down from the window's top edge, a long way for something opened this often.
 pub(crate) fn dialog_entrance(window: &Window) -> gpui_kit::component::dialog::DialogEntrance {
     use gpui_kit::component::dialog::DialogEntrance;
     if window.last_input_was_keyboard() {
@@ -17,7 +11,6 @@ pub(crate) fn dialog_entrance(window: &Window) -> gpui_kit::component::dialog::D
     }
 }
 
-/// `open_dialog`, entering as `dialog_entrance` says for the input that opened it.
 pub fn open_dialog(
     window: &mut Window,
     cx: &mut App,
@@ -30,14 +23,11 @@ pub fn open_dialog(
 ) {
     use gpui_kit::component::WindowExt as _;
     let entrance = dialog_entrance(window);
-    // In the middle of the window, over the page dimmed (`theme::OVERLAY`), so the dialog
-    // stands apart from a board or list under it.
     window.open_dialog(cx, move |dialog, window, cx| {
         build(dialog.entrance(entrance).centered(), window, cx)
     });
 }
 
-/// `open_alert_dialog`, entering as `dialog_entrance` says for the input that opened it.
 pub fn open_alert_dialog(
     window: &mut Window,
     cx: &mut App,
@@ -55,8 +45,6 @@ pub fn open_alert_dialog(
     });
 }
 
-/// Asks before something that cannot be undone: `title`, what it does, and the danger button
-/// `ok` beside Cancel, which runs `act`. Return cancels: a danger button is never the default.
 pub fn confirm_danger(
     window: &mut Window,
     cx: &mut App,
@@ -76,8 +64,6 @@ pub fn confirm_danger(
     );
 }
 
-/// Asks before doing something: `title`, what it does, and `ok` in `variant` beside `cancel`;
-/// `ok` runs `act`, `cancel` (and Escape) only closes the dialog.
 pub fn confirm(
     window: &mut Window,
     cx: &mut App,
@@ -188,10 +174,6 @@ pub fn platform_order<T>(buttons: impl IntoIterator<Item = T>) -> Vec<T> {
     buttons
 }
 
-/// A dialog's last row: its buttons on the right in the platform's order (`platform_order`), and what
-/// went wrong between them, spoken as it appears. A line of its own above the buttons grew the dialog,
-/// which the kit keeps centred, so the button just pressed moved under the pointer as the error
-/// came; beside them, an error of one line moves nothing.
 pub fn dialog_footer(
     error: Option<(&'static str, SharedString)>,
     leading: Option<AnyElement>,

@@ -1,7 +1,3 @@
-//! Players on Chess.com: a username looked up from Chess.com's public profile and stats (the
-//! core's `chesscomPlayer`), shown in the Lichess player's cards: the profile with a rating per
-//! speed, and the Record card with a speed's rating, best rating and results.
-
 use super::cards::{detail_rows, player_heading};
 use super::*;
 use kchess_contracts::check::{ChesscomUsername, check};
@@ -10,7 +6,6 @@ use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
 
-/// The sites a player is looked up on, in the order offered.
 pub(super) const SITES: [GameSite; 2] = [GameSite::Lichess, GameSite::Chesscom];
 
 pub(super) fn site_label(site: GameSite) -> &'static str {
@@ -20,7 +15,6 @@ pub(super) fn site_label(site: GameSite) -> &'static str {
     }
 }
 
-/// The field's name on `site`.
 pub(super) fn field_label(site: GameSite) -> &'static str {
     match site {
         GameSite::Lichess => text::players::LICHESS_USERNAME.as_str(),
@@ -28,15 +22,13 @@ pub(super) fn field_label(site: GameSite) -> &'static str {
     }
 }
 
-/// The speeds a player has a rating in, most played first.
 pub(super) fn played_speeds(player: &ChesscomPlayer) -> Vec<&ChesscomRating> {
     let mut played: Vec<&ChesscomRating> = player.ratings.iter().collect();
     played.sort_by_key(|rating| std::cmp::Reverse(rating.games()));
     played
 }
 
-/// "2502 · 9 Apr 2022", or the rating alone without its date.
-fn dated(rating: i64, at: Option<i64>) -> String {
+fn rating_and_date(rating: i64, at: Option<i64>) -> String {
     match at {
         Some(at) => format!("{rating} · {}", local_date(at as f64)),
         None => rating.to_string(),
@@ -44,7 +36,6 @@ fn dated(rating: i64, at: Option<i64>) -> String {
 }
 
 impl PlayersPage {
-    /// Look players up on `site` from now on: the player open on the other site goes.
     pub(super) fn choose_site(
         &mut self,
         site: GameSite,
@@ -70,7 +61,6 @@ impl PlayersPage {
         cx.notify();
     }
 
-    /// `lookup` on Chess.com: its profile and stats in one answer.
     pub(super) fn lookup_chesscom(
         &mut self,
         name: String,
@@ -145,7 +135,6 @@ impl PlayersPage {
         self.chesscom = Some(player);
     }
 
-    /// The speed chosen in the Record card.
     pub(super) fn choose_chesscom_speed(&mut self, key: &str, cx: &mut Context<Self>) {
         if let Some(speed) = ChesscomSpeed::ALL
             .iter()
@@ -157,7 +146,6 @@ impl PlayersPage {
         }
     }
 
-    /// The Chess.com player's profile: who they are and their rating in each speed.
     pub(super) fn chesscom_profile_card(
         &self,
         player: &ChesscomPlayer,
@@ -209,7 +197,6 @@ impl PlayersPage {
             })
     }
 
-    /// The Record card for the chosen Chess.com speed: its rating, best rating and results.
     pub(super) fn chesscom_record_card(&self, player: &ChesscomPlayer, palette: &Palette) -> Div {
         let Some(rating) = player
             .ratings
@@ -227,7 +214,7 @@ impl PlayersPage {
         let count = |value: i64| value as f64;
         let mut rows = vec![(text::GAMES, widgets::format_count(count(rating.games())))];
         if let Some(best) = rating.best {
-            rows.push((text::players::BEST_2, dated(best, rating.best_at)));
+            rows.push((text::players::BEST_2, rating_and_date(best, rating.best_at)));
         }
         if let Some(at) = rating.rated_at {
             rows.push((text::players::LAST_RATED_GAME, local_date(at as f64)));

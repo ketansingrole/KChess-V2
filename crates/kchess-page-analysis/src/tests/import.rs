@@ -1,13 +1,9 @@
-//! Importing onto the board: a game or a position pasted, a Lichess game or study fetched by its
-//! link, a Chess.com link opened from the synced games, and what is refused and why.
-
 use kchess_contracts::calls;
 
 use super::{Board, GAME, open};
 
 const FIELD: &str = "FEN, PGN or Lichess link";
 
-/// Import opened, `text` typed and Import pressed.
 fn import(board: &mut Board, text: &str) {
     board.click("analysis-import");
     assert!(board.dialog_open(), "the import dialog");
@@ -16,8 +12,6 @@ fn import(board: &mut Board, text: &str) {
     board.click("import-run");
 }
 
-/// A pasted game opens on the board from its start, with its variation and comment, and the
-/// dialog closes; Import waits for something to import.
 #[gpui_kit::test]
 fn a_pasted_game_opens_from_its_start(cx: &mut gpui_kit::TestAppContext) {
     let mut board = open(cx);
@@ -39,8 +33,6 @@ fn a_pasted_game_opens_from_its_start(cx: &mut gpui_kit::TestAppContext) {
     }
 }
 
-/// A Lichess game link fetches that game and opens it facing as linked, at the move linked; the
-/// review knows it as that Lichess game.
 #[gpui_kit::test]
 fn a_lichess_game_link_fetches_the_game(cx: &mut gpui_kit::TestAppContext) {
     let mut board = open(cx);
@@ -60,7 +52,6 @@ fn a_lichess_game_link_fetches_the_game(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(board.read(|page| page.header("White")), "Ann");
 }
 
-/// A fetch cancelled before Lichess answered is dropped: the board stays as it was.
 #[gpui_kit::test]
 fn a_cancelled_fetch_is_not_opened(cx: &mut gpui_kit::TestAppContext) {
     let mut board = open(cx);

@@ -1,7 +1,3 @@
-//! The answers of the settings, accounts, Chess.com, games and player methods, byte for byte
-//! (`support::wire`), over a local Lichess and Chess.com with `Alice` signed in. Times the core
-//! stamps with the clock are replaced by `1` (or `1.0`), and the counts by local weekday and hour
-//! (which depend on the time zone) by `0`, keeping their JSON number kind.
 use crate::fixtures;
 use crate::signed_in;
 use crate::support::wire::assert_wire;
@@ -9,12 +5,10 @@ use crate::support::wire::assert_wire;
 use fixtures::{Reply, ndjson, serve};
 use serde_json::{Value, json};
 
-const STAMPED: &[&str] = &["lastSyncedAt", "fetchedAt", "profileFetchedAt", "addedAt"];
-const LOCAL: &[&str] = &["byWeekday", "byHour"];
+const CLOCK_STAMPS: &[&str] = &["lastSyncedAt", "fetchedAt", "profileFetchedAt", "addedAt"];
+const TIME_ZONE_COUNTS: &[&str] = &["byWeekday", "byHour"];
 
-/// `value` with the clock's stamps and the local time's counts made constant, their number kind
-/// kept.
-fn stamped(mut value: Value) -> Value {
+fn constant_clock_and_time_zone(mut value: Value) -> Value {
     fn walk(value: &mut Value, with: Option<(i64, f64)>) {
         match value {
             Value::Number(n) => {
@@ -25,8 +19,8 @@ fn stamped(mut value: Value) -> Value {
             Value::Object(map) => {
                 for (key, field) in map.iter_mut() {
                     let with = match key.as_str() {
-                        key if STAMPED.contains(&key) => Some((1, 1.0)),
-                        key if LOCAL.contains(&key) => Some((0, 0.0)),
+                        key if CLOCK_STAMPS.contains(&key) => Some((1, 1.0)),
+                        key if TIME_ZONE_COUNTS.contains(&key) => Some((0, 0.0)),
                         _ => with,
                     };
                     walk(field, with);
@@ -213,7 +207,6 @@ fn lichess(path: &str, query: &str) -> Reply {
             "players": [{ "name": "Bob", "id": "bob", "score": 30 }, { "name": "SlyFox", "score": 12 }],
             "puzzles": [], "startsAt": 1000, "finishesAt": 91000,
         })),
-        // Chess.com
         "/pub/player/alice" => {
             json(json!({ "username": "alice", "url": "https://www.chess.com/member/Alice" }))
         }
@@ -243,10 +236,10 @@ async fn the_account_and_player_answers_keep_their_bytes() {
             .await
             .unwrap_or_else(|cause| panic!("{method}: {}", cause.message))
     };
-    let record = |name: &str, answer: Value| assert_wire(name, &stamped(answer));
+    let record =
+        |name: &str, answer: Value| assert_wire(name, &constant_clock_and_time_zone(answer));
     core.call("resumeOnline", vec![]).await.unwrap();
 
-    // Settings and the stored data.
     record("loadData.signed-in", call("loadData", vec![]).await);
     let settings = call("settings", vec![]).await;
     record("settings", settings.clone());
@@ -269,7 +262,6 @@ async fn the_account_and_player_answers_keep_their_bytes() {
         call("saveDesktopSettings", vec![edited]).await,
     );
 
-    // Friends and synced games.
     record(
         "addFriends",
         call("addFriends", vec![json!(["Bob", " Carol "])]).await,
@@ -325,7 +317,6 @@ async fn the_account_and_player_answers_keep_their_bytes() {
         call("gamePgn", vec![json!("Alice"), json!("nothere1")]).await,
     );
 
-    // Profiles.
     record(
         "cachedProfile.never",
         call("cachedProfile", vec![json!("Bob")]).await,
@@ -349,7 +340,6 @@ async fn the_account_and_player_answers_keep_their_bytes() {
         call("stayConnected", vec![json!("")]).await,
     );
 
-    // Players.
     record(
         "playerPerf",
         call("playerPerf", vec![json!("Bob"), json!("blitz")]).await,
@@ -472,7 +462,6 @@ async fn the_account_and_player_answers_keep_their_bytes() {
     );
     record("puzzleRace", call("puzzleRace", vec![json!("nkEw7")]).await);
 
-    // Chess.com.
     record(
         "chesscomAccounts.none",
         call("chesscomAccounts", vec![]).await,
@@ -496,7 +485,6 @@ async fn the_account_and_player_answers_keep_their_bytes() {
         call("removeChesscomAccount", vec![json!("alice")]).await,
     );
 
-    // Accounts.
     record(
         "clearAccountData",
         call("clearAccountData", vec![json!("Bob")]).await,

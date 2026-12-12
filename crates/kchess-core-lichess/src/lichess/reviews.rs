@@ -1,9 +1,3 @@
-//! Lichess's own analysis of a game, as a review (reading it, asking Lichess for it, and the
-//! review writes of the game sync).
-//!
-//! Writing reviews goes through `LichessStore::save_reviews` and `mark_checked`, so the review store stays behind
-//! the storage trait the wiring provides.
-
 use serde::Deserialize;
 use serde_json::{Number, Value};
 
@@ -17,12 +11,9 @@ use kchess_contracts::types::{
 };
 use kchess_domain::{js, records, replay, review as domain_review};
 
-/// The standard start, which Lichess scores as +0.15 when it works out accuracy.
 const INITIAL_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-/// Lichess is asked about at most this many games at once.
 pub(crate) const MAX_REVIEW_IDS: usize = 300;
 
-/// One entry of Lichess's analysis: each field read when it has the right type.
 #[derive(Default, Deserialize)]
 struct RawAnalysis {
     #[serde(default)]
@@ -63,7 +54,6 @@ struct RawPlayers {
     black: Loose<RawPlayer>,
 }
 
-/// A game export with its analysis.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RawGame {
@@ -83,9 +73,6 @@ struct RawGame {
     id: Loose<String>,
 }
 
-/// Lichess's computer analysis of a game, as a review (scores from
-/// White's side, its labels and accuracy). None when the game is unfinished, has no analysis,
-/// or is a variant reviews cannot replay.
 #[doc(hidden)]
 pub fn review_from_lichess(raw: &Value) -> Option<StoredReview> {
     let game: RawGame = read(raw)?;
@@ -116,8 +103,6 @@ pub fn review_from_lichess(raw: &Value) -> Option<StoredReview> {
     }
     let mut judgments: Vec<Option<Judgment>> = vec![None; moves.len()];
     for (i, entry) in analysis.into_iter().take(moves.len()).enumerate() {
-        // Entry i scores the position after move i+1; its `best` is what should have been played.
-        // Only numbers are scores.
         let entry = entry.0.unwrap_or_default();
         let (mate, cp) = match (entry.mate.0, entry.eval.0) {
             (Some(mate), _) => (mate.as_f64(), None),
@@ -177,9 +162,6 @@ pub fn review_from_lichess(raw: &Value) -> Option<StoredReview> {
     })
 }
 
-/// Asks Lichess for its analysis of games already synced (up
-/// to 300 per request), saves each one it has, and remembers every game asked about. Nothing is
-/// written when the account's sync was cancelled meanwhile. Returns the stored reviews.
 pub async fn fetch_lichess_reviews(
     lichess: &Lichess,
     account: &str,
@@ -211,7 +193,6 @@ pub async fn fetch_lichess_reviews(
             }
         })
         .await?;
-    // Nothing is written until the download is over: a logout meanwhile keeps it all off disk.
     if epoch != lichess.account_epoch(account) {
         return Err(CoreError::new(kchess_contracts::said::SYNC_WAS_CANCELLED));
     }
@@ -221,7 +202,6 @@ pub async fn fetch_lichess_reviews(
     Ok(found)
 }
 
-/// Runs of whitespace separate words, and a leading or trailing run leaves an empty word.
 pub(crate) fn split_whitespace(text: &str) -> Vec<&str> {
     let mut parts = Vec::new();
     let mut start = 0;
@@ -242,4 +222,16 @@ pub(crate) fn split_whitespace(text: &str) -> Vec<&str> {
         None => parts.push(&text[start..]),
     }
     parts
+}
+
+#[cfg(test)]
+mod tests {
+    use super::split_whitespace;
+
+    #[test]
+    fn a_leading_or_trailing_run_of_whitespace_leaves_an_empty_word() {
+        assert_eq!(split_whitespace(" a  b\t"), ["", "a", "b", ""]);
+        assert_eq!(split_whitespace("a b"), ["a", "b"]);
+        assert_eq!(split_whitespace(""), [""]);
+    }
 }

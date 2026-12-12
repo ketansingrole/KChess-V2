@@ -1,5 +1,3 @@
-//! Lichess analysis as a review.
-
 use std::sync::Arc;
 
 use crate::fixtures::{
@@ -26,7 +24,6 @@ fn player(name: &str, accuracy: f64) -> Value {
     })
 }
 
-/// 1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6?? 4. Qxf7#, as Lichess exports it with its analysis.
 fn game() -> Value {
     json!({
         "id": "abcdefgh",
@@ -72,11 +69,9 @@ fn maps_scores_the_better_move_and_the_labels_onto_the_positions() {
             ..ReviewEval::default()
         })
     };
-    // Lichess counts the start as +0.15; entry i scores the position after move i+1.
     assert_eq!(evals[0], score(Some(15.0), None));
     assert_eq!(evals[1], score(Some(30.0), None));
     assert_eq!(evals[6], score(None, Some(1.0)));
-    // The better move belongs to the position before the blunder.
     assert_eq!(
         evals[5],
         Some(ReviewEval {
@@ -86,7 +81,6 @@ fn maps_scores_the_better_move_and_the_labels_onto_the_positions() {
             ..ReviewEval::default()
         })
     );
-    // The mating move has no entry: the position speaks for itself.
     assert_eq!(evals[7], None);
     let mut judgments = vec![None; 7];
     judgments[5] = Some(Judgment::Blunder);
@@ -107,7 +101,6 @@ fn skips_games_lichess_has_not_analysed_and_variants() {
     assert!(review_from_lichess(&variant).is_none());
 }
 
-/// The reviews Lichess has are saved, and every game asked about is remembered as checked.
 #[tokio::test]
 async fn fetched_reviews_are_saved_and_every_game_asked_is_checked() {
     let fixture = serve(|_| Reply::Text(200, "application/x-ndjson", ndjson(&[game()]))).await;

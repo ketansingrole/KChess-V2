@@ -1,5 +1,3 @@
-//! The library: studies, played games, drills, sessions and repertoire notes.
-
 use kchess_contracts::check::{
     ArchivedGame, LibraryId, MissCounts, NotificationId, Position, RepertoireKey, RepertoireLine,
     ReviewKey, SessionBase, Side,
@@ -18,7 +16,6 @@ use crate::store::{library, library_import, notifications, studies, view_prefere
 use crate::time::now_ms;
 use kchess_contracts::error::{CoreError, Result};
 
-/// The stored study `id`, if there is one.
 fn stored_study(db: &rusqlite::Connection, id: &str) -> Result<Option<Study>> {
     Ok(
         library_import::read_study_rows(db, library_import::StudyBodies::Only(Some(id)))?
@@ -28,9 +25,6 @@ fn stored_study(db: &rusqlite::Connection, id: &str) -> Result<Option<Study>> {
     )
 }
 
-/// Where chapter `index` of `study` is on Lichess: the study's cloud copy, the chapter's id
-/// there and its PGN as downloaded. The chapter on Lichess is the one at its place in the study
-/// as downloaded: only while no chapter was moved, added or removed since.
 fn on_lichess(study: &Study, index: usize) -> Result<(StudyCloud, String, String)> {
     let stale =
         || CoreError::new(kchess_contracts::said::DOWNLOAD_THE_STUDY_AGAIN_BEFORE_DELETING_ITS);
@@ -111,8 +105,6 @@ impl LibraryApi for Core {
             .filter(|entry| entry.id != chapter.as_str())
             .map(|entry| entry.id.clone())
             .collect();
-        // The study as it was asked of Lichess: changed since (another window downloaded it
-        // again, whose chapters took their ids by place), the chapter's id may name another.
         let asked: Vec<String> = study
             .chapters
             .iter()
@@ -149,7 +141,6 @@ impl LibraryApi for Core {
                     false,
                     None,
                 )?;
-                // Linked again to the study as Lichess now holds it, so it keeps uploading.
                 let mut linked = library::run_study_command(
                     ctx.db,
                     StudyCommandFields::MarkCloud {

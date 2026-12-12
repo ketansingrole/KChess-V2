@@ -1,13 +1,9 @@
-//! Storm, Streak and Rush: a run's state and the rules that change it.
-//! Each transition takes the state and returns the next one.
-
 use serde::{Deserialize, Serialize};
 
 use super::pad2;
 use crate::js;
 
-/// `[combo at which the bonus is earned, bonus in milliseconds]`
-const COMBO_LEVELS: [(u32, f64); 4] = [(5, 3000.0), (12, 5000.0), (20, 7000.0), (30, 10_000.0)];
+const COMBO_BONUS_MS: [(u32, f64); 4] = [(5, 3000.0), (12, 5000.0), (20, 7000.0), (30, 10_000.0)];
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -18,7 +14,6 @@ pub struct Ladder {
 }
 
 crate::union!(
-    /// A run on the Puzzle Rush menu, as the menu offers them; each has its own config.
     RushChoice {
         Storm = "storm",
         Streak = "streak",
@@ -29,7 +24,6 @@ crate::union!(
 );
 
 crate::union!(
-    /// The kind of run a config plays, and the kind its score is saved under.
     RushMode {
         Storm = "storm",
         Streak = "streak",
@@ -38,7 +32,6 @@ crate::union!(
 );
 
 crate::union!(
-    /// The flavour of its mode a config plays, and the variant its score is saved under.
     RushVariant {
         Standard = "standard",
         ThreeMinutes = "3min",
@@ -48,15 +41,10 @@ crate::union!(
 );
 
 crate::union!(
-    /// Why a run ended.
     RushEnd {
-        /// The clock ran out.
         Time = "time",
-        /// The last strike was spent.
         Strikes = "strikes",
-        /// Every puzzle of the ladder was played.
         Complete = "complete",
-        /// The player ended it.
         Ended = "ended",
     }
 );
@@ -95,14 +83,15 @@ pub struct RushState {
     pub over: Option<RushEnd>,
 }
 
-/// JavaScript truthiness of a number: zero and NaN are falsy.
-fn truthy(n: f64) -> bool {
+fn js_truthy(n: f64) -> bool {
     n != 0.0 && !n.is_nan()
 }
 
-/// The bonus for reaching `combo`; every tenth combo past 30 earns 10 seconds.
 pub fn combo_bonus_ms(combo: f64) -> f64 {
-    if let Some(&(_, ms)) = COMBO_LEVELS.iter().find(|(at, _)| f64::from(*at) == combo) {
+    if let Some(&(_, ms)) = COMBO_BONUS_MS
+        .iter()
+        .find(|(at, _)| f64::from(*at) == combo)
+    {
         return ms;
     }
     if combo > 30.0 && combo % 10.0 == 0.0 {
@@ -112,14 +101,13 @@ pub fn combo_bonus_ms(combo: f64) -> f64 {
     }
 }
 
-/// Progress toward the next bonus, from 0 to 1.
 pub fn combo_progress(combo: f64) -> f64 {
-    let previous = COMBO_LEVELS
+    let previous = COMBO_BONUS_MS
         .iter()
         .rev()
         .map(|(at, _)| f64::from(*at))
         .find(|at| *at <= combo);
-    let next = COMBO_LEVELS
+    let next = COMBO_BONUS_MS
         .iter()
         .map(|(at, _)| f64::from(*at))
         .find(|at| *at > combo)
@@ -136,7 +124,6 @@ pub fn combo_progress(combo: f64) -> f64 {
     js::min(1.0, (combo - base) / (next - base))
 }
 
-/// `m:ss`, or `0:ss.t` under ten seconds, where tenths matter.
 pub fn format_run_clock(ms: f64) -> String {
     let clamped = js::max(0.0, ms);
     let total_seconds = (clamped / 1000.0).floor();
@@ -169,7 +156,6 @@ impl RushState {
         self.over.is_some()
     }
 
-    /// A correct move. Returns the bonus time it earned.
     pub fn correct_move(&mut self, config: &RushConfig) -> f64 {
         if self.is_over() {
             return 0.0;
@@ -183,7 +169,7 @@ impl RushState {
             0.0
         };
         if let Some(left) = self.time_left_ms.as_mut()
-            && truthy(bonus)
+            && js_truthy(bonus)
         {
             *left += bonus;
             self.bonus_ms += bonus;
@@ -199,14 +185,13 @@ impl RushState {
         self.highest = js::max(self.highest, rating);
     }
 
-    /// A wrong move breaks the combo and costs time or a strike.
     pub fn mistake(&mut self, config: &RushConfig) {
         if self.is_over() {
             return;
         }
         self.mistakes += 1.0;
         self.combo = 0.0;
-        if truthy(config.penalty_ms)
+        if js_truthy(config.penalty_ms)
             && let Some(left) = self.time_left_ms
         {
             let left = left - config.penalty_ms;
@@ -215,14 +200,13 @@ impl RushState {
                 self.finish(RushEnd::Time);
             }
         }
-        if let Some(strikes) = config.strikes.filter(|s| truthy(*s))
+        if let Some(strikes) = config.strikes.filter(|s| js_truthy(*s))
             && self.mistakes >= strikes
         {
             self.finish(RushEnd::Strikes);
         }
     }
 
-    /// Spends a skip. False when none is left.
     pub fn skip(&mut self) -> bool {
         if self.is_over() || self.skips_left <= 0.0 {
             return false;
@@ -244,7 +228,6 @@ impl RushState {
         }
     }
 
-    /// Ends the run for `reason`; time left is never negative.
     pub fn finish(&mut self, reason: RushEnd) {
         if self.is_over() {
             return;
@@ -255,10 +238,9 @@ impl RushState {
         }
     }
 
-    /// Correct moves as a percentage of all moves, rounded.
     pub fn accuracy(&self) -> f64 {
         let total = self.moves + self.mistakes;
-        if truthy(total) {
+        if js_truthy(total) {
             js::round(self.moves / total * 100.0)
         } else {
             0.0

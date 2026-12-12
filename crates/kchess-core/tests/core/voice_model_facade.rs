@@ -1,7 +1,3 @@
-//! The core's speech model methods (`voiceModelStatus`, `voiceModelInstall`): a client asks the
-//! core whether the model is installed and has the core download it, hearing its progress as
-//! `voicemodel:progress`. The model comes from a local zip through the test switches.
-
 use std::future::Future;
 use std::io::{Cursor, Write};
 use std::pin::Pin;
@@ -35,7 +31,6 @@ fn model_zip() -> Vec<u8> {
     writer.finish().expect("finish").into_inner()
 }
 
-/// A profile at `dir` whose model archive is `archive`, with the digest `sha256`.
 fn with_model(dir: &std::path::Path, archive: &std::path::Path, sha256: &str) -> Config {
     Config {
         test: Some(TestSwitches {
@@ -100,14 +95,12 @@ async fn the_core_downloads_the_model_and_reports_its_progress() {
         after,
         json!({ "installed": true, "bytes": bytes, "busy": false })
     );
-    // The recognizer reads the model the cache published.
     assert!(
         kchess_core_voice::voice::model_dir(profile.path())
             .join("am/final.mdl")
             .is_file()
     );
 
-    // Deleting it gives its space back; installing brings it back.
     core.call("voiceModelDelete", vec![]).await.expect("delete");
     assert_eq!(
         core.call("voiceModelStatus", vec![]).await.expect("status"),
@@ -119,7 +112,6 @@ async fn the_core_downloads_the_model_and_reports_its_progress() {
         core.call("voiceModelStatus", vec![]).await.expect("status")["installed"],
         json!(true)
     );
-    // Deleting what is not there is no error.
     let other_profile = tempfile::tempdir().expect("profile");
     let empty = Core::open(
         with_model(other_profile.path(), &archive, &digest),
@@ -132,7 +124,6 @@ async fn the_core_downloads_the_model_and_reports_its_progress() {
         .expect("nothing to delete");
     empty.close().await;
 
-    // A model that cannot be had is the install's error, and nothing is published.
     let other = tempfile::tempdir().expect("profile");
     let missing = fixtures.path().join("missing.zip");
     let core_elsewhere =

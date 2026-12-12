@@ -1,6 +1,3 @@
-//! Position explorer and cloud evaluation
-//! over local fixtures: the lookup scenarios, the explorer and the cloud evaluation rules.
-
 use crate::fixtures;
 
 use std::collections::HashMap;
@@ -48,7 +45,6 @@ impl LookupCache for MemoryCache {
     }
 }
 
-/// A lookup service whose endpoints are the fixture, with a settable clock.
 struct Lookups {
     service: PositionLookups,
     _cache: Arc<MemoryCache>,
@@ -59,12 +55,10 @@ fn lookups(base: &str, start: i64) -> Lookups {
     lookups_with(base, start, CancellationToken::new(), LOOKUP_TIMEOUT)
 }
 
-/// `lookups` ended by `lifetime`, with each answer given at most `timeout`.
 fn lookups_with(base: &str, start: i64, lifetime: CancellationToken, timeout: Duration) -> Lookups {
     lookups_through(http_client().into(), base, start, lifetime, timeout)
 }
 
-/// `lookups` sending through `http`.
 fn lookups_over(http: Http, base: &str, start: i64) -> Lookups {
     lookups_through(http, base, start, CancellationToken::new(), LOOKUP_TIMEOUT)
 }
@@ -100,12 +94,10 @@ fn lookups_through(
     }
 }
 
-/// Explorer filters as a frontend sends them.
 fn options(sent: Value) -> LookupOptions {
     serde_json::from_value(sent).expect("filters")
 }
 
-/// A line of UCI moves, as the opening pages ask for it.
 fn line(moves: &[&str]) -> Vec<String> {
     moves.iter().map(|uci| (*uci).to_string()).collect()
 }
@@ -114,15 +106,12 @@ fn opening_body() -> Value {
     json!({ "moves": [{ "uci": "e2e4", "white": 100, "draws": 20, "black": 50 }] })
 }
 
-/// Lichess in the test's process: the first request is refused with a 429 and a 30-second
-/// Retry-After, and every later one answered with `body`. Answered in place, never over a
-/// socket, so a paused clock moves on only when the test moves it.
-struct Limited {
+struct RateLimitedOnceInProcess {
     body: Value,
     asked: Arc<AtomicUsize>,
 }
 
-impl Transport for Limited {
+impl Transport for RateLimitedOnceInProcess {
     fn execute(&self, request: reqwest::Request) -> Answer {
         let url = request.url().clone();
         let first = self.asked.fetch_add(1, Ordering::SeqCst) == 0;
@@ -145,11 +134,6 @@ impl Transport for Limited {
     }
 }
 
-/// A lookup 429 pauses that origin for its Retry-After, timed on Tokio's clock: on a paused
-/// clock it ends when the test has moved the clock on 30 seconds, and the wall clock, set back
-/// an hour meanwhile, changes nothing. The cooldowns were once timed on the wall clock, the
-/// one that stamps the saved lookups: a paused test clock never ended them, and a computer's
-/// clock set back kept the explorer or the tablebase refused for as long as it went back.
 #[tokio::test(start_paused = true)]
 async fn a_lookup_429_pauses_its_origin_for_its_retry_after_on_the_tokio_clock() {
     let cases = [
@@ -162,7 +146,7 @@ async fn a_lookup_429_pauses_its_origin_for_its_retry_after_on_the_tokio_clock()
     ];
     for (kind, fen, body) in cases {
         let asked = Arc::new(AtomicUsize::new(0));
-        let transport = Limited {
+        let transport = RateLimitedOnceInProcess {
             body,
             asked: Arc::clone(&asked),
         };
@@ -180,7 +164,6 @@ async fn a_lookup_429_pauses_its_origin_for_its_retry_after_on_the_tokio_clock()
             "{kind:?}: {}",
             limited.message
         );
-        // The wall clock goes back an hour: the cooldown neither lengthens nor ends.
         lookups
             .clock
             .store(1_000_000_000 - 3_600_000, Ordering::SeqCst);
@@ -192,7 +175,6 @@ async fn a_lookup_429_pauses_its_origin_for_its_retry_after_on_the_tokio_clock()
             waiting.message
         );
         if kind == Kind::Opening {
-            // Nor does the opening page's history ask during the cooldown.
             assert!(
                 lookups
                     .service

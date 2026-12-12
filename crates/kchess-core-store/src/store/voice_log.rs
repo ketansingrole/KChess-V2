@@ -1,6 +1,3 @@
-//! What voice input heard and what came of it, kept to see which
-//! words it mishears. Oldest entries beyond `MAX_ENTRIES` are dropped.
-
 use kchess_contracts::types::{
     VoiceAttempt, VoiceAttemptInput, VoiceAttemptInputFields, VoiceUpdate, VoiceWord,
 };
@@ -13,10 +10,8 @@ use crate::host::{Host, Level};
 use crate::time::now_ms;
 use kchess_contracts::error::{CoreError, Result};
 
-/// Oldest entries beyond this are dropped; enough to study, small enough to never matter on disk.
 const MAX_ENTRIES: i64 = 5000;
 
-/// The new entry's id.
 pub fn save_voice_attempt(db: &Connection, attempt: &VoiceAttemptInput) -> Result<i64> {
     let words = serde_json::to_value(&attempt.words).map_err(|cause| {
         CoreError::caused_by(
@@ -50,7 +45,6 @@ pub fn save_voice_attempt(db: &Connection, attempt: &VoiceAttemptInput) -> Resul
     Ok(id)
 }
 
-/// A new outcome and expected move, when given.
 pub fn update_voice_attempt(db: &Connection, id: i64, update: &VoiceUpdate) -> Result<()> {
     if let Some(outcome) = update.outcome {
         db.execute(
@@ -69,7 +63,6 @@ pub fn update_voice_attempt(db: &Connection, id: i64, update: &VoiceUpdate) -> R
     Ok(())
 }
 
-/// The newest entries first.
 pub fn voice_history(host: &dyn Host, db: &Connection, limit: u32) -> Result<Vec<VoiceAttempt>> {
     let mut statement = db
         .prepare("SELECT * FROM voice_log ORDER BY id DESC LIMIT ?1")
@@ -95,7 +88,6 @@ pub fn voice_history(host: &dyn Host, db: &Connection, limit: u32) -> Result<Vec
     for row in rows {
         let (id, at, source, heard, confidence, words, outcome, parsed, expected, fen, retry_of) =
             row.sql()?;
-        // Words that are not JSON read as none.
         let words = match serde_json::from_str::<Vec<VoiceWord>>(&words) {
             Ok(words) => words,
             Err(cause) => {
@@ -107,7 +99,6 @@ pub fn voice_history(host: &dyn Host, db: &Connection, limit: u32) -> Result<Vec
                 Vec::new()
             }
         };
-        // A source or outcome no build of KChess writes leaves the row out.
         let named = serde_json::from_value(json!(source))
             .and_then(|source| Ok((source, serde_json::from_value(json!(outcome))?)));
         let (source, outcome) = match named {
@@ -148,7 +139,6 @@ pub fn voice_history(host: &dyn Host, db: &Connection, limit: u32) -> Result<Vec
     Ok(entries)
 }
 
-/// The whole log as an indented JSON document for export.
 pub fn clear_voice_history(db: &Connection) -> Result<()> {
     db.execute("DELETE FROM voice_log", []).sql()?;
     Ok(())
@@ -176,7 +166,6 @@ pub fn voice_history_document(host: &dyn Host, db: &Connection) -> Result<String
     Ok(out)
 }
 
-/// JSON indented by two spaces.
 fn write_pretty(value: &Value, depth: usize, out: &mut String) {
     let indent = |out: &mut String, level: usize| out.push_str(&"  ".repeat(level));
     match value {
@@ -206,7 +195,6 @@ fn write_pretty(value: &Value, depth: usize, out: &mut String) {
     }
 }
 
-/// `new Date(ms).toISOString()`; a time outside the calendar's range is an error.
 fn iso_time(ms: f64) -> Result<String> {
     Some(ms)
         .filter(|ms| ms.is_finite())
@@ -262,7 +250,6 @@ mod tests {
         );
         assert_eq!(retry, first + 1);
         update(&db, first, json!({ "outcome": "wrong", "expected": "Nc3" }));
-        // An empty expected move, or no outcome, leaves the entry as it was.
         update(&db, first, json!({ "expected": "" }));
 
         let listed = history(&host, &db, 10);
@@ -341,8 +328,6 @@ mod tests {
         assert!(logged[1].contains("[voice] Voice log row has invalid words JSON"));
     }
 
-    /// The row a saved phrase leaves, as earlier builds wrote it: whole confidences without a
-    /// fraction in the words, absent fields as NULL.
     #[test]
     fn a_saved_phrase_is_stored_as_before() {
         let db = database();

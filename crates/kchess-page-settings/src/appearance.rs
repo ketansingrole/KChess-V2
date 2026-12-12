@@ -1,19 +1,14 @@
-//! Appearance: light or dark, the app's theme, and the pieces and boards, each shown as a
-//! preview to pick.
-
 use super::*;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
 
-/// The width of the picture in an option of `width`, inside its border and padding.
 pub(super) fn picture_width(width: Pixels) -> Pixels {
     width - rows::OPTION_INSET * 2.
 }
 
 fn piece_preview(set: &str, width: Pixels) -> impl IntoElement {
     let side = picture_width(width) / 2.;
-    // Each square takes the preview's outer corners: GPUI clips to rectangles, not rounded ones.
     let square = |piece: Piece, color: Hsla, first: bool| {
         crate::widgets::bar_segment(div(), (first, !first), radii::SMALL)
             .size(side)
@@ -52,9 +47,6 @@ fn board_swatch(surface: &looks::Surface, width: Pixels) -> impl IntoElement {
         .child(looks::surface(surface, Corners::all(radii::SMALL)))
 }
 
-/// The theme's background, a raised card, its text and primary colors. Its frame is rounded as
-/// the other pictures are; inside, a scale model of a page, so its corners are scaled down with
-/// it rather than taken from `radii`.
 fn theme_preview(theme: &str, custom: &[AppTheme], dark: bool, width: Pixels) -> impl IntoElement {
     let colors = crate::theme::colors(theme, custom, dark);
     let color = |name: &str| {
@@ -98,7 +90,6 @@ fn theme_preview(theme: &str, custom: &[AppTheme], dark: bool, width: Pixels) ->
         )
 }
 
-/// The default look, the presets, then the user's own (replacing a preset's id).
 pub(super) fn theme_list(custom: &[AppTheme]) -> Vec<AppTheme> {
     let mut themes = vec![AppTheme {
         id: "kchess".into(),
@@ -128,7 +119,6 @@ fn appearance_items() -> [(Appearance, kchess_ui::text::Message, Option<Icon>); 
     APPEARANCES.map(|(appearance, label, glyph)| (appearance, label, Some(icon(glyph))))
 }
 
-/// The piece sets to choose from, each drawn.
 fn piece_options(chosen: &str, item: Pixels, palette: &Palette) -> Vec<AnyElement> {
     looks::piece_sets()
         .iter()
@@ -152,7 +142,6 @@ fn piece_options(chosen: &str, item: Pixels, palette: &Palette) -> Vec<AnyElemen
         .collect()
 }
 
-/// The board themes to choose from, each drawn.
 fn board_options(chosen: &str, item: Pixels, palette: &Palette) -> Vec<AnyElement> {
     looks::boards()
         .iter()
@@ -176,7 +165,6 @@ fn board_options(chosen: &str, item: Pixels, palette: &Palette) -> Vec<AnyElemen
         .collect()
 }
 
-/// The board's coordinates, the pieces' animation and the notation's pieces.
 fn look_rows(rows: Rows, settings: &SettingsFields, palette: &Palette) -> Rows {
     let frontend = &settings.frontend;
     rows.row(
@@ -232,7 +220,6 @@ fn look_rows(rows: Rows, settings: &SettingsFields, palette: &Palette) -> Rows {
     )
 }
 
-/// The app themes for light or dark mode, each drawn, the one chosen lit.
 fn theme_picker(
     themes: &[AppTheme],
     custom: &[AppTheme],
@@ -273,7 +260,6 @@ fn theme_picker(
     grid(count, options)
 }
 
-/// Your own themes: their folder, reloading them, and what is wrong with any.
 pub(super) fn own_themes(
     dir: &str,
     problems: &[kchess_contracts::said::Said],

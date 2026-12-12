@@ -1,7 +1,3 @@
-//! Lichess puzzle endpoints over local
-//! fixtures: reporting a solved puzzle, the next puzzle, the failed puzzles to replay, a puzzle
-//! race's results, and the reconnect and unreadable-answer rules. These cover the endpoint contract.
-
 use crate::fixtures;
 
 use std::sync::Arc;

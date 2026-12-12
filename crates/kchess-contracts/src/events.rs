@@ -1,7 +1,3 @@
-//! Everything the core reports without being asked: one `CoreEvent` per kind, crossing as its
-//! name and its JSON payload (`docs/shared-core.md`, "Frames"). Each line names the type its
-//! payload holds.
-
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -10,7 +6,6 @@ use kchess_domain::online_game::server::ServerEvent;
 
 use crate::types::*;
 
-/// What an event holds: its contract type, read from and written to the JSON it crosses as.
 pub(crate) trait EventPayload: Serialize + DeserializeOwned {
     fn into_json(self) -> serde_json::Result<Value> {
         serde_json::to_value(self)
@@ -51,39 +46,31 @@ impl EventPayload for crate::host::HostAsk {}
 
 macro_rules! core_events {
     ($(
-        $(#[doc = $doc:literal])*
         $variant:ident = $name:literal ($payload:ty),
     )*) => {
-        /// A core event: its kind and its payload.
         #[derive(Clone, Debug, PartialEq)]
         pub enum CoreEvent {
             $(
-                $(#[doc = $doc])*
                 #[doc = concat!("`", $name, "`.")]
                 $variant($payload),
             )*
         }
 
         impl CoreEvent {
-            /// Every event's name, in declaration order.
             pub const NAMES: &'static [&'static str] = &[$($name),*];
 
-            /// The name it crosses with.
             pub fn name(&self) -> &'static str {
                 match self {
                     $(CoreEvent::$variant(_) => $name,)*
                 }
             }
 
-            /// The JSON it crosses with, or why its payload could not be written as JSON.
             pub fn into_payload(self) -> serde_json::Result<Value> {
                 match self {
                     $(CoreEvent::$variant(payload) => payload.into_json(),)*
                 }
             }
 
-            /// Each event's payload as JSON Schema, in declaration order: the wire schema's
-            /// events (`crate::wire`), its types' schemas left in `generator`.
             #[doc(hidden)]
             pub fn payload_schemas(
                 generator: &mut schemars::SchemaGenerator,
@@ -91,8 +78,6 @@ macro_rules! core_events {
                 vec![$(($name, generator.subschema_for::<$payload>()),)*]
             }
 
-            /// The event a name and a payload make; `None` for a name no event has, or for a
-            /// payload that is not its event's shape.
             pub fn from_wire(name: &str, payload: Value) -> Option<CoreEvent> {
                 Some(match name {
                     $($name => CoreEvent::$variant(EventPayload::from_json(payload).ok()?),)*
@@ -105,49 +90,35 @@ macro_rules! core_events {
 
 core_events! {
     OnlineState = "online:state" (OnlineConnection),
-    /// A Lichess stream event the core read, as the online game reads it.
     OnlineEvent = "online:event" (ServerEvent),
     OnlineError = "online:error" (crate::said::Said),
-    /// The engine, review and explorer help the core lends, whenever it changes.
     Assistance = "online:assistance" (Assistance),
     OnlineRechecked = "online:rechecked" (Option<Resumed>),
     PuzzleDbProgress = "puzzledb:progress" (PuzzleDbProgress),
     GameDbProgress = "gamedb:progress" (GameDbProgress),
     VoiceModelProgress = "voicemodel:progress" (crate::voice::Progress),
     TablebaseProgress = "tablebase:progress" (TablebaseProgress),
-    /// To the window that started the analysis.
     Analysis = "engine:analysis" (AnalysisUpdate),
     ReviewUpdate = "review:update" (Box<ReviewUpdate>),
     ReviewStatus = "review:status" (ReviewStatus),
     ChallengesUpdate = "challenges:update" (Vec<ChallengeInfo>),
     OnlineLobby = "online:lobby" (LobbyState),
     OngoingChanged = "online:ongoing-changed" (()),
-    /// To the window that watches.
     WatchState = "watch:state" (WatchState),
     WatchFrame = "watch:frame" (Box<WatchFrame>),
     WatchBroadcast = "watch:broadcast" (BroadcastUpdate),
-    /// The games a games stream knows now (`watchPlayersGames`, `watchGames`).
     WatchGames = "watch:games" (GamesUpdate),
-    /// A broadcast round the player asked to be alerted to went live (`broadcastAlerts`), told
-    /// once; frontends decide how to alert.
     BroadcastRoundStarted = "broadcast:round-started" (BroadcastRoundStarted),
-    /// A player on the Following list started a game (`notifyFollowing`), told once; frontends
-    /// decide how to alert.
     FollowedGameStarted = "following:game-started" (FollowedGameStarted),
-    /// A challenge that was not pending before; frontends decide how to alert.
     ChallengeReceived = "challenge:received" (Box<ChallengeInfo>),
     SettingsSaved = "settings:saved" (CoreSettings),
-    /// Another window (or this one) changed part of the profile; refetch what is shown.
     ProfileChanged = "profile:changed" (ProfileChange),
-    /// Which window raises system notifications now; the others stay quiet.
     AlertsOwner = "alerts:owner" (AlertOwner),
     Network = "network:changed" (NetworkState),
-    /// The core asks its host for a capability (`crate::host`); answered with `host.reply`.
     HostRequest = "host:request" (crate::host::HostAsk),
 }
 
 impl CoreEvent {
-    /// A progress update a slow client may miss: the next one carries the whole state.
     pub fn coalesced(&self) -> bool {
         matches!(
             self,
@@ -160,8 +131,6 @@ impl CoreEvent {
         ) && !self.is_terminal()
     }
 
-    /// The last update of a progress event: no later one follows to carry the state. The voice
-    /// model's download has none: its method's answer ends it.
     pub(crate) fn is_terminal(&self) -> bool {
         match self {
             CoreEvent::Analysis(update) => update.done,

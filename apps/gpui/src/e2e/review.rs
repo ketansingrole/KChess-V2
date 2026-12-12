@@ -1,14 +1,9 @@
-//! Game review on the analysis board, by the scripted engine: started, finished and kept.
-
 use super::Harness;
 
-/// A drill answered twice in quick succession: the first answer's list, arriving last, undid
-/// the second answer.
 #[gpui_kit::test]
 fn an_earlier_drill_answer_does_not_undo_a_later_one(cx: &mut gpui_kit::TestAppContext) {
     use crate::pages::analysis::AnalysisPage;
     use gpui_kit::test::TestWindowExt as _;
-    // A blunder the tablebases judge, whose drill has their move to find.
     let mut app = Harness::start_with(cx, super::practice::with_tablebases);
     app.open("Analysis board");
     super::analysis::import(

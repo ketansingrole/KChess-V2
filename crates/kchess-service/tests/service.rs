@@ -1,7 +1,3 @@
-//! The shared core over a real socket (`docs/shared-core.md`): two clients on one profile,
-//! the checks at `hello`, the version check and the idle stop. Starting the service binary sets
-//! the runtime folder in the environment, so it runs in a binary of its own (`service_start.rs`).
-
 #![allow(
     clippy::disallowed_types,
     reason = "tests write their fixtures as JSON"
@@ -44,7 +40,6 @@ async fn connect(profile: &Path, kind: &str) -> (Client, UnboundedReceiver<Clien
         .unwrap_or_else(|error| panic!("could not connect: {error}"))
 }
 
-/// The next event named `name`, skipping others.
 async fn event(events: &mut UnboundedReceiver<ClientEvent>, name: &str) -> Value {
     tokio::time::timeout(WAIT, async {
         loop {
@@ -61,15 +56,11 @@ async fn event(events: &mut UnboundedReceiver<ClientEvent>, name: &str) -> Value
     .unwrap_or_else(|_| panic!("no {name} event"))
 }
 
-/// 2026-11-11: no client sent `cancel`, so a call whose caller gave up (a page that moved on, a
-/// command stopped) kept running in the shared core until it ended. Dropping the call cancels
-/// it there: the sign-in it started stops listening for the browser's return.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_dropped_call_stops_its_work_in_the_core() {
     let profile = tempfile::tempdir().expect("profile");
     let service = spawn_service(profile.path(), Duration::from_secs(30)).await;
     let (gpui, mut events) = connect(profile.path(), "gpui").await;
-    // The client stays connected: only the call goes.
     let signing_in = tokio::spawn(gpui.call("connectLichess", vec![]));
     let request = loop {
         let request = event(&mut events, "host:request").await;

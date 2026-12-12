@@ -1,10 +1,3 @@
-//! Tournaments over local fixtures: the timeline's listing and its order, arena
-//! creation as the chosen account, the reconnect answer for a login without the permission, the
-//! signed-in team lookup with its short explanation, and an arena's featured game, duels, podium
-//! and totals; a finished arena's results, a team battle's teams, a player's arenas, the
-//! organiser's writes (edit, end, team battle, Swiss events), a Swiss report file, an event's
-//! games, and the arenas of the account's teams.
-
 use crate::fixtures;
 
 use std::sync::Arc;
@@ -38,7 +31,6 @@ fn lichess(base: &str, host: &Arc<Recording>, tokens: Arc<MemoryTokens>) -> Lich
     )
 }
 
-/// An arena as Lichess lists it.
 fn arena(overrides: Value) -> Value {
     let mut arena = json!({
         "id": "Abcd1234",
@@ -153,7 +145,6 @@ async fn reads_an_arenas_top_game_games_in_progress_podium_and_totals() {
     let stats = extras.stats.expect("stats");
     assert_eq!(stats.games, serde_json::Number::from(8));
     assert_eq!(stats.black_wins, serde_json::Number::from(5));
-    // Nothing readable: no extras rather than a broken event page.
     let nothing = arena_extras(&json!({ "duels": [{ "id": 1 }] }));
     assert_eq!(nothing, Default::default());
 }

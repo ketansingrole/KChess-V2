@@ -1,6 +1,3 @@
-//! Swiss events: an entry of a team's list, one event with its standings, and organising one
-//! (creating, editing, starting its next round), and its Tournament Report File.
-
 use super::standings::standing_of;
 use super::{
     RawDate, RawNextRound, RawStanding, RawSwiss, RawVerdicts, SwissStatus, compatibility,
@@ -15,14 +12,12 @@ use kchess_contracts::types::{
     TournamentSystem, TournamentTeam, TournamentVerdicts, UsageKind,
 };
 
-/// The Swiss parts a summary does not keep, for a detail.
 pub(super) struct SwissExtras {
     verdicts: Option<RawVerdicts>,
     next_round: Option<RawNextRound>,
     created_by: Option<String>,
 }
 
-/// The summary and the Swiss extras of an entry.
 pub(super) fn swiss_read(
     raw: RawSwiss,
     team: Option<TournamentTeam>,
@@ -120,7 +115,6 @@ pub(super) async fn swiss_detail(
     })
 }
 
-/// The form fields of a Swiss event to create or edit. An unset field is left out.
 pub(crate) fn swiss_form(swiss: &NewSwiss) -> Vec<(&'static str, String)> {
     let mut form: Vec<(&'static str, String)> = Vec::new();
     if let Some(name) = swiss.name.as_deref().filter(|name| !name.is_empty()) {
@@ -150,7 +144,6 @@ pub(crate) fn swiss_form(swiss: &NewSwiss) -> Vec<(&'static str, String)> {
     form
 }
 
-/// Posts a Swiss event's form to `path` as `account`, read back as a summary.
 async fn post_swiss(
     lichess: &Lichess,
     account: &str,
@@ -175,7 +168,6 @@ async fn post_swiss(
         .await
 }
 
-/// Creates a Swiss event for `team`, a team `account` leads.
 pub async fn create_swiss(
     lichess: &Lichess,
     account: &str,
@@ -190,7 +182,6 @@ pub async fn create_swiss(
     post_swiss(lichess, account, path, swiss, Some(team)).await
 }
 
-/// Edits a Swiss event `account` made.
 pub async fn update_swiss(
     lichess: &Lichess,
     account: &str,
@@ -201,8 +192,6 @@ pub async fn update_swiss(
     post_swiss(lichess, account, path, swiss, None).await
 }
 
-/// Starts the next round of a Swiss event `account` made at `date` (milliseconds since the
-/// epoch). Lichess answers 204.
 pub async fn schedule_swiss_round(
     lichess: &Lichess,
     account: &str,
@@ -218,13 +207,11 @@ pub async fn schedule_swiss_round(
         .await
 }
 
-/// A Swiss event's Tournament Report File (FIDE's format) is a few lines a player and round.
 const TRF_LIMIT: TextLimit<'static> = TextLimit {
     utf16_units: 4 * 1024 * 1024,
     message: &kchess_contracts::said::THE_TOURNAMENT_REPORT_IS_TOO_LARGE,
 };
 
-/// A Swiss event in FIDE's Tournament Report File format.
 pub async fn swiss_trf(lichess: &Lichess, id: &str) -> CoreResult<String> {
     let path = format!("/swiss/{}.trf", path_segment(id));
     lichess

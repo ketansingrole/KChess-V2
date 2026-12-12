@@ -23,7 +23,13 @@ second.
 Any new holder of a turned face must call `drop_image` when it lets go, or the texture leaks.
 Releasing on the page's release without deferring would miss the window being drawn.
 
+`turned_clock_faces_counting_down` is an ignored benchmark (not part of `check`) that prints how
+much the process grows while a turned clock face counts down, read from `/proc` on Linux; run it
+with `cargo test -p kchess-gpui e2e::memory -- --ignored --nocapture` after changing how turned
+faces are drawn or released.
+
 ## Where
 - `crates/kchess-page-local/src/lib.rs`: `LocalPage::turned`, `LocalPage::release_faces_with_page`
 - `crates/kchess-page-local/src/clock.rs`: `LocalPage::turned_face`
 - `crates/kchess-ui-board/src/game_image.rs`: `rotated_text_image`
+- `apps/gpui/src/e2e/memory.rs`: `turned_clock_faces_counting_down`

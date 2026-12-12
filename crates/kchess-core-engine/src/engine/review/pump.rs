@@ -1,5 +1,3 @@
-//! The queue's worker: one pump at a time works through it, and the status the host hears.
-
 use std::sync::{Arc, Weak};
 
 use super::background::{background_block, next_background_job};
@@ -29,13 +27,11 @@ pub(super) fn review_status_of(s: &Shared) -> ReviewStatus {
     }
 }
 
-/// The host hears of the status outside the state lock.
 pub(super) fn send_status(s: &Shared) {
     let Some(host) = host_of(s) else { return };
     host.status(review_status_of(s));
 }
 
-/// Starts a pump on the runtime, if there is one.
 pub(super) fn kick(s: &Arc<Shared>) {
     let Ok(runtime) = tokio::runtime::Handle::try_current() else {
         return;
@@ -43,7 +39,6 @@ pub(super) fn kick(s: &Arc<Shared>) {
     crate::tasks::spawn_on(&runtime, pump(Arc::clone(s)));
 }
 
-/// Looks again for work after `ms`.
 pub(super) fn schedule_recheck(s: &Arc<Shared>, ms: u64) {
     let weak: Weak<Shared> = Arc::downgrade(s);
     let timer = after(ms, move || {
@@ -54,7 +49,6 @@ pub(super) fn schedule_recheck(s: &Arc<Shared>, ms: u64) {
     replace_timer(&mut lock(&s.state).recheck, timer);
 }
 
-/// Under the state lock: stops the search and closes the engine.
 pub(super) fn close_engine_locked(s: &Shared, state: &State) {
     if let Some((_, token)) = &state.search {
         token.cancel();
@@ -70,7 +64,6 @@ pub(super) fn host_log(s: &Shared, level: Level, message: &str) {
     s.ctx.host.log(level, "review", message);
 }
 
-/// Works through the queue while nothing else needs the computer. Only one pump runs.
 pub(super) async fn pump(s: Arc<Shared>) {
     {
         let mut state = lock(&s.state);
@@ -80,9 +73,6 @@ pub(super) async fn pump(s: Arc<Shared>) {
         state.pumping = true;
         s.idle_tx.send_replace(false);
     }
-    // A failed or panicking pass still ends as a pass: `pumping` and `idle` must be reset, or no
-    // review runs again and quitting waits on `idle` forever. It looks again later, since the
-    // timer that started it has fired and nothing else may.
     let (idle, failure) = match crate::tasks::caught(pump_loop(&s)).await {
         Ok(Ok(idle)) => (idle, None),
         Ok(Err(cause)) => (false, Some(cause.to_string())),
@@ -96,8 +86,6 @@ pub(super) async fn pump(s: Arc<Shared>) {
         let mut state = lock(&s.state);
         state.pumping = false;
         state.progress = None;
-        // Only a pass runs reviews: one that failed or panicked mid-review left its job named
-        // as running, and every later request for that game joined the dead job instead.
         state.running = None;
         state.search = None;
         s.idle_tx.send_replace(true);
@@ -111,9 +99,6 @@ pub(super) async fn pump(s: Arc<Shared>) {
             !state.asked.is_empty(),
         )
     };
-    // A review asked for while this pass was deciding it had nothing to do found it still
-    // pumping and left the work to it: it would otherwise wait for the next recheck. Only then:
-    // a paused pass leaves its queue for its recheck, or it would start again at once, forever.
     if idle && asked {
         kick(&s);
     }
@@ -122,14 +107,10 @@ pub(super) async fn pump(s: Arc<Shared>) {
     }
 }
 
-/// After a pass, with the queue still set up (`present`): whether the engine's idle countdown
-/// starts (nothing runs or is asked for), and whether reviews are asked for.
 pub(super) fn after_pass(present: bool, running: bool, asked: bool) -> (bool, bool) {
     (present && !running && !asked, present && asked)
 }
 
-/// Works through the queue; whether it ended because it found nothing to do. A pass that ends
-/// paused (a live game, the setting, battery) has scheduled its own recheck instead.
 pub(super) async fn pump_loop(s: &Arc<Shared>) -> Result<bool> {
     loop {
         let Some(host) = host_of(s) else {

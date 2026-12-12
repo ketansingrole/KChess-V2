@@ -1,20 +1,3 @@
-//! A scripted `kchess-voice` helper for the recognizer tests: `kchess-fake-voice <model folder>`.
-//! It speaks the helper's pipe protocol (`kchess_voice::protocol`) without Vosk.
-//! The folder's `mode` file picks the behaviour, so parallel tests never share settings:
-//! - `normal` (or no file): ready; a grammar is acknowledged; audio with any non-zero sample ends
-//!   an utterance heard as "e four", silent audio is a partial "e"; the final result is empty.
-//! - `refuse`: answers an error instead of ready, as a helper that cannot load the model does.
-//! - `crash-on-audio`: exits without answering the first audio.
-//! - `hang-on-audio`: never answers audio.
-//! - `slow-audio`: as `normal`, but takes half a second to answer audio, so a test can give up
-//!   on a request the helper has already been sent.
-//! - `slow-grammar`: as `normal`, but takes two seconds to acknowledge a grammar, longer than
-//!   the tests' per-request deadline, as a new helper on a loaded machine can.
-//!
-//! Every request's tag is appended to the folder's `log` file before it is answered. The file is
-//! opened once, before `ready`: reopening it for each request put a file open (which antivirus
-//! scanning can hold up on Windows) inside every request's deadline.
-
 #![allow(
     clippy::disallowed_types,
     reason = "the core reads Lichess and Chess.com, and keeps the profile, as JSON; what it answers is typed by `core_api!`"
@@ -69,7 +52,6 @@ fn main() {
             Request::Final => 'F',
             Request::Invalid(_) => '?',
         };
-        // One write per line, so a helper starting as another stops cannot split it.
         log.write_all(format!("{tag}\n").as_bytes())
             .expect("log line");
         match request {

@@ -1,5 +1,3 @@
-//! Puzzles, the puzzle database, training runs and the voice input log.
-
 use kchess_contracts::check::{
     ActivityMax, Days, PuzzleAngle, PuzzleId, RacerId, Username, VoiceId, VoiceLimit,
 };

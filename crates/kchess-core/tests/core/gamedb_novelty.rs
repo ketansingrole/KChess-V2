@@ -1,6 +1,3 @@
-//! A line's novelty through the core: the first move no game of the game databases played,
-//! known as far as any database knows it (transpositions too), and never the line's own game.
-
 use kchess_core::{Config, Core};
 use serde_json::{Value, json};
 
@@ -52,11 +49,8 @@ async fn a_line_leaves_the_databases_at_its_first_unplayed_move() {
     core.call("resumeOnline", vec![])
         .await
         .expect("no game is live");
-    // No database: nothing is new.
-    assert_eq!(
-        novelty(&core, ruy, vec![]).await,
-        json!({ "games": 0, "played": [] })
-    );
+    let without_databases = novelty(&core, ruy, vec![]).await;
+    assert_eq!(without_databases, json!({ "games": 0, "played": [] }));
     let club = import(
         &core,
         files.path(),
@@ -69,18 +63,15 @@ async fn a_line_leaves_the_databases_at_its_first_unplayed_move() {
         .concat(),
     )
     .await;
-
-    // 3...Nf6 was never played: one game reached the Ruy Lopez, and played 3...a6.
-    let found = novelty(&core, "e2e4 e7e5 g1f3 b8c6 f1b5 g8f6", vec![]).await;
+    let unplayed_reply = novelty(&core, "e2e4 e7e5 g1f3 b8c6 f1b5 g8f6", vec![]).await;
     assert_eq!(
-        found,
+        unplayed_reply,
         json!({ "ply": 5, "games": 1, "played": [{ "san": "a6", "uci": "a7a6", "games": 1 }] })
     );
-    // 3. d4 neither: two games went on, with 3. Bb5 and 3. Bc4.
-    let found = novelty(&core, "e2e4 e7e5 g1f3 b8c6 d2d4", vec![]).await;
-    assert_eq!(found["ply"], 4);
-    assert_eq!(found["games"], 2);
-    let sans: Vec<&str> = found["played"]
+    let unplayed_third_move = novelty(&core, "e2e4 e7e5 g1f3 b8c6 d2d4", vec![]).await;
+    assert_eq!(unplayed_third_move["ply"], 4);
+    assert_eq!(unplayed_third_move["games"], 2);
+    let sans: Vec<&str> = unplayed_third_move["played"]
         .as_array()
         .expect("moves")
         .iter()
@@ -88,9 +79,6 @@ async fn a_line_leaves_the_databases_at_its_first_unplayed_move() {
         .collect();
     assert_eq!(sans.len(), 2);
     assert!(sans.contains(&"Bb5") && sans.contains(&"Bc4"), "{sans:?}");
-
-    // Another database reached the same position by other moves and played 3. d4 there: the
-    // line is known in full.
     import(
         &core,
         files.path(),
@@ -98,15 +86,11 @@ async fn a_line_leaves_the_databases_at_its_first_unplayed_move() {
         &game("Gus", "Hal", "1. Nf3 Nc6 2. e4 e5 3. d4"),
     )
     .await;
-    let found = novelty(&core, "e2e4 e7e5 g1f3 b8c6 d2d4", vec![]).await;
-    assert_eq!(found, json!({ "games": 0, "played": [] }));
-
-    // The line's own game does not count against it: Ana against Ben's 3...a6 is new but for
-    // that game itself, by its players or as the game it was opened from.
+    let played_by_transposition = novelty(&core, "e2e4 e7e5 g1f3 b8c6 d2d4", vec![]).await;
+    assert_eq!(played_by_transposition, json!({ "games": 0, "played": [] }));
     let own = "e2e4 e7e5 g1f3 b8c6 f1b5 a7a6";
     assert_eq!(novelty(&core, own, vec![]).await["ply"], Value::Null);
     let by_players = novelty(&core, own, vec![json!("Ana"), json!("Ben")]).await;
-    // The other database's game went on there too, by transposition.
     let expected = json!({
         "ply": 4, "games": 2, "played": [
             { "san": "Bc4", "uci": "f1c4", "games": 1 },
@@ -129,13 +113,15 @@ async fn a_line_leaves_the_databases_at_its_first_unplayed_move() {
     )
     .await;
     assert_eq!(opened, expected);
-    // Changed on the board after 3. Bb5, it is still its own game up to there.
-    let changed = novelty(
+    let changed_after_its_own_moves = novelty(
         &core,
         "e2e4 e7e5 g1f3 b8c6 f1b5 g8f6",
         vec![Value::Null, Value::Null, json!(club), id],
     )
     .await;
-    assert_eq!(changed["ply"], 4, "{changed}");
+    assert_eq!(
+        changed_after_its_own_moves["ply"], 4,
+        "{changed_after_its_own_moves}"
+    );
     core.close().await;
 }

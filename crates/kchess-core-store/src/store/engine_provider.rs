@@ -1,6 +1,3 @@
-//! Serving engines registered on Lichess from this profile: the provider secret (sealed by the
-//! credential store), whether serving is on, and the engines registered with that secret.
-
 use serde::{Deserialize, Serialize};
 
 use super::StoreContext;
@@ -12,10 +9,8 @@ const PROVIDER: &str = "lichess:engine-provider";
 #[derive(Serialize, Deserialize, Default, Debug, Clone, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ProviderState {
-    /// The provider secret, sealed.
     pub sealed: Option<String>,
     pub serving: bool,
-    /// The ids of the engines registered with the secret, by account.
     pub engines: Vec<String>,
 }
 

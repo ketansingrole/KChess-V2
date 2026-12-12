@@ -1,8 +1,3 @@
-//! Download strong Lichess games: the dialog that asks how strong (both players rated at least
-//! a floor) and which month of Lichess's rated games, and says how large that month's download
-//! is. The month is read as it downloads and only its strong games are kept, in the floor's own
-//! database; the download then runs as the page's import does, its progress on the import card.
-
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, v_flex};
@@ -23,7 +18,6 @@ use crate::loading::Loading;
 use crate::theme::Palette;
 use crate::widgets::Choice;
 
-/// The floors offered: the rating both players had at least.
 const RATINGS: [(u32, kchess_ui::text::Message); 4] = [
     (2000, text::database::BOTH_2000),
     (2200, text::database::BOTH_2200),
@@ -43,7 +37,6 @@ fn month_label(month: &str) -> String {
     named.unwrap_or_else(|| month.to_string())
 }
 
-/// The months of `archive` that the database of games rated `rating` and up lacks, newest first.
 fn missing_months(archive: &LichessArchive, rating: u32) -> Vec<String> {
     let held = archive
         .held
@@ -59,8 +52,6 @@ fn missing_months(archive: &LichessArchive, rating: u32) -> Vec<String> {
         .collect()
 }
 
-/// Opens the dialog for the floor `rating` (a Lichess database's, to add a month to it), or the
-/// usual one.
 pub(crate) fn open(rating: Option<u32>, window: &mut Window, cx: &mut App) {
     let dialog = cx.new(|cx| LichessDialog::new(rating.unwrap_or(RATING), window, cx));
     widgets::open_dialog(window, cx, move |dialog_box, _, _| {
@@ -75,10 +66,8 @@ pub(crate) struct LichessDialog {
     rating: u32,
     rating_select: Entity<SelectState<Vec<Choice>>>,
     month_select: Entity<SelectState<Vec<Choice>>>,
-    /// Lichess's months, once read.
     archive: Option<LichessArchive>,
     months: Loading,
-    /// The month chosen, and how many bytes it downloads once Lichess says.
     month: Option<String>,
     size: Option<u64>,
     sizing: Option<Task<()>>,
@@ -157,7 +146,6 @@ impl LichessDialog {
         self.months.hold(task);
     }
 
-    /// The months the floor's database lacks, newest first.
     fn open_months(&self) -> Vec<String> {
         self.archive
             .as_ref()
@@ -165,7 +153,6 @@ impl LichessDialog {
             .unwrap_or_default()
     }
 
-    /// Lists the months the floor's database lacks, the newest of them chosen.
     fn show_months(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let months = self.open_months();
         let choices: Vec<Choice> = months
@@ -186,7 +173,6 @@ impl LichessDialog {
         self.choose_month(chosen, cx);
     }
 
-    /// Chooses `month`, and asks how large it is.
     fn choose_month(&mut self, month: Option<String>, cx: &mut Context<Self>) {
         self.error = None;
         if month != self.month || self.size.is_none() {
@@ -211,8 +197,6 @@ impl LichessDialog {
         cx.notify();
     }
 
-    /// Starts the download, once the request is one the core takes, and closes the dialog: its
-    /// progress shows on the page.
     fn download(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let request = LichessGames::new(LichessGamesFields {
             month: self.month.clone(),
@@ -286,7 +270,6 @@ impl Render for LichessDialog {
                 ),
             )
             .child(month)
-            // Why a download of some 30 GB keeps so few games.
             .child(widgets::caption(
                 text::database::ONLY_RATED_GAMES_OF_TWO_PLAYERS,
                 &palette,
@@ -304,7 +287,6 @@ impl Render for LichessDialog {
                         .primary()
                         .icon(kchess_ui::icon("download"))
                         .label(label)
-                        // One download runs at a time.
                         .disabled(busy || self.month.is_none())
                         .on_click(cx.listener(|this, _, window, cx| this.download(window, cx)))
                         .into_any_element(),

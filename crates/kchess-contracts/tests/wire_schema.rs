@@ -1,11 +1,3 @@
-//! The wire schema (`wire_schema.json`) is what this build's types make: a change to the JSON that
-//! crosses the core service's socket shows up in review as a change to the file
-//! (`kchess_contracts::wire`, `docs/shared-core.md`, "The wire schema").
-//!
-//! `cargo xtask wire-schema` writes the file again (`KCHESS_WRITE_WIRE_SCHEMA=1`). Run it when
-//! you change a type that crosses the wire on purpose, and read its diff: a client and a service
-//! from builds whose schemas differ no longer share a core.
-
 #![allow(
     clippy::disallowed_types,
     reason = "tests write their fixtures as JSON"
@@ -27,7 +19,6 @@ fn the_wire_schema_is_what_the_types_make() {
         return;
     }
     let on_disk = std::fs::read_to_string(schema_path()).expect("the wire schema");
-    // A Windows checkout may give it CRLF line endings; the fingerprint reads it as compiled.
     let on_disk = on_disk.replace("\r\n", "\n");
     if on_disk != made {
         let first = on_disk
@@ -50,9 +41,6 @@ fn the_wire_schema_is_what_the_types_make() {
     );
 }
 
-/// Each type in the schema has a name of its own. Two types of one name are told apart by a number
-/// in the order they are met, so adding a method could renumber them and make a diff of the file
-/// say a type changed that did not: name one of them with `#[schemars(rename = "…")]`.
 #[test]
 fn no_two_types_share_a_name() {
     let schema: serde_json::Value = serde_json::from_str(&wire::generate()).expect("JSON");

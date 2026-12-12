@@ -18,7 +18,9 @@ invariant every stored profile relies on.
   moves it out 1 day, then 6, then by its ease, at most `MAX_INTERVAL_DAYS`, and raises its ease
   by 0.1 up to `START_EASE`: a new line's ease is also the most it recovers to. A right answer on a
   line not yet due leaves its card unchanged, so drilling at will does not push lines out.
-  `replay` folds a drill's answers through the same review, so puzzles and runs share it.
+  `replay` folds a drill's answers through the same review, so puzzles and runs share it. A line
+  counts as answered right only when it had neither a wrong move nor a shown move: showing the
+  answer (`Repertoire::show_answer`) marks the line missed, as the move was not remembered.
 - **Line names.** A line is named by its UCI moves from its root, separated by single spaces. When
   the tree does not start from the standard position, the name is prefixed with `root_tag` of the
   root FEN and a colon: FNV-1a (32-bit) as 8 lowercase hex digits. `valid_line` accepts only that
@@ -42,3 +44,4 @@ tie would make `max_by` pick the last line written.
 - `crates/kchess-domain/src/training/repetition.rs`: `Card`, `Card::review`, `replay`, `valid_line`, `root_tag`, `line_id`, `decode_schedule`, `encode_schedule`, `record`, `START_EASE`, `MIN_EASE`, `MAX_INTERVAL_DAYS`, `MAX_KEYS`, `MAX_LINES`, `MAX_KEY_CHARS`, `MAX_LINE_CHARS`
 - `crates/kchess-domain/src/training/repertoire_lines.rs`: `line_id`
 - `crates/kchess-page-practice/src/repertoire/choices.rs`: `miss_key`
+- `crates/kchess-page-practice/src/repertoire/drill.rs`: `Repertoire::show_answer`, `Repertoire::review_line`

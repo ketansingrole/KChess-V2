@@ -1,8 +1,3 @@
-//! How long the store's reads take over a full profile: the library (its maximum of played games,
-//! studies and mistakes, which every frontend reads to start) and pages of synced games from the
-//! newest to the oldest; and a move's save of a played game into a full Game history. Not part of `check`; it prints the figures:
-//! `cargo test --release -p kchess-core --test store_speed -- --ignored --nocapture`
-
 #![allow(
     clippy::disallowed_types,
     reason = "the core reads Lichess and Chess.com, and keeps the profile, as JSON; what it answers is typed by `core_api!`"
@@ -15,24 +10,13 @@ use kchess_contracts::CoreError;
 use kchess_core::Config;
 use kchess_core_base::test_host::QUIET;
 use kchess_core_store::store::{self, StoreCache, StoreContext, games, library};
+use kchess_domain::library::MAX_ARCHIVED_GAMES;
+use kchess_testkit::random::Rng;
 use rusqlite::{Connection, params};
 use serde_json::json;
 use shakmaty::uci::UciMove;
 use shakmaty::{CastlingMode, Chess, Position};
 
-/// xorshift64: the same games on every run.
-struct Rng(u64);
-
-impl Rng {
-    fn next(&mut self) -> u64 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        self.0
-    }
-}
-
-/// A random legal game of up to `plies` moves, in UCI.
 fn random_game(rng: &mut Rng, plies: usize) -> Vec<String> {
     let mut pos = Chess::default();
     let mut moves = Vec::new();
@@ -41,7 +25,7 @@ fn random_game(rng: &mut Rng, plies: usize) -> Vec<String> {
         if legal.is_empty() {
             break;
         }
-        let m = legal[(rng.next() % legal.len() as u64) as usize];
+        let m = legal[(rng.next_u64() % legal.len() as u64) as usize];
         moves.push(UciMove::from_move(m, CastlingMode::Standard).to_string());
         pos.play_unchecked(m);
     }
@@ -63,7 +47,6 @@ fn run<T>(
     work(&ctx).unwrap_or_else(|cause| panic!("{cause:?}"))
 }
 
-/// The median of `runs` timings of `f`.
 fn median(runs: usize, mut f: impl FnMut()) -> Duration {
     let mut times: Vec<Duration> = (0..runs)
         .map(|_| {
@@ -80,9 +63,8 @@ fn ms(duration: Duration) -> String {
     format!("{:.2} ms", duration.as_secs_f64() * 1000.)
 }
 
-/// A profile with `games` played games of 80 moves (500 is the limit) and `studies` studies.
 fn full_library(db: &Connection, cache: &StoreCache, games: usize, studies: usize) {
-    let mut rng = Rng(0x9E37_79B9_7F4A_7C15);
+    let mut rng = Rng::new(0x9E37_79B9_7F4A_7C15);
     for n in 0..games {
         let game = json!({
             "id": format!("game-{n}"), "source": "computer", "startedAt": n, "updatedAt": n,
@@ -128,11 +110,11 @@ fn full_library(db: &Connection, cache: &StoreCache, games: usize, studies: usiz
 }
 
 #[test]
-#[ignore = "a benchmark: run with --ignored --nocapture"]
+#[ignore = "a benchmark: run with --release, --ignored and --nocapture"]
 fn library_read_over_a_full_profile() {
     for (label, games, studies) in [
-        ("full", 500, 50),
-        ("games only", 500, 0),
+        ("full", MAX_ARCHIVED_GAMES, 50),
+        ("games only", MAX_ARCHIVED_GAMES, 0),
         ("studies only", 0, 50),
     ] {
         let dir = tempfile::tempdir().expect("dir");
@@ -142,34 +124,32 @@ fn library_read_over_a_full_profile() {
         let library = run(&db, &cache, |c| library::cached_library(c, 0.0));
         assert_eq!(library.games.len(), games);
         let bytes = serde_json::to_string(&library).expect("json").len();
-        // A fresh cache each time: what a first read (or one after a write) costs.
-        let first = median(15, || {
+        let first_read = median(15, || {
             run(&db, &StoreCache::default(), |c| {
                 library::cached_library(c, 0.0)
             });
         });
-        // What every later read costs, written as JSON as the service sends it.
-        let again = median(15, || {
+        let cached_read_as_json = median(15, || {
             let value = run(&db, &cache, |c| library::cached_library(c, 0.0));
             std::hint::black_box(serde_json::to_string(&value).expect("json"));
         });
         println!(
             "library, {label} ({} KiB): first read {}, read again (and as JSON) {}",
             bytes / 1024,
-            ms(first),
-            ms(again)
+            ms(first_read),
+            ms(cached_read_as_json)
         );
     }
 }
 
 #[test]
-#[ignore = "a benchmark: run with --ignored --nocapture"]
+#[ignore = "a benchmark: run with --release, --ignored and --nocapture"]
 fn game_pages_from_newest_to_oldest() {
     let dir = tempfile::tempdir().expect("dir");
     let db = store::open(&dir.path().join("kchess.db"), &QUIET).expect("open");
     let cache = StoreCache::default();
     let total = 50_000;
-    let mut rng = Rng(7);
+    let mut rng = Rng::new(7);
     let moves = random_game(&mut rng, 80).join(" ");
     db.execute_batch("BEGIN").expect("begin");
     for n in 0..total {
@@ -210,13 +190,13 @@ fn game_pages_from_newest_to_oldest() {
 }
 
 #[test]
-#[ignore = "a benchmark: run with --ignored --nocapture"]
+#[ignore = "a benchmark: run with --release, --ignored and --nocapture"]
 fn a_moves_save_into_a_full_game_history() {
     let dir = tempfile::tempdir().expect("dir");
     let db = store::open(&dir.path().join("kchess.db"), &QUIET).expect("open");
     let cache = StoreCache::default();
     full_library(&db, &cache, 499, 0);
-    let mut rng = Rng(7);
+    let mut rng = Rng::new(7);
     let moves = random_game(&mut rng, 80);
     let fen = shakmaty::fen::Fen::from_position(&Chess::default(), shakmaty::EnPassantMode::Legal)
         .to_string();

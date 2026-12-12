@@ -1,11 +1,3 @@
-//! Fetch the Stockfish KChess ships (`managed::SHIPPED`: a fixed tag, each platform's SHA-256
-//! pinned in source) for this machine into a folder, through the app's own install
-//! (`install_managed_engine`), and print the executable's path. Packaging ships it beside the
-//! GPUI app as its bundled engine. A folder that already holds that release downloads nothing. `GH_TOKEN` or `GITHUB_TOKEN`, when
-//! set, authenticates the release check (CI runners share GitHub's anonymous rate limit).
-//!
-//! cargo run --release -p kchess-core --example fetch_stockfish -- <folder>
-
 #![allow(
     clippy::disallowed_types,
     reason = "the core reads Lichess and Chess.com, and keeps the profile, as JSON; what it answers is typed by `core_api!`"

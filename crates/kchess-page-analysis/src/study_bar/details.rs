@@ -1,5 +1,3 @@
-//! The game's details dialog: its players, event, date and result, edited in place.
-
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::v_flex;
@@ -15,7 +13,6 @@ use crate::AnalysisPage;
 use crate::theme::Palette;
 use kchess_contracts::types::GameResult;
 
-/// The Result menu's choices, in its order.
 const RESULTS: [GameResult; 4] = [
     GameResult::Unknown,
     GameResult::WhiteWins,
@@ -23,7 +20,6 @@ const RESULTS: [GameResult; 4] = [
     GameResult::Draw,
 ];
 
-/// The game's details (`Game details…`): its players, event, date and result, edited in place.
 pub(super) struct GameDetails {
     fields: Vec<(&'static str, text::Message, Entity<InputState>)>,
     result: Entity<SelectState<Vec<SharedString>>>,

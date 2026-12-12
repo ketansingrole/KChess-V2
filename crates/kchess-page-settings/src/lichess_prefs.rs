@@ -1,7 +1,3 @@
-//! Use my Lichess settings: the account's Lichess preferences that KChess has a setting for,
-//! applied once after the person sees what changes. Each is mapped to KChess's own choice; one
-//! Lichess did not send, or a piece set or board KChess does not have, is left as it is.
-
 use kchess_contracts::types::{
     CoordinateMode, FrontendPreferences, LichessPreferences, PieceAnimation, PromotionMode,
 };
@@ -12,21 +8,18 @@ use kchess_ui_app::settings::SettingKey;
 
 use super::{ANIMATIONS, COORDINATES, PROMOTIONS, defaults, name_of};
 
-/// A yes/no setting: its stored name, what Lichess has, and the setting itself.
 type Toggle = (
     SettingKey,
     Option<bool>,
     fn(&mut FrontendPreferences) -> &mut bool,
 );
 
-/// A setting that changes: its name as its Settings row has it, and its new value.
 #[derive(Debug, PartialEq)]
 pub(crate) struct Change {
     pub setting: String,
     pub value: String,
 }
 
-/// `now` with `prefs` applied, and what that changes, in Settings' order.
 pub(crate) fn adopted(
     prefs: &LichessPreferences,
     now: &FrontendPreferences,
@@ -97,7 +90,6 @@ pub(crate) fn adopted(
             &mut f.highlight_moves
         }),
         (SettingKey::Premove, prefs.premove, |f| &mut f.premove),
-        // Lichess's zen has "in games only" (2) besides on (1): KChess's is for games anyway.
         (
             SettingKey::Blindfold,
             prefs.blindfold.map(|on| on != 0),
@@ -118,7 +110,6 @@ pub(crate) fn adopted(
     (next, changes)
 }
 
-/// Lichess's piece animation: none, fast, normal, slow.
 fn animation(code: u8) -> Option<PieceAnimation> {
     Some(match code {
         0 => PieceAnimation::None,
@@ -129,7 +120,6 @@ fn animation(code: u8) -> Option<PieceAnimation> {
     })
 }
 
-/// Lichess's coordinates: none, inside, outside, or on every square.
 fn coordinates(code: u8) -> Option<CoordinateMode> {
     Some(match code {
         0 => CoordinateMode::None,
@@ -140,7 +130,6 @@ fn coordinates(code: u8) -> Option<CoordinateMode> {
     })
 }
 
-/// Lichess's auto-queen: never (1), when premoving (2), always (3).
 fn promotion(code: u8) -> Option<PromotionMode> {
     Some(match code {
         1 => PromotionMode::Ask,
@@ -174,7 +163,6 @@ mod tests {
         now
     }
 
-    /// Each Lichess code reaches its KChess choice, and only what differs is listed.
     #[test]
     fn lichess_choices_become_kchess_settings() {
         let prefs = LichessPreferences {
@@ -221,8 +209,6 @@ mod tests {
         );
     }
 
-    /// A piece set or board KChess lacks, a code Lichess may add later and a preference it did
-    /// not send leave the setting as it is.
     #[test]
     fn what_kchess_lacks_is_left_alone() {
         let prefs = LichessPreferences {

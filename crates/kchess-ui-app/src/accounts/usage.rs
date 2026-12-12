@@ -1,5 +1,3 @@
-//! What each account downloaded and keeps.
-
 use kchess_contracts::types::UsageReport;
 
 use super::Accounts;
@@ -7,7 +5,6 @@ use crate::loading::Turn;
 use crate::log::ResultExt as _;
 
 impl Accounts {
-    /// The bytes downloaded for `username`.
     pub fn downloaded(&self, username: &str) -> f64 {
         self.usage
             .accounts
@@ -15,7 +12,6 @@ impl Accounts {
             .map_or(0.0, |account| account.total.bytes_in as f64)
     }
 
-    /// Games kept, and their bytes with the account's cache.
     pub fn stored(&self, username: &str) -> (f64, f64) {
         let storage = self
             .usage
@@ -29,7 +25,6 @@ impl Accounts {
         )
     }
 
-    /// Show the usage the read `turn` answered with, unless a later read started.
     pub(super) fn adopt_usage(
         &mut self,
         turn: Turn,

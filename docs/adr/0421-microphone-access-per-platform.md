@@ -27,6 +27,9 @@ Each system decides differently whether KChess may record:
   access `Unknown`. `request` only reports the status, as there is nothing to ask.
 - Linux reports `Granted`; any other system `Unknown`. `privacy_settings_url` opens the macOS or
   Windows privacy page, and none elsewhere.
+- Settings offers Privacy settings only while access is not granted (`access_actions`): allowed,
+  the privacy page has nothing to change, as Windows lists no switch of KChess's own until it has
+  recorded, only the one every desktop app shares.
 
 ## Consequences
 A change to the access reading must keep a never-set Windows switch as allowed and a machine
@@ -35,4 +38,4 @@ microphone fails to open.
 
 ## Where
 - `crates/kchess-ui-audio/src/microphone.rs`: `status`, `request`, `windows_access`, `win::status`, `win::switch_value_if_set`, `launched_from_terminal`, `privacy_settings_url`, `mac`
-- `crates/kchess-page-settings/src/voice.rs`: `access_info`
+- `crates/kchess-page-settings/src/voice.rs`: `access_info`, `access_actions`

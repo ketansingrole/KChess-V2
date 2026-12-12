@@ -1,16 +1,9 @@
-//! The analysis board's edit history: Undo and Redo (⌘Z, ⇧⌘Z; Ctrl+Z, Ctrl+Y) over every change
-//! to the tree of moves — a move played, a line deleted or promoted, an annotation, a comment.
-//!
-//! The board records the tree as it settles after each change (`track`), so an edit made anywhere
-//! is covered without each one remembering to save itself. Typing one comment is one step. A new
-//! document (an import, a study, New analysis) starts a new history.
+use std::collections::VecDeque;
 
 use crate::game::tree::TreeNode;
 
-/// Steps kept: a long session of edits still undoes far back without holding every tree forever.
-const LIMIT: usize = 200;
+const UNDO_STEPS_KEPT: usize = 200;
 
-/// A tree and the move the board showed with it.
 #[derive(Clone)]
 pub(super) struct Snapshot {
     pub root: TreeNode,
@@ -18,18 +11,16 @@ pub(super) struct Snapshot {
 }
 
 pub(super) struct Edits {
-    undo: Vec<Snapshot>,
+    undo: VecDeque<Snapshot>,
     redo: Vec<Snapshot>,
-    /// The tree as last recorded, and where the board is on it.
     current: Snapshot,
-    /// The move whose comment is being typed: further typing there joins the same step.
     typing: Option<String>,
 }
 
 impl Edits {
     pub(crate) fn new(root: &TreeNode, path: &str) -> Edits {
         Edits {
-            undo: Vec::new(),
+            undo: VecDeque::new(),
             redo: Vec::new(),
             current: Snapshot {
                 root: root.clone(),
@@ -39,14 +30,10 @@ impl Edits {
         }
     }
 
-    /// Forget every step: another document is on the board.
     pub(crate) fn reset(&mut self, root: &TreeNode, path: &str) {
         *self = Edits::new(root, path);
     }
 
-    /// The board settled at `root` and `path`. A changed tree is a new step (or, while one
-    /// comment is typed, part of the last one); a move to another position only moves the board.
-    /// `typing` names the move whose comment changed.
     pub(crate) fn track(&mut self, root: &TreeNode, path: &str, typing: Option<String>) {
         if *root == self.current.root {
             self.current.path = path.to_string();
@@ -57,9 +44,9 @@ impl Edits {
         }
         let joined = typing.is_some() && typing == self.typing;
         if !joined {
-            self.undo.push(self.current.clone());
-            if self.undo.len() > LIMIT {
-                self.undo.remove(0);
+            self.undo.push_back(self.current.clone());
+            if self.undo.len() > UNDO_STEPS_KEPT {
+                self.undo.pop_front();
             }
         }
         self.redo.clear();
@@ -78,20 +65,18 @@ impl Edits {
         !self.redo.is_empty()
     }
 
-    /// The tree before the last step, which becomes the current one.
     pub(crate) fn undo(&mut self) -> Option<Snapshot> {
-        let previous = self.undo.pop()?;
+        let previous = self.undo.pop_back()?;
         self.redo
             .push(std::mem::replace(&mut self.current, previous.clone()));
         self.typing = None;
         Some(previous)
     }
 
-    /// The step last undone, again.
     pub(crate) fn redo(&mut self) -> Option<Snapshot> {
         let next = self.redo.pop()?;
         self.undo
-            .push(std::mem::replace(&mut self.current, next.clone()));
+            .push_back(std::mem::replace(&mut self.current, next.clone()));
         self.typing = None;
         Some(next)
     }

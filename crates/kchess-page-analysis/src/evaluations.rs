@@ -1,15 +1,10 @@
-//! The evaluations the board keeps per position, so stepping back and forth shows them at once:
-//! which update a position keeps, and when its search need not run again.
-
 use std::collections::{HashMap, VecDeque};
 
 use kchess_contracts::types::{AnalysisReason, AnalysisUpdate};
 
-/// Evaluations by their search's context, the most recent `capacity` of them.
 pub(crate) struct Evaluations {
     by_context: HashMap<String, AnalysisUpdate>,
-    /// The keys, oldest first.
-    order: VecDeque<String>,
+    oldest_first: VecDeque<String>,
     capacity: usize,
 }
 
@@ -17,7 +12,7 @@ impl Evaluations {
     pub(crate) fn new(capacity: usize) -> Evaluations {
         Evaluations {
             by_context: HashMap::new(),
-            order: VecDeque::new(),
+            oldest_first: VecDeque::new(),
             capacity,
         }
     }
@@ -28,12 +23,9 @@ impl Evaluations {
 
     pub(crate) fn clear(&mut self) {
         self.by_context.clear();
-        self.order.clear();
+        self.oldest_first.clear();
     }
 
-    /// Keep `update` for its context, unless it has no lines or failed, or what is kept is better:
-    /// a completed search by the same engine over one that did not complete, or a deeper one with
-    /// as many lines.
     pub(crate) fn remember(&mut self, update: &AnalysisUpdate) {
         let key = update.context.clone();
         let lines = update.lines.len();
@@ -52,18 +44,16 @@ impl Evaluations {
                 return;
             }
         }
-        self.order.retain(|entry| *entry != key);
-        self.order.push_back(key.clone());
+        self.oldest_first.retain(|entry| *entry != key);
+        self.oldest_first.push_back(key.clone());
         self.by_context.insert(key, update.clone());
-        while self.order.len() > self.capacity {
-            if let Some(oldest) = self.order.pop_front() {
+        while self.oldest_first.len() > self.capacity {
+            if let Some(oldest) = self.oldest_first.pop_front() {
                 self.by_context.remove(&oldest);
             }
         }
     }
 
-    /// Whether the position of `context` already has a completed search by `engine` with at least
-    /// `lines` lines, which a search to the usual depth would only repeat.
     pub(crate) fn settled(&self, context: &str, engine: Option<&str>, lines: usize) -> bool {
         self.get(context).is_some_and(|known| {
             known.reason == Some(AnalysisReason::Completed)

@@ -1,9 +1,3 @@
-//! Chess.com players whose games are synced. Their games live
-//! in `games` like Lichess games, under the account `name@chess.com`
-//! (`kchess_domain::chesscom::account_of`), so History, reviews, insights and drills read them
-//! unchanged. Each monthly archive's validators (`ETag`, `Last-Modified`) are kept so an unchanged
-//! month is not downloaded again, and a month that ended and was read in full is not asked again.
-
 use rusqlite::{Connection, OptionalExtension, params};
 
 use super::games::{GameRows, purge_account_data, trim_games};
@@ -13,7 +7,6 @@ use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{ChesscomAccount, LichessGame};
 use kchess_domain::chesscom::account_of;
 
-/// What was last read of one month's archive.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Archive {
     pub month: String,
@@ -46,7 +39,6 @@ pub fn accounts(db: &Connection) -> Result<Vec<ChesscomAccount>> {
         .sql()
 }
 
-/// The player as they were added (their spelling), or why they are not there.
 fn stored(db: &Connection, username: &str) -> Result<String> {
     db.query_row(
         "SELECT username FROM chesscom_accounts WHERE username = ? COLLATE NOCASE",
@@ -58,7 +50,6 @@ fn stored(db: &Connection, username: &str) -> Result<String> {
     .ok_or_else(|| CoreError::new(kchess_contracts::said::THIS_ACCOUNT_WAS_REMOVED_DURING_SYNC))
 }
 
-/// Adds a player; one already added keeps its games, sync state and spelling.
 pub fn add_account(db: &Connection, username: &str) -> Result<Vec<ChesscomAccount>> {
     db.execute(
         "INSERT OR IGNORE INTO chesscom_accounts (username, addedAt) VALUES (?, ?)",
@@ -68,7 +59,6 @@ pub fn add_account(db: &Connection, username: &str) -> Result<Vec<ChesscomAccoun
     accounts(db)
 }
 
-/// Removes a player with their games, the reviews only those games used, and their archives.
 pub fn remove_account(db: &Connection, username: &str) -> Result<Vec<ChesscomAccount>> {
     transaction(db, || {
         let name = stored(db, username).unwrap_or_else(|_| username.to_owned());
@@ -83,7 +73,6 @@ pub fn remove_account(db: &Connection, username: &str) -> Result<Vec<ChesscomAcc
     accounts(db)
 }
 
-/// What was last read of each month's archive of a player.
 pub fn archives(db: &Connection, username: &str) -> Result<Vec<Archive>> {
     let mut statement = db
         .prepare(
@@ -104,8 +93,6 @@ pub fn archives(db: &Connection, username: &str) -> Result<Vec<Archive>> {
         .sql()
 }
 
-/// One month's games and its validators, in one transaction: a month is never marked read
-/// without its games.
 pub fn save_archive(db: &Connection, archive: &MonthArchive) -> Result<()> {
     let MonthArchive {
         username,
@@ -113,11 +100,10 @@ pub fn save_archive(db: &Connection, archive: &MonthArchive) -> Result<()> {
         games,
     } = archive;
     transaction(db, || {
-        let account = account_of(&stored(db, username)?);
+        let stored_account = account_of(&stored(db, username)?);
         let mut rows = GameRows::new(db)?;
         for game in games {
-            // The row's account is the stored player's, whatever case the archive spelled it in.
-            rows.write_game(game, &account)?;
+            rows.write_game(game, &stored_account)?;
         }
         db.execute(
             "INSERT INTO chesscom_archives (username, month, etag, lastModified, complete) VALUES (?, ?, ?, ?, ?)
@@ -136,7 +122,6 @@ pub fn save_archive(db: &Connection, archive: &MonthArchive) -> Result<()> {
     })
 }
 
-/// The end of a sync: the player keeps their newest `MAX_GAMES` games, and the sync time.
 pub fn finish_sync(db: &Connection, username: &str, synced_at: i64) -> Result<()> {
     transaction(db, || {
         let account = account_of(&stored(db, username)?);
@@ -214,13 +199,7 @@ mod tests {
         .unwrap()
     }
 
-    #[test]
-    fn a_month_is_saved_with_its_games_and_removing_the_player_clears_them() {
-        let db = database();
-        add_account(&db, "Alice").unwrap();
-        add_account(&db, "alice").unwrap();
-        assert_eq!(accounts(&db).unwrap().len(), 1);
-        // The Lichess player of the same name keeps their games.
+    fn add_lichess_player_of_the_same_name_with_a_game(db: &Connection) {
         db.execute(
             "INSERT INTO accounts (username, connected) VALUES ('alice', 0)",
             [],
@@ -231,6 +210,15 @@ mod tests {
             [],
         )
         .unwrap();
+    }
+
+    #[test]
+    fn a_month_is_saved_with_its_games_and_removing_the_player_clears_them() {
+        let db = database();
+        add_account(&db, "Alice").unwrap();
+        add_account(&db, "alice").unwrap();
+        assert_eq!(accounts(&db).unwrap().len(), 1);
+        add_lichess_player_of_the_same_name_with_a_game(&db);
         let archive = month(
             "ALICE",
             Some("\"v1\""),

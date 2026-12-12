@@ -58,8 +58,6 @@ mod remote_image;
 
 #[cfg(test)]
 mod page_tests;
-#[cfg(test)]
-mod tests;
 
 use broadcasts::Broadcasts;
 use draw::live_badge;

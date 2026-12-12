@@ -1,7 +1,3 @@
-//! Watch's lists of live games over local fixtures: a player's current game, a game's spectator
-//! chat, a TV channel's other games, the live streamers, the current simuls, and the games streams (the players'
-//! games against each other, and boards side by side with games added to them).
-
 use crate::fixtures;
 
 use std::sync::Arc;
@@ -69,7 +65,6 @@ async fn a_tv_channels_games_show_where_their_moves_have_reached() {
     );
     assert_eq!(games[0].last_move.as_deref(), Some("c7c5"));
     assert!(!games[0].finished);
-    // A game without moves is at its start.
     assert_eq!(
         games[1].fen.as_deref(),
         Some("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")

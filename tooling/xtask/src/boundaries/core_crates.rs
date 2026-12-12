@@ -1,10 +1,3 @@
-//! The crates the app is built from never build the core.
-
-/// The core's crates. A UI crate holds its core through `kchess-client`; one that built these
-/// rebuilt after every edit to the core (2026-11-20: ten did, through `kchess-ui-app` naming
-/// `kchess-service`, which ran their builds and tests again for 91 of the core's 221 commits that
-/// month that touched no frontend). Only their tests may, through `real-core`; `test-support`'s
-/// scripted core builds none.
 const CORE_CRATES: [&str; 9] = [
     "kchess-core-base",
     "kchess-core-store",
@@ -17,11 +10,6 @@ const CORE_CRATES: [&str; 9] = [
     "kchess-service",
 ];
 
-/// Each UI crate, or the app, that builds a core crate through the members it always depends on
-/// (not an optional dependency, a test's, or a build script's), as the path it takes. The app
-/// runs its core in the `kchess-service` beside it: one that linked the core shipped it twice
-/// (2026-12-03: 75,141 of the debug app's 220,542 symbols were the core's, all of them also in
-/// the service), and relinked after every edit to the core.
 fn ui_crates_building_the_core(metadata: &serde_json::Value) -> Vec<String> {
     let packages = metadata["packages"].as_array().cloned().unwrap_or_default();
     let members: std::collections::HashSet<&str> = packages

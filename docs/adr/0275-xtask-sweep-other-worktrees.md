@@ -62,4 +62,6 @@ Cargo layouts write; the tests named for those incidents and for Cargo 1.100 hol
   `drive_letter`, and the tests `a_linked_build_folder_is_never_followed`,
   `a_linked_profile_folder_is_never_followed`, `a_build_folder_of_cargo_1_100_being_built_is_never_deleted`
 - `tooling/xtask/src/sweep.rs`: `profile_folders`
-- `tooling/xtask/tests/commands.rs`: `KCHESS_FREE_SPACE`
+- `tooling/xtask/tests/commands.rs`: `KCHESS_FREE_SPACE`, `PLENTY_OF_FREE_SPACE` (the test's pinned
+  free space, so a sweep neither refuses a build on a full disk nor takes the other worktrees'
+  build folders)

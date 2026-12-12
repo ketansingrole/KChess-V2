@@ -1,5 +1,3 @@
-//! The settings and the stored data.
-
 use kchess_contracts::check::{SettingsFilePath, check};
 use kchess_contracts::core_api::SettingsApi;
 use kchess_contracts::setting_key::SettingKey;
@@ -28,8 +26,6 @@ impl SettingsApi for Core {
         Ok(self.persist_settings(Settings::new(merged)?).await?.core())
     }
 
-    // With `base`, the settings the window's edits started from, only what the window changed
-    // is written: another window's changes to other settings stay.
     async fn save_desktop_settings(
         &self,
         settings: Settings,

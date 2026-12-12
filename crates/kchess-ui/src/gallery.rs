@@ -1,10 +1,3 @@
-//! Every shared widget drawn with sample content, as Zed's component preview shows its components:
-//! a change to a widget is seen everywhere it looks, in the current theme, without finding a page
-//! that draws it in each state. A development build opens it from Quick Pick ("Component
-//! gallery"); its test draws every sample in a light and a dark theme.
-//!
-//! A new shared widget adds its samples to `samples`, one for each state a page draws it in.
-
 use crate::direction::h_flex;
 use crate::relabel::Placeholder as _;
 use crate::space;
@@ -21,20 +14,17 @@ use crate::theme::font::{self, TextRole as _};
 use crate::theme::{Palette, icon_size, radii};
 use crate::widgets::{self, Look, Pill, StatusBanner, Tone};
 
-/// One widget in one state, under the group it is listed in.
 pub struct Sample {
     pub group: &'static str,
     pub name: &'static str,
     pub draw: fn(&Palette, &mut Window, &mut App) -> AnyElement,
 }
 
-/// The gallery's window: every sample, by group, in the current theme.
 pub struct Gallery {
     samples: Vec<Sample>,
 }
 
 impl Gallery {
-    /// The gallery of `samples`: this crate's (`samples`), and any the app adds after them.
     pub fn new(samples: Vec<Sample>) -> Gallery {
         Gallery { samples }
     }
@@ -107,7 +97,6 @@ fn pills() -> Vec<Pill> {
     ]
 }
 
-/// This crate's widgets, each in the states the pages draw it in.
 pub fn samples() -> Vec<Sample> {
     [
         type_samples(),
@@ -125,7 +114,6 @@ pub fn samples() -> Vec<Sample> {
     .collect()
 }
 
-/// Headings, hints and details.
 fn text_samples() -> Vec<Sample> {
     vec![
         Sample {
@@ -169,7 +157,6 @@ fn text_samples() -> Vec<Sample> {
     ]
 }
 
-/// Badges and buttons.
 fn badge_and_button_samples() -> Vec<Sample> {
     vec![
         Sample {
@@ -242,7 +229,6 @@ fn badge_and_button_samples() -> Vec<Sample> {
     ]
 }
 
-/// Pills in each of their forms.
 fn pill_samples() -> Vec<Sample> {
     vec![
         Sample {
@@ -292,7 +278,6 @@ fn pill_samples() -> Vec<Sample> {
     ]
 }
 
-/// Status banners and loading states.
 fn status_samples() -> Vec<Sample> {
     vec![
         Sample {
@@ -386,7 +371,6 @@ fn status_samples() -> Vec<Sample> {
     ]
 }
 
-/// Surfaces and results.
 fn surface_samples() -> Vec<Sample> {
     vec![
         Sample {

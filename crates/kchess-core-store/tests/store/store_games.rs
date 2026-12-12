@@ -1,6 +1,3 @@
-//! The SQLite game library (`store/games.rs`): paging and filters, aggregates, pending games,
-//! retention, indexes, and the removal of account data after logout, removal or clearing.
-
 use crate::support;
 
 use kchess_core_store::store::{
@@ -11,8 +8,8 @@ use serde_json::{Value, json};
 use support::store::{Secrets, Store, check_page_query, game_page, library_game, list, profile};
 
 const SYNCED_AT: i64 = 1_790_812_800_000;
+const PAGE_TRANSFER_BUDGET: usize = 64 * 1024;
 
-/// The library's fixture: Alice and Bob followed (Bob is not connected), as the test's beforeEach.
 fn fresh() -> Store {
     let store = profile();
     store.exec("INSERT INTO accounts (username, connected) VALUES ('Alice', 1), ('Bob', 0)");
@@ -56,7 +53,6 @@ fn usernames(data: &Value) -> Vec<String> {
         .collect()
 }
 
-/// `SELECT` rows as the tests compare them.
 fn rows(store: &Store, sql: &str) -> Vec<Value> {
     store.rows(sql)
 }
@@ -243,8 +239,7 @@ fn bounded_pages_transfer_with_combined_filters_and_pgn_is_read_on_demand() {
             .iter()
             .all(|g| g.get("pgn").is_none())
     );
-    // The actual API must retain the representative 64 KiB transfer budget.
-    assert!(serde_json::to_string(&full).expect("json").len() <= 64 * 1024);
+    assert!(serde_json::to_string(&full).expect("json").len() <= PAGE_TRANSFER_BUDGET);
 
     for invalid in [
         json!({ "limit": 101, "offset": 0 }),
@@ -302,7 +297,6 @@ fn stable_tie_ordering_and_aggregates_match_the_daily_rating_fallback() {
     );
     assert!(overview["versus"].get("alice").is_none());
 
-    // Each day's last rated game is its point; the unrated game counts for nothing.
     assert_eq!(
         store
             .read(|c| games::rating_history(c.db, "alice"))
@@ -368,7 +362,6 @@ fn pending_changes_are_saved_atomically_live_games_are_excluded_and_cleaned_up_w
         json!(0)
     );
 
-    // A broken row rolls back the whole page, including removal from pending.
     let broken = library_game("Broken01", &[("createdAt", Value::Null)]);
     store
         .write(|c| {
@@ -461,8 +454,6 @@ fn pending_ids_survive_closing_and_reopening_the_database() {
     );
 }
 
-/// A pasted link names a game but not who synced it: the game is found by its id alone, with its
-/// PGN, from the first account by name when several played it, and a game not synced is none.
 #[test]
 fn a_synced_game_is_found_by_its_id_alone() {
     let store = fresh();
@@ -479,7 +470,6 @@ fn a_synced_game_is_found_by_its_id_alone() {
     assert_eq!(found("Missing1"), Value::Null);
 }
 
-/// Alice and Bob both played Shared01; Private1 is Alice's alone, with a review and lookups.
 fn seed_shared_and_private(store: &Store) {
     save_games(
         store,
@@ -507,7 +497,6 @@ fn seed_shared_and_private(store: &Store) {
     );
 }
 
-/// What remains of the account data: reviews, checks, cache entries and lookups, in key order.
 fn kept(store: &Store) -> Value {
     json!({
         "reviews": rows(store, "SELECT key FROM reviews ORDER BY key"),
@@ -608,8 +597,6 @@ fn with_os_encryption_a_login_and_its_account_are_stored_together_or_neither_aft
 
 #[test]
 fn a_legacy_token_that_cannot_be_stored_disconnects_its_account_but_keeps_its_games() {
-    // The migration's fallback when re-encrypting a token fails; a logout here deleted the
-    // imported games. A token with no account name disconnects nothing (`facade::migrate`).
     let store = fresh();
     save_page(&store, "Alice", &[library_game("Private1", &[])]);
     store.exec("INSERT INTO tokens (username, encrypted) VALUES ('Alice', 'x')");
@@ -635,7 +622,6 @@ fn overview(store: &Store) -> Value {
 
 #[test]
 fn library_overview_is_recomputed_after_a_login_connects_an_account() {
-    // Bob is followed but not connected, so his game against Alice is not a versus card yet.
     let store = fresh();
     let game = library_game(
         "Login001",
@@ -648,7 +634,6 @@ fn library_overview_is_recomputed_after_a_login_connects_an_account() {
     save_games(&store, "Bob", &[game], SYNCED_AT);
     assert!(overview(&store)["versus"].get("alice").is_none());
 
-    // A login only touches `accounts` and `tokens`; the cached overview must not survive it.
     store
         .write(|c| games::save_login(c.db, "Bob", "ciphertext"))
         .expect("saveTokenCiphertext");
@@ -658,7 +643,6 @@ fn library_overview_is_recomputed_after_a_login_connects_an_account() {
 #[cfg(unix)]
 #[test]
 fn the_database_and_its_write_ahead_files_are_private() {
-    // The WAL holds recent writes; it was created 0644 before the database was restricted.
     use std::os::unix::fs::PermissionsExt;
     let store = fresh();
     for name in ["kchess.db", "kchess.db-wal", "kchess.db-shm"] {
@@ -670,8 +654,6 @@ fn the_database_and_its_write_ahead_files_are_private() {
     }
 }
 
-/// History's search: any part of the opponent's or the opening's name, in any case, with `%`
-/// and `_` taken literally; a blank search is none, and the total counts the matches.
 #[test]
 fn a_page_is_searched_by_opponent_and_opening() {
     let store = fresh();
@@ -706,7 +688,6 @@ fn a_page_is_searched_by_opponent_and_opening() {
     assert_eq!(ids(&search("defense")), ["Game0001", "Game0002"]);
     assert_eq!(search("defense")["total"], json!(2));
     assert_eq!(ids(&search("najdorf")), ["Game0001"]);
-    // `_` is a character to find, not any character.
     assert_eq!(ids(&search("y_f")), ["Game0003"]);
     assert_eq!(ids(&search("o%")), Vec::<String>::new());
     assert_eq!(ids(&search("  ")).len(), 4);

@@ -1,5 +1,3 @@
-//! The Train tab drawn: its choices, the board or what stands in for it, and the status panel.
-
 use super::*;
 use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
@@ -9,7 +7,6 @@ use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::icon_size;
 
 impl PuzzlesPage {
-    /// No puzzles left at this difficulty: the ways to find more.
     fn render_exhausted(&self, palette: &Palette, cx: &mut Context<Self>) -> AnyElement {
         let difficulty = difficulty(cx);
         let label = DIFFICULTIES
@@ -86,7 +83,6 @@ impl PuzzlesPage {
         .into_any_element()
     }
 
-    /// No puzzle came: Try again, or the downloaded puzzles.
     fn render_failed(&self, palette: &Palette, cx: &mut Context<Self>) -> AnyElement {
         widgets::empty_state(
             icon("triangle-alert"),
@@ -124,7 +120,6 @@ impl PuzzlesPage {
         .into_any_element()
     }
 
-    /// What stands in for the board while there is no puzzle to play.
     fn render_placeholder(&self, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
         let empty = |glyph: Icon, title: String, description: String| {
             widgets::empty_state(glyph, title, description, palette)
@@ -146,7 +141,6 @@ impl PuzzlesPage {
         };
         let connect = |id: &'static str, label: &'static str, cx: &mut Context<Self>| {
             let busy = crate::accounts::handle(cx).read(cx).busy;
-            // Signing in needs Lichess: offline, the downloaded puzzles stand beside it.
             widgets::connect_lichess(id, cx)
                 .label(label)
                 .disabled(!online || busy)
@@ -212,7 +206,6 @@ impl PuzzlesPage {
         content
     }
 
-    /// While failed puzzles are replayed: whose theme, and how many are left, with the way back.
     fn render_replay(&self, cx: &mut Context<Self>, palette: &Palette) -> Option<AnyElement> {
         let replay = self.session.replay()?;
         let theme = if replay.name.is_empty() {
@@ -220,10 +213,9 @@ impl PuzzlesPage {
         } else {
             replay.name.clone()
         };
-        // The one on the board counts as played: the first of two reads "1 of 2".
         let left = if replay.listed && replay.total > 0 {
-            let at = (replay.total - replay.remaining.len()).max(1);
-            text::puzzles::of(at, replay.total)
+            let played_with_shown = (replay.total - replay.remaining.len()).max(1);
+            text::puzzles::of(played_with_shown, replay.total)
         } else {
             String::new()
         };
@@ -260,8 +252,6 @@ impl PuzzlesPage {
         )
     }
 
-    /// The session's tally: solved, hinted, partial, missed and revealed, the moves right,
-    /// the rating, the day streak and Reset.
     fn render_tally(&self, cx: &Context<Self>, palette: &Palette) -> Div {
         let tally = &self.session.state().session;
         let parts = [
@@ -352,7 +342,6 @@ impl PuzzlesPage {
         line
     }
 
-    /// Where the puzzle comes from, when that is not the mode's own.
     pub(super) fn source_text(&self, mode: PuzzleTrainMode, cx: &App) -> Option<String> {
         let is_retry = self.session.state().is_retry;
         let account = self.account(cx);
@@ -374,12 +363,8 @@ impl PuzzlesPage {
         }
     }
 
-    /// The rated attempt's answer from Lichess.
     fn rating_text(&self, mode: PuzzleTrainMode) -> Option<(String, bool)> {
         let is_retry = self.session.state().is_retry;
-        // A rated attempt's result goes to Lichess as it ends, and its answer comes a moment
-        // later: its line is there from the end, saying so, rather than arriving under the
-        // puzzle and pushing the session's tally and Reset down.
         let sending = mode == PuzzleTrainMode::Rated
             && !is_retry
             && self.session.state().attempt_outcome.is_some()
@@ -410,14 +395,12 @@ impl PuzzlesPage {
             .or_else(|| sending.then(|| (text::puzzles::SENDING_TO_LICHESS.to_string(), false)))
     }
 
-    /// The session's tally, the day streak and the latest attempts.
     fn render_session(&self, cx: &mut Context<Self>, palette: &Palette) -> impl IntoElement {
         let line = self.render_tally(cx, palette);
-        // The latest attempts, oldest first, so the newest sits at the end of the strip.
-        let recent: Vec<PuzzleAttempt> = self.progress.recent.iter().rev().cloned().collect();
-        let strip = (!recent.is_empty()).then(|| {
+        let oldest_first: Vec<PuzzleAttempt> = self.progress.recent.iter().rev().cloned().collect();
+        let strip = (!oldest_first.is_empty()).then(|| {
             h_flex().flex_wrap().gap(space::XS).mt(space::S).children(
-                recent
+                oldest_first
                     .into_iter()
                     .enumerate()
                     .map(|(index, attempt)| attempt_button(index, attempt, palette, cx)),
@@ -426,7 +409,6 @@ impl PuzzlesPage {
         v_flex().child(line).children(strip)
     }
 
-    /// The puzzle's board, or what stands in for it.
     fn render_board_column(
         &self,
         ready: bool,
@@ -564,7 +546,6 @@ impl PuzzlesPage {
     }
 }
 
-/// A setting's title over its control.
 fn field(label: &'static str, control: AnyElement, palette: &Palette) -> Div {
     v_flex()
         .gap(space::S)
@@ -577,7 +558,6 @@ fn field(label: &'static str, control: AnyElement, palette: &Palette) -> Div {
         .child(control)
 }
 
-/// Practice, rated or downloaded puzzles.
 fn mode_pills(
     mode: PuzzleTrainMode,
     palette: &Palette,
@@ -605,7 +585,6 @@ fn mode_pills(
     )
 }
 
-/// One of the latest attempts: Try again, or study it on the board.
 fn attempt_button(
     index: usize,
     attempt: PuzzleAttempt,
@@ -651,7 +630,6 @@ fn attempt_button(
         attempt.wrong_moves.clone().unwrap_or_default(),
     );
     let page = cx.entity().downgrade();
-    // Try it again, or study it on the board.
     Button::new(("attempt", index))
         .custom(
             ButtonCustomVariant::new(cx)
@@ -695,7 +673,6 @@ fn attempt_button(
         })
 }
 
-/// The rated attempt's answer from Lichess, or its failure.
 fn rated_line(text: String, failed: bool, palette: &Palette) -> impl IntoElement + use<> {
     div()
         .id("puzzle-rated")

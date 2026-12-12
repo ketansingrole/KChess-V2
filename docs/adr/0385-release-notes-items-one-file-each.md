@@ -20,6 +20,12 @@ characters, then lists items under `### Added`, `### Changed` and `### Fixed`; a
 text together, is at most 280 characters. Sections released before the groups are read as they
 were published, and must give each item a `**Title**`.
 
+The app's build script lists the items for the app (`next_notes` writes `$OUT_DIR/whats_new.rs`,
+`(name, text)` by file name, which `apps/gpui/src/whats_new.rs` includes as `NEXT`), since the
+items are a folder's files and not known one by one. It watches the folder itself, so Cargo
+builds again when an item is added or removed, and leaves out `README.md` and any hidden file
+the system puts there (macOS's `.DS_Store`).
+
 ## Consequences
 A pull request adds or edits only its own file, so notes never conflict. A group other than
 Added, Changed or Fixed, an item outside the groups of a grouped section, or an item or summary
@@ -31,3 +37,4 @@ sections remain in the file.
 - `tooling/xtask/src/release.rs`
 - `apps/gpui/whats-new/README.md`
 - `apps/gpui/src/whats_new.rs`: `the_next_releases_items_are_files_of_their_own`, `the_shipped_notes_are_well_formed`
+- `apps/gpui/build.rs`: `next_notes`

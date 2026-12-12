@@ -1,5 +1,3 @@
-//! The game's panel beside the board: the players, the board's steps, and the status line.
-
 use super::actions::flip;
 use super::connection::{Failure, connection, connection_failure};
 use super::*;
@@ -24,7 +22,6 @@ impl Steps for OnlinePage {
 }
 
 impl OnlinePage {
-    /// The game's panel at its height beside (or under) the board.
     pub(crate) fn render_game_panel(
         &mut self,
         window: &mut Window,
@@ -41,8 +38,12 @@ impl OnlinePage {
             .into_any_element()
     }
 
-    /// Return confirms a move waiting to be confirmed, and Escape cancels it.
-    fn pending_keys(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    fn confirm_or_cancel_pending_move(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if !crate::board::page_has_keys(&self.focus, window, cx)
             || event.keystroke.modifiers.modified()
         {
@@ -66,7 +67,6 @@ impl OnlinePage {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let board_size = self.layout.board_size(window, cx);
-        // Beside the board the panel is its own cached view; under it, part of the page.
         let panel = if self.layout.is_stacked() {
             self.render_game_panel(window, cx)
         } else {
@@ -149,7 +149,6 @@ impl OnlinePage {
                     }),
                 )
             };
-        // A lost connection is told in the panel, so the board never moves for it.
         let board_column = v_flex()
             .w(board_size)
             .flex_none()
@@ -162,9 +161,8 @@ impl OnlinePage {
         let page = self
             .layout
             .render("online-game", board_column, panel, window, cx);
-        // A move waiting to be confirmed takes Return and Escape first.
         surface::keys(page, &self.focus, cx)
-            .capture_key_down(cx.listener(Self::pending_keys))
+            .capture_key_down(cx.listener(Self::confirm_or_cancel_pending_move))
             .children(self.chat_dock(cx, &palette))
     }
 
@@ -190,8 +188,6 @@ impl OnlinePage {
             .as_ref()
             .map(text::said)
             .unwrap_or_default();
-        // While the game is on, one plain line says whose move it is or that an earlier one is
-        // looked at: the same height either way, so stepping back leaves the moves in place.
         let turn_line = playing.then(|| turn_line(online, model, reviewing));
         let banner = end_banner(online, &status);
         let notices = self.notices(online, model, page, palette);
@@ -226,7 +222,6 @@ impl OnlinePage {
             .children(banner.map(|(glyph, title, detail)| {
                 widgets::StatusBanner::new(Tone::Plain, icon(glyph), title.into())
                     .announce()
-                    // The game's end, once; a dropped connection's banner stays still.
                     .when(
                         online.phase != Phase::Disconnected,
                         widgets::StatusBanner::enter,
@@ -274,7 +269,6 @@ impl OnlinePage {
     }
 }
 
-/// A player's name with their rating; the opponent's opens their profile.
 fn player_name(
     mine: bool,
     rating: Option<f64>,
@@ -307,7 +301,6 @@ fn player_name(
     }
 }
 
-/// While the game is on: whose move it is, or that an earlier one is looked at.
 fn turn_line(online: &OnlineState, model: &Model, reviewing: bool) -> widgets::StatusBanner {
     let moves = online.moves();
     let setup = online.setup();
@@ -326,7 +319,6 @@ fn turn_line(online: &OnlineState, model: &Model, reviewing: bool) -> widgets::S
     }
 }
 
-/// Once the game is not on: the dropped connection or the game's end, with what it says.
 fn end_banner(online: &OnlineState, status: &str) -> Option<(&'static str, String, String)> {
     if online.phase == Phase::Playing {
         None

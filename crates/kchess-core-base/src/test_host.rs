@@ -1,7 +1,3 @@
-//! Tests only: a host that keeps every log line and event so a test can assert on them, or keeps
-//! nothing (`TestHost::quiet`) where a test measures what the core itself holds on to. It answers
-//! no host request; a test that needs answers replies through the core.
-
 use std::sync::{Arc, Mutex};
 
 use crate::tasks::lock;
@@ -16,7 +12,6 @@ pub struct TestHost {
     events: Mutex<Vec<(String, Value)>>,
 }
 
-/// A host that drops what it is sent, for calls that take `&dyn Host`.
 pub static QUIET: TestHost = TestHost::keeping(false);
 
 impl TestHost {
@@ -28,32 +23,26 @@ impl TestHost {
         }
     }
 
-    /// A host that keeps what it is sent.
     pub fn new() -> Arc<TestHost> {
         Arc::new(TestHost::default())
     }
 
-    /// A host that drops what it is sent.
     pub fn quiet() -> Arc<TestHost> {
         Arc::new(TestHost::keeping(false))
     }
 
-    /// The log lines so far, each `level [scope] message`.
     pub fn logs(&self) -> Vec<String> {
         lock(&self.logs).clone()
     }
 
-    /// Whether any log line so far contains `needle`.
     pub fn logged(&self, needle: &str) -> bool {
         lock(&self.logs).iter().any(|line| line.contains(needle))
     }
 
-    /// Every event so far, with its payload, in order.
     pub fn events(&self) -> Vec<(String, Value)> {
         lock(&self.events).clone()
     }
 
-    /// The payloads of `event` so far, in order.
     pub fn named(&self, event: &str) -> Vec<Value> {
         lock(&self.events)
             .iter()

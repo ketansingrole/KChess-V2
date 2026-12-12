@@ -1,8 +1,3 @@
-//! The notification centre: a bell at the right end of the top bar, with a dot while something
-//! is unread, and under it a panel of the notifications KChess showed (the core keeps the last
-//! 100, for 30 days: `kchess_ui_app::notifications`). Opening one goes where it points and marks it
-//! read; it closes again without leaving the page, so it never takes you away from a game.
-
 use crate::theme::font;
 use crate::theme::font::TextRole as _;
 use crate::theme::icon_size;
@@ -26,30 +21,26 @@ use crate::widgets::KeyboardFocus as _;
 
 pub(crate) use kchess_ui_app::notifications::{clear, handle, mark_read, record, unread};
 
-/// The panel's width, and the most of the window's height it takes.
 const PANEL_WIDTH: Pixels = px(360.);
-const PANEL_HEIGHT: Pixels = px(440.);
+const PANEL_MAX_HEIGHT: Pixels = px(440.);
 
-/// The bell and its panel, one in each window's top bar.
 pub(crate) struct Bell {
     open: bool,
-    /// Redraws the open panel when a challenge it lists is answered or withdrawn.
-    challenges: Option<Subscription>,
+    redraw_on_challenge_changes: Option<Subscription>,
     _subscriptions: Vec<Subscription>,
 }
 
-/// The bell of the window made last, for the shortcut to open.
-struct BellGlobal(WeakEntity<Bell>);
+struct MainWindowBell(WeakEntity<Bell>);
 
-impl Global for BellGlobal {}
+impl Global for MainWindowBell {}
 
 impl Bell {
     pub(crate) fn new(cx: &mut Context<Self>) -> Bell {
         let centre = handle(cx);
-        cx.set_global(BellGlobal(cx.entity().downgrade()));
+        cx.set_global(MainWindowBell(cx.entity().downgrade()));
         Bell {
             open: false,
-            challenges: None,
+            redraw_on_challenge_changes: None,
             _subscriptions: vec![cx.observe(&centre, |_, _, cx| cx.notify())],
         }
     }
@@ -59,7 +50,7 @@ impl Bell {
             return;
         }
         self.open = open;
-        self.challenges = open.then(|| {
+        self.redraw_on_challenge_changes = open.then(|| {
             let online = crate::online::handle(cx);
             cx.observe(&online, |_, _, cx| cx.notify())
         });
@@ -67,27 +58,24 @@ impl Bell {
     }
 }
 
-/// Open or close the bell's panel in the window in front (the shortcut).
 pub(crate) fn toggle_panel(_: &mut Window, cx: &mut App) {
     if let Some(bell) = cx
-        .try_global::<BellGlobal>()
+        .try_global::<MainWindowBell>()
         .and_then(|bell| bell.0.upgrade())
     {
         bell.update(cx, |bell, cx| bell.set_open(!bell.open, cx));
     }
 }
 
-/// Open the bell's panel in the window in front (the menu bar or tray menu's Notifications).
 pub(crate) fn open_panel(cx: &mut App) {
     if let Some(bell) = cx
-        .try_global::<BellGlobal>()
+        .try_global::<MainWindowBell>()
         .and_then(|bell| bell.0.upgrade())
     {
         bell.update(cx, |bell, cx| bell.set_open(true, cx));
     }
 }
 
-/// The bell's accessible name: the count of unread notifications, when there are any.
 pub(crate) fn bell_label(unread: usize) -> String {
     match unread {
         0 => text::app::NOTIFICATIONS.into(),
@@ -142,7 +130,6 @@ impl Render for Bell {
     }
 }
 
-/// Today's notifications and the earlier ones, each newest first.
 fn grouped(
     entries: &[NotificationEntry],
     now: f64,
@@ -156,7 +143,6 @@ fn grouped(
     ]
 }
 
-/// The challenges that can still be answered, by id.
 pub(crate) fn standing(cx: &App) -> Vec<String> {
     crate::online::handle(cx)
         .read(cx)
@@ -166,12 +152,10 @@ pub(crate) fn standing(cx: &App) -> Vec<String> {
         .collect()
 }
 
-/// Whether `link` is a challenge gone since (answered, withdrawn or expired).
 pub(crate) fn expired(link: &NotificationLink, standing: &[String]) -> bool {
     matches!(link, NotificationLink::Challenge { id } if !standing.contains(id))
 }
 
-/// The line under a notification's title: its body, after "Expired" for a challenge gone since.
 fn detail(body: &str, expired: bool) -> String {
     match (expired, body.is_empty()) {
         (true, true) => text::app::EXPIRED.into(),
@@ -219,7 +203,7 @@ fn panel(bell: WeakEntity<Bell>, cx: &mut App) -> AnyElement {
         .id("notifications-list")
         .gap(space::XXS)
         .overflow_y_scroll()
-        .max_h(PANEL_HEIGHT);
+        .max_h(PANEL_MAX_HEIGHT);
     if entries.is_empty() {
         list = list.child(
             div()
@@ -260,8 +244,7 @@ fn panel(bell: WeakEntity<Bell>, cx: &mut App) -> AnyElement {
         .into_any_element()
 }
 
-/// Each link's icon.
-fn glyph(link: &NotificationLink) -> &'static str {
+fn link_icon(link: &NotificationLink) -> &'static str {
     match link {
         NotificationLink::None => "bell",
         NotificationLink::Challenge { .. } => "swords",
@@ -274,8 +257,6 @@ fn glyph(link: &NotificationLink) -> &'static str {
     }
 }
 
-/// One notification: its icon, its line and when, a dot while unread, and Dismiss. A challenge
-/// gone since shows as expired, and opening it shows the challenges as they stand now.
 fn row(
     entry: &NotificationEntry,
     expired: bool,
@@ -318,7 +299,7 @@ fn row(
             go(&open, window, cx);
         })
         .child(
-            icon(glyph(&entry.link))
+            icon(link_icon(&entry.link))
                 .size(icon_size::MEDIUM)
                 .mt(space::XXS)
                 .flex_none()
@@ -422,7 +403,7 @@ fn notification_actions(
         menu.when(!matches!(entry.link, NotificationLink::None), |menu| {
             menu.item(
                 PopupMenuItem::new(text::DROP_TO_OPEN)
-                    .icon(icon(glyph(&entry.link)))
+                    .icon(icon(link_icon(&entry.link)))
                     .on_click(move |_, window, cx| {
                         bell.update(cx, |bell, cx| bell.set_open(false, cx)).ok();
                         go(&opening, window, cx);
@@ -444,7 +425,6 @@ fn notification_actions(
     }
 }
 
-/// Go where `entry` points, and mark it read.
 pub(crate) fn go(entry: &NotificationEntry, window: &mut Window, cx: &mut App) {
     mark_read(Some(entry.id.clone()), cx);
     match &entry.link {

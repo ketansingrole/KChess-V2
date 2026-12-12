@@ -1,6 +1,3 @@
-//! FIDE players over a local Lichess: the search by name, one player by FIDE id and their rating
-//! history. Each test pins the request (public, without a login) and the shape it answers.
-
 use crate::fixtures;
 
 use std::sync::Arc;
@@ -9,8 +6,7 @@ use fixtures::{MemoryStore, MemoryTokens, Recording, Reply, lichess_service, ser
 use kchess_contracts::types::FidePlayer;
 use serde_json::json;
 
-/// A service with a connected account, whose login FIDE reads must never carry.
-fn service(base: &str) -> Arc<kchess_core_lichess::lichess::accounts::Lichess> {
+fn logged_in_service(base: &str) -> Arc<kchess_core_lichess::lichess::accounts::Lichess> {
     lichess_service(
         base,
         &Arc::new(Recording::default()),
@@ -19,7 +15,6 @@ fn service(base: &str) -> Arc<kchess_core_lichess::lichess::accounts::Lichess> {
     )
 }
 
-/// Lichess's own example player (`fide-getFidePlayer.json.yaml`).
 fn arjun() -> serde_json::Value {
     json!({
         "id": 35009192, "name": "Erigaisi Arjun", "federation": "IND", "year": 2003,
@@ -42,9 +37,8 @@ async fn a_fide_search_asks_by_name_and_reads_each_player() {
         )
     })
     .await;
-    let lichess = service(&fixture.base);
+    let lichess = logged_in_service(&fixture.base);
 
-    // Too short to say: nothing is asked.
     assert!(
         lichess
             .search_fide_players(" er ")

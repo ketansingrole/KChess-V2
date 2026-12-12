@@ -1,6 +1,3 @@
-//! A player's Lichess tournaments: the arenas they played, with their rank and score, and the
-//! ones they organised. Each row opens the event on the Tournaments page.
-
 use gpui_kit::component::v_flex;
 use gpui_kit::*;
 use kchess_contracts::calls;
@@ -15,7 +12,6 @@ use kchess_ui::theme::Palette;
 use kchess_ui_app::core::AppCore;
 use kchess_ui_board::widgets::{self, Pill};
 
-/// Which of a player's tournaments the card shows.
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
 pub(super) enum EventsTab {
     #[default]
@@ -23,7 +19,6 @@ pub(super) enum EventsTab {
     Organised,
 }
 
-/// A player's tournaments, each list None until Lichess answered and Err once it could not.
 #[derive(Default)]
 pub(super) struct PlayerEvents {
     pub tab: EventsTab,
@@ -32,7 +27,6 @@ pub(super) struct PlayerEvents {
 }
 
 impl PlayersPage {
-    /// Reads both of the player's lists, for the profile being shown.
     pub(super) fn load_events(&mut self, cx: &mut Context<Self>) {
         let Some(username) = self.username() else {
             return;
@@ -78,7 +72,6 @@ impl PlayersPage {
         self.profile_loading.hold(task);
     }
 
-    /// The tournaments of the tab chosen, once Lichess has sent them, or that it did not.
     fn event_rows(&self, tab: EventsTab, palette: &Palette) -> Option<Result<Vec<AnyElement>, ()>> {
         let open = |id: &str| {
             let id = id.to_string();

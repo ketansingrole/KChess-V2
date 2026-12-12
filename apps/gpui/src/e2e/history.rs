@@ -1,10 +1,7 @@
-//! Game history: finished games listed, opened and kept.
-
 use super::Harness;
 
 const SCHOLARS_MATE: [&str; 7] = ["e4", "e5", "Qh5", "Nc6", "Bc4", "Nf6", "Qxf7#"];
 
-/// Play moves over the board by typing them, from wherever the app is.
 fn play_over_the_board(app: &mut Harness, moves: &[&str]) {
     app.open("Over the board");
     super::local::wait_resumed(app);
@@ -16,13 +13,11 @@ fn play_over_the_board(app: &mut Harness, moves: &[&str]) {
     }
 }
 
-/// Game history with the games played over the board listed.
 fn board_games(app: &mut Harness) {
     app.open("Your games");
     app.click(("history-source", 1usize));
 }
 
-/// A finished game of Scholar's mate, then history over the board.
 fn mate_in_history(cx: &mut gpui_kit::TestAppContext) -> Harness {
     let mut app = Harness::start(cx);
     play_over_the_board(&mut app, &SCHOLARS_MATE);

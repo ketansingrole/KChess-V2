@@ -1,5 +1,3 @@
-//! The board clock over its JSON state; the sessions are in `sessions`.
-
 use serde_json::{Value, json};
 
 use kchess_domain::games::otb_clock::{Config, OtbClock, Side};
@@ -44,7 +42,6 @@ fn config_arg(value: Option<&Value>) -> Result<Config, String> {
     }
 }
 
-/// A press, pause, start or expiry at the time given: the new state, and whether a flag fell.
 fn transition(
     args: &[Value],
     change: impl FnOnce(&mut OtbClock) -> Result<bool, String>,
@@ -54,7 +51,6 @@ fn transition(
     Ok(json!({ "clock": clock, "flagFell": flag_fell }))
 }
 
-/// The clock's state in, the new state (and what happened) out.
 fn otb_clock(method: &str, args: &[Value]) -> Option<Out> {
     let at = |index| number_arg(args, index, "at");
     Some(match method {

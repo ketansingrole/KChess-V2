@@ -1,22 +1,12 @@
-//! Where a piece may be premoved: Chessground's `premove` with the requirements Lichess adds
-//! (lila's `ui/round/src/premove.ts`), so a square is offered only when the move could still be
-//! legal once the opponent has moved. A rook behind its own pawn offers nothing; a pawn offers a
-//! capture only where something could stand to be taken.
-
 use shakmaty::variant::VariantPosition;
 use shakmaty::{Board, CastlingMode, Color, File, Piece, Position as _, Rank, Role, Square};
 
-/// The variant's premove rules.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PremoveRules {
     #[default]
     Standard,
-    /// The king castles by moving onto its rook, wherever they start.
     Chess960,
-    /// No castling.
     Antichess,
-    /// Atomic and Crazyhouse: anything can happen to the squares between, so any square the
-    /// piece's moves reach.
     Unrestricted,
 }
 
@@ -44,7 +34,6 @@ fn square((x, y): Pos) -> Option<Square> {
         .then(|| Square::from_coords(File::new(x as u32), Rank::new(y as u32)))
 }
 
-/// The squares strictly between two on a line or diagonal; none for any other pair.
 fn between((x1, y1): Pos, (x2, y2): Pos) -> Vec<Square> {
     let (dx, dy) = (x2 - x1, y2 - y1);
     if dx != 0 && dy != 0 && dx.abs() != dy.abs() {
@@ -103,7 +92,6 @@ fn shifted(square: Square, delta: i32) -> Option<Square> {
     self::square((x, y + delta))
 }
 
-/// One premove being weighed (Chessground's `MobilityContext`).
 struct Mobility<'a> {
     pieces: &'a Board,
     color: Color,
@@ -141,7 +129,6 @@ impl Mobility<'_> {
         self.pieces.by_color(!self.color).into_iter().collect()
     }
 
-    /// An enemy pawn on `start` could step to `dest`.
     fn enemy_pawn_advances_to(&self, start: Square, dest: Square) -> bool {
         if !self.enemy_pawn(start) {
             return false;
@@ -151,7 +138,6 @@ impl Mobility<'_> {
             && !self.any_between(pos(start), (x, y + forward(!self.color)))
     }
 
-    /// An enemy pawn on `start` could take on `dest`.
     fn enemy_pawn_takes_on(&self, start: Square, dest: Square) -> bool {
         self.enemy_pawn(start)
             && pawn_capture(pos(start), pos(dest), !self.color)
@@ -159,7 +145,6 @@ impl Mobility<'_> {
                 || self.en_passant(shifted(dest, -forward(!self.color)), None, &[]))
     }
 
-    /// One of `enemies` (all of them when none are named) attacks the destination.
     fn attacked(&self, without: Option<Role>, enemies: Option<Square>) -> bool {
         let dest = pos(self.dest);
         let enemies = enemies.map_or_else(|| self.enemies(), |square| vec![square]);
@@ -182,8 +167,6 @@ impl Mobility<'_> {
         })
     }
 
-    /// A friendly pawn on `pawn`, just pushed two squares, could be taken en passant by one of
-    /// `enemies`, leaving its square, unless the square it would be taken on is `forbidden`.
     fn en_passant(
         &self,
         pawn: Option<Square>,
@@ -216,9 +199,6 @@ impl Mobility<'_> {
                 .is_some_and(|square| forbidden.contains(&square))
     }
 
-    /// What stands between the piece and its destination could be gone by its turn: at most one
-    /// piece of each side, an enemy pawn there able to move off the line, and a friend between
-    /// only if it could be taken en passant.
     fn path_clear(&self, pawn_advance: bool) -> bool {
         if self.rules == PremoveRules::Unrestricted {
             return true;
@@ -322,7 +302,6 @@ impl Mobility<'_> {
         let castles = match self.rules {
             PremoveRules::Antichess => false,
             PremoveRules::Chess960 => rook_on(dest.0),
-            // A king on the e-file castles two squares over or onto its rook.
             PremoveRules::Standard | PremoveRules::Unrestricted => {
                 orig.0 == 4
                     && ((dest.0 == 2 && rook_on(0))
@@ -359,7 +338,6 @@ impl Mobility<'_> {
     }
 }
 
-/// The squares the piece on `from` may be premoved to.
 pub(super) fn targets(
     pieces: &Board,
     from: Square,

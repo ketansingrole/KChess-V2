@@ -1,6 +1,3 @@
-//! Create a Swiss event for a team the active account leads, or edit one it made: the arena form's
-//! fields (`create`), with rounds and the wait between them in place of a length.
-
 use futures::FutureExt as _;
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
 use gpui_kit::component::select::Select;
@@ -23,19 +20,25 @@ use kchess_ui::theme::Palette;
 use kchess_ui_app::core::AppCore;
 use kchess_ui_board::widgets::{self, Choice};
 
-/// Increments offered, in seconds (Lichess takes 0 to 120).
-const INCREMENTS: [u32; 13] = [0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120];
-/// Rounds offered (Lichess takes 3 to 100).
+const INCREMENT_SECONDS: [u32; 13] = [0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120];
 const ROUNDS: [u32; 20] = [
     3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 20, 25, 30, 40, 50, 75, 100,
 ];
-/// Lichess picks the wait between rounds.
-const AUTOMATIC: i64 = -1;
-/// Each round waits to be started (Next round).
-const BY_HAND: i64 = 99_999_999;
-/// Waits between rounds offered, in seconds.
+const LICHESS_PICKS_WAIT: i64 = -1;
+const ROUNDS_STARTED_BY_HAND: i64 = 99_999_999;
 const WAITS: [i64; 12] = [
-    AUTOMATIC, 10, 30, 60, 120, 300, 600, 1800, 3600, 86_400, 604_800, BY_HAND,
+    LICHESS_PICKS_WAIT,
+    10,
+    30,
+    60,
+    120,
+    300,
+    600,
+    1800,
+    3600,
+    86_400,
+    604_800,
+    ROUNDS_STARTED_BY_HAND,
 ];
 
 fn clock_label(seconds: u32) -> String {
@@ -46,8 +49,8 @@ fn clock_label(seconds: u32) -> String {
 
 fn wait_label(seconds: i64) -> String {
     match seconds {
-        AUTOMATIC => text::tournaments::AUTOMATIC.into(),
-        BY_HAND => text::tournaments::START_EACH_ROUND_BY_HAND.into(),
+        LICHESS_PICKS_WAIT => text::tournaments::AUTOMATIC.into(),
+        ROUNDS_STARTED_BY_HAND => text::tournaments::START_EACH_ROUND_BY_HAND.into(),
         s if s < 60 => text::tournaments::wait_seconds(s),
         s if s < 3600 => text::tournaments::wait_minutes(s / 60),
         s if s < 86_400 => text::tournaments::wait_hours(s / 3600),
@@ -56,7 +59,6 @@ fn wait_label(seconds: i64) -> String {
     }
 }
 
-/// A Swiss event to create (for a team) or to edit (by its id).
 enum Target {
     Team,
     Event(String),
@@ -77,14 +79,12 @@ pub(crate) struct SwissForm {
     password: Entity<InputState>,
     description: Entity<TextareaState>,
     rated: bool,
-    /// An event being edited that has begun: its start is not offered.
     started: bool,
     saving: kchess_ui_app::loading::Loading,
     _subscriptions: Vec<Subscription>,
 }
 
 impl SwissForm {
-    /// A new Swiss event for one of `teams`, which the account leads.
     pub(crate) fn create(
         account: String,
         teams: Vec<TournamentTeam>,
@@ -101,7 +101,6 @@ impl SwissForm {
         });
     }
 
-    /// A Swiss event the account made, its form filled in with its settings.
     pub(crate) fn edit(
         account: String,
         page: WeakEntity<TournamentsPage>,
@@ -151,7 +150,7 @@ impl SwissForm {
             }),
         );
         let increment = select(
-            INCREMENTS
+            INCREMENT_SECONDS
                 .iter()
                 .map(|s| Choice::new(s.to_string(), format!("+{s} s")))
                 .collect(),
@@ -173,7 +172,7 @@ impl SwissForm {
                 .iter()
                 .map(|s| Choice::new(s.to_string(), wait_label(*s)))
                 .collect(),
-            AUTOMATIC.to_string(),
+            LICHESS_PICKS_WAIT.to_string(),
         );
         let variant = select(
             form::variants(),
@@ -221,7 +220,6 @@ impl SwissForm {
         Self::chosen(select, cx).parse().unwrap_or_default()
     }
 
-    /// The start typed, when it is in the future; none for an event that has begun.
     fn start(&self, cx: &App) -> Option<f64> {
         if self.started {
             return None;
@@ -243,7 +241,7 @@ impl SwissForm {
             clock_increment: Self::number(&self.increment, cx),
             nb_rounds: Self::number(&self.rounds, cx),
             starts_at: self.start(cx).map(|at| at as i64),
-            round_interval: (wait != AUTOMATIC).then_some(wait),
+            round_interval: (wait != LICHESS_PICKS_WAIT).then_some(wait),
             variant: Variant::from_key(&Self::chosen(&self.variant, cx))
                 .unwrap_or(Variant::Standard),
             rated: self.rated,
@@ -294,7 +292,6 @@ impl SwissForm {
 }
 
 impl SwissForm {
-    /// The variant, and the start time until the tournament has started.
     fn render_variant_start(&self, problem: Option<SharedString>, palette: &Palette) -> Div {
         let started = self.started;
         h_flex()

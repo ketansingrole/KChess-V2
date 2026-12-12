@@ -1,6 +1,3 @@
-//! Changes to a database's games (adding, replacing, deleting, merging names) and the games it
-//! gives to others: copied into another database, exported as PGN, merged into one tree.
-
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -17,7 +14,6 @@ use kchess_contracts::types::{DatabaseSource, GameDbImported, GameDbPhase as Pha
 use kchess_domain::gamedb;
 
 impl GameDbService {
-    /// The ids of the games `selection` names in database `id`, read through its reader.
     async fn selected(&self, id: &str, selection: edit::Selection) -> Result<Vec<i64>> {
         if let edit::Selection::Search(query) = &selection
             && query.database != id
@@ -34,7 +30,6 @@ impl GameDbService {
             .await
     }
 
-    /// Adds the games of `pgn` to database `id`; with `replacing`, then removes that game.
     async fn save_inner(
         &self,
         into: edit::Into,
@@ -97,7 +92,6 @@ impl GameDbService {
             let game: i64 = schema::open_read(&file)?
                 .query_row("SELECT MAX(id) FROM games", [], |row| row.get(0))
                 .sql()?;
-            // Added first, the old game goes after: a failure here leaves both, never neither.
             if let Some(old) = replacing {
                 let old = i64::try_from(old).unwrap_or(i64::MAX);
                 edit::remove(&file, &dir, &[old], TREE_ROWS, &mut reporter)?;
@@ -122,20 +116,17 @@ impl GameDbService {
         Ok(GameDbSaved { database, game })
     }
 
-    /// Adds the games of `pgn` (a game from the board) to database `id`.
     pub async fn add_games(&self, into: edit::Into, pgn: String) -> Result<GameDbSaved> {
         let result = self.save_inner(into, pgn, None).await;
         self.inner.logged("add", result)
     }
 
-    /// Puts `pgn` in the place of the game `game` of database `id`.
     pub async fn replace_game(&self, id: &str, game: u64, pgn: String) -> Result<GameDbSaved> {
         let into = edit::Into::Existing(id.to_string());
         let result = self.save_inner(into, pgn, Some(game)).await;
         self.inner.logged("replace", result)
     }
 
-    /// Removes the games `selection` names from database `id`; answers how many.
     pub async fn delete_games(&self, id: &str, selection: edit::Selection) -> Result<u64> {
         let result = self.delete_games_inner(id, selection).await;
         self.inner.logged("delete games", result)
@@ -211,7 +202,6 @@ impl GameDbService {
         result
     }
 
-    /// How many games of database `id` copy an earlier one.
     pub async fn duplicates(&self, id: &str) -> Result<u64> {
         let result = self
             .selected(id, edit::Selection::Duplicates)
@@ -220,7 +210,6 @@ impl GameDbService {
         self.inner.logged("duplicates", result)
     }
 
-    /// Gives the games of each of `names` in database `id` the name `into`.
     pub async fn merge_names(&self, id: &str, into: String, names: Vec<String>) -> Result<u64> {
         own::refuse(
             id,
@@ -247,8 +236,6 @@ impl GameDbService {
         self.inner.logged("merge names", result)
     }
 
-    /// Copies the games `selection` names from database `from` into `into`, or a new database
-    /// named `name`.
     pub async fn copy_games(
         &self,
         from: &str,
@@ -367,8 +354,6 @@ impl GameDbService {
         })
     }
 
-    /// Writes the games `selection` names from database `id` as a PGN file at `path`, outside
-    /// the profile; answers how many. The file appears whole or not at all.
     pub async fn export(&self, id: &str, selection: edit::Selection, path: String) -> Result<u64> {
         let result = self.export_inner(id, selection, path).await;
         self.inner.logged("export", result)
@@ -422,9 +407,6 @@ impl GameDbService {
         .map_err(|_| CoreError::new(kchess_contracts::said::THE_GAMES_COULD_NOT_BE_SAVED_TRY))?
     }
 
-    /// The games `selection` names from database `id` merged into one move tree
-    /// (`kchess_domain::tree::merge`), in the database's order until a chapter is full, with the
-    /// database's name.
     pub async fn merge_games(
         &self,
         id: &str,
@@ -461,7 +443,6 @@ impl GameDbService {
                         Some(game) => {
                             merger.add(&game);
                         }
-                        // Gone or damaged since it was found: none of its moves can be merged.
                         None => merger.unreadable(),
                     }
                 }
@@ -492,8 +473,6 @@ fn keep_deleted(file: &std::path::Path, ids: &[i64]) -> Option<tempfile::TempPat
 mod tests {
     use super::super::tests::{GAMES, imported, service, source};
 
-    /// A replacement holding no game it can keep (its one game has an illegal move) fails and
-    /// leaves the game it would replace, and the database's other games, as they were.
     #[tokio::test]
     async fn a_replacement_with_no_game_leaves_the_game_it_would_replace() {
         let (profile, files) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());

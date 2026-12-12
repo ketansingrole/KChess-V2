@@ -1,14 +1,8 @@
-//! The core never logs a secret or a player's data: no token, password, secret, request body or
-//! PGN reaches a `.log(…)` call, by a variable or by `{name}` in its text. Read from the syntax:
-//! the words of each log statement of the core's shipped sources, its strings' `{…}` included.
-
 use crate::boundaries::shipped;
 use crate::util::{root, sources_under};
 
-/// The names that hold what must never be logged.
 const SECRET: [&str; 6] = ["token", "access_token", "password", "secret", "body", "pgn"];
 
-/// The identifiers a statement names: outside strings each word, inside them each `{name}`.
 fn names(statement: &str) -> Vec<String> {
     let mut names = Vec::new();
     let mut word = String::new();
@@ -49,7 +43,6 @@ fn names(statement: &str) -> Vec<String> {
     names
 }
 
-/// Each log statement in `files` that names a secret, as `path:line: why`.
 fn secrets_logged(files: &[(String, String)]) -> Vec<String> {
     let mut found = Vec::new();
     for (path, text) in files {

@@ -107,7 +107,7 @@ the old one's status `Superseded by NNNN`.
 | [0097](0097-xtask-fuzz-targets-checked.md) | `check` compiles the fuzz targets on stable Cargo |
 | [0098](0098-xtask-gpui-libraries-first.md) | On Linux, `check` refuses at once when GPUI's system libraries are missing |
 | [0099](0099-xtask-ci-changes-scope.md) | CI runs its code jobs only for more than documents, and its packaging jobs only for what packaging reads |
-| [0100](0100-lichess-account-epochs.md) | A Lichess logout or account removal ends the work started before it, through login and account epochs |
+| [0100](0100-lichess-account-epochs.md) | A logout or account removal ends the work started before it, through login and account epochs |
 | [0101](0101-lichess-export-game.md) | A single Lichess game is exported anonymously through the ids export, and kept once finished |
 | [0102](0102-lichess-login-fallbacks.md) | A Lichess request uses a stored login when it helps, falls back to anonymous when refused, and never makes signing out wait |
 | [0103](0103-lichess-path-segment-dot-segments.md) | A Lichess path segment that is `.` or `..` is sent as the literal text `%2E` |
@@ -608,6 +608,148 @@ the old one's status `Superseded by NNNN`.
 | [0602](0602-clock-press-key-starts-a-standing-clock-as-start-does.md) | The chess clock's press key starts a standing clock as Start does |
 | [0603](0603-knight-paths-best-per-level-and-length-timed-only.md) | A knight-paths run keeps a best per level and length, and only when timed |
 | [0604](0604-analysis-practice-lasts-while-its-game-or-review-is-on-the-board.md) | Practice on the analysis board lasts while its game, or the review shown, is on the board |
+| [0605](0605-database-search-waits-for-typing-and-drops-the-last-games.md) | The database page searches once typing settles and drops the last search's games at once |
+| [0606](0606-engine-identity-keeps-cached-analyses-apart.md) | An engine's identity keeps analyses cached by one engine from another's |
+| [0607](0607-explorer-failure-recovery.md) | The explorer's failure line offers the way out where the player is |
+| [0608](0608-game-history-entry-lifecycle.md) | A session's Game history entry starts at its first move, and is closed, stopped or removed by the archive |
+| [0609](0609-lichess-stream-bodies-read-in-bounded-lines.md) | Lichess stream bodies are read in bounded lines, without panics, releasing the connection on every exit |
+| [0610](0610-voice-history-ranks-ties-newest-first.md) | Voice history ranks equal mishearings newest first, in the order the log is read |
+| [0611](0611-one-game-read-from-the-table.md) | One game is read by its id from the table, not through an index |
+| [0612](0612-restore-defaults-keeps-the-chosen-engine.md) | Restore defaults puts a category's settings back as a new profile has them, with Undo rather than a question, and keeps the chosen engine |
+| [0613](0613-app-review-store-reconciles-reads-with-events.md) | The app keeps the reviews seen lately in memory and re-reads them after a reconnect without overwriting what streamed in |
+| [0614](0614-headless-page-benchmarks-over-a-full-profile.md) | The headless page benchmarks run over a profile filled to the library's limits |
+| [0615](0615-bulk-pairing-scheduled-once-and-settled.md) | A bulk pairing is scheduled once with its players' own logins, and a lost answer is settled from the account's pairings |
+| [0616](0616-stockfish-download-asks-for-room.md) | A Stockfish download asks the disk for 200 MB of room |
+| [0617](0617-review-store-reads-unreadable-rows-leniently.md) | A stored review that cannot be read reads as none, and a summary that cannot be read is worked out again |
+| [0618](0618-online-board-stream-events-read-once-and-sent-typed.md) | An online game's stream events are read once, leniently, and sent on typed |
+| [0619](0619-controls-caught-up-after-the-update.md) | Controls that need the window are caught up once the update under way ends |
+| [0620](0620-icon-names-written-as-literals.md) | An icon's name is written as a whole string literal |
+| [0621](0621-kchess-ui-logs-through-the-apps-logger.md) | kchess-ui logs through the logger the app gives it, and to stderr without panicking |
+| [0622](0622-part-cached-view.md) | A part of a view is drawn as a cached view of its own |
+| [0623](0623-pasted-position-castling-chess960.md) | A position that castles from unusual squares starts a Chess960 game |
+| [0624](0624-crashes-leave-a-line-in-the-log.md) | A panic is logged with its backtrace, and a run that ended without quitting is found by a marker no running app holds |
+| [0625](0625-game-row-columns-one-line.md) | A game row's columns keep their text on one line, at widths that fit their longest label |
+| [0626](0626-recognise-diagrams-found-on-a-book-page.md) | A book page's diagrams are found as roughly square patches of ink, each then located as a picture of its own |
+| [0627](0627-watch-page-asks-for-one-feed-at-a-time.md) | The Watch page asks for a feed only once the one before has answered, and stops only the sessions it knows of |
+| [0628](0628-lichess-keys-kept-as-sent.md) | A key Lichess names a value by is kept as Lichess sent it, known or not |
+| [0629](0629-chatgpt-connection-written-over-what-is-stored.md) | The ChatGPT connection is changed on the copy stored now, under the renewal lock, and an unreadable one is never written over |
+| [0630](0630-palette-page-commands-read-when-shown.md) | The palette reads the page's commands each time it shows its results, and keeps the rest while choosing |
+| [0631](0631-study-bar-chapter-changes-wait-for-the-board.md) | A chapter change from the study bar waits for the board's save, and opens its result only over a board that has not moved on |
+| [0632](0632-lichess-external-engine-secrets-and-host.md) | A Lichess external engine's secrets stay in the core, and the engine host is reached through a trait with no login |
+| [0633](0633-tournament-timeline-keeps-finished-arenas-and-team-events-once.md) | The tournament timeline keeps recently finished arenas, lists a team's arena once and names a failing team once |
+| [0634](0634-otb-clock-monotonic-milliseconds.md) | The chess clock counts milliseconds on a monotonic time its caller passes in, its top face the player across the table |
+| [0635](0635-studies-table-migration-and-whole-read.md) | Studies move to the `studies` table once, marked by version 3, and a read that cannot read every row refuses them all |
+| [0636](0636-select-choice-known-by-value.md) | A select's entry is known by its value, not its label |
+| [0637](0637-study-card-picture-and-rows.md) | A study card rounds its own picture and keeps a fixed number of detail rows |
+| [0638](0638-online-add-time-where-lichess-gives-it.md) | A live game offers "+15 seconds" only where Lichess gives time |
+| [0639](0639-online-live-row-holds-still.md) | Takeback and Offer draw keep their places in the live game's row |
+| [0640](0640-computer-player-lines-show-the-live-turn.md) | On the computer page, the running clock shows the live game's turn, and the avatar's outline only in an untimed game |
+| [0641](0641-history-account-lists-read-as-their-account.md) | The History page's bookmarks and imported games belong to the account they were read as |
+| [0642](0642-release-checksums-read-by-one-parser.md) | The release tooling and the app read checksums, their signature and the release key through one parser, which accepts exactly `sha256sum`'s two line forms |
+| [0643](0643-lichess-pictures-from-either-picture-host.md) | Pictures are taken from either of Lichess's picture hosts, over https only |
+| [0644](0644-usage-counted-in-memory-and-written-every-five-seconds.md) | Network usage is counted in memory per account and kind, and written at most every five seconds |
+| [0645](0645-icons-drawn-for-each-size.md) | Icons are Fluent UI System Icons drawn for each size, and KChess's own drawings are filled 16 px outlines |
+| [0646](0646-snap-packed-on-the-ci-runner.md) | CI packs the Snap on its own Ubuntu 24.04 runner, as root, in snapcraft's destructive mode |
+| [0647](0647-quick-pick-ranks-word-starts-and-whole-names.md) | Quick Pick ranks word starts, whole names and labels first, and highlights the text's own characters |
+| [0648](0648-settings-host-hooks.md) | Settings reaches what only the app has through a `Host` global the app sets |
+| [0649](0649-online-idle-stream-account.md) | The idle event stream is kept for a tournament's player first, and an unknown tournament list leaves it as it is |
+| [0650](0650-arena-summary-fills-what-lichess-leaves-out.md) | An arena's summary fills in what Lichess leaves out: its status from Lichess's numbers, a whole FEN for its featured game, its end from its start and length |
+| [0651](0651-engine-budget-one-lease.md) | The engine budget is one lease at a time, and a higher priority takes it at once |
+| [0652](0652-novelty-first-move-no-game-played.md) | A line's novelty is its first move no game of the databases played, its own game left out |
+| [0653](0653-window-reopens-where-its-title-strip-shows.md) | The window reopens where it was left while a display still shows its title strip, and saves its place half a second after it settles |
+| [0654](0654-app-look-held-by-source-scans.md) | Ticking times use tabular figures, selects are named where built, and the look and feel is read in one call |
+| [0655](0655-app-store-review-left-alone.md) | A Mac App Store release is not submitted while App Review still holds another version |
+| [0656](0656-app-log-never-fails-the-app-and-logs-dropped-failures.md) | The app's log never fails the app, and a failure nobody returns is logged with its cause and caller |
+| [0657](0657-database-page-leaves-download-notices-to-the-asking-page.md) | The Database page says nothing of a tournament or broadcast download: the page that asked does |
+| [0658](0658-watch-chat-read-on-a-timer.md) | The Watch page reads a watched game's chat every 15 seconds while it goes on and once after it ends, and only the latest read counts |
+| [0659](0659-fide-players-read-from-lichess-and-cached-outside-accounts.md) | FIDE players are read from Lichess's encoding and cached outside every account |
+| [0660](0660-computer-random-draw-falls-back-to-clock.md) | The computer player's random draw falls back to the clock when the system has no randomness |
+| [0661](0661-core-source-scans.md) | The core's source scans read every core crate by name, leave out its tests' helpers, and read a split method chain as one |
+| [0662](0662-gamedb-opening-report-lines-and-strongest-games.md) | The opening report follows each main line while its top move is common, and finds the strongest games through the opening tree |
+| [0663](0663-notification-centre-wire-meanings.md) | The notification centre keeps each notification once by its key, and its panel opens over the page |
+| [0664](0664-teams-wire-meanings.md) | The teams' wire types carry Lichess's units, numbering and meanings their names do not show |
+| [0665](0665-voice-runtime-staged-beside-the-helper.md) | The voice runtime is staged as one folder beside the helper, thinned and completed for each platform, and restaged only when the helper is newer |
+| [0666](0666-broadcast-directory-cards-and-rows.md) | The broadcast directory shows live and coming tournaments as cards with Lichess's covers, and finished ones as compact rows |
+| [0667](0667-analysis-import-opens-lichess-links-as-lichess-and-drops-dismissed-fetches.md) | A Lichess link imported onto the analysis board opens as Lichess shows it, and a fetch the player dismissed is dropped |
+| [0668](0668-analysis-threat-is-a-null-move-searched-on-its-own.md) | The analysis threat is the best line after a null move, searched as a position of its own |
+| [0669](0669-game-result-written-as-its-pgn-string.md) | A game's result is one type written as its PGN string, so fields that were strings read and write as before |
+| [0670](0670-calendar-ecmascript-dates.md) | Dates are read and written in ECMAScript's date-time format, proleptic Gregorian, in years -9999 to 9999 |
+| [0671](0671-one-core-per-profile-claim.md) | One core per profile: a claim in this process and an OS lock on a file in the profile, freed as the core closes |
+| [0672](0672-settings-dialog-below-the-top-bar.md) | Settings is a dialog below the top bar, and its rounded corners are kept by what it holds |
+| [0673](0673-cli-adds-its-fix-to-core-advice.md) | The command line follows a core error's advice with its own way to the same fix |
+| [0674](0674-dialogs-centred-at-once-from-a-key.md) | A dialog opens centred over the dimmed page, at once from a key, and an error never moves its buttons |
+| [0675](0675-palette-closes-on-blur.md) | The palette closes when it loses the keys, and typing opens it only while it has them |
+| [0676](0676-figures-written-as-lichess-and-small-shares.md) | Time controls name fractions of a minute as Lichess does, and a share under 10% keeps one decimal |
+| [0677](0677-arena-form-start-and-name.md) | The arena form offers a start at least an hour ahead, rounded up, and edits the name without Lichess's " Arena" |
+| [0678](0678-guess-db-list-holds-still.md) | Guess the move's list of database games keeps one height whatever it holds |
+| [0679](0679-pasted-text-read-in-one-place.md) | Pasted or dropped text is read in one place, as a link first, then moves, then a position |
+| [0680](0680-today-counts-only-what-can-be-practised.md) | Today's practice counts only what can be practised now, from studies still saved and drills the app still has |
+| [0681](0681-lichess-engine-provider-edits.md) | A Lichess engine provider's secret is saved before Lichess hears of it, and its state changes one at a time |
+| [0682](0682-scripted-voice-helper.md) | The scripted voice helper takes its behaviour from its model folder and logs each request in one write |
+| [0683](0683-following-alerts-read-players-status.md) | Following alerts read the followed players' status every minute and tell only games started since |
+| [0684](0684-synced-games-wire-meanings.md) | The synced games' wire types carry meanings their names do not show |
+| [0685](0685-account-menu-opens-above-its-button.md) | The account menu opens above its button, across the sidebar or centred on the rail, and lists accounts only when there are several |
+| [0686](0686-pager-shows-a-window-of-pages.md) | A pager shows the first, last and neighbouring pages with gaps, so any number of pages keeps one short row |
+| [0687](0687-release-key-made-once-and-checked-before-signing.md) | The release key is made once, its secret kept outside the repository, and a signature is checked against the committed key before it is written |
+| [0688](0688-game-sounds-drawn-in-code.md) | The game-end, berserk and explosion sounds are drawn in code, the same at every start, as loud as the move clips |
+| [0689](0689-drill-row-under-the-board-keeps-its-height-and-its-clicks.md) | A drill's row under the board keeps its height when empty, and its square box keeps its clicks from the page |
+| [0690](0690-analysis-edit-history.md) | The analysis board's Undo records the tree as it settles after each change |
+| [0691](0691-analysis-move-notes.md) | A move's notes sit under the move list and show its comment without the commands it keeps |
+| [0692](0692-core-download-addresses.md) | The core's large downloads are addressed in one place, which a test origin replaces whole |
+| [0693](0693-online-session-epoch-and-events.md) | The online session follows Lichess's streams, drops what an older session sends, and debounces its ongoing-games event |
+| [0694](0694-windows-executable-resources-and-stack.md) | The Windows executable carries its icon and version resources, written by number, and an 8 MiB main-thread stack |
+| [0695](0695-board-size-handle-measures-from-the-press.md) | The board's size handle measures a drag from the press and takes no press from the square under it |
+| [0696](0696-host-callbacks-never-block-and-failures-logged-once.md) | The core's host callbacks never block, and a service's failures reach the log once through `logged` |
+| [0697](0697-gamedb-scale-measured-by-hand.md) | The game database's scale test runs by hand on a real Lichess file and samples memory beside each import phase |
+| [0698](0698-session-document-meanings.md) | A page's saved session is one document per session kind, and its fields keep these meanings |
+| [0699](0699-lichess-unknown-write-settled-by-reading.md) | A Lichess write whose outcome is unknown is settled by reading Lichess, never by sending it again |
+| [0700](0700-voice-log-keeps-newest-5000.md) | The voice log keeps its newest 5,000 entries |
+| [0701](0701-reduced-motion-follows-the-system.md) | Reduced motion follows the system's setting, read at start and whenever a window becomes active, unless the app has fixed it |
+| [0702](0702-xtask-engines-answers-a-kept-stockfish.md) | `cargo xtask engines` fetches Stockfish through the core's installer, and answers a folder that holds the pinned release without building it |
+| [0703](0703-ai-wire-meanings.md) | An AI explanation request names the move played and the engine's lines around it, and the ChatGPT connection's empty fields have a meaning |
+| [0704](0704-analysis-board-follows-one-path.md) | A change and a reopened session bring the analysis board's views up to date through one step |
+| [0705](0705-online-page-side-lists.md) | The online page's side lists read Lichess's challenge colour from the challenger, show ratings without a fraction and keep the bots last |
+| [0706](0706-local-run-scores.md) | Local run scores stay on this computer, kept as earlier builds wrote them |
+| [0707](0707-online-wire-meanings.md) | Online play's wire types say what a start began, see a game in progress from the account's side, and seat a game link's openers |
+| [0708](0708-electron-leftovers-cleaned-by-name.md) | Clean up removes only Chromium's own files, by name, from the profile the Electron app shared |
+| [0709](0709-layout-audit-checks-reachable-controls.md) | The layout audit checks every control a person can reach, at three window sizes |
+| [0710](0710-recognise-tests-encode-png-directly.md) | kchess-recognise's tests write PNG through the PNG encoder itself, not `write_to` |
+| [0711](0711-client-clock-follows-lila.md) | The online clock follows lila's clockCtrl: the server's times rule, the client counts from them, and every step takes `now` |
+| [0712](0712-endgame-drill-wire-meanings.md) | Endgame drills' wire types carry fixed meanings |
+| [0713](0713-no-slow-call-while-a-frame-draws.md) | No call that waits outside the main thread runs while a frame draws, and the end-to-end tests fail on one |
+| [0714](0714-sounds-and-voice-crate-beside-the-board.md) | Sounds and voice live in their own crate beside the board crate |
+| [0715](0715-battery-power-read-from-each-os.md) | Battery power is read from each OS's own source, and a computer that cannot tell reads as plugged in |
+| [0716](0716-player-names-group-only-when-sure.md) | A database's spellings of one player's name are grouped only when the first given names cannot belong to two players |
+| [0717](0717-figurine-notation-changes-only-what-is-shown.md) | Figurine notation changes only what is shown, drawing the board's piece set in the text's colour |
+| [0718](0718-online-chat-docked-over-the-game.md) | The online game chat is a dock over the page's bottom corner, its unread count kept outside drawing |
+| [0719](0719-voice-attempt-wire-meanings.md) | A logged voice phrase's wire fields carry fixed meanings |
+| [0720](0720-database-page-download-row.md) | The Database page's download row keeps three weights, and Manage is always in it |
+| [0721](0721-shell-and-lists-build-beside-the-board.md) | The shell and the lists build beside the board, so whether a page has the keys is decided without it |
+| [0722](0722-reentrant-update-lint-skips-async.md) | The reentrant-update lint ignores async closures and blocks inside an update |
+| [0723](0723-setting-undo-notice-autohides.md) | A setting's Undo notice hides on its own |
+| [0724](0724-xtask-test-only-items.md) | A crate the app's tests build holds no test-only item but a test module |
+| [0725](0725-watch-page-retry-and-toolbar-row.md) | The Watch page offers a retry only for a feed that dropped, and gives an open broadcast's toolbar its own row |
+| [0726](0726-lichess-race-results-reload.md) | A running Lichess race's results are read again a second after it ends |
+| [0727](0727-kchess-page-analysis-chart-rounded-corners.md) | The evaluation chart rounds its own corners |
+| [0728](0728-library-delete-chapter-on-lichess.md) | A chapter is deleted on Lichess only while the study is as it was downloaded, and the study is linked again afterwards |
+| [0729](0729-release-version-format.md) | A release version is YEAR.MONTH.COUNTER without zero padding, and only that form is read |
+| [0730](0730-store-json-text-keeps-earlier-bytes.md) | Stored JSON text keeps the bytes earlier releases wrote |
+| [0731](0731-speech-model-download-asks-for-250-mib.md) | The offline speech model download asks the disk for 250 MiB of room |
+| [0732](0732-test-waits-ceiling.md) | The tests' shared waits poll every 10 ms and fail after a generous ceiling |
+| [0733](0733-team-text-limits.md) | Team text arguments carry Lichess's limits |
+| [0734](0734-uci-handshake-deadline-tests.md) | UCI lifecycle tests wait for the engine's handshake with the core's own deadline |
+| [0735](0735-zstd-decodes-every-frame.md) | Zstandard streams are decoded over ruzstd, frame by frame, with checksums verified |
+| [0736](0736-gpui-dock-icon-set-at-runtime.md) | The macOS Dock icon is set at runtime, and other systems take it from the package |
+| [0737](0737-gpui-profile-test-data-dir.md) | A test's profile is a thread-local, not KCHESS_USER_DATA_DIR |
+| [0738](0738-the-engines-never-build-the-lichess-client.md) | The engines never build the Lichess client: `kchess-core` hands them what they need of it |
+| [0739](0739-challenge-answered-not-found-leaves-the-inbox.md) | An answer to a challenge that Lichess no longer has takes it out of the inbox |
+| [0740](0740-kchess-core-lichess-test-binary.md) | The Lichess service's integration tests are one test binary in its own crate |
+| [0741](0741-panics-reach-the-host-log.md) | Panics are sent to the host's log through a weak, try-locked host |
+| [0742](0742-the-core-and-store-integration-tests-are-one-binary-each.md) | The core's and its services' integration tests are one test binary each |
+| [0743](0743-library-documents-live-in-the-domain-and-built-in-data-panics.md) | Library documents live in the domain, and unreadable built-in data panics |
+| [0744](0744-setting-a-team-battles-teams-sends-every-team.md) | Setting a team battle's teams sends every team |
+| [0745](0745-release-executables-archive-is-checked-whole-before-any-is-replaced.md) | The release executables archive is unpacked aside and checked whole before any executable is replaced |
+| [0746](0746-an-analysis-is-cached-under-its-root-position-and-its-moves.md) | An analysis is cached under its root position and its moves |
 | [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

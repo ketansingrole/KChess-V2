@@ -1,5 +1,3 @@
-//! The arguments of the position lookups and the opening explorer.
-
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -12,7 +10,6 @@ use crate::types::{
     LookupMode, LookupOptions, LookupOptionsFields, PositionLookupKind, SPEEDS, Speed,
 };
 
-/// The explorer filters as sent: their strings checked one by one, for their messages.
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 struct SentFilters {
@@ -36,7 +33,6 @@ enum SentSide {
     Black,
 }
 
-/// The rating groups of the Lichess opening explorer, in order.
 pub const EXPLORER_RATINGS: [u32; 9] = [400, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500];
 
 impl TryFrom<Value> for LookupOptions {
@@ -82,7 +78,6 @@ impl TryFrom<Value> for LookupOptions {
             }
             None => None,
         };
-        // Which names a player may have depends on the database: `position_lookup` checks it.
         if let Some(player) = &sent.player {
             ensure(
                 (1..=80).contains(&player.trim().chars().count()),
@@ -145,8 +140,6 @@ impl TryFrom<Value> for LookupOptions {
     }
 }
 
-/// `positionLookup`'s arguments together: the position is one of the filters' variant, by that
-/// variant's rules.
 pub(crate) fn position_lookup(
     (kind, fen, options): &(PositionLookupKind, Fen, Option<LookupOptions>),
 ) -> Result<(), Refusal> {

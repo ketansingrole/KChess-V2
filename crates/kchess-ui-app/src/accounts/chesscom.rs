@@ -1,5 +1,3 @@
-//! The Chess.com players whose games are synced.
-
 use gpui_kit::{App, Context, Window};
 use kchess_contracts::calls;
 use kchess_contracts::check::ChesscomUsername;
@@ -10,8 +8,6 @@ use crate::core::AppCore;
 use crate::log::ResultExt as _;
 
 impl Accounts {
-    /// `addChesscomAccount`: sync a Chess.com player's games; `done` hears whether the player was
-    /// added (they stay added when only their games could not be read yet).
     pub fn add_chesscom(
         &mut self,
         name: String,
@@ -45,7 +41,6 @@ impl Accounts {
                 if let Err(cause) = result {
                     say(window, cx, crate::loading::failure("accounts", &cause));
                 }
-                // The game count (`loadData`) changed with the games synced.
                 this.refresh(cx);
                 window.defer(cx, move |window, cx| done(added, window, cx));
                 cx.notify();
@@ -55,7 +50,6 @@ impl Accounts {
         .detach();
     }
 
-    /// `syncChesscomGames`: download one Chess.com player's new games (every player's when `None`).
     pub fn sync_chesscom(
         &mut self,
         username: Option<String>,
@@ -94,7 +88,6 @@ impl Accounts {
         .detach();
     }
 
-    /// `removeChesscomAccount`: stop syncing a Chess.com player and delete their games here.
     pub fn remove_chesscom(
         &mut self,
         username: String,

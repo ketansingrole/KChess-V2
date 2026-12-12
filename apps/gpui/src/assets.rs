@@ -1,22 +1,14 @@
-//! What the app draws and plays: the icons it names, GPUI Kit's component icons, its own icon and
-//! startup logo, and the board's boards, piece sets and sounds (`kchess_ui_board::assets`), embedded
-//! once.
-
 use std::borrow::Cow;
 
 use gpui_kit::{AssetSource, Result, SharedString};
 
-/// The icons the app names (`icon`), at each size they are drawn for (`name@16.svg`), written
-/// by `cargo xtask icons`.
 #[derive(rust_embed::RustEmbed)]
 #[folder = "assets"]
 #[include = "icons/*.svg"]
 struct Icons;
 
-/// An icon by its name (`kchess_ui::icon`), drawn from `Icons`.
 pub(crate) use kchess_ui::icon;
 
-/// The app icon and startup logo.
 #[derive(rust_embed::RustEmbed)]
 #[folder = "assets"]
 #[include = "icon.png"]

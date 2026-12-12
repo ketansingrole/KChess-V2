@@ -1,6 +1,3 @@
-//! Settings → Storage's accounts and housekeeping: what KChess downloaded from Lichess for each
-//! account and keeps on this computer, clearing the local scores, and the diagnostics export.
-
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -22,7 +19,6 @@ use kchess_ui::icon;
 
 const DELETE_ALL_DATA: kchess_ui::text::Message = text::settings::THIS_SIGNS_YOUR_ACCOUNTS_OUT_ON;
 
-/// One account's line: what it keeps here and what it downloaded.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct DataRow {
     pub label: String,
@@ -34,8 +30,6 @@ pub(crate) struct DataRow {
     pub requests: f64,
 }
 
-/// One row per account with anything to report, most data first; removed accounts stay listed
-/// so past downloads are not hidden, and requests tied to no account have their own row.
 pub(crate) fn data_rows(accounts: &[Account], usage: &UsageReport) -> Vec<DataRow> {
     let known = |name: &str| {
         accounts
@@ -101,7 +95,6 @@ pub(crate) fn data_rows(accounts: &[Account], usage: &UsageReport) -> Vec<DataRo
     rows.into_iter().map(|(_, row)| row).collect()
 }
 
-/// Every account's total of one of `usage.accounts`' numbers.
 fn total(usage: &UsageReport, field: fn(&UsageCell) -> i64) -> f64 {
     usage
         .accounts
@@ -110,17 +103,14 @@ fn total(usage: &UsageReport, field: fn(&UsageCell) -> i64) -> f64 {
         .sum()
 }
 
-/// A muted line of the usage table.
 fn muted(text: String, palette: &Palette) -> Div {
     widgets::caption(text, palette)
 }
 
-/// A heading of the usage table.
 fn head(text: &'static str, palette: &Palette) -> AnyElement {
     muted(text.into(), palette).into_any_element()
 }
 
-/// A number's column of the usage table.
 fn number_cell(child: AnyElement) -> Div {
     v_flex()
         .w(px(130.))
@@ -129,7 +119,6 @@ fn number_cell(child: AnyElement) -> Div {
         .child(child)
 }
 
-/// A row of the usage table: the account, then what is stored, downloaded and asked.
 fn table_row(account: AnyElement, cells: [AnyElement; 3], palette: &Palette) -> Div {
     let [kept, down, count] = cells;
     h_flex()
@@ -144,7 +133,6 @@ fn table_row(account: AnyElement, cells: [AnyElement; 3], palette: &Palette) -> 
         .child(number_cell(count))
 }
 
-/// What each account keeps here and downloaded, under the table's headings.
 fn usage_table(rows: Vec<DataRow>, palette: &Palette) -> Div {
     v_flex()
         .child(table_row(
@@ -296,7 +284,6 @@ impl SettingsPage {
         .detach();
     }
 
-    /// The redacted logs and this build's facts, saved where the player chooses (`Diagnostics`).
     fn export_diagnostics(&mut self, cx: &mut Context<Self>) {
         self.exports.exporting = true;
         self.exports.diagnostics_note = None;
@@ -428,7 +415,6 @@ impl SettingsPage {
         }));
     }
 
-    /// What each account keeps here and downloaded from Lichess, with the counters' reset.
     pub(super) fn accounts_card(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
         let (rows, usage) = {
             let accounts = kchess_ui_app::accounts::handle(cx);
@@ -492,7 +478,6 @@ impl SettingsPage {
             })
     }
 
-    /// Clearing the local scores, and the diagnostics export.
     pub(super) fn scores_card(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
         self.rows()
             .row(

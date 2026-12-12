@@ -1,5 +1,3 @@
-//! The lists beside the watched board: TV's channels and the followed players playing now.
-
 use super::*;
 use kchess_contracts::types::FEATURED_CHANNEL;
 use kchess_ui::space;
@@ -33,7 +31,6 @@ impl WatchPage {
             .as_ref()
             .map(text::said)
             .filter(|_| self.channels.is_empty());
-        // Lichess's featured game heads the channels, as on its TV page.
         let featured = std::iter::once(TvChannel {
             key: FEATURED_CHANNEL.into(),
             label: text::watch::FEATURED.into(),
@@ -145,7 +142,6 @@ impl WatchPage {
                     .text_color(palette.error)
                     .child(text::said(error))
             }))
-            // Said only of players followed, and not while the refresh failed: unknown, not none.
             .when(
                 playing.is_empty()
                     && self.games.following.is_empty()
@@ -168,7 +164,6 @@ impl WatchPage {
     }
 }
 
-/// The list beside the watched board (channels, followed players).
 pub(super) fn list_card(palette: &Palette) -> Div {
     widgets::card(palette)
         .px(space::M)
@@ -178,7 +173,6 @@ pub(super) fn list_card(palette: &Palette) -> Div {
         .flex_none()
 }
 
-/// One TV channel, with who is playing on it; it shows the channel's game.
 fn channel_row(
     index: usize,
     channel: TvChannel,
@@ -191,7 +185,6 @@ fn channel_row(
     let chosen = current == Some(key.as_str());
     let sub = match &channel.player {
         Some(player) => player_label(player.title.as_deref(), &player.name, player.rating),
-        // Lichess's own pick, whoever is playing.
         None if key == FEATURED_CHANNEL => text::watch::LICHESS_TV.into(),
         None => text::watch::NO_GAME.into(),
     };

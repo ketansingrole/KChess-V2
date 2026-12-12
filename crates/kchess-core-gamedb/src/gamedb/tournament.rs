@@ -1,10 +1,3 @@
-//! A Lichess arena's or Swiss event's games, downloaded into a database chosen for them: one
-//! already on this computer (Your games aside), or a new one named here.
-//!
-//! As a player's download does (`player`), the games arrive as PGN into a `.partial` file in the
-//! databases folder, counted as they come, and are read in once all have arrived; a failure or a
-//! cancellation removes the download and leaves every database as it was.
-
 use std::fs::File;
 use std::future::Future;
 
@@ -15,10 +8,6 @@ use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{DatabaseSource, GameDbImported, GameDbPhase as Phase};
 
 impl GameDbService {
-    /// Downloads an event's games into the database `into`, or a new one named `name`: `fetch`
-    /// writes them to the sink it is given as they arrive and gives it back once all have.
-    /// `label` names the download in the log. Progress arrives as `gamedb:progress`; Cancel stops
-    /// it, leaving every database as it was.
     pub async fn tournament_install<F, Fut>(
         &self,
         label: &str,
@@ -93,7 +82,6 @@ impl GameDbService {
                 })
                 .await?;
             drop(partial);
-            // The last position search's games may not include these.
             inner.listed.forget();
             Ok(count)
         })

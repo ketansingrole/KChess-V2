@@ -1,6 +1,3 @@
-//! Local scores for Storm, Streak, Rush and the practice drills.
-//! Neither is ever sent anywhere.
-
 use kchess_contracts::types::{
     Keyed, RunBest, RunCard, RunDetail, RunInput, RunKind, RunRecord, RunSaved, RunSummary,
 };
@@ -14,10 +11,8 @@ use crate::host::{Host, Level};
 use crate::time::now_ms;
 use kchess_contracts::error::{CoreError, Result};
 
-/// The most recent runs a summary lists.
-const RECENT: i64 = 20;
+const RECENT_RUNS_LISTED: i64 = 20;
 
-/// The best score per variant, the recent runs and the total.
 pub fn run_summary(host: &dyn Host, db: &Connection, kind: RunKind) -> Result<RunSummary> {
     let mut best = Keyed::default();
     let mut statement = db
@@ -47,7 +42,7 @@ pub fn run_summary(host: &dyn Host, db: &Connection, kind: RunKind) -> Result<Ru
         .prepare("SELECT id, kind, variant, score, detail, playedAt FROM runs WHERE kind = ?1 ORDER BY playedAt DESC, id DESC LIMIT ?2")
         .sql()?;
     let rows = statement
-        .query_map(params![kind.as_str(), RECENT], |row| {
+        .query_map(params![kind.as_str(), RECENT_RUNS_LISTED], |row| {
             Ok((
                 row.get::<_, i64>(0)?,
                 row.get::<_, String>(2)?,
@@ -59,8 +54,6 @@ pub fn run_summary(host: &dyn Host, db: &Connection, kind: RunKind) -> Result<Ru
         .sql()?;
     for row in rows {
         let (id, variant, score, detail, played_at) = row.sql()?;
-        // A detail that is not a JSON object reads as an empty one, and a value in it that is
-        // not a number, word or flag is left out.
         let detail = match serde_json::from_str::<Map<String, Value>>(&detail) {
             Ok(detail) => Keyed(
                 detail
@@ -102,7 +95,6 @@ pub fn run_summary(host: &dyn Host, db: &Connection, kind: RunKind) -> Result<Ru
     })
 }
 
-/// Record a run; `isBest` when it beats every earlier score of its variant.
 pub fn save_run(host: &dyn Host, db: &Connection, run: &RunInput) -> Result<RunSaved> {
     let (kind, variant, score) = (run.kind.as_str(), run.variant.as_str(), run.score);
     let detail = js_json(&serde_json::to_value(&run.detail).map_err(|cause| {
@@ -127,8 +119,6 @@ pub fn save_run(host: &dyn Host, db: &Connection, run: &RunInput) -> Result<RunS
     })
 }
 
-/// The drills of `kind` missed at least once (a run that scored nothing), each with the card
-/// its runs leave in order, the one due soonest first.
 pub fn run_schedule(db: &Connection, kind: RunKind) -> Result<Vec<RunCard>> {
     let mut statement = db
         .prepare(
@@ -169,7 +159,6 @@ pub fn run_schedule(db: &Connection, kind: RunKind) -> Result<Vec<RunCard>> {
     Ok(cards)
 }
 
-/// Forget the local scores of one kind, or of all of them.
 pub fn clear_runs(db: &Connection, kind: Option<RunKind>) -> Result<()> {
     match kind {
         Some(kind) => db.execute("DELETE FROM runs WHERE kind = ?1", params![kind.as_str()]),
@@ -192,7 +181,6 @@ mod tests {
         db
     }
 
-    /// A run as the game sends it; the variant and detail may be left out here.
     fn save(db: &Connection, host: &TestHost, mut sent: Value) -> Value {
         sent.as_object_mut()
             .unwrap()
@@ -210,8 +198,6 @@ mod tests {
         serde_json::to_value(run_summary(host, db, kind).unwrap()).unwrap()
     }
 
-    /// A run's row as earlier builds wrote it: the detail in the order sent, whole numbers
-    /// without a fraction.
     #[test]
     fn a_saved_run_is_stored_as_before() {
         let db = database();

@@ -1,5 +1,3 @@
-//! The arguments of online play, challenges, watching, tournaments and speech recognition.
-
 use serde::{Deserialize, Serialize};
 
 use kchess_domain::misc::constants::{
@@ -15,12 +13,10 @@ use crate::types::{
     NewBulkPairing, NewBulkPairingFields, OnlineOptions, WatchTarget, WatchTargetFields,
 };
 
-/// Some text, every rejection of it `msg`.
 fn text_or(value: Value, msg: crate::said::Said) -> Result<String, Refusal> {
     decode::<String>(value, plain).map_err(|_| msg)
 }
 
-/// `n` is one of `options`, which the refusal lists.
 fn one_of_numbers(n: f64, options: &[f64], msg: Msg, path: &str) -> Result<(), Refusal> {
     ensure(options.contains(&n), msg, path, || {
         let listed: Vec<String> = options.iter().map(f64::to_string).collect();
@@ -37,31 +33,15 @@ macro_rules! text_newtype {
     };
 }
 
+text_newtype!(FullFen);
+text_newtype!(TournamentId);
 text_newtype!(
-    /// A full FEN position, at most 100 characters.
-    FullFen
-);
-text_newtype!(
-    /// The id of a Lichess arena or Swiss event.
-    TournamentId
-);
-text_newtype!(
-    /// A tournament's entry code; empty is none.
     #[derive(Default)]
     TournamentPassword
 );
-text_newtype!(
-    /// A chat message to send: trimmed, 1 to 140 characters.
-    ChatText
-);
-text_newtype!(
-    /// Text to search broadcasts for, trimmed: at most 100 characters.
-    BroadcastQuery
-);
-text_newtype!(
-    /// One chunk of base64 16-bit little-endian mono PCM, at most the helper's 1 MiB frame.
-    VoiceAudio
-);
+text_newtype!(ChatText);
+text_newtype!(BroadcastQuery);
+text_newtype!(VoiceAudio);
 
 impl TryFrom<Value> for FullFen {
     type Error = Refusal;
@@ -125,11 +105,12 @@ impl TryFrom<Value> for VoiceAudio {
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
         const INVALID: crate::said::Said = crate::said::CHECK_INVALID_AUDIO;
+        const HELPER_FRAME_BYTES: usize = 1 << 20;
         let audio = text_or(value, INVALID)?;
         let base64 = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'=');
         ensure(
             audio.len().is_multiple_of(4)
-                && audio.len() <= (1 << 20) / 3 * 4
+                && audio.len() <= HELPER_FRAME_BYTES / 3 * 4
                 && audio.bytes().all(base64),
             Some(INVALID),
             "",
@@ -139,7 +120,6 @@ impl TryFrom<Value> for VoiceAudio {
     }
 }
 
-/// Users whose presence is asked: trimmed Lichess usernames, at most 50.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct PresenceUsers(Vec<String>);
@@ -162,8 +142,6 @@ impl TryFrom<Value> for PresenceUsers {
     }
 }
 
-/// Players whose games against each other are streamed: 1 to 300 trimmed Lichess usernames, as
-/// Lichess's stream of users' games takes.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct StreamUsers(Vec<String>);
@@ -186,7 +164,6 @@ impl TryFrom<Value> for StreamUsers {
     }
 }
 
-/// One of the TV channels KChess lists, by its key.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct TvChannelKey(String);
@@ -203,8 +180,6 @@ impl TryFrom<Value> for TvChannelKey {
     }
 }
 
-/// The phrases speech recognition listens for: 1 to 4,096 of at most 200 characters, as the
-/// `kchess-voice` helper accepts.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct VoiceGrammar(Vec<String>);
@@ -223,7 +198,6 @@ impl TryFrom<Value> for VoiceGrammar {
     }
 }
 
-/// The microphone's sample rate in Hz: 8,000 to 192,000.
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct SampleRate(f64);
@@ -242,17 +216,13 @@ impl TryFrom<Value> for SampleRate {
     }
 }
 
-/// The session a `watch` or `watchBroadcast` answered.
 pub type WatchSession = Bounded<1, 4_294_967_295>;
 
-/// A tournament's leaderboard page: 1 to 200.
 pub type StandingPage = Bounded<1, 200>;
 
 impl TryFrom<Value> for WatchTarget {
     type Error = Refusal;
 
-    /// A TV channel KChess lists, Lichess's featured one, or else a game id; anything else is no
-    /// game to watch.
     fn try_from(value: Value) -> Result<Self, Refusal> {
         let mut channels: Vec<&str> = TV_CHANNELS.iter().map(|(key, _)| *key).collect();
         channels.push(crate::types::FEATURED_CHANNEL);
@@ -260,7 +230,6 @@ impl TryFrom<Value> for WatchTarget {
     }
 }
 
-/// A game to watch among `channels`: a valid channel wins; otherwise a game id is checked.
 pub fn watch_target(value: Value, channels: &[&str]) -> Result<WatchTarget, Refusal> {
     let invalid = || crate::said::CHECK_INVALID_GAME_TO_WATCH;
     if !is_object(&value) {
@@ -286,7 +255,6 @@ pub fn watch_target(value: Value, channels: &[&str]) -> Result<WatchTarget, Refu
     }
 }
 
-/// The online options as sent: their fields checked one by one, for their messages.
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 #[serde(rename_all = "camelCase")]
@@ -375,7 +343,6 @@ impl TryFrom<Value> for OnlineGameOptions {
                 Some(crate::said::CHECK_INVALID_COMPUTER_LEVEL),
                 "",
             )?;
-            // The computer is the opponent: no player is challenged as well.
             ensure(
                 target.is_none(),
                 Some(crate::said::CHECK_INVALID_OPPONENT),
@@ -383,7 +350,6 @@ impl TryFrom<Value> for OnlineGameOptions {
                 String::new,
             )?;
         }
-        // Both within 180: whole minutes and seconds.
         let small =
             |n: u64| u32::try_from(n).map_err(|error| crate::said::Said::data(error.to_string()));
         Ok(OnlineGameOptions(OnlineOptions {
@@ -421,7 +387,6 @@ impl OnlineGameOptions {
     }
 }
 
-/// The arena as sent: its clock, schedule and options, and no other keys.
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -500,7 +465,6 @@ impl TryFrom<Value> for NewArena {
             clock_increment: sent.clock_increment,
             minutes: sent.minutes,
             wait_minutes: sent.wait_minutes,
-            // A whole number of milliseconds, as checked.
             start_date: sent.start_date.map(|start| start as i64),
             variant,
             rated: sent.rated,
@@ -510,7 +474,6 @@ impl TryFrom<Value> for NewArena {
     }
 }
 
-/// A bulk pairing as sent.
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -546,6 +509,7 @@ impl TryFrom<Value> for NewBulkPairing {
             "pairs",
             || "1 to 500 pairs".into(),
         )?;
+        let correspondence = sent.days.is_some();
         let mut players = Vec::new();
         let mut pairs = Vec::new();
         for pair in &sent.pairs {
@@ -561,9 +525,8 @@ impl TryFrom<Value> for NewBulkPairing {
                 let twice = players
                     .iter()
                     .any(|known: &String| known.eq_ignore_ascii_case(name));
-                // Correspondence games may pair a player more than once.
                 ensure(
-                    !twice || sent.days.is_some(),
+                    !twice || correspondence,
                     Some(crate::said::CHECK_EACH_PLAYER_PLAYS_ONE_GAME),
                     "pairs",
                     || "each player once".into(),

@@ -1,8 +1,3 @@
-//! The game's novelty: its first main-line move that no game of the game databases on this
-//! computer played (Your games aside), marked N in the move list as ChessBase marks one, with
-//! the games that reached the position before it and what they played. It is looked up again
-//! when the main line, the databases or the help allowed during a live game change.
-
 use super::*;
 use crate::log::ResultExt as _;
 use kchess_contracts::ErrorKind;
@@ -11,18 +6,15 @@ use kchess_contracts::types::DatabaseSource;
 use kchess_contracts::types::GameDbNovelty;
 use kchess_ui::text;
 
-/// The line settles before it is looked up: a game played out move by move asks once.
-const NOVELTY_DELAY: Duration = Duration::from_millis(500);
+const LINE_SETTLES_FOR: Duration = Duration::from_millis(500);
 
 #[derive(Default)]
 pub(super) struct Novelty {
-    /// The line, databases and origin the answer is for.
-    key: String,
+    asked_for: String,
     found: Option<GameDbNovelty>,
     task: Option<Task<()>>,
 }
 
-/// What the N's tooltip says of the games before it.
 pub(super) fn describe(novelty: &GameDbNovelty) -> String {
     if novelty.games == 0 {
         return text::analysis::NOVELTY_THE_GAMES_IN_YOUR_DATABASES.to_string();
@@ -39,8 +31,6 @@ pub(super) fn describe(novelty: &GameDbNovelty) -> String {
 }
 
 impl AnalysisPage {
-    /// The main line's novelty looked up again, once the line, the databases or the help
-    /// allowed changed since the last answer.
     pub(super) fn find_novelty(&mut self, cx: &mut Context<Self>) {
         let databases: Vec<(String, u64, i64)> = cx
             .global::<GameDbHandle>()
@@ -68,11 +58,11 @@ impl AnalysisPage {
             }
             return;
         }
-        let key = format!("{} {databases:?} {from:?}", self.mainline_key());
-        if key == self.novelty.key {
+        let asked_for = format!("{} {databases:?} {from:?}", self.mainline_key());
+        if asked_for == self.novelty.asked_for {
             return;
         }
-        self.novelty.key = key;
+        self.novelty.asked_for = asked_for;
         if self.novelty.found.take().is_some() {
             self.redraw(cx);
         }
@@ -100,15 +90,14 @@ impl AnalysisPage {
         });
         let core = cx.global::<AppCore>().clone();
         self.novelty.task = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(NOVELTY_DELAY).await;
+            cx.background_executor().timer(LINE_SETTLES_FOR).await;
             let answer = core.lookup(call).await;
             this.update(cx, |this, cx| {
                 this.novelty.task = None;
-                // Withheld while a live game runs: asked again once the help is lent.
                 let withheld =
                     matches!(&answer, Err(cause) if cause.kind == Some(ErrorKind::Withheld));
                 if withheld {
-                    this.novelty.key.clear();
+                    this.novelty.asked_for.clear();
                 } else {
                     this.novelty.found = answer.warn_on_err();
                     this.redraw(cx);
@@ -120,7 +109,6 @@ impl AnalysisPage {
         cx.notify();
     }
 
-    /// The main-line move marked N, by its path, with what its tooltip says.
     pub(super) fn novelty_mark(&self) -> Option<(String, SharedString)> {
         let found = self.novelty.found.as_ref()?;
         let ply = usize::try_from(found.ply?).ok()?;
@@ -129,7 +117,6 @@ impl AnalysisPage {
         Some((path_of(line), describe(found).into()))
     }
 
-    /// The N over the square the novelty moved to, while the board shows it.
     pub(super) fn novelty_badge(&self, last_move: Option<(Square, Square)>) -> Option<Badge> {
         let (path, _) = self.novelty_mark()?;
         let (_, to) = last_move.filter(|_| path == self.path)?;

@@ -1,5 +1,3 @@
-//! A review job from a request: its variant, key and positions.
-
 use std::collections::HashSet;
 use std::sync::atomic::AtomicBool;
 
@@ -11,21 +9,16 @@ use super::{FULL_DEPTH, Job, ReviewRequestFields, StoredReview};
 use crate::time::now_ms;
 use kchess_contracts::error::Result;
 
-/// The variant a review plays by: a variant Fairy-Stockfish reviews, or standard chess (for
-/// Chess960 too).
 pub(super) fn fairy_key(variant: Option<Variant>) -> Variant {
     variant
         .filter(|variant| variant.fairy_name().is_some())
         .unwrap_or_default()
 }
 
-/// The key a review of `moves` from `fen` is stored under.
 pub(super) fn review_key(fen: &str, moves: &[String], variant: Variant) -> String {
     kchess_domain::records::review::review_key(fen, moves, Some(variant))
 }
 
-/// The job for a request, or None when its moves reach no position.
-/// `requested` orders requests (0 for automatic reviews).
 pub(super) fn job_for(
     request: &ReviewRequestFields,
     background: bool,

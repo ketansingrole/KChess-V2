@@ -1,5 +1,3 @@
-//! Drawing the page: its tabs, what went wrong, and the body of the tab shown.
-
 use super::*;
 use kchess_ui::space;
 use kchess_ui::text;
@@ -20,13 +18,10 @@ impl WatchPage {
                 .into_any_element(),
             );
         }
-        // TV with no channels and no game says it once, in its place.
         if self.tv_unreachable() {
             return notices;
         }
-        // A finished game's feed ends with it: there is nothing to retry.
         let over = self.live.frame.as_ref().is_some_and(|frame| frame.finished);
-        // A retry helps a feed that dropped, not one Lichess refused or has no game for.
         let failed = match self.phase {
             Some(WatchPhase::Error) => !matches!(
                 self.failure,
@@ -38,7 +33,6 @@ impl WatchPage {
         let retry = self.target.clone().filter(|_| failed).map(|target| {
             cx.listener(move |this, _: &ClickEvent, _, cx| this.watch(target.clone(), cx))
         });
-        // Try again goes beside what went wrong, as on every card that failed to load.
         match (self.error.as_ref().map(text::said), retry) {
             (Some(error), Some(retry)) => notices.push(
                 widgets::retry_line("watch-retry", error, palette.error, retry)
@@ -76,8 +70,6 @@ impl Render for WatchPage {
             page.update(cx, |page, cx| page.choose_tab(tab, window, cx))
                 .ok();
         };
-        // An open tournament's toolbar takes a row of its own under the tabs: beside them, the
-        // five tabs left it too little room, and its menu was drawn under them.
         let available = self.tab == Tab::Tv
             && self.live.frame.as_ref().is_some_and(|frame| {
                 !self.games.more.is_empty()
@@ -162,7 +154,6 @@ impl Render for WatchPage {
 }
 
 impl WatchPage {
-    /// TV could reach neither its channels nor a game: nothing to show but the failure.
     fn tv_unreachable(&self) -> bool {
         self.tab == Tab::Tv
             && self.channels.is_empty()
@@ -205,7 +196,6 @@ impl WatchPage {
     }
 }
 
-/// The page's badge for a live game.
 pub(crate) fn live_badge(palette: &Palette) -> Div {
     widgets::badge(text::watch::LIVE, Look::Error, palette)
         .gap(space::XS)
