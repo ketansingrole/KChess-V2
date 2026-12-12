@@ -5,13 +5,12 @@ use super::sql::Sql as _;
 use crate::host::Host;
 use kchess_contracts::error::Result;
 use kchess_domain::library::PlayedGame;
-use kchess_domain::misc::constants::HistoryKind;
 use kchess_domain::pgn::{Game, PgnNode, make_pgn};
 use kchess_domain::result::GameResult;
 
 const FINISHED: &str = "CASE WHEN json_valid(body) THEN json_extract(body, '$.finished') END";
 
-const FORMAT: &str = "own-games 1";
+const FORMAT: &str = "own-games 2";
 
 pub(crate) fn watch(db: &Connection) -> Result<()> {
     let finished = |row: &str| FINISHED.replace("body", &format!("{row}.body"));
@@ -187,7 +186,10 @@ fn pgn_from_columns(row: &rusqlite::Row<'_>) -> Result<String> {
     game.put_header("White", white.to_string());
     game.put_header("Black", black.to_string());
     game.put_header("Result", result.as_str().to_string());
-    if let Some(date) = created_at.and_then(pgn_date) {
+    if let Some(date) = created_at
+        .map(|millis| kchess_domain::pgn::utc_date(millis as f64))
+        .filter(|date| date != kchess_domain::pgn::UNKNOWN_DATE)
+    {
         game.put_header("Date", date);
     }
     for (name, elo) in [("WhiteElo", white_elo), ("BlackElo", black_elo)] {
@@ -202,29 +204,6 @@ fn pgn_from_columns(row: &rusqlite::Row<'_>) -> Result<String> {
     Ok(make_pgn(&game))
 }
 
-fn pgn_date(millis: i64) -> Option<String> {
-    let iso = kchess_domain::calendar::iso_millis(millis)?;
-    Some(iso.get(..10)?.replace('-', "."))
-}
-
 fn played_pgn(game: &PlayedGame) -> Option<String> {
-    let event = if game.source == HistoryKind::Computer {
-        "KChess computer game"
-    } else {
-        "KChess over-the-board game"
-    };
-    let date = pgn_date(game.started_at as i64).unwrap_or_else(|| "????.??.??".to_string());
-    kchess_domain::pgn::setup_pgn(
-        game.setup.variant,
-        &game.setup.fen,
-        &game.moves,
-        &[
-            ("Event", event),
-            ("White", &game.white),
-            ("Black", &game.black),
-            ("Result", game.result.as_str()),
-            ("Date", &date),
-        ],
-    )
-    .ok()
+    kchess_domain::pgn::played_game_pgn(game)
 }

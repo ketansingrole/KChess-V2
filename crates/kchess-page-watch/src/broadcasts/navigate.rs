@@ -86,11 +86,6 @@ impl WatchPage {
             .is_some_and(|tour| self.broadcasts.directory.owns(&tour.id, cx))
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn broadcast_board(&self) -> String {
-        self.broadcasts.selected.clone()
-    }
-
     pub(super) fn open_tour(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
         self.open_tour_at(id, None, String::new(), window, cx);
     }

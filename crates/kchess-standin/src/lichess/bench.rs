@@ -2,6 +2,7 @@ use std::net::TcpStream;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use kchess_domain::training::openings::RUY_LOPEZ_CHIGORIN;
 use serde_json::{Value, json};
 
 use super::{Handle, Lichess, START_FEN, Session, stream};
@@ -18,16 +19,8 @@ pub(super) const BENCH_CODE: &str = "bench";
 
 pub const LINE_MOVE_EVERY: Duration = Duration::from_millis(1500);
 
-pub fn bench(
-    script: Script,
-    line: &'static [(&'static str, &'static str)],
-) -> std::io::Result<Lichess> {
-    let moves: &'static [&'static str] = Box::leak(
-        line.iter()
-            .map(|(uci, _)| *uci)
-            .collect::<Vec<_>>()
-            .into_boxed_slice(),
-    );
+pub fn bench(script: Script) -> std::io::Result<Lichess> {
+    let moves: &'static [&'static str] = &RUY_LOPEZ_CHIGORIN;
     let session = Handle(Arc::new(Mutex::new(Session {
         username: BENCH_USERNAME.to_string(),
         game: script == Script::Game,
@@ -36,8 +29,20 @@ pub fn bench(
     })));
     let lichess = Lichess::start(&[])?;
     kchess_host::lock(&lichess.stand.sessions).insert(BENCH_CODE.to_string(), session);
-    *kchess_host::lock(&lichess.stand.tv_line) = (script == Script::Tv).then_some(line);
+    *kchess_host::lock(&lichess.stand.tv_line) =
+        (script == Script::Tv).then(|| line_positions(moves));
     Ok(lichess)
+}
+
+pub(super) fn line_positions(line: &[&'static str]) -> &'static [(&'static str, &'static str)] {
+    let fens = kchess_domain::replay::replay_positions(START_FEN, line);
+    Box::leak(
+        line.iter()
+            .zip(fens.into_iter().skip(1))
+            .map(|(uci, position)| (*uci, &*Box::leak(position.fen.into_boxed_str())))
+            .collect::<Vec<_>>()
+            .into_boxed_slice(),
+    )
 }
 
 pub(super) fn tv_line(

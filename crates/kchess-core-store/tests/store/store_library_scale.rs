@@ -86,7 +86,7 @@ fn reads() -> Vec<(&'static str, Read)> {
     let page = |query: Value| -> Read {
         Box::new(move |store: &Store| {
             store
-                .read_direct(|c| game_page(c, &query.clone()))
+                .read(|c| game_page(c, &query.clone()))
                 .expect("gamePage")
         })
     };
@@ -95,7 +95,7 @@ fn reads() -> Vec<(&'static str, Read)> {
             "loadData",
             Box::new(|store: &Store| {
                 store
-                    .read_direct(|c| games::load_app_data(c.db))
+                    .read(|c| games::load_app_data(c.db))
                     .expect("loadData")
             }),
         ),
@@ -120,7 +120,7 @@ fn reads() -> Vec<(&'static str, Read)> {
             "gameLibraryOverview",
             Box::new(|store: &Store| {
                 store
-                    .read_direct(games::game_library_overview)
+                    .read(games::game_library_overview)
                     .expect("gameLibraryOverview")
             }),
         ),
@@ -128,7 +128,7 @@ fn reads() -> Vec<(&'static str, Read)> {
             "gameRatingHistory",
             Box::new(|store: &Store| {
                 store
-                    .read_direct(|c| games::rating_history(c.db, "Alice"))
+                    .read(|c| games::rating_history(c.db, "Alice"))
                     .expect("gameRatingHistory")
             }),
         ),
@@ -137,7 +137,7 @@ fn reads() -> Vec<(&'static str, Read)> {
             Box::new(|store: &Store| {
                 let query = insights_query(&json!({ "account": "Alice" }));
                 store
-                    .read_direct(|c| {
+                    .read(|c| {
                         insights::insights(
                             c.host,
                             c.db,
@@ -153,7 +153,7 @@ fn reads() -> Vec<(&'static str, Read)> {
             Box::new(|store: &Store| {
                 let query = insights_query(&json!({ "account": "Alice" }));
                 store
-                    .read_direct(|c| {
+                    .read(|c| {
                         insights::replayed_games(
                             c.db,
                             &query,
@@ -169,13 +169,13 @@ fn reads() -> Vec<(&'static str, Read)> {
             Box::new(|store: &Store| {
                 let accounts = ["Alice".to_string(), "Bob".to_string()];
                 store
-                    .read_direct(|c| reviews::games_to_review(c.db, &accounts, 0.0, 300.0))
+                    .read(|c| reviews::games_to_review(c.db, &accounts, 0.0, 300.0))
                     .expect("gamesToReview")
             }),
         ),
         (
             "usageReport",
-            Box::new(|store: &Store| store.read_direct(usage::usage_report).expect("usageReport")),
+            Box::new(|store: &Store| store.read(usage::usage_report).expect("usageReport")),
         ),
     ]
 }

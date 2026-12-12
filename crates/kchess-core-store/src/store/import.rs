@@ -7,12 +7,14 @@ use serde::Deserialize;
 use serde::de::IgnoredAny;
 use serde_json::{Map, Value, json};
 
-use super::StoreContext;
+use std::sync::Arc;
+
 use super::decode::{Listed, Loose, Object, into_object, object, present};
 use super::games::{
     GameRows, MAX_GAMES, keep_pending, save_settings, settings_from_stored, sql_json, to_sql,
 };
 use super::sql::{Sql as _, transaction};
+use super::{Database, StoreContext};
 use crate::host::Level;
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::Settings;
@@ -440,6 +442,66 @@ fn legacy_token(
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()
+}
+
+pub trait LoginSealer: Sync {
+    fn available(&self) -> impl Future<Output = Result<bool>> + Send;
+    fn seal(&self, token: &str) -> impl Future<Output = Result<String>> + Send;
+}
+
+impl LoginSealer for kchess_core_base::capabilities::Capabilities {
+    async fn available(&self) -> Result<bool> {
+        self.secrets_available().await
+    }
+
+    async fn seal(&self, token: &str) -> Result<String> {
+        self.encrypt(token).await
+    }
+}
+
+pub async fn seal_legacy_logins(database: &Arc<Database>, sealer: &impl LoginSealer) -> Result<()> {
+    let logins = database.write_async(due_legacy_logins).await?;
+    let mut done = logins.done;
+    if !logins.due.is_empty() && sealer.available().await? {
+        for entry in logins.due {
+            let Some(account) = entry.account else {
+                continue;
+            };
+            let restored = match sealer.seal(&entry.token).await {
+                Ok(sealed) => {
+                    let owner = account.clone();
+                    database
+                        .write_async(move |ctx| restore_legacy_login(ctx.db, &owner, &sealed))
+                        .await
+                }
+                Err(cause) => Err(cause),
+            };
+            match restored {
+                Ok(()) => done.push(Some(account)),
+                Err(cause) => database.host().log(
+                    Level::Warn,
+                    "store",
+                    &format!(
+                        "Legacy login of {account} not sealed yet: {}",
+                        cause.message
+                    ),
+                ),
+            }
+        }
+    }
+    if done.is_empty() {
+        return Ok(());
+    }
+    let scrubbed = done.clone();
+    if database
+        .read_async(move |ctx| scrub_legacy_tokens(ctx, &scrubbed))
+        .await?
+    {
+        database
+            .write_async(move |ctx| forget_legacy_logins(ctx.db, &done))
+            .await?;
+    }
+    Ok(())
 }
 
 pub fn forget_legacy_logins(db: &Connection, accounts: &[Option<String>]) -> Result<()> {

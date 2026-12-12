@@ -70,12 +70,6 @@ labels! {
     COULD_NOT_OPEN_THE_GAME_2 = "analysis-could-not-open-the-game-2";
     THAT_GAME_COULD_NOT_BE_READ = "analysis-that-game-could-not-be-read";
     EVENT = "analysis-event";
-    GOOD_MOVE = "analysis-good-move";
-    MISTAKE = "analysis-mistake";
-    BRILLIANT_MOVE = "analysis-brilliant-move";
-    BLUNDER = "analysis-blunder";
-    INTERESTING_MOVE = "analysis-interesting-move";
-    DUBIOUS_MOVE = "analysis-dubious-move";
     THE_STARTING_POSITION = "analysis-the-starting-position";
     STARTING_POSITION = "analysis-starting-position";
     ADD_A_COMMENT = "analysis-add-a-comment";

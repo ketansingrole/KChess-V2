@@ -26,15 +26,15 @@ use crate::theme::{Palette, Tint, radii, tint};
 use crate::widgets::KeyboardFocus as _;
 use crate::widgets::Pressable as _;
 
-/// `MOVE_GLYPHS`: the annotations a move can carry, by NAG.
-pub(crate) const MOVE_GLYPHS: [(i64, &str, text::Message); 6] = [
-    (1, "!", text::analysis::GOOD_MOVE),
-    (2, "?", text::analysis::MISTAKE),
-    (3, "!!", text::analysis::BRILLIANT_MOVE),
-    (4, "??", text::analysis::BLUNDER),
-    (5, "!?", text::analysis::INTERESTING_MOVE),
-    (6, "?!", text::analysis::DUBIOUS_MOVE),
-];
+pub(crate) fn move_glyphs() -> impl Iterator<Item = (i64, &'static str, SharedString)> {
+    analysis_tree::MOVE_GLYPHS.into_iter().map(|glyph| {
+        (
+            glyph.nag as i64,
+            glyph.glyph,
+            SharedString::from(text::said(&glyph.label)),
+        )
+    })
+}
 
 /// The NAGs with `nag` as the move's annotation (or none); `None` when nothing is left.
 pub(super) fn with_glyph(nags: Option<&[u32]>, nag: Option<i64>) -> Option<Vec<u32>> {
@@ -173,7 +173,7 @@ impl AnalysisPage {
         let glyphs = (!self.path.is_empty()).then(|| {
             h_flex()
                 .gap(space::XXS)
-                .children(MOVE_GLYPHS.map(|(nag, glyph, label)| {
+                .children(move_glyphs().map(|(nag, glyph, label)| {
                     self.glyph_button((nag, glyph, label), current == Some(nag), palette, cx)
                 }))
         });
@@ -220,7 +220,7 @@ impl AnalysisPage {
     /// One annotation glyph's toggle (`!`, `?`, …) for the selected move.
     fn glyph_button(
         &self,
-        (nag, glyph, label): (i64, &'static str, text::Message),
+        (nag, glyph, label): (i64, &'static str, SharedString),
         on: bool,
         palette: &Palette,
         cx: &Context<Self>,
@@ -230,7 +230,7 @@ impl AnalysisPage {
             .test_support()
             .role(Role::Button)
             .keyboard_focus(palette.primary)
-            .aria_label(label)
+            .aria_label(label.clone())
             .aria_toggled(if on { Toggled::True } else { Toggled::False })
             .min_w(px(26.))
             .h(px(24.))
@@ -259,7 +259,7 @@ impl AnalysisPage {
                     )
             })
             .tooltip(move |window, cx| {
-                gpui_kit::component::tooltip::Tooltip::new(label.text()).build(window, cx)
+                gpui_kit::component::tooltip::Tooltip::new(label.clone()).build(window, cx)
             })
             .on_click(cx.listener(move |this, _, _, cx| {
                 let path = this.path.clone();

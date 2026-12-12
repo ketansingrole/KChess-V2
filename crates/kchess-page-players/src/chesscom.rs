@@ -143,21 +143,6 @@ impl PlayersPage {
         self.chesscom = Some(player);
     }
 
-    /// The Chess.com player open, the speed of their record and the speeds offered for it.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn chesscom_record(&self) -> Option<(String, &'static str, Vec<&'static str>)> {
-        let player = self.chesscom.as_ref()?;
-        let speeds = played_speeds(player)
-            .into_iter()
-            .map(|rating| rating.speed.as_str())
-            .collect();
-        Some((
-            player.username.clone(),
-            self.chesscom_speed.as_str(),
-            speeds,
-        ))
-    }
-
     /// The speed chosen in the Record card.
     pub(super) fn choose_chesscom_speed(&mut self, key: &str, cx: &mut Context<Self>) {
         if let Some(speed) = ChesscomSpeed::ALL

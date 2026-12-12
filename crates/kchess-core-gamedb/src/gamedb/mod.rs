@@ -445,12 +445,6 @@ impl GameDbService {
         own::settle(&self.inner).await
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    #[doc(hidden)]
-    pub fn own_hold(&self) -> &tokio::sync::watch::Sender<own::Held> {
-        &self.inner.own.held
-    }
-
     pub fn stop(&self) {
         self.cancel();
         own::stop(&self.inner);

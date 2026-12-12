@@ -225,6 +225,46 @@ async fn deletes_only_its_own_directory_under_engine_maintenance() {
     assert!(!engine.exists());
 }
 
+#[tokio::test]
+async fn a_folder_shared_by_two_cores_suspends_the_engines_of_both() {
+    let host = TestHost::default();
+    let dir = tempfile::tempdir().unwrap();
+    let engine = dir.path().join("shared");
+    let ours = TestHandoff::new(HandoffMode::Allow);
+    let theirs = TestHandoff::new(HandoffMode::Allow);
+    let elsewhere = TestHandoff::new(HandoffMode::Allow);
+    let theirs_owner: Arc<dyn EngineHandoff> = theirs.clone();
+    let elsewhere_owner: Arc<dyn EngineHandoff> = elsewhere.clone();
+    let ours_owner: Arc<dyn EngineHandoff> = ours.clone();
+    let _ours_use = FolderUse::new(&engine, &ours_owner);
+    let theirs_use = FolderUse::new(&engine, &theirs_owner);
+    let _elsewhere_use = FolderUse::new(&dir.path().join("other"), &elsewhere_owner);
+
+    std::fs::create_dir_all(&engine).unwrap();
+    std::fs::write(engine.join(executable_name()), "binary").unwrap();
+    let mut location = ManagedLocation::new(engine.clone());
+    location.handoff = Some(ours.clone());
+    delete_managed_engine(&host, &location).await.unwrap();
+    assert_eq!(
+        ours.suspended.load(Ordering::SeqCst),
+        1,
+        "once, though listed twice"
+    );
+    assert_eq!(theirs.suspended.load(Ordering::SeqCst), 1);
+    assert_eq!(theirs.resumed.load(Ordering::SeqCst), 1);
+    assert_eq!(elsewhere.suspended.load(Ordering::SeqCst), 0);
+
+    drop(theirs_use);
+    std::fs::create_dir_all(&engine).unwrap();
+    delete_managed_engine(&host, &location).await.unwrap();
+    assert_eq!(
+        theirs.suspended.load(Ordering::SeqCst),
+        1,
+        "a core that closed is not asked"
+    );
+    assert_eq!(ours.suspended.load(Ordering::SeqCst), 2);
+}
+
 // --- Install: verified replacement ---
 
 #[cfg(unix)]

@@ -83,13 +83,6 @@ impl EngineHub {
         Ok(hold)
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    #[doc(hidden)]
-    pub fn with_exit_deadline(mut self, deadline: Duration) -> EngineHub {
-        self.exit_deadline = deadline;
-        self
-    }
-
     #[doc(hidden)]
     pub fn assert_available(&self) -> Result<()> {
         if self.maintenance.load(Ordering::SeqCst) {

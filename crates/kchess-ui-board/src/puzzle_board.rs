@@ -512,15 +512,6 @@ impl PuzzleBoard {
         self.voice_heard(&heard, cx);
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn voice_feedback(&self) -> Option<String> {
-        self.voice
-            .control
-            .feedback
-            .as_ref()
-            .map(ToString::to_string)
-    }
-
     #[doc(hidden)]
     pub fn voice_listening(&self) -> bool {
         self.playing() || (self.next && self.over())

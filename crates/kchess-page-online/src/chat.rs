@@ -84,12 +84,6 @@ impl OnlinePage {
             .count()
     }
 
-    /// The chat's unread count, as its bar shows it.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn chat_unread_now(&self, cx: &App) -> usize {
-        self.chat_unread(&Self::chat_lines(cx), cx)
-    }
-
     pub(super) fn chat_dock(
         &self,
         cx: &mut Context<Self>,

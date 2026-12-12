@@ -461,11 +461,6 @@ impl AnalysisPage {
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    pub fn board_badge(&self, cx: &App) -> Option<Badge> {
-        self.board.read(cx).state().badge.clone()
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
     pub fn answer_drill(
         &mut self,
         item: &kchess_contracts::types::Drill,
@@ -483,11 +478,6 @@ impl AnalysisPage {
     #[cfg(any(test, feature = "test-support"))]
     pub fn shown_fen(&self) -> String {
         self.node().fen.clone()
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn engine_text(&self, cx: &App) -> String {
-        self.engine_status(cx)
     }
 
     #[cfg(any(test, feature = "test-support"))]

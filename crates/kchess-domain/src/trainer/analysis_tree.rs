@@ -5,13 +5,13 @@ use crate::review::js_exp;
 use crate::rules;
 use crate::variant::Variant;
 
-const GLYPHS: [(f64, &str, crate::said::Said); 6] = [
-    (1.0, "!", crate::said::GOOD_MOVE),
-    (2.0, "?", crate::said::MISTAKE),
-    (3.0, "!!", crate::said::BRILLIANT_MOVE),
-    (4.0, "??", crate::said::BLUNDER),
-    (5.0, "!?", crate::said::INTERESTING_MOVE),
-    (6.0, "?!", crate::said::DUBIOUS_MOVE),
+pub const MOVE_GLYPHS: [Glyph; 6] = [
+    Glyph::new(1.0, "!", crate::said::GOOD_MOVE),
+    Glyph::new(2.0, "?", crate::said::MISTAKE),
+    Glyph::new(3.0, "!!", crate::said::BRILLIANT_MOVE),
+    Glyph::new(4.0, "??", crate::said::BLUNDER),
+    Glyph::new(5.0, "!?", crate::said::INTERESTING_MOVE),
+    Glyph::new(6.0, "?!", crate::said::DUBIOUS_MOVE),
 ];
 
 fn comment_parts(comment: &str) -> (String, Vec<&str>) {
@@ -144,22 +144,28 @@ pub struct Glyph {
     pub label: crate::said::Said,
 }
 
+impl Glyph {
+    const fn new(nag: f64, glyph: &'static str, label: crate::said::Said) -> Self {
+        Self { nag, glyph, label }
+    }
+}
+
 pub fn move_glyph(nags: &[f64]) -> Option<Glyph> {
-    GLYPHS
+    MOVE_GLYPHS
         .iter()
-        .find(|(nag, _, _)| nags.contains(nag))
-        .map(|(nag, glyph, label)| Glyph {
-            nag: *nag,
-            glyph,
-            label: label.clone(),
-        })
+        .find(|glyph| nags.contains(&glyph.nag))
+        .cloned()
+}
+
+fn is_move_glyph(nag: f64) -> bool {
+    MOVE_GLYPHS.iter().any(|glyph| glyph.nag == nag)
 }
 
 pub fn set_move_glyph(nags: &[f64], nag: Option<f64>) -> Option<Vec<f64>> {
     let others: Vec<f64> = nags
         .iter()
         .copied()
-        .filter(|n| *n < 1.0 || *n > 6.0)
+        .filter(|n| !is_move_glyph(*n))
         .collect();
     let next: Vec<f64> = match nag.filter(|n| *n != 0.0 && !n.is_nan()) {
         Some(glyph) => std::iter::once(glyph).chain(others).collect(),

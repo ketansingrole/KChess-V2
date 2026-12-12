@@ -5,6 +5,7 @@ use crate::host::Level;
 use crate::lichess::accounts::{Lichess, path_segment};
 use crate::lichess::client::Lane;
 use crate::lichess::decode::Loose;
+use crate::lichess::teams::teams_of;
 use kchess_contracts::error::{CoreError, ErrorKind, Result as CoreResult};
 use kchess_contracts::said::{self, Said};
 use kchess_contracts::types::{
@@ -85,7 +86,7 @@ struct TeamEvents {
 const TIMELINE_TEAMS: usize = 8;
 
 async fn team_events(lichess: &Lichess, account: &str, events: &mut TeamEvents) -> CoreResult<()> {
-    let teams = super::teams::teams_of(lichess, account, UsageKind::Tournament).await?;
+    let teams = teams_of(lichess, account, UsageKind::Tournament).await?;
     for raw_team in teams.into_iter().take(TIMELINE_TEAMS) {
         let leads = raw_team
             .leaders

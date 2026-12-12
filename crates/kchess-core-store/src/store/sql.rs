@@ -54,13 +54,68 @@ pub(crate) fn number(value: Option<&serde_json::Value>) -> rusqlite::types::Valu
 
 pub fn transaction<T>(db: &Connection, work: impl FnOnce() -> Result<T>) -> Result<T> {
     db.execute_batch("BEGIN IMMEDIATE").sql()?;
-    match work().and_then(|value| db.execute_batch("COMMIT").sql().map(|()| value)) {
-        Ok(value) => Ok(value),
-        Err(error) => Err(match db.execute_batch("ROLLBACK") {
-            Ok(()) => error,
-            Err(rollback) => error.with_rollback_failure(rollback),
-        }),
+    work()
+        .and_then(|value| db.execute_batch("COMMIT").sql().map(|()| value))
+        .map_err(|error| rolled_back(db, error))
+}
+
+fn rolled_back(db: &Connection, error: CoreError) -> CoreError {
+    match db.execute_batch("ROLLBACK") {
+        Ok(()) => error,
+        Err(rollback) => error.with_rollback_failure(rollback),
     }
+}
+
+pub struct Batches<'db> {
+    db: &'db Connection,
+    per_commit: u64,
+    written: u64,
+    open: bool,
+}
+
+impl Batches<'_> {
+    pub fn write<T>(&mut self, write: impl FnOnce() -> Result<T>) -> Result<T> {
+        if !self.open {
+            self.db.execute_batch("BEGIN").sql()?;
+            self.open = true;
+        }
+        let value = write()?;
+        self.written += 1;
+        if self.written.is_multiple_of(self.per_commit) {
+            self.commit()?;
+        }
+        Ok(value)
+    }
+
+    fn commit(&mut self) -> Result<()> {
+        if self.open {
+            self.db.execute_batch("COMMIT").sql()?;
+            self.open = false;
+        }
+        Ok(())
+    }
+}
+
+pub fn batched<T>(
+    db: &Connection,
+    per_commit: u64,
+    work: impl FnOnce(&mut Batches<'_>) -> Result<T>,
+) -> Result<T> {
+    let mut batches = Batches {
+        db,
+        per_commit: per_commit.max(1),
+        written: 0,
+        open: false,
+    };
+    work(&mut batches)
+        .and_then(|value| batches.commit().map(|()| value))
+        .map_err(|error| {
+            if batches.open {
+                rolled_back(db, error)
+            } else {
+                error
+            }
+        })
 }
 
 pub fn schema_version(db: &Connection) -> Result<usize> {
@@ -464,6 +519,48 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM t", [], |row| row.get(0))
             .expect("count");
         assert_eq!(count, 1);
+    }
+
+    #[test]
+    fn batched_writes_keep_the_batches_committed_before_a_failure() {
+        let db = Connection::open_in_memory().expect("open");
+        db.execute_batch("CREATE TABLE t (x)").expect("table");
+        let failed = batched(&db, 2, |batches| {
+            for x in 1..=5 {
+                batches.write(|| {
+                    if x == 5 {
+                        return Err(CoreError::new(kchess_contracts::said::Said::data("stop")));
+                    }
+                    db.execute("INSERT INTO t VALUES (?1)", [x]).sql()
+                })?;
+            }
+            Ok(())
+        })
+        .expect_err("the fifth write failed");
+        assert_eq!(failed.message, "stop");
+        assert!(db.is_autocommit());
+        let count: i64 = db
+            .query_row("SELECT COUNT(*) FROM t", [], |row| row.get(0))
+            .expect("count");
+        assert_eq!(count, 4);
+    }
+
+    #[test]
+    fn batched_writes_commit_the_last_partial_batch() {
+        let db = Connection::open_in_memory().expect("open");
+        db.execute_batch("CREATE TABLE t (x)").expect("table");
+        batched(&db, 2, |batches| {
+            for x in 1..=3 {
+                batches.write(|| db.execute("INSERT INTO t VALUES (?1)", [x]).sql())?;
+            }
+            Ok(())
+        })
+        .expect("written");
+        assert!(db.is_autocommit());
+        let count: i64 = db
+            .query_row("SELECT COUNT(*) FROM t", [], |row| row.get(0))
+            .expect("count");
+        assert_eq!(count, 3);
     }
 
     const MINUTES_OF_COUNTING_UNLESS_STOPPED: i64 = 1_000_000_000;

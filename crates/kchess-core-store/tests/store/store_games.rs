@@ -616,7 +616,7 @@ fn a_legacy_token_that_cannot_be_stored_disconnects_its_account_but_keeps_its_ga
 
 fn overview(store: &Store) -> Value {
     store
-        .read_direct(games::game_library_overview)
+        .read(games::game_library_overview)
         .expect("gameLibraryOverview")
 }
 
@@ -635,7 +635,7 @@ fn library_overview_is_recomputed_after_a_login_connects_an_account() {
     assert!(overview(&store)["versus"].get("alice").is_none());
 
     store
-        .write_direct(|c| games::save_login(c.db, "Bob", "ciphertext"))
+        .write(|c| games::save_login(c.db, "Bob", "ciphertext"))
         .expect("saveTokenCiphertext");
     assert_eq!(overview(&store)["versus"]["alice"]["total"], json!(1));
 }

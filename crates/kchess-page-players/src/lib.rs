@@ -873,12 +873,6 @@ impl PlayersPage {
         }
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn show_profile(&mut self, profile: LichessUser, cx: &mut Context<Self>) {
-        self.profile = Some(profile);
-        cx.notify();
-    }
-
     fn open_message(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if kchess_ui_app::accounts::handle(cx).read(cx).kid_mode(cx) {
             return;
