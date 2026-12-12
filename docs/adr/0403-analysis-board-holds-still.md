@@ -18,6 +18,9 @@ way back. A bar or a row that took its space only when shown would move the boar
 - What each side has won is shown as in a game: the far side's in a row of its own above the
   board, which keeps its height (`MATERIAL_ROW`) when empty, and the near side's beside the move
   box.
+- A followed broadcast board keeps the bar's room beside it whether or not the bar shows, as the
+  analysis board does. Its row stretches its items (`items_stretch`): the bar has no height of
+  its own, and centred it had no height at all.
 
 ## Consequences
 Anything added around the analysis board or above the move list that comes and goes must keep its
@@ -27,3 +30,4 @@ space while absent, or the board and the moves under the pointer jump.
 - `crates/kchess-page-analysis/src/view.rs`: `AnalysisPage::render_moves`, `AnalysisPage::render`
 - `crates/kchess-page-analysis/src/lib.rs`: `MATERIAL_ROW`, `EVAL_GAP`
 - `crates/kchess-ui-board/src/engine_view.rs`: `EVAL_BAR`
+- `crates/kchess-page-watch/src/broadcasts/draw.rs`: `WatchPage::broadcast_game`

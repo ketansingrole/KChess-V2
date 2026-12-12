@@ -4,7 +4,7 @@ pub const FILE: &str = "apps/gpui/WHATS_NEW.md";
 pub const NEXT: &str = "apps/gpui/whats-new";
 pub const NEXT_README: &str = "README.md";
 pub const UNRELEASED: &str = "Unreleased";
-pub(crate) const MAX_ITEM: usize = 280;
+pub const MAX_ITEM: usize = 280;
 pub(crate) const MAX_SUMMARY: usize = 400;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

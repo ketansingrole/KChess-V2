@@ -19,7 +19,8 @@ use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui_nav::link::{Link, follow};
 
-use super::create::{CLOCKS, INCREMENTS};
+use super::create::clocks;
+use kchess_domain::misc::constants::ARENA_INCREMENTS;
 use kchess_ui::icon;
 use kchess_ui::theme::{Palette, radii};
 use kchess_ui_app::core::AppCore;
@@ -262,12 +263,11 @@ impl BulkPairings {
             state
         };
         let clock = select(
-            CLOCKS
-                .iter()
+            clocks()
                 .map(|m| {
                     Choice::new(
                         m.to_string(),
-                        text::tournaments::min_2(widgets::clock_minutes(*m)),
+                        text::tournaments::min_2(widgets::clock_minutes(m)),
                     )
                 })
                 .chain(std::iter::once(Choice::new(
@@ -279,7 +279,7 @@ impl BulkPairings {
             cx,
         );
         let increment = select(
-            INCREMENTS
+            ARENA_INCREMENTS
                 .iter()
                 .map(|s| Choice::new(s.to_string(), format!("+{s} s")))
                 .collect(),

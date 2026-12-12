@@ -1,6 +1,3 @@
-//! Badges, result rows, notifications, counts, time controls and players' initials as the app
-//! writes them, and figures of one width.
-
 use super::*;
 use crate::direction::LogicalEdges as _;
 use crate::space;
@@ -20,8 +17,6 @@ pub fn format_count(count: f64) -> String {
     crate::locale::count(count.max(0.).round() as u64)
 }
 
-/// A percentage, `percent` out of 100: whole, "42%", but to one decimal under 10%, "7.5%",
-/// where rounding would hide a small share.
 pub fn format_percent(percent: f64) -> String {
     let tenths = (percent * 10.).round() / 10.;
     if tenths < 10. && tenths.fract() != 0. {
@@ -31,7 +26,6 @@ pub fn format_percent(percent: f64) -> String {
     }
 }
 
-/// "312 MB", "1.5 GB".
 pub fn format_bytes(bytes: f64) -> String {
     let units = [
         text::size_bytes,
@@ -48,7 +42,6 @@ pub fn format_bytes(bytes: f64) -> String {
     units[exponent](text::Decimal::new(value, digits))
 }
 
-/// "just now", "5 min ago", "3 h ago", "2 days ago", else the date.
 pub fn time_ago(timestamp: f64, now: f64) -> String {
     if timestamp <= 0. {
         return text::TIME_NEVER.text().into();
@@ -72,7 +65,6 @@ pub fn time_ago(timestamp: f64, now: f64) -> String {
     crate::dates::local_format(timestamp, crate::locale::Form::NumericDate)
 }
 
-/// How a badge is drawn: its color and fill.
 #[derive(Clone, Copy)]
 pub enum Look {
     Success,
@@ -84,12 +76,10 @@ pub enum Look {
     NeutralSubtle,
 }
 
-/// A short label in a soft color; callers add an icon, a width or a dot.
 pub fn badge(label: impl Into<SharedString>, look: Look, palette: &Palette) -> Div {
     badge_box(look, palette).child(label.into())
 }
 
-/// A badge with its leading icon (`UBadge :icon`).
 pub fn icon_badge(
     glyph: Icon,
     label: impl Into<SharedString>,
@@ -149,8 +139,6 @@ fn badge_box(look: Look, palette: &Palette) -> Div {
         .when_some(ring, |badge, ring| badge.border_1().border_color(ring))
 }
 
-/// A label, the score (wins plus half the draws), the games, and a bar of won,
-/// drawn and lost.
 pub fn result_row(
     label: impl Into<SharedString>,
     hint: Option<String>,
@@ -199,7 +187,6 @@ pub fn result_row(
                         })),
                 )
                 .child(
-                    // The score at the row's weight, its unit 12px and muted.
                     h_flex()
                         .gap(space::XS)
                         .items_baseline()
@@ -246,12 +233,10 @@ pub fn result_row(
         )
 }
 
-/// Figures of one width, so clocks and move numbers hold still.
 pub fn tabular() -> FontFeatures {
     FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]))
 }
 
-/// A player's first two letters in a circle `size` across, where Lichess has no picture.
 pub fn initials(name: &str, size: f32, palette: &Palette) -> Div {
     div()
         .size(px(size))
@@ -266,8 +251,6 @@ pub fn initials(name: &str, size: f32, palette: &Palette) -> Div {
         .child(name.chars().take(2).collect::<String>().to_uppercase())
 }
 
-/// A clock's minutes as a time control names them: "½" for 30 seconds, as Lichess writes it,
-/// "1.5" for 90.
 pub fn clock_minutes(minutes: f64) -> String {
     match minutes {
         0.25 => "¼".into(),
@@ -278,7 +261,6 @@ pub fn clock_minutes(minutes: f64) -> String {
     }
 }
 
-/// A time control, "5+3": minutes on the clock and seconds added each move.
 pub fn time_control(minutes: f64, increment: f64) -> String {
     format!("{}+{increment}", clock_minutes(minutes))
 }

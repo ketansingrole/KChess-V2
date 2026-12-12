@@ -1,6 +1,3 @@
-//! Settings → Voice input: the microphone's privacy settings, a short level
-//! test, and how spoken moves are taken; the voice history follows (`voice_history`).
-
 use futures::StreamExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::v_flex;
@@ -20,26 +17,21 @@ use kchess_contracts::types::SettingsFields;
 use kchess_ui::icon;
 use kchess_ui_board::voice::capture::{self, Capture, CaptureError};
 
-/// A running level check: the microphone stays open until it is stopped.
 pub(super) struct MicTest {
     _capture: Capture,
     device: String,
     level: f32,
-    /// The loudest level heard, and how many chunks so far (`capture::heard`).
     loudest: f32,
     chunks: usize,
     _pump: Task<()>,
 }
 
 impl SettingsPage {
-    /// Open the microphone and show its loudness, or close it again.
     pub(super) fn toggle_mic_test(&mut self, cx: &mut Context<Self>) {
         if self.mic_test.is_some() || self.mic_opening.is_some() {
             return self.stop_mic_test(cx);
         }
         self.mic_error = None;
-        // The microphone answers off the main thread (`Opening::wait`): a slow one froze every
-        // window while it opened.
         let opening = capture::start(cx);
         self.mic_opening = Some(cx.spawn(async move |this, cx| {
             let opened = cx.background_spawn(async move { opening.wait() }).await;
@@ -92,8 +84,6 @@ impl SettingsPage {
         cx.notify();
     }
 
-    /// Read the system's microphone permission again (on showing the section, and on coming back
-    /// to the window from System Settings).
     pub(super) fn refresh_microphone(&mut self, cx: &mut Context<Self>) {
         let mic = crate::microphone::host(cx);
         if mic != self.mic {
@@ -102,7 +92,6 @@ impl SettingsPage {
         }
     }
 
-    /// The system's own request for access.
     fn ask_microphone(&mut self, cx: &mut Context<Self>) {
         self.mic_asking = true;
         let (sender, answer) = futures::channel::oneshot::channel();
@@ -122,14 +111,12 @@ impl SettingsPage {
         cx.notify();
     }
 
-    /// Release the microphone (leaving the section or the page).
     pub(crate) fn stop_mic_test(&mut self, cx: &mut Context<Self>) {
         if self.mic_test.take().is_some() | self.mic_opening.take().is_some() {
             cx.notify();
         }
     }
 
-    /// Whether KChess may use the microphone, and what to do when it may not.
     fn access_info(&self, palette: &Palette) -> Div {
         let access = self.mic.access;
         let (label, look) = match access {
@@ -172,10 +159,8 @@ impl SettingsPage {
             })
     }
 
-    /// Asking for the microphone, or opening the system's privacy settings.
     fn access_actions(&self, cx: &Context<Self>) -> Div {
         let access = self.mic.access;
-        // Wraps: "Allow microphone" beside "Privacy settings" ran past a 640 px window's side.
         h_flex()
             .flex_wrap()
             .gap(space::S)
@@ -189,8 +174,6 @@ impl SettingsPage {
                         .on_click(cx.listener(|this, _, _, cx| this.ask_microphone(cx))),
                 )
             })
-            // Allowed, the privacy page has nothing to change: Windows lists no switch of
-            // KChess's own until it has recorded, only the one every desktop app shares.
             .children(
                 self.mic
                     .privacy_settings
@@ -212,7 +195,6 @@ impl SettingsPage {
         palette: &Palette,
     ) -> Div {
         let test = self.mic_test.as_ref();
-        // Opening counts as running: Stop gives the microphone up before it answers.
         let running = test.is_some() || self.mic_opening.is_some();
         let heard = test.and_then(|test| capture::heard(test.loudest, test.chunks));
         let status: Option<SharedString> = match (&self.mic_error, test, heard) {

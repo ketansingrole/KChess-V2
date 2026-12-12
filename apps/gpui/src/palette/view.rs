@@ -1,5 +1,3 @@
-//! The palette entity: opening, closing, the keys and running the chosen entry.
-
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
 use kchess_ui::text;
@@ -16,18 +14,12 @@ pub(crate) struct CommandPalette {
     pub(super) input: Entity<InputState>,
     pub(super) open: bool,
     pub(super) selected: usize,
-    /// The results but the page's commands: made when the query or what they read changes, never
-    /// while drawing, so choosing among them with the keys or the pointer makes nothing again.
     made: Made,
     pasted: Pasted,
-    /// While open, what the results read: the settings, the accounts, the online game and the
-    /// shell. The keys shown beside them and the recent entries change only away from the
-    /// palette, which closes it; the page's commands are read as they are shown.
     watching: Vec<Subscription>,
     _subscriptions: Vec<Subscription>,
 }
 
-/// The palette, from the shortcuts.
 pub(crate) struct PaletteHandle(pub Entity<CommandPalette>);
 
 impl Global for PaletteHandle {}
@@ -45,6 +37,10 @@ fn placeholder(mode: Mode, open: bool) -> &'static str {
     }
 }
 
+fn is_bare_mode_prefix(query: &str) -> bool {
+    query.chars().count() == 1 && quick_pick::parse(query).0 != Mode::All
+}
+
 impl CommandPalette {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> CommandPalette {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(text::app::SEARCH_2));
@@ -58,13 +54,11 @@ impl CommandPalette {
                     this.refresh(window, cx);
                     cx.notify();
                 }
-                // Anything else taking the keys closes it, as VS Code's quick pick does.
                 InputEvent::Blur => {
                     this.open = false;
                     this.refresh(window, cx);
                     cx.notify();
                 }
-                // Typing opens it; text cleared on closing does not.
                 InputEvent::Change => {
                     this.selected = 0;
                     if input.read(cx).focus_handle(cx).is_focused(window) {
@@ -87,7 +81,6 @@ impl CommandPalette {
         }
     }
 
-    /// After the query or `open` changed: the placeholder and the results for them.
     fn refresh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let query = self.input.read(cx).value().to_string();
         let text = placeholder(quick_pick::parse(&query).0, self.open);
@@ -96,8 +89,6 @@ impl CommandPalette {
         self.make_results(cx);
     }
 
-    /// Make the results for the query and the app as they are now; closed, there are none, and
-    /// nothing is watched.
     fn make_results(&mut self, cx: &mut Context<Self>) {
         if !self.open {
             self.made = Made::Plain(Vec::new());
@@ -112,13 +103,11 @@ impl CommandPalette {
         self.made = make(&query, &mut self.pasted, cx);
     }
 
-    /// Something the results read changed while open.
     fn inputs_changed(&mut self, cx: &mut Context<Self>) {
         self.make_results(cx);
         cx.notify();
     }
 
-    /// Watch what the results read, for as long as the palette is open.
     fn watch(&mut self, cx: &mut Context<Self>) {
         let settings = cx.global::<SettingsHandle>().0.clone();
         let accounts = crate::accounts::handle(cx);
@@ -137,7 +126,6 @@ impl CommandPalette {
         ));
     }
 
-    /// ⌘K, or ⇧⌘P with `>`: open with `prefix` typed.
     pub(crate) fn show(&mut self, prefix: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.open = true;
         self.selected = 0;
@@ -160,7 +148,6 @@ impl CommandPalette {
         cx.notify();
     }
 
-    /// The results shown now, closed none.
     pub(super) fn shown(&self, cx: &App) -> Vec<Group> {
         if self.open {
             self.made.shown(cx)
@@ -169,7 +156,6 @@ impl CommandPalette {
         }
     }
 
-    /// The results, in the order they are shown.
     fn entries(&self, cx: &App) -> Vec<Command> {
         self.shown(cx)
             .into_iter()
@@ -236,10 +222,9 @@ impl CommandPalette {
                 cx.stop_propagation();
                 cx.notify();
             }
-            // Backspace on an empty mode drops back to plain search.
             "backspace" => {
                 let query = self.input.read(cx).value().to_string();
-                if query.chars().count() == 1 && quick_pick::parse(&query).0 != Mode::All {
+                if is_bare_mode_prefix(&query) {
                     self.input
                         .update(cx, |input, cx| input.set_value("", window, cx));
                     self.refresh(window, cx);

@@ -14,6 +14,10 @@ parse, does not have the shape this release reads, or has a newer version than i
 and the write is refused with `DAMAGED_DOCUMENT`. Reading still works, so the rest of the library
 opens. The repertoire schedule checks only its version: an unversioned schedule is replaced, a
 newer one is kept.
+The notification centre's history is a versioned document too. `stored` reads it as none when it
+is not JSON, does not have this release's shape or has another version (a missing document is
+empty); `list` then shows nothing, and `change` refuses every write with `DAMAGED_DOCUMENT`, so
+the history is kept.
 
 ## Consequences
 Every document write goes through `assert_replaceable` with its known version and shape. A player
@@ -22,3 +26,4 @@ with a damaged document keeps it until it is restored, rather than losing it to 
 ## Where
 - `crates/kchess-core-store/src/store/library.rs`: `review_repertoire_line`, `write_mistakes`, `mistakes_readable`, `write_joined`, `write_misses`, `write_broadcast_alerts`
 - `crates/kchess-core-store/src/store/documents.rs`: `assert_replaceable`, `DAMAGED_DOCUMENT`
+- `crates/kchess-core-store/src/store/notifications.rs`: `stored`, `change`, `VERSION`

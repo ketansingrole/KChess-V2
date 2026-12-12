@@ -1,6 +1,3 @@
-//! An open broadcast's tabs beside its boards: its players with their scores, one player's games
-//! in it (each opening its board), and its team standings.
-
 use super::*;
 use kchess_contracts::check::BroadcastPlayerId;
 use kchess_contracts::types::{BroadcastPlayer, BroadcastPlayerDetail, BroadcastTeam};
@@ -19,20 +16,16 @@ pub(super) enum TourTab {
     Standings,
 }
 
-/// What the Players and Standings tabs show, read when they open.
 #[derive(Default)]
 pub(super) struct TourTabs {
     pub(super) tab: TourTab,
     players: Option<Vec<BroadcastPlayer>>,
     teams: Option<Vec<BroadcastTeam>>,
-    /// The player opened from Players, with their games.
     player: Option<BroadcastPlayerDetail>,
-    /// The tab's read: a later one replaces it.
     reads: Loading,
 }
 
 impl TourTabs {
-    /// Another tournament opens: its boards first, nothing of the last one's kept.
     pub(super) fn reset(&mut self) {
         self.tab = TourTab::Boards;
         self.players = None;
@@ -42,7 +35,6 @@ impl TourTabs {
     }
 }
 
-/// Points as a score sheet writes them: 4.5 of 6 is "4½/6".
 fn score(points: Option<f64>, played: Option<u32>) -> SharedString {
     let Some(points) = points else {
         return SharedString::default();
@@ -60,7 +52,6 @@ fn score(points: Option<f64>, played: Option<u32>) -> SharedString {
     }
 }
 
-/// A player's line: their federation and team after the name.
 fn player_standing(index: usize, player: &BroadcastPlayer) -> Standing {
     let detail = [player.federation.clone(), player.team.clone()]
         .into_iter()
@@ -76,13 +67,11 @@ fn player_standing(index: usize, player: &BroadcastPlayer) -> Standing {
         score: score(player.score, player.played),
         hot: false,
         mine: false,
-        // Over-the-board players are no Lichess accounts: their names open their games here.
         team: true,
     }
 }
 
 impl WatchPage {
-    /// Shows `tab` of the open tournament, reading what it lists afresh.
     pub(super) fn choose_tour_tab(&mut self, tab: TourTab, cx: &mut Context<Self>) {
         let Some(tour) = self.broadcasts.tour.as_ref() else {
             return;
@@ -120,7 +109,6 @@ impl WatchPage {
         cx.notify();
     }
 
-    /// One player of the open tournament, with their games in it.
     fn open_broadcast_player(&mut self, player: String, cx: &mut Context<Self>) {
         let Some(tour) = self.broadcasts.tour.as_ref() else {
             return;
@@ -145,7 +133,6 @@ impl WatchPage {
         cx.notify();
     }
 
-    /// A player's game from their list: its round, with its board open.
     fn open_player_game(
         &mut self,
         round: String,
@@ -158,7 +145,6 @@ impl WatchPage {
         self.open_round(round, game, window, cx);
     }
 
-    /// Boards, Players and, for a team event, Standings.
     pub(super) fn tour_tab_bar(&self, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
         let Some(tour) = self.broadcasts.tour.as_ref() else {
             return div().into_any_element();
@@ -199,7 +185,6 @@ impl WatchPage {
         .into_any_element()
     }
 
-    /// The Players or Standings tab: what it lists, or that it is being read.
     pub(super) fn tour_tab_body(&self, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
         let tabs = &self.broadcasts.tabs;
         if let Some(error) = tabs.reads.error() {
@@ -296,7 +281,6 @@ impl WatchPage {
         }
     }
 
-    /// A player's line and their games, each opening its board.
     fn player_games(
         &self,
         detail: &BroadcastPlayerDetail,
@@ -361,8 +345,6 @@ impl WatchPage {
     }
 }
 
-/// One of a player's games: its round, the side, the opponent, the rating change and the
-/// result; it opens the board.
 fn player_game(
     index: usize,
     game: &kchess_contracts::types::BroadcastPlayerGame,

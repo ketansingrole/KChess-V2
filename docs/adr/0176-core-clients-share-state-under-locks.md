@@ -9,7 +9,11 @@ one: two edits of the Lichess engine provider's saved registration each read the
 Lichess and saved it again, and one engine and its secret were lost. Two windows saving settings
 interleave the same way. A computer has one microphone. A client that joins must learn which window
 alerts the person without missing a change reported while it joins. An embedded frontend may not be
-able to answer every host request: an embedded command line has no window to focus.
+able to answer every host request: an embedded command line has no window to focus. Until
+2026-11-11 an embedded core sent every host request to its frontend whatever the frontend
+declared, so an embedded command line was asked to focus a window it does not have; an embedded
+frontend now declares its capabilities in its `hello` over the pipe and hears only what it said
+it can answer, as the shared core's clients do.
 
 ## Decision
 - `Core::provider_edits` is held across each change to the provider's saved registration.
@@ -31,3 +35,4 @@ that joins must go through `with_alert_owner`.
 - `crates/kchess-core/src/facade/lichess_engines.rs`
 - `crates/kchess-core/src/facade/settings.rs`
 - `crates/kchess-core/src/facade/voice.rs`
+- `crates/kchess-service/src/embedded.rs`: `an_embedded_core_asks_only_what_its_frontend_can_answer`

@@ -22,6 +22,9 @@ Several of Lichess's watch listings behave in ways the requests cannot show:
 
 `WatchPage::open_broadcast` opens a round link by asking Lichess which tournament the round is in
 (`BroadcastRound`), then opens that tournament at the round and board.
+A broadcast's players are over-the-board players, not Lichess accounts: their rows in the
+Players tab are `Standing { team: true, .. }`, so the name is not drawn as an account to open,
+and the row itself opens the player's games in the tournament.
 
 ## Consequences
 A change to the player id must keep it a value Lichess's player page accepts. A game's chat that
@@ -32,3 +35,4 @@ choice, not a decoding loss.
 - `crates/kchess-core-lichess/src/lichess/watch/listings.rs`: `PlayerRaw::player`,
   `broadcast_player_games`, `broadcast_round`, `game_chat`, `current_simuls`
 - `crates/kchess-page-watch/src/page.rs`: `WatchPage::open_broadcast`
+- `crates/kchess-page-watch/src/broadcasts/tour.rs`: `player_standing`

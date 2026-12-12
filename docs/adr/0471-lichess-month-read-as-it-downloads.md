@@ -28,8 +28,11 @@ file's size.
 - **Progress.** The download reports progress, as it knows the bytes received and the games kept;
   the import (`IndexingOnly`) reports only that the tree is being built.
 - **Size.** `lichess_size` reads the month's size from the `Content-Length` of a `HEAD`, and is
-  none when Lichess does not say. A strong-games database is found by its id (`id`,
-  `rating_of`), never by its name, which the person may change.
+  none when Lichess does not say. The Download Lichess games dialog (`LichessDialog`) offers the
+  months the floor's database lacks (`missing_months`), newest first, says each month's size from
+  `lichess_size`, and explains why a 30 GB month keeps so few games (`RATINGS`).
+  A strong-games database is found by its id (`id`, `rating_of`), never by its name, which the
+  person may change.
 
 ## Consequences
 A change must keep a month from being saved whole or read out of order, must keep the sender's end
@@ -40,3 +43,4 @@ download's.
 ## Where
 - `crates/kchess-core-gamedb/src/gamedb/lichess.rs`: `Arriving`, `IndexingOnly`, `pass_on`, `bring_month`, `lichess_size`, `MAX_MONTH`, `CHUNKS_HELD_AHEAD`
 - `crates/kchess-core-gamedb/src/gamedb/import.rs`: `HeaderFilter`
+- `crates/kchess-page-database/src/lichess.rs`: `LichessDialog`, `missing_months`, `RATINGS`

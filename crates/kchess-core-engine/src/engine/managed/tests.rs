@@ -1,7 +1,3 @@
-//! The managed engine's install and its security cases: digest,
-//! archive traversal and links, failed handoff, failed probe, cancellation. A local HTTP server
-//! stands in for GitHub; archives are generated in the test.
-
 use crate::test_host::TestHost;
 #[cfg(unix)]
 use std::collections::HashMap;
@@ -30,14 +26,12 @@ const EXE: &str = "stockfish";
 const LINUX_ASSET: &str = "stockfish-linux-x86-64-universal.tar.gz";
 
 #[cfg(unix)]
-/// A route: path, status and body.
 struct Route(&'static str, u16, Vec<u8>);
 
 #[cfg(unix)]
 type Routes = HashMap<String, (u16, Vec<u8>)>;
 
 #[cfg(unix)]
-/// Serve `routes` (built with the server's base URL) on 127.0.0.1 until the test ends.
 async fn serve(build: impl FnOnce(&str) -> Vec<Route>) -> Fixture {
     let routes: Arc<OnceLock<Routes>> = Arc::new(OnceLock::new());
     let answering = Arc::clone(&routes);
@@ -63,8 +57,7 @@ async fn serve(build: impl FnOnce(&str) -> Vec<Route>) -> Fixture {
 }
 
 #[cfg(unix)]
-/// The requests `fixture` received, each with its token when it had one.
-fn hits(fixture: &Fixture) -> Vec<String> {
+fn targets_with_tokens(fixture: &Fixture) -> Vec<String> {
     fixture
         .requests()
         .iter()
@@ -91,12 +84,9 @@ fn sha256(bytes: &[u8]) -> String {
 }
 
 #[cfg(unix)]
-/// A fake UCI engine: answers `uci` with `uciok` and `isready` with `readyok`, then exits at end
-/// of input.
 const FAKE_ENGINE: &str = "#!/bin/sh\nwhile read line; do\n  if [ \"$line\" = uci ]; then echo id name Fake; echo uciok; fi\n  if [ \"$line\" = isready ]; then echo readyok; fi\ndone\n";
 
 #[cfg(unix)]
-/// One archive member.
 enum Member<'a> {
     File(&'a str, &'a [u8]),
     #[cfg(unix)]
@@ -104,8 +94,7 @@ enum Member<'a> {
 }
 
 #[cfg(unix)]
-fn set_raw_name(header: &mut tar::Header, name: &str) {
-    // Bypasses `Header::set_path`, so hostile names (`../x`, absolute) reach the extractor.
+fn set_name_bypassing_path_checks(header: &mut tar::Header, name: &str) {
     let bytes = name.as_bytes();
     header.as_old_mut().name[..bytes.len()].copy_from_slice(bytes);
 }
@@ -120,7 +109,7 @@ fn tar_gz(members: &[Member]) -> Vec<u8> {
                 header.set_entry_type(tar::EntryType::Regular);
                 header.set_size(data.len() as u64);
                 header.set_mode(0o755);
-                set_raw_name(&mut header, name);
+                set_name_bypassing_path_checks(&mut header, name);
                 header.set_cksum();
                 builder.append(&header, *data).unwrap();
             }
@@ -129,7 +118,7 @@ fn tar_gz(members: &[Member]) -> Vec<u8> {
                 header.set_entry_type(tar::EntryType::Directory);
                 header.set_size(0);
                 header.set_mode(0o755);
-                set_raw_name(&mut header, name);
+                set_name_bypassing_path_checks(&mut header, name);
                 header.set_cksum();
                 builder.append(&header, std::io::empty()).unwrap();
             }
@@ -207,8 +196,6 @@ impl EngineHandoff for TestHandoff {
     }
 }
 
-// --- Install and update ---
-
 #[tokio::test]
 async fn deletes_only_its_own_directory_under_engine_maintenance() {
     let host = TestHost::default();
@@ -265,8 +252,6 @@ async fn a_folder_shared_by_two_cores_suspends_the_engines_of_both() {
     assert_eq!(ours.suspended.load(Ordering::SeqCst), 2);
 }
 
-// --- Install: verified replacement ---
-
 #[cfg(unix)]
 #[tokio::test]
 async fn installs_the_verified_release_and_records_its_version() {
@@ -314,16 +299,13 @@ async fn installs_the_verified_release_and_records_its_version() {
     );
     assert_eq!(mode & 0o777, 0o755);
     assert!(!engine.join(format!("{EXE}.pending")).exists());
-    assert_eq!(hits(&fixture), ["/release", "/asset"]);
-    // The release check, then the download: one request and its bytes each.
+    assert_eq!(targets_with_tokens(&fixture), ["/release", "/asset"]);
     let usage = meter.counted();
     assert_eq!(usage.len(), 2);
     assert!(usage.iter().all(|u| u["requests"] == 1));
     assert!(usage[0]["bytes"].as_u64().unwrap() > 0);
     assert_eq!(usage[1]["bytes"], size as u64);
 }
-
-// --- Archive safety ---
 
 #[test]
 fn zip_archives_extract_named_files_and_directories() {
@@ -369,10 +351,6 @@ fn zip_archives_refuse_traversal_absolute_paths_and_links() {
     assert!(!root.path().join("escape").exists());
 }
 
-// --- Handoff, cancellation and deadlines ---
-
-// --- Asset choice ---
-
 #[test]
 fn expected_digest_requires_a_sha256_hex_digest() {
     let hex64 = "ab".repeat(32);
@@ -404,7 +382,6 @@ fn an_official_release_downloads_from_the_official_repository_only() {
             );
         }
     }
-    // A local test endpoint serves its own assets.
     assert!(download_allowed(
         "http://127.0.0.1:9/release",
         "sf_19",

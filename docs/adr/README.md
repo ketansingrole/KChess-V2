@@ -672,6 +672,18 @@ the old one's status `Superseded by NNNN`.
 | [0670](0670-calendar-ecmascript-dates.md) | Dates are read and written in ECMAScript's date-time format, proleptic Gregorian, in years -9999 to 9999 |
 | [0671](0671-one-core-per-profile-claim.md) | One core per profile: a claim in this process and an OS lock on a file in the profile, freed as the core closes |
 | [0672](0672-settings-dialog-below-the-top-bar.md) | Settings is a dialog below the top bar, and its rounded corners are kept by what it holds |
+| [0673](0673-cli-adds-its-fix-to-core-advice.md) | The command line follows a core error's advice with its own way to the same fix |
+| [0674](0674-dialogs-centred-at-once-from-a-key.md) | A dialog opens centred over the dimmed page, at once from a key, and an error never moves its buttons |
+| [0675](0675-palette-closes-on-blur.md) | The palette closes when it loses the keys, and typing opens it only while it has them |
+| [0676](0676-figures-written-as-lichess-and-small-shares.md) | Time controls name fractions of a minute as Lichess does, and a share under 10% keeps one decimal |
+| [0677](0677-arena-form-start-and-name.md) | The arena form offers a start at least an hour ahead, rounded up, and edits the name without Lichess's " Arena" |
+| [0678](0678-guess-db-list-holds-still.md) | Guess the move's list of database games keeps one height whatever it holds |
+| [0679](0679-pasted-text-read-in-one-place.md) | Pasted or dropped text is read in one place, as a link first, then moves, then a position |
+| [0680](0680-today-counts-only-what-can-be-practised.md) | Today's practice counts only what can be practised now, from studies still saved and drills the app still has |
+| [0681](0681-lichess-engine-provider-edits.md) | A Lichess engine provider's secret is saved before Lichess hears of it, and its state changes one at a time |
+| [0682](0682-scripted-voice-helper.md) | The scripted voice helper takes its behaviour from its model folder and logs each request in one write |
+| [0683](0683-following-alerts-read-players-status.md) | Following alerts read the followed players' status every minute and tell only games started since |
+| [0684](0684-synced-games-wire-meanings.md) | The synced games' wire types carry meanings their names do not show |
 | [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

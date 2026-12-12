@@ -24,7 +24,8 @@ in the middle of one long SQLite statement. A system can fail to give random byt
   `gamedb:progress`, at most every `REPORT_EVERY` (250 ms) unless forced (`Reporter`); a
   broadcast download adds the earlier months' counts (`Reporter::earlier`) and names the month.
   When the run ends without saying how, as when its caller went away, dropping `Importing`
-  cancels it and reports it cancelled.
+  cancels it and reports it cancelled. The Download Lichess games dialog's Download is disabled
+  while a download or import holds the `running` slot (`LichessDialog`).
 - **Memory.** An import holds `TREE_ROWS` tree rows before it writes a run file; games saved
   from the board hold `FEW_ROWS` (4,096), since the full table would take 130 MB for one game.
 - **Leftovers swept only while nothing writes.** `Inner::sweep` removes the run files of the
@@ -67,3 +68,4 @@ in practice, never unguessable.
 - `crates/kchess-core-gamedb/src/gamedb/editing.rs`
 - `crates/kchess-core-gamedb/src/gamedb/schema.rs`: `open_read`, `open_write`, `upgrade`, `player_column`
 - `crates/kchess-core-gamedb/src/gamedb/databases.rs`: `GameDbService::status`
+- `crates/kchess-page-database/src/lichess.rs`: `LichessDialog`

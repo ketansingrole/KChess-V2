@@ -23,10 +23,11 @@ a Mac than on CI's runners, so a layout fault in one state passed CI.
 ## Consequences
 A view that needs the access while drawing must keep an earlier read of `host`, not call it.
 Every platform's tests lay out the same microphone state, so a layout fault shows on CI whatever
-the runner's microphone says; a test that wants another state pins it.
+the runner's microphone says; a test that wants another state pins it. Settings' access buttons
+wrap (`access_actions`): Allow microphone beside Privacy settings ran past a 640 px window's side.
 
 ## Where
 - `crates/kchess-ui-audio/src/microphone.rs`: `host`, `privacy_settings`, `ask`, `Pinned`, `Host::TEST`, `pinned_or_test_host`, `host_reads`
 - `crates/kchess-ui-app/src/slow_calls.rs`: `call`, `drawing`
 - `crates/kchess-ui-audio/src/voice/bar.rs`: the voice bar's privacy link
-- `crates/kchess-page-settings/src/voice.rs`: `refresh_microphone`
+- `crates/kchess-page-settings/src/voice.rs`: `refresh_microphone`, `access_actions`

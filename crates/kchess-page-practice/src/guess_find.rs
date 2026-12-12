@@ -1,6 +1,3 @@
-//! Finding a game to guess through without bringing one: a Lichess player's recent games, looked
-//! up as on Players, or a famous game.
-
 use crate::loading::Epoch;
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::v_flex;
@@ -24,23 +21,18 @@ use crate::widgets;
 use crate::widgets::{KeyboardFocus as _, Pressable as _};
 use kchess_ui_board::game_rows::{RowDetail, game_row};
 
-/// A game picked to guess through, as the side to guess.
 pub(crate) enum Found {
     Game { pgn: String, side: Color },
 }
 
 pub(crate) struct GameFinder {
     input: Entity<InputState>,
-    /// Players whose names start with what is typed.
     names: NameMatches,
-    /// The player whose games are shown, and their games once Lichess sends them.
     player: Option<String>,
     games: Option<Vec<LichessGame>>,
     epoch: Epoch,
-    /// The row of the game being fetched.
     opening: Option<usize>,
     error: Option<kchess_contracts::said::Said>,
-    /// A game from your databases, shown when there is one.
     databases: Entity<DatabaseFinder>,
     _subscriptions: Vec<Subscription>,
 }
@@ -66,7 +58,6 @@ impl GameFinder {
             cx,
             |this, field, window, cx| match field {
                 NameField::Changed => this.search_names(cx),
-                // The row chosen in the list under the field, or else the name typed.
                 NameField::Entered(Some(name)) => this.pick(name, window, cx),
                 NameField::Entered(None) => this.show_games(None, cx),
             },
@@ -91,7 +82,6 @@ impl GameFinder {
         }
     }
 
-    /// Players whose names start with what is typed, once typing settles.
     fn search_names(&mut self, cx: &mut Context<Self>) {
         let typed = self.input.read(cx).value().to_string();
         let shown = self.player.clone();
@@ -103,7 +93,6 @@ impl GameFinder {
         );
     }
 
-    /// A player's recent games: `name`, or the one typed.
     fn show_games(&mut self, name: Option<String>, cx: &mut Context<Self>) {
         let name = name.unwrap_or_else(|| self.input.read(cx).value().trim().to_string());
         if !crate::game::is_username(&name) {
@@ -136,7 +125,6 @@ impl GameFinder {
                 }
                 match answer {
                     Ok(games) => {
-                        // Named as Lichess spells it, among the players looked up lately.
                         if let Some(game) = games.first() {
                             this.player = Some(game.account.clone());
                         }
@@ -157,14 +145,12 @@ impl GameFinder {
         self.epoch.hold(task);
     }
 
-    /// Show a picked player's games, their name in the field.
     fn pick(&mut self, name: String, window: &mut Window, cx: &mut Context<Self>) {
         self.input
             .update(cx, |input, cx| input.set_value(name.clone(), window, cx));
         self.show_games(Some(name), cx);
     }
 
-    /// Fetch one of the player's games and guess it as them.
     fn open_game(&mut self, index: usize, cx: &mut Context<Self>) {
         let Some(game) = self.games.as_ref().and_then(|games| games.get(index)) else {
             return;
@@ -201,7 +187,6 @@ impl GameFinder {
     }
 
     fn player_card(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
-        // Before a name is typed, the players looked up lately; then the players it starts.
         let typed = self.input.read(cx).value().to_string();
         let field =
             widgets::search_input(&self.input, text::practice::LICHESS_USERNAME).into_any_element();
@@ -259,7 +244,6 @@ impl GameFinder {
         widgets::card(palette)
             .gap(space::M)
             .child(widgets::heading(text::practice::A_PLAYERS_GAMES, palette))
-            // Centred, as Players' and Following's searches are.
             .child(player_search::centred_search(search, None))
             .children(self.error.as_ref().map(|error| {
                 let error = SharedString::from(text::said(error));
@@ -282,8 +266,6 @@ impl GameFinder {
     }
 }
 
-/// The famous games under the list's eras: a game's name, or its players, then the year. `pick`
-/// is called with the game's PGN and the side to guess it as, its winner's.
 pub(crate) fn famous_games(
     pick: impl Fn(&str, Color, &mut Window, &mut App) + Clone + 'static,
     palette: &Palette,

@@ -1,6 +1,3 @@
-//! A game from your databases to guess through: the games of the database picked, or of a player
-//! in it, listed as the Database page lists them. Shown only when there is a database.
-
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::{Sizable as _, v_flex};
@@ -24,26 +21,20 @@ use crate::loading::{Epoch, Loading};
 use crate::theme::Palette;
 use crate::widgets::{self, Choice};
 
-/// How many games are listed: the latest, or a player's latest.
 const LISTED: u32 = 20;
 
-/// The list's height: six rows, the rest scrolled to.
 const LIST_HEIGHT: Pixels = px(216.);
 
 pub(crate) struct DatabaseFinder {
     select: Entity<SelectState<Vec<Choice>>>,
-    /// The databases in the picker, as (id, name).
     listed: Vec<(String, String)>,
     database: Option<String>,
     player: Entity<InputState>,
     games: Vec<GameDbRow>,
     loading: Loading,
-    /// The row of the game being fetched, and its request.
     opening: Option<usize>,
     open_epoch: Epoch,
-    /// Why the game picked could not be fetched.
     open_error: Option<kchess_contracts::said::Said>,
-    /// The list's scroll, kept to it rather than shared with the page's.
     scroll: widgets::NestedScroll,
     _subscriptions: Vec<Subscription>,
 }
@@ -64,8 +55,6 @@ impl DatabaseFinder {
                     this.load(cx);
                 }
             }),
-            // Typing keeps the last answer's games until the next one comes, as on the
-            // Database page.
             cx.subscribe(&player, |this, _, event: &InputEvent, cx| {
                 if let InputEvent::Change = event {
                     this.load(cx);
@@ -92,7 +81,6 @@ impl DatabaseFinder {
         finder
     }
 
-    /// The picker follows the databases listed, keeping the one picked while it is there.
     fn sync_databases(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let listed: Vec<(String, String)> = cx
             .global::<GameDbHandle>()
@@ -130,7 +118,6 @@ impl DatabaseFinder {
         (!typed.is_empty()).then_some(typed)
     }
 
-    /// The latest games of the database picked, or of the player typed.
     fn load(&mut self, cx: &mut Context<Self>) {
         self.open_epoch.invalidate();
         self.opening = None;
@@ -165,7 +152,6 @@ impl DatabaseFinder {
         cx.notify();
     }
 
-    /// Fetch game `index`'s moves and guess it as the player typed, else as its winner.
     fn open_game(&mut self, index: usize, cx: &mut Context<Self>) {
         let (Some(database), Some(game)) = (self.database.clone(), self.games.get(index)) else {
             return;
@@ -205,7 +191,6 @@ impl DatabaseFinder {
     }
 }
 
-/// The side the player typed had in `game`: the one whose name holds it, when only one does.
 fn side_of(game: &GameDbRow, typed: &str) -> Option<Color> {
     let typed = typed.to_lowercase();
     let white = game.white.to_lowercase().contains(&typed);
@@ -245,7 +230,6 @@ impl Render for DatabaseFinder {
                 .as_ref()
                 .map(|error| text::said(error).into())
         });
-        // What the list holds right now: its games, or the line said in their place.
         let body: AnyElement = if let Some(error) = error {
             div()
                 .id("guess-db-error")
@@ -303,8 +287,6 @@ impl Render for DatabaseFinder {
             ))
             .child(filters)
             .child(game_db_list::head(narrow, &palette))
-            // One height whatever it holds, so the games arriving (or a search's answer) move
-            // nothing under the card.
             .child(
                 widgets::nested_scroll(div().id("guess-db-games").h(LIST_HEIGHT), &self.scroll)
                     .test_support()

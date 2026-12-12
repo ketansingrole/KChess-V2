@@ -1,10 +1,3 @@
-//! Chess.com players and games as KChess names them, shared by the core and the pages; how a
-//! game from a player's monthly archive becomes a synced game is `kchess-readers`'.
-//!
-//! A Chess.com player's games are kept under the account `name@chess.com` (a Lichess name has no
-//! `@`), and each game's id is `cc-l<number>` (live) or `cc-d<number>` (daily): a Lichess id has
-//! no dash, so ids from the two sites never meet.
-
 use serde::Deserialize;
 
 use crate::decode::Loose;
@@ -57,10 +50,8 @@ impl ArchivedMonth {
     }
 }
 
-/// The suffix of a Chess.com player's account.
 pub const ACCOUNT_SUFFIX: &str = "@chess.com";
 
-/// `^[a-zA-Z0-9_-]{3,25}$`: what Chess.com accepts as a name.
 pub(crate) fn is_username(name: &str) -> bool {
     (3..=25).contains(&name.len())
         && name
@@ -68,19 +59,16 @@ pub(crate) fn is_username(name: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
-/// The account a Chess.com player's games are kept under.
 pub fn account_of(username: &str) -> String {
     format!("{username}{ACCOUNT_SUFFIX}")
 }
 
-/// The Chess.com name of an account, when it is a Chess.com one.
 pub fn username_of(account: &str) -> Option<&str> {
     let name = account.get(..account.len().checked_sub(ACCOUNT_SUFFIX.len())?)?;
     let suffix = account.get(name.len()..)?;
     (suffix.eq_ignore_ascii_case(ACCOUNT_SUFFIX) && is_username(name)).then_some(name)
 }
 
-/// `^cc-[ld][0-9]{1,20}$`: a Chess.com game's id as KChess keeps it.
 pub fn is_game_id(id: &str) -> bool {
     id.strip_prefix("cc-l")
         .or_else(|| id.strip_prefix("cc-d"))
@@ -89,10 +77,6 @@ pub fn is_game_id(id: &str) -> bool {
         })
 }
 
-/// The game a pasted chess.com link names, as KChess keeps its id: `chess.com/game/live/123`
-/// and `chess.com/game/daily/123`, the older `chess.com/live/game/123` and
-/// `chess.com/daily/game/123`, and each under `chess.com/analysis/`; with or without the scheme,
-/// `www.` or `m.`, a query or an anchor. `None` for anything else, a Lichess link included.
 pub(crate) fn pasted_game_link(text: &str) -> Option<String> {
     let text = text.trim();
     let rest = text
@@ -115,7 +99,6 @@ pub(crate) fn pasted_game_link(text: &str) -> Option<String> {
     game_id(&format!("{kind}/{number}"))
 }
 
-/// A game's id from its link: `https://www.chess.com/game/live/123` is `cc-l123`.
 pub fn game_id(url: &str) -> Option<String> {
     let path = url.split(['?', '#']).next()?.trim_end_matches('/');
     let mut parts = path.rsplit('/');
@@ -163,7 +146,6 @@ mod tests {
         assert!(serde_json::from_value::<ArchivedMonth>(serde_json::json!({})).is_err());
     }
 
-    /// Each form of a pasted Chess.com game link reads as the id its synced game is kept under.
     #[test]
     fn pasted_game_links_name_their_game() {
         for (link, id) in [

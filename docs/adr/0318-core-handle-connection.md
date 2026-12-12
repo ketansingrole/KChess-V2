@@ -10,6 +10,13 @@ two writes land in order, but only if each call is sent when it is made, not whe
 first polled. The shared core can stop; the core reads which window is focused to choose the one
 that raises system notifications, and a new connection knows nothing of the old one's focus. A
 host request the core sends carries its own deadline in the core.
+A core in the frontend's own process (`Mode::Embedded`) is opened by `kchess_service::embed`,
+which the app's tests and benchmark and the command line hand `CoreHandle::open` as
+`Options::embed`, and is served by the shared service's own connection handler
+(`server::handle`) over an in-process `tokio::io::duplex` pipe of `PIPE` (256 KiB): the same
+frames, checks, connection ids, event routing and cancellation as the socket, so a frontend and
+every test of one run the path people run (`docs/shared-core.md`). Calls on an embedded core
+take effect in the order they were made, though each runs on whichever worker takes it.
 
 ## Decision
 `CoreHandle::call` and `CoreHandle::request` send the call before returning the future. With
@@ -33,3 +40,5 @@ reconnect that finds the handle closed meanwhile drops the new connection.
   `CoreHandle::focus`, `Restart::reconnect`, `RESTART_FIRST`, `RESTART_LIMIT`, `deliver`, `pump`
 - `crates/kchess-core-base/src/capabilities.rs`: `Capabilities::request_within`, `DEADLINE`
 - `apps/gpui/src/core.rs`: `open`
+- `crates/kchess-service/src/embedded.rs`: `embed`, `InProcess`, `PIPE`,
+  `calls_take_effect_in_the_order_they_were_made`

@@ -1,11 +1,5 @@
-//! What pasted or dropped text is: a Lichess link (a study chapter, a broadcast, a TV channel, a
-//! tournament, a profile, a FIDE player, a puzzle, a puzzle race, a challenge, a game), a
-//! Chess.com game link, numbered moves or a position. Paste, Quick Pick and the analysis board's
-//! import read it here, so they agree on what each one is; the app says what each can open.
-
 use crate::links::{BroadcastLink, GameLink};
 
-/// Something pasted that KChess can open.
 pub enum Pasted {
     StudyChapter {
         study: String,
@@ -18,26 +12,16 @@ pub enum Pasted {
         id: String,
     },
     Profile(String),
-    /// A FIDE player, by their FIDE id.
     FidePlayer(u64),
     Puzzle(String),
-    /// A Lichess puzzle race, by its id.
     Racer(String),
-    /// A Lichess challenge, by its id: a game link's colour link.
     Challenge(String),
     Game(GameLink),
-    /// A Chess.com game, by the id its synced game is kept under (`cc-l123`).
     ChesscomGame(String),
-    /// Numbered moves, with or without PGN headers, the analysis board can play.
     Moves(String),
-    /// A legal position's FEN.
     Position(String),
 }
 
-/// What `text` is, tried in this order: a Lichess link (a study chapter, a broadcast, a TV
-/// channel, a tournament, a profile, a FIDE player, a puzzle, a puzzle race, a challenge, a
-/// game), a Chess.com game link, numbered moves,
-/// then a FEN.
 pub fn classify(text: &str) -> Option<Pasted> {
     if let Some((study, chapter)) = crate::links::study_link(text) {
         return Some(Pasted::StudyChapter { study, chapter });
@@ -83,7 +67,6 @@ pub fn classify(text: &str) -> Option<Pasted> {
         .map(Pasted::Position)
 }
 
-/// Numbered moves (`1. e4 e5 2. Nf3`, with or without PGN headers) the analysis board can play.
 fn movetext(text: &str) -> Option<String> {
     let numbered = text.split_whitespace().any(|word| word.starts_with("1."));
     (numbered && crate::variant::pgn_analysable(text))
@@ -97,7 +80,6 @@ fn movetext(text: &str) -> Option<String> {
 mod tests {
     use super::{Pasted, classify};
 
-    /// Each kind of text is read as what it is, a study's link before a game's.
     #[test]
     fn pasted_text_is_read_as_what_it_is() {
         let kind = |text: &str| match classify(text) {

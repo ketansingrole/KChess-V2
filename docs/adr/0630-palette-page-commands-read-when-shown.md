@@ -24,6 +24,12 @@ out of date. The palette is drawn again whenever a model it read while drawing c
 - Stockfish at a level as Black or a random side is `Kind::OtherSide`: the unsearched list shows
   each level once, as White, and the other sides only in a search; `make` leaves `Kind::OtherSide`
   out of the unsearched list.
+- The palette makes its `Made` in `make_results`, called when the query, `open` or what the
+  results read changes, never while drawing, so choosing among them with the keys or the pointer
+  makes nothing again. While open it watches what the results read (`watch`): the settings, the
+  accounts, the online game and the shell. It does not watch the shortcuts shown beside the
+  results or the recent entries: those change only away from the palette, which closes it.
+  Closed, it holds no results and watches nothing.
 
 ## Consequences
 A new list in the search takes its own place number and leaves 1 to the page's commands. Moving
@@ -32,3 +38,4 @@ the page's commands into `make` would show stale study-bar commands.
 ## Where
 - `apps/gpui/src/palette/made.rs`: `Made`, `Made::shown`, `make`, `pasted_commands`, `Pasted`
 - `apps/gpui/src/palette/command.rs`: `Group::at`, `once_each`, `Kind`
+- `apps/gpui/src/palette/view.rs`: `CommandPalette::made`, `CommandPalette::watching`, `make_results`, `watch`
