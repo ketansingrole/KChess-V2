@@ -21,6 +21,10 @@ and a page. The interface size changes how wide the window is in the app's own p
   the width eases, the sidebar is drawn in the shell rather than as its cached `Part`
   (`sidebar_toggled`).
 
+On the rail a group's heading becomes a 16 px rule placed midway between the groups: the row above
+ends 7 px below its icon and the sidebar's 4 px gap follows, so the rule keeps a 4 px margin below
+it to the rows it heads (`NavBlock::render`).
+
 ## Consequences
 A change to the rail's width, the padding or the icon size changes the others with it, or the
 icons jump. A narrow window never overwrites the sidebar choice kept for wide ones.
@@ -28,3 +32,4 @@ icons jump. A narrow window never overwrites the sidebar choice kept for wide on
 ## Where
 - `apps/gpui/src/shell.rs`: `SIDEBAR_RAIL`, `SIDEBAR_INSET`, `SIDEBAR_BORDER`, `NAV_ICON`, `NAV_INSET`, `NARROW_WINDOW`, `toggle_sidebar`, `Workspace::follow_window`
 - `apps/gpui/src/shell/sidebar.rs`: `Workspace::toggle_sidebar`, `Workspace::fit_window`, `Workspace::shown`
+- `apps/gpui/src/shell/sidebar.rs`: `NavBlock::render`
