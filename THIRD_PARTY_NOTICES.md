@@ -70,6 +70,11 @@ curve, the thresholds for inaccuracies, mistakes and blunders (including its for
 and its accuracy formula. The formulas are reimplemented here; no lila code is copied. Analysis
 fetched from Lichess for a game comes from the Lichess API.
 
+How a game divides into opening, middlegame and endgame (`crates/kchess-domain/src/review.rs`)
+follows the divider in [lichess-org/scalachess](https://github.com/lichess-org/scalachess) (MIT):
+its piece counts, back-rank test and mixedness score are reimplemented here, and its own test
+games check the result.
+
 ## Voice model preparation
 
 The core verifies the downloaded speech model against its pinned SHA-256 and unpacks it with
