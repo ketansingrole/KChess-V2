@@ -1,7 +1,3 @@
-//! Endgame drills: endgames you must convert (or hold) against Stockfish at
-//! full strength, from positions checked to be won or drawn: the shared drills, or the endgames
-//! your own games let slip (`EndgameDrills::yours`). Results are runs the core keeps.
-
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Icon, Sizable as _};
@@ -41,7 +37,6 @@ pub(crate) const GROUPS: [Group; 3] = [
 
 use kchess_domain::training::endgames::{group, san_from};
 
-/// A drill's actions, as its buttons offer them.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum DrillAction {
     Hint,
@@ -51,7 +46,6 @@ pub enum DrillAction {
 }
 
 pub struct EndgameDrills {
-    /// The drills listed, each in one of `groups`.
     set: Vec<Drill>,
     groups: Vec<Group>,
     drill: Drill,
@@ -61,8 +55,6 @@ pub struct EndgameDrills {
     records: Records,
     recorded: bool,
     engine: EngineMove,
-    /// The board, the move box, and voice: spoken moves, and the drill's Hint and Restart said
-    /// aloud.
     play: Play,
 }
 
@@ -109,7 +101,6 @@ impl PlaysOut for EndgameDrills {
             flipped: self.flipped,
             your_turn: self.your_turn(),
             hint: self.hint.as_deref(),
-            // The pieces show again once the drill is over.
             reveal: status.over,
         };
         let Some(state) = shown.state(|_| {}, cx) else {
@@ -156,12 +147,10 @@ impl PlaysOut for EndgameDrills {
 }
 
 impl EndgameDrills {
-    /// The shared drills.
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> EndgameDrills {
         Self::of(drills().to_vec(), GROUPS.to_vec(), window, cx)
     }
 
-    /// `set`, listed under `groups` in that order: the endgames of your games, say. Not empty.
     pub(crate) fn of(
         set: Vec<Drill>,
         groups: Vec<Group>,
@@ -194,14 +183,11 @@ impl EndgameDrills {
         page
     }
 
-    /// The drill on the board.
     #[cfg(any(test, feature = "test-support"))]
     pub fn drill(&self) -> &Drill {
         &self.drill
     }
 
-    /// Where the drill stands, its title and detail, whose turn it is. A drill whose position
-    /// cannot be read stands nowhere: nothing to play, nothing over.
     fn status_after(&self, moves: &[String]) -> Status {
         let drill = &self.drill;
         endgames::evaluate(&drill.fen, moves, drill.player, drill.goal).unwrap_or_else(|cause| {
@@ -229,7 +215,6 @@ impl EndgameDrills {
         self.drill.player
     }
 
-    /// The position moves are typed and said at.
     fn setup(&self) -> kchess_domain::variant::Setup {
         kchess_domain::variant::Setup::standard_at(self.status().fen)
     }
@@ -251,14 +236,12 @@ impl EndgameDrills {
         self.moved(cx);
     }
 
-    /// After every change of the moves (`watch(moves)`): the engine's turn, and the record.
     fn moved(&mut self, cx: &mut Context<Self>) {
         self.engine_turn(cx);
         self.record(cx);
         self.redraw(cx);
     }
 
-    /// Stockfish answers whenever it is its turn.
     fn engine_turn(&mut self, cx: &mut Context<Self>) {
         let status = self.status();
         if status.over
@@ -284,12 +267,10 @@ impl EndgameDrills {
         );
     }
 
-    /// Voice listens while the drill waits on you: your move, or the drill over.
     fn voice_listening(&self) -> bool {
         self.your_turn() || self.status().over
     }
 
-    /// The drill's buttons voice can press: Hint, and Restart (“retry”).
     fn voice_offers(&self) -> Vec<Offer> {
         let actions = self.actions();
         vec![
@@ -308,7 +289,6 @@ impl EndgameDrills {
         ]
     }
 
-    /// A spoken move belongs to this drill after these moves; another drops a choice waiting.
     fn sync_voice(&mut self, cx: &mut Context<Self>) {
         let context = format!("{}:{}", self.drill.id, self.moves.len());
         let line = san_from(&self.drill.fen, &self.moves);
@@ -321,7 +301,6 @@ impl EndgameDrills {
             .sync(&context, Some(line), grammar, listening, cx);
     }
 
-    /// A finished drill is a run: solved or not, and in how many moves.
     fn record(&mut self, cx: &mut Context<Self>) {
         let status = self.status();
         if !status.over || self.recorded {
@@ -347,7 +326,6 @@ impl EndgameDrills {
         );
     }
 
-    /// What the drill's buttons can do now.
     pub(crate) fn actions(&self) -> Vec<DrillAction> {
         let thinking = self.engine.thinking;
         let mut actions = Vec::new();
@@ -361,7 +339,6 @@ impl EndgameDrills {
         actions
     }
 
-    /// Run an action as its button does, if it is still allowed.
     pub(crate) fn act(&mut self, action: DrillAction, cx: &mut Context<Self>) {
         if !self.actions().contains(&action) {
             return;
@@ -510,7 +487,6 @@ impl Render for EndgameDrills {
 }
 
 impl EndgameDrills {
-    /// The banner's tone, icon, title and detail: a missing engine, the end, or whose move.
     fn banner(
         &self,
         status: &Status,
@@ -549,7 +525,6 @@ impl EndgameDrills {
         }
     }
 
-    /// The drills by group, each marked when finished.
     fn training_groups(&self) -> Vec<(Option<&'static str>, Vec<TrainingItem>)> {
         self.groups
             .iter()
@@ -568,12 +543,10 @@ impl EndgameDrills {
                         .collect::<Vec<_>>(),
                 )
             })
-            // A group with nothing in it (your games let no draw slip, say) is left out.
             .filter(|(_, items)| !items.is_empty())
             .collect()
     }
 
-    /// Back to the courses, the drill's title, and the view toggles.
     fn render_head(&self, palette: &Palette, cx: &Context<Self>) -> impl IntoElement + use<> {
         h_flex()
             .items_start()
@@ -600,7 +573,6 @@ impl EndgameDrills {
             .child(widgets::view_toggles(cx))
     }
 
-    /// Hint, Take back, Flip board and Restart.
     fn render_actions(
         &self,
         (over, thinking, your_turn): (bool, bool, bool),
@@ -643,8 +615,7 @@ mod tests {
         .expect("a summary")
     }
 
-    /// Queen and king against king, mate in two: the black king's one move is forced.
-    fn drill() -> Drill {
+    fn queen_mate_in_two() -> Drill {
         serde_json::from_value(json!({
             "id": "kq-vs-k-test", "title": "Mate in two", "group": "Basic mates",
             "fen": "7k/8/6K1/8/8/8/8/3Q4 w - - 0 1", "player": "white", "goal": "win",
@@ -653,8 +624,6 @@ mod tests {
         .expect("a drill")
     }
 
-    /// Stockfish answers your move by itself; the drill offers a hint only on your turn, a
-    /// takeback goes back to your move, and the mate that ends it is saved as solved once.
     #[gpui_kit::test]
     fn a_drill_is_played_against_the_engine_to_its_end(cx: &mut gpui_kit::TestAppContext) {
         use gpui_kit::AppContext as _;
@@ -666,7 +635,14 @@ mod tests {
         });
         crate::engine_move::testing::script_first_legal_moves(&script);
         let page = app.with_window(|window, cx| {
-            cx.new(|cx| EndgameDrills::of(vec![drill()], vec![super::GROUPS[0]], window, cx))
+            cx.new(|cx| {
+                EndgameDrills::of(
+                    vec![queen_mate_in_two()],
+                    vec![super::GROUPS[0]],
+                    window,
+                    cx,
+                )
+            })
         });
         app.cx().run_until_parked();
         app.with_window(|_, cx| {

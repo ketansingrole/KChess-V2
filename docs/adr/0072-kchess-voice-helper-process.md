@@ -20,3 +20,4 @@ loaded library, so neither outlives it.
 - `crates/kchess-voice/src/main.rs`: module docs
 - `crates/kchess-voice/src/main.rs`: `serve`
 - `crates/kchess-voice/src/vosk.rs`: module docs
+- `crates/kchess-core-voice/src/voice/recognizer.rs`: `VoiceRecognizer`, `Helper`

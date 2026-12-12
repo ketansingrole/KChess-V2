@@ -29,6 +29,10 @@ full (64 chapters) yet adds no chapter, and refuses to delete a study's only cha
   asks to upload again, which resumes. A failed write is never retried.
 - `delete_chapter` is called only when the study keeps another chapter; the caller checks.
 
+The study bar offers deleting a chapter on Lichess (`StudyAction::RemoveCloudChapter`) only while
+the study keeps another chapter and its chapters stand as downloaded (no `structure_changed`): the
+local chapter's place is what says which chapter it is on Lichess.
+
 ## Consequences
 An upload never overwrites a cloud edit it did not make, and a partial upload is finished by
 uploading again. A change to the upload must keep the per-study turn, the baseline's `Site` as
@@ -38,3 +42,4 @@ other.
 ## Where
 - `crates/kchess-core-lichess/src/lichess/studies.rs`: `sync_lichess_study`, `upload_turn`, `pending_chapters`, `interrupted`, `uploaded`, `has_tags`, `Pending`, `chapter_ids`, `tags_pgn`, `baseline_chapter`, `imported_all`, `export_to_lichess_study`, `delete_chapter`, test `a_linked_chapter_is_found_in_the_baseline`
 - `crates/kchess-core/src/facade/library.rs`: `delete_cloud_chapter`
+- `crates/kchess-page-analysis/src/study_bar/mod.rs`: `study_actions`
