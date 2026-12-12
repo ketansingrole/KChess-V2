@@ -7,6 +7,10 @@ Lichess's answers change shape over time and differ by account, variant and age 
 strict reader fails the whole answer, a player's whole activity or a whole leaderboard, for one
 field of an unexpected shape.
 
+Lichess sends some preferences as numbers and others as booleans, and has changed a few from one to
+the other over the years, so each preference is a `Loose`; a yes or no (`Flag`) arrives as `true`
+or as `1`.
+
 ## Decision
 Every field of what Lichess sends is a `Loose` (or a `List`, a loose list of loose entries): a
 field of another shape reads as absent rather than failing the answer, and an entry of a list
@@ -27,3 +31,4 @@ leaving the entry out). A changed field shows as missing data, not as an error.
   ADR 0454)
 - `crates/kchess-domain/src/online_game/server.rs`: `lenient`, `lenient_color` (the online
   game's stream events, ADR 0618)
+- `crates/kchess-core-lichess/src/lichess/account.rs`: `PrefsRaw`, `Flag`

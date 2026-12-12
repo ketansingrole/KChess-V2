@@ -1,7 +1,3 @@
-//! The small boards a page pictures positions with (`BoardState::preview`), one per key, kept
-//! while the page shows them. Each page lets go of the ones it no longer lists (`retain`), so a
-//! board scrolled out of a virtual list is still there when it comes back.
-
 use std::collections::HashMap;
 use std::hash::Hash;
 
@@ -22,7 +18,6 @@ impl<K> Default for Previews<K> {
 }
 
 impl<K: Eq + Hash> Previews<K> {
-    /// The board of `key`, made from `state` the first time it is asked for.
     pub fn board(
         &mut self,
         key: K,
@@ -35,7 +30,6 @@ impl<K: Eq + Hash> Previews<K> {
             .clone()
     }
 
-    /// The board of `key`, showing `state`: made, or moved on to it.
     pub fn show(&mut self, key: K, state: BoardState, cx: &mut App) -> Entity<ChessBoard> {
         match self.boards.get(&key) {
             Some(board) => {
@@ -50,12 +44,10 @@ impl<K: Eq + Hash> Previews<K> {
         }
     }
 
-    /// Keeps only the boards whose key `keep` accepts.
     pub fn retain(&mut self, mut keep: impl FnMut(&K) -> bool) {
         self.boards.retain(|key, _| keep(key));
     }
 
-    /// Lets go of the board of `key`; the next ask makes it anew.
     pub fn remove(&mut self, key: &K) {
         self.boards.remove(key);
     }
@@ -64,7 +56,6 @@ impl<K: Eq + Hash> Previews<K> {
         self.boards.clear();
     }
 
-    /// The boards kept, by key.
     #[cfg(any(test, feature = "test-support"))]
     pub fn kept(&self) -> impl Iterator<Item = (&K, &Entity<ChessBoard>)> {
         self.boards.iter()

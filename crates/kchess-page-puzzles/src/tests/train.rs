@@ -1,6 +1,3 @@
-//! The Train tab: a puzzle loaded and played right, wrong, with a hint or its solution shown,
-//! the next one, the modes and choices, and what stands in for the board when no puzzle comes.
-
 use std::sync::{Arc, Mutex};
 
 use kchess_contracts::calls;
@@ -11,7 +8,6 @@ use serde_json::{Value, json};
 use super::{Page, Tab, args, data, drawn, mate_in_one, open};
 use crate::PuzzlesPage;
 
-/// Lichess hands out `puzzles` in turn, the last again once they run out.
 pub(super) fn deal(core: &Script, puzzles: Vec<Puzzle>) {
     let dealt = Arc::new(Mutex::new(0usize));
     core.on::<calls::PuzzleNext>(move |_| {
@@ -22,8 +18,6 @@ pub(super) fn deal(core: &Script, puzzles: Vec<Puzzle>) {
     });
 }
 
-/// A rated puzzle is drawn for the account, its result sent as it ends and the rating change
-/// shown; a hint makes the next one unrated.
 #[gpui_kit::test]
 fn a_rated_result_goes_to_lichess_and_its_rating_change_is_shown(
     cx: &mut gpui_kit::TestAppContext,
@@ -71,18 +65,15 @@ fn a_rated_result_goes_to_lichess_and_its_rating_change_is_shown(
 }
 
 impl Page {
-    /// The id of the puzzle on the board.
     pub(crate) fn on_board(&mut self) -> Option<String> {
         self.read(PuzzlesPage::current_puzzle)
     }
 
-    /// Play `uci` on the board, White at the bottom, as a pointer would.
     pub(crate) fn play(&mut self, uci: &str) {
         self.click_square(&uci[..2], true);
         self.click_square(&uci[2..4], true);
     }
 
-    /// The attempts logged, as the core read them.
     pub(crate) fn logged(&self) -> Vec<Value> {
         args::<calls::RecordPuzzleAttempt>(self)
     }

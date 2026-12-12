@@ -50,6 +50,13 @@ found four things RAIL's "load in 1 s, respond in 100 ms" and Doherty's threshol
   `e2e::perf::launch_and_a_move_on_this_platform` does so on macOS, Windows and Linux from the
   test build at no build cost, keeping its figures as an artifact
   (`docs/benchmarks/platforms.md`).
+- **A profile that cannot be read is said, not replaced.** The models start from the settings and
+  library the core reads from the profile. When the core cannot read them, starting with defaults
+  would write the defaults over the profile at the next save, so the startup screen
+  (`StartupScreen`) says why instead, with Try again. The custom themes and view preferences may
+  fail to read; the app then starts without them. Try again checks the profile off the main thread
+  (`retry`, `check_later`): the check once waited for the core's library read inside the click, and
+  the window froze until the answer came.
 
 ## Consequences
 A launch shows a window in the time it takes to open one, whatever the disk or the service do;
@@ -60,7 +67,7 @@ what the skeleton draws should keep it to the shell's shape, or the switch to th
 ## Where
 - `apps/gpui/src/launch.rs`: `begin`, `present`, `Look`, `remember`, `Skeleton`, `times`
 - `apps/gpui/src/core.rs`: `open_profile`, `install`
-- `apps/gpui/src/startup.rs`: `start`, `check_later`, `readable`
+- `apps/gpui/src/startup.rs`: `start`, `check_later`, `readable`, `StartupScreen`, `retry`
 - `crates/kchess-ui-board/src/export.rs`: `write_file`
 - `crates/kchess-ui/src/widgets/panel.rs`: `fit_long_list`, `card_part`
 - `crates/kchess-page-database/src/lib.rs`, `crates/kchess-page-friends/src/lib.rs`: `render_item`

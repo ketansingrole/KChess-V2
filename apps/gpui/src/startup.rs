@@ -1,7 +1,3 @@
-//! The startup screen. The app's models start from the settings and library
-//! the core reads from the profile; when the core cannot read them, starting with defaults would
-//! write them over the profile at the next save, so the window says why instead, with Try again.
-
 use crate::theme::font;
 use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::*;
@@ -22,13 +18,10 @@ pub(crate) fn init(cx: &mut App) {
     crate::notifications::init(cx);
 }
 
-/// The models have started from the profile.
 pub(crate) struct Started;
 
 impl Global for Started {}
 
-/// What the models start from, as the core read it from the profile. The custom themes and view
-/// preferences may fail to read: the app then starts without them.
 pub(crate) struct Profile {
     pub settings: Settings,
     pub library: Library,
@@ -104,13 +97,10 @@ fn show(message: String, cx: &mut App) {
 
 struct StartupScreen {
     error: SharedString,
-    /// Try again's check of the profile, while the core reads it.
     checking: Option<Task<()>>,
 }
 
 impl StartupScreen {
-    /// Checks the profile again off the main thread: it once waited for the core's library read
-    /// in the click, and the window froze until the answer came.
     fn retry(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.checking.is_some() {
             return;

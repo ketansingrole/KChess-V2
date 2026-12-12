@@ -39,3 +39,5 @@ not start with.
 - `crates/kchess-client/src/lib.rs`: crate attributes
 - `crates/kchess-ui-audio/src/lib.rs`: crate attributes
 - `crates/kchess-service/src/lib.rs`: crate attributes
+- `crates/kchess-core-base/src/lib.rs`: crate attributes
+- `crates/kchess-core-engine/src/lib.rs`: crate attributes

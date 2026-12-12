@@ -1,7 +1,3 @@
-//! What the board looks up in the game databases on this computer: the main line's novelty,
-//! marked N, and the opening report on the position shown, whose lines play onto the board and
-//! whose games open on it, to be saved back to their database.
-
 use kchess_contracts::calls;
 use kchess_contracts::types::{
     DatabaseInfo, DatabaseSource, GameDbFoundGame, GameDbOpeningLine, GameDbOpeningReport,
@@ -25,7 +21,6 @@ fn tata() -> DatabaseInfo {
     }
 }
 
-/// The board over a core with Tata Steel's games; `script` says what else it answers.
 fn with_databases(
     cx: &mut gpui_kit::TestAppContext,
     script: impl FnOnce(&kchess_ui_app::scripted::Script),
@@ -86,8 +81,6 @@ fn report() -> GameDbOpeningReport {
     }
 }
 
-/// A game of the report opens on the board as that database's game, which Save changes then
-/// puts back in its place.
 #[gpui_kit::test]
 fn a_reported_game_opens_and_is_saved_back(cx: &mut gpui_kit::TestAppContext) {
     let mut board = with_databases(cx, |core| {
@@ -138,8 +131,6 @@ fn a_reported_game_opens_and_is_saved_back(cx: &mut gpui_kit::TestAppContext) {
     );
 }
 
-/// Save to database asks which database, then adds the board's game to it; the board's game is
-/// that database's game from then on, and a save the core refuses is said so.
 #[gpui_kit::test]
 fn the_game_is_saved_to_a_database(cx: &mut gpui_kit::TestAppContext) {
     let mut board = with_databases(cx, |core| {

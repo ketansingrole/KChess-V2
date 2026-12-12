@@ -1,8 +1,3 @@
-//! The endgames of Your games that slipped away (`gameDbYourEndgames`): each of your games is
-//! replayed, and at each of your moves from a position with five pieces or fewer the endgame
-//! tablebases judge the position before it and after it. A win that became a draw or a loss, or
-//! a draw that became a loss, is listed: the first in a game, since what follows it comes of it.
-
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -19,10 +14,8 @@ use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::YourEndgame;
 use kchess_domain::gamedb;
 
-/// The most endgames an answer lists.
 pub(crate) const MOST: usize = 200;
 
-/// The slip as Your endgames lists it, of `game` against `opponent` on `date`.
 fn endgame(
     slip: Slip,
     game: String,
@@ -44,9 +37,6 @@ fn endgame(
     }
 }
 
-/// The games of Your games (`db`) where one of `names` (in any case) played, the newest first,
-/// each replayed for the first of their moves that gave away a win or a draw in `tables`. Answers
-/// the games gone through and at most `MOST` such moves.
 pub(crate) fn your_endgames(
     db: &Connection,
     names: &[String],

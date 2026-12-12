@@ -1,5 +1,3 @@
-//! Reviews, ratings, studies, game results, time controls, accounts and analysis contexts.
-
 use serde_json::{Value, json};
 use shakmaty::variant::VariantPosition;
 
@@ -12,7 +10,6 @@ use kchess_domain::{color, js};
 
 use super::{Out, arg};
 
-/// Argument `i` as a list.
 fn list<'a>(args: &'a [Value], i: usize, name: &str) -> Result<&'a [Value], String> {
     arg(args, i)
         .and_then(Value::as_array)
@@ -20,7 +17,6 @@ fn list<'a>(args: &'a [Value], i: usize, name: &str) -> Result<&'a [Value], Stri
         .ok_or_else(|| format!("{name} must be a list"))
 }
 
-/// A `{ variant, fen }` setup as the legal position it describes.
 fn setup_position(value: Option<&Value>) -> Result<VariantPosition, String> {
     let setup = value
         .and_then(Value::as_object)
@@ -37,12 +33,10 @@ fn setup_position(value: Option<&Value>) -> Result<VariantPosition, String> {
         .ok_or_else(|| "setup is not a legal position".into())
 }
 
-/// An argument as text, as a template string reads any value.
 fn text_of(args: &[Value], i: usize) -> String {
     js::to_string(arg(args, i))
 }
 
-/// List items as text, as `join(' ')` reads them: null becomes ''.
 fn texts_of(items: &[Value]) -> Vec<String> {
     items
         .iter()
@@ -56,8 +50,6 @@ fn texts_of(items: &[Value]) -> Vec<String> {
         .collect()
 }
 
-/// The recorded suites passed any value as a saved game and read its fields loosely: a field
-/// that is missing or not a string reads as empty, and `finished` as JavaScript truth.
 fn played(value: Option<&Value>) -> kchess_domain::library::PlayedGame {
     let value = value.unwrap_or(&Value::Null);
     let text = |key: &str| {
@@ -86,7 +78,6 @@ fn played(value: Option<&Value>) -> kchess_domain::library::PlayedGame {
     }
 }
 
-/// A string argument, '' for anything else.
 fn str_or_empty(args: &[Value], i: usize) -> &str {
     arg(args, i).and_then(Value::as_str).unwrap_or_default()
 }

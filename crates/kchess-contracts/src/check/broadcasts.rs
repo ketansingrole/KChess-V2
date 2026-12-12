@@ -1,6 +1,3 @@
-//! The arguments of broadcasts: their players, downloads and the forms of their organisers, each
-//! held to Lichess's own limits so a refusal is said here rather than by Lichess.
-
 use serde::Serialize;
 
 use super::*;
@@ -9,10 +6,8 @@ use crate::types::{
     BroadcastRoundFormFields, BroadcastSource, BroadcastSourceKind,
 };
 
-/// A page of a creator's broadcasts.
 pub type BroadcastPageNumber = Bounded<1, 1000>;
 
-/// A player of a broadcast tournament, as Lichess finds them: their FIDE id, or else their name.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct BroadcastPlayerId(String);
@@ -30,7 +25,6 @@ impl TryFrom<Value> for BroadcastPlayerId {
     }
 }
 
-/// A line of text, trimmed; empty is none.
 fn line(text: Option<String>, max: usize, path: &str) -> Result<Option<String>, Refusal> {
     let Some(text) = text else {
         return Ok(None);
@@ -40,7 +34,6 @@ fn line(text: Option<String>, max: usize, path: &str) -> Result<Option<String>, 
     Ok((!text.is_empty()).then(|| text.to_owned()))
 }
 
-/// An address Lichess may open: http or https, trimmed; empty is none.
 fn address(text: Option<String>, path: &str) -> Result<Option<String>, Refusal> {
     let text = line(text, 600, path)?;
     if let Some(text) = &text {
@@ -110,10 +103,10 @@ impl TryFrom<Value> for BroadcastForm {
     }
 }
 
-/// The most game ids or players a round reads.
 const MAX_SYNCED: usize = 100;
 
-/// A round's source: an address, addresses one per line, or up to 100 game ids or players.
+const LICHESS_EARLIEST_START_MS: i64 = 1_356_998_400_070;
+
 fn source(source: BroadcastSource) -> Result<BroadcastSource, Refusal> {
     let value = js::trim(&source.value);
     let words = value.split_whitespace().count();
@@ -187,10 +180,9 @@ impl TryFrom<Value> for BroadcastRoundForm {
         min_chars(name, 3, length.clone(), "name")?;
         max_chars(name, 80, length, "name")?;
         if let Some(starts) = sent.starts_at {
-            // Lichess's earliest start (2013-01-01).
             within(
                 starts,
-                1_356_998_400_070,
+                LICHESS_EARLIEST_START_MS,
                 i64::MAX,
                 Some(crate::said::CHECK_INVALID_START),
                 "startsAt",

@@ -1,5 +1,3 @@
-//! Studies: the public ones a link opens, and the signed-in account's own.
-
 use std::io::Write;
 use std::net::TcpStream;
 use std::time::Duration;
@@ -8,7 +6,6 @@ use serde_json::json;
 
 use super::{Handle, Session, ndjson_lines, pgn};
 
-/// When the account's own studies last changed, as Lichess's `Last-Modified` writes it.
 fn studies_modified(session: &Session) -> String {
     let seconds = session.studies_edited;
     format!(
@@ -19,8 +16,6 @@ fn studies_modified(session: &Session) -> String {
     )
 }
 
-/// The signed-in account's own studies: listed, exported whole or one at a time, asked when
-/// each last changed (`HEAD`), and a chapter deleted. `None` for any other request.
 pub(super) fn own_studies(
     session: &Handle,
     method: &str,
@@ -64,7 +59,6 @@ pub(super) fn own_studies(
                 .and_then(|()| out.write_all(body.as_bytes()))
                 .and_then(|()| kchess_testkit::answered(out))
         }
-        // When the study last changed: 2020, unless a test moves it on.
         ("HEAD", p)
             if OWN_STUDIES
                 .iter()
@@ -90,14 +84,11 @@ pub(super) fn own_studies(
     })
 }
 
-/// A public study, the chapter its link names, and one in a variant the board cannot play.
 pub const STUDY: &str = "kcStudy1";
 pub const STUDY_CHAPTER: &str = "kcChap01";
 pub const VARIANT_STUDY: &str = "kcStudy2";
-/// The signed-in account's own studies, two chapters each.
 pub const OWN_STUDIES: [&str; 2] = ["kcOwnSt1", "kcOwnSt2"];
 
-/// The account's own study `index`, as Lichess exports it: each chapter names its study.
 fn own_study(index: usize) -> String {
     let (id, name) = [
         (OWN_STUDIES[0], "Tester's openings"),

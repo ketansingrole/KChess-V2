@@ -1,5 +1,3 @@
-//! Over the board: two players at one board, and the chess clock.
-
 use super::Harness;
 
 fn board(cx: &mut gpui_kit::TestAppContext) -> Harness {
@@ -10,7 +8,6 @@ fn board(cx: &mut gpui_kit::TestAppContext) -> Harness {
     app
 }
 
-/// Until the saved game is read: the board takes no move before.
 pub(super) fn wait_resumed(app: &mut Harness) {
     app.wait_for("the saved game to be read", |_, cx| {
         crate::shell::view::<crate::pages::local::LocalPage>(cx)
@@ -18,7 +15,6 @@ pub(super) fn wait_resumed(app: &mut Harness) {
     });
 }
 
-/// Type each move into the move box, as the players take turns at it.
 pub(super) fn type_moves(app: &mut Harness, moves: &[&str]) {
     for (played, text) in moves.iter().enumerate() {
         app.click_label("Enter a chess move in SAN or UCI");
@@ -38,16 +34,12 @@ fn a_game_in_progress_is_kept_when_the_app_restarts(cx: &mut gpui_kit::TestAppCo
     assert_eq!(app.side_to_move(), "Black");
 }
 
-/// 2026-11-24: an idle Over the board saved its game again when the app quit, over the moves the
-/// command line had played on since. The quit now saves only a page changed since it was read,
-/// and the core refuses a save over a session continued elsewhere.
 #[gpui_kit::test]
 fn quitting_an_idle_board_keeps_a_game_continued_elsewhere(cx: &mut gpui_kit::TestAppContext) {
     use kchess_contracts::calls;
     use kchess_contracts::check::SessionBase;
     use kchess_contracts::types::{SessionDocument, SessionKind};
     let mut app = board(cx);
-    // `kchess-cli local`: reads the game, plays on, and saves over what it read.
     let read = app.request(calls::Session {
         kind: SessionKind::Local,
     });
@@ -61,8 +53,6 @@ fn quitting_an_idle_board_keeps_a_game_continued_elsewhere(cx: &mut gpui_kit::Te
         based_on: Some(SessionBase::of(read.as_ref())),
     });
 
-    // The window saves nothing over it: quitting asks nothing ("Some changes could not be
-    // saved" when it tried).
     let saved = std::rc::Rc::new(std::cell::Cell::new(false));
     app.cx.update({
         let saved = saved.clone();
