@@ -62,3 +62,24 @@ fn each_stand_in_reports_only_the_requests_it_had_no_answer_for() {
     assert_eq!(first.unknown(), ["GET /api/nowhere"]);
     assert!(second.unknown().is_empty());
 }
+
+#[test]
+fn the_benchmark_line_reaches_a_position_for_every_move() {
+    let line = &kchess_domain::training::openings::RUY_LOPEZ_CHIGORIN;
+    let positions = super::bench::line_positions(line);
+    assert_eq!(positions.len(), line.len());
+    assert_eq!(
+        positions[8],
+        (
+            "e1g1",
+            "r1bqkb1r/1ppp1ppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 3 5"
+        )
+    );
+    assert_eq!(
+        positions[23],
+        (
+            "c5d4",
+            "r1b2rk1/2q1bppp/p2p1n2/np2p3/3pP3/2P2N1P/PPBN1PP1/R1BQR1K1 w - - 0 13"
+        )
+    );
+}

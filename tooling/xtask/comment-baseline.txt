@@ -9,7 +9,7 @@ apps/gpui/build.rs 16
 apps/gpui/src/account_menu.rs 17
 apps/gpui/src/assets.rs 7
 apps/gpui/src/background.rs 56
-apps/gpui/src/bench.rs 48
+apps/gpui/src/bench.rs 47
 apps/gpui/src/core.rs 25
 apps/gpui/src/dock_icon.rs 7
 apps/gpui/src/e2e/account.rs 3
@@ -389,7 +389,7 @@ crates/kchess-page-analysis/src/evaluations.rs 9
 crates/kchess-page-analysis/src/follow.rs 15
 crates/kchess-page-analysis/src/import.rs 18
 crates/kchess-page-analysis/src/input.rs 7
-crates/kchess-page-analysis/src/notes.rs 17
+crates/kchess-page-analysis/src/notes.rs 16
 crates/kchess-page-analysis/src/novelty.rs 12
 crates/kchess-page-analysis/src/opening_report.rs 6
 crates/kchess-page-analysis/src/page.rs 7

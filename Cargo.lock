@@ -5695,6 +5695,7 @@ version = "2026.11.11"
 dependencies = [
  "jiff 1.1.0",
  "kchess-delta",
+ "kchess-domain",
  "kchess-hack",
  "kchess-host",
  "kchess-testkit",

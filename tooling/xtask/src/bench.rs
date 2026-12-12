@@ -251,105 +251,6 @@ fn regressions(options: &Options, results: &[Value], ratio: f64) -> Vec<String> 
     found
 }
 
-const RUY_LOPEZ: [(&str, &str); 24] = [
-    (
-        "e2e4",
-        "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
-    ),
-    (
-        "e7e5",
-        "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
-    ),
-    (
-        "g1f3",
-        "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2",
-    ),
-    (
-        "b8c6",
-        "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
-    ),
-    (
-        "f1b5",
-        "r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3",
-    ),
-    (
-        "a7a6",
-        "r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4",
-    ),
-    (
-        "b5a4",
-        "r1bqkbnr/1ppp1ppp/p1n5/4p3/B3P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 1 4",
-    ),
-    (
-        "g8f6",
-        "r1bqkb1r/1ppp1ppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 2 5",
-    ),
-    (
-        "e1g1",
-        "r1bqkb1r/1ppp1ppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 3 5",
-    ),
-    (
-        "f8e7",
-        "r1bqk2r/1pppbppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQ1RK1 w kq - 4 6",
-    ),
-    (
-        "f1e1",
-        "r1bqk2r/1pppbppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQR1K1 b kq - 5 6",
-    ),
-    (
-        "b7b5",
-        "r1bqk2r/2ppbppp/p1n2n2/1p2p3/B3P3/5N2/PPPP1PPP/RNBQR1K1 w kq - 0 7",
-    ),
-    (
-        "a4b3",
-        "r1bqk2r/2ppbppp/p1n2n2/1p2p3/4P3/1B3N2/PPPP1PPP/RNBQR1K1 b kq - 1 7",
-    ),
-    (
-        "d7d6",
-        "r1bqk2r/2p1bppp/p1np1n2/1p2p3/4P3/1B3N2/PPPP1PPP/RNBQR1K1 w kq - 0 8",
-    ),
-    (
-        "c2c3",
-        "r1bqk2r/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 b kq - 0 8",
-    ),
-    (
-        "e8g8",
-        "r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9",
-    ),
-    (
-        "h2h3",
-        "r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N1P/PP1P1PP1/RNBQR1K1 b - - 0 9",
-    ),
-    (
-        "c6a5",
-        "r1bq1rk1/2p1bppp/p2p1n2/np2p3/4P3/1BP2N1P/PP1P1PP1/RNBQR1K1 w - - 1 10",
-    ),
-    (
-        "b3c2",
-        "r1bq1rk1/2p1bppp/p2p1n2/np2p3/4P3/2P2N1P/PPBP1PP1/RNBQR1K1 b - - 2 10",
-    ),
-    (
-        "c7c5",
-        "r1bq1rk1/4bppp/p2p1n2/npp1p3/4P3/2P2N1P/PPBP1PP1/RNBQR1K1 w - - 0 11",
-    ),
-    (
-        "d2d4",
-        "r1bq1rk1/4bppp/p2p1n2/npp1p3/3PP3/2P2N1P/PPB2PP1/RNBQR1K1 b - - 0 11",
-    ),
-    (
-        "d8c7",
-        "r1b2rk1/2q1bppp/p2p1n2/npp1p3/3PP3/2P2N1P/PPB2PP1/RNBQR1K1 w - - 1 12",
-    ),
-    (
-        "b1d2",
-        "r1b2rk1/2q1bppp/p2p1n2/npp1p3/3PP3/2P2N1P/PPBN1PP1/R1BQR1K1 b - - 2 12",
-    ),
-    (
-        "c5d4",
-        "r1b2rk1/2q1bppp/p2p1n2/np2p3/3pP3/2P2N1P/PPBN1PP1/R1BQR1K1 w - - 0 13",
-    ),
-];
-
 fn lichess_script(scenario: &str) -> Option<kchess_standin::lichess::Script> {
     use kchess_standin::lichess::Script;
     match scenario {
@@ -364,7 +265,7 @@ fn measure(binary: &Path, scenario: &str, seconds: u64, engine: &Path) -> Result
     let profile = tempfile::tempdir().map_err(|e| format!("No temporary profile: {e}"))?;
     let out = profile.path().join("bench.json");
     let lichess = lichess_script(scenario)
-        .map(|script| kchess_standin::lichess::bench(script, &RUY_LOPEZ))
+        .map(|script| kchess_standin::lichess::bench(script))
         .transpose()
         .map_err(|e| format!("No port for the stand-in Lichess: {e}"))?;
     let app = |bench: &str| {
