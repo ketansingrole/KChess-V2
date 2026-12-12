@@ -74,3 +74,4 @@ reader in the same change. Settings saved by an earlier release are read with th
 - `crates/kchess-ui-app/src/background.rs`: `keeps_running_with`
 - `apps/gpui/src/background.rs`: `starts_hidden`
 - `crates/kchess-ui-board/src/board/input/pointer.rs`: `queue_mode`
+- `apps/gpui/src/background.rs`: `window_closed`
