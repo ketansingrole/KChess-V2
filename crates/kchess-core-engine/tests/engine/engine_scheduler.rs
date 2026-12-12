@@ -1,5 +1,3 @@
-//! The shared engine budget: one lease at a time, in priority order.
-
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::Poll;
 
@@ -17,7 +15,6 @@ async fn preempts_lower_priority_work_and_releases_queued_work_in_priority_order
         .await
         .expect("first lease");
 
-    // One poll queues each acquisition: the waiter is in line before its first await.
     let analysis_token = CancellationToken::new();
     let analysis = scheduler.acquire(Priority::Analysis, &analysis_token);
     tokio::pin!(analysis);

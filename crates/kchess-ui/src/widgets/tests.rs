@@ -26,9 +26,6 @@ fn return_cancels_a_danger_alert() {
     assert!(super::return_confirms(ButtonVariant::Primary));
 }
 
-/// The motion the widgets draw themselves, stepped on GPUI's test clock.
-mod motion {}
-
 #[test]
 fn a_long_list_holds_its_rows_between_a_head_and_a_foot() {
     use super::{fit_long_list, long_list_state};

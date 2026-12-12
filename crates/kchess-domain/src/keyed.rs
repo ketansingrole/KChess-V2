@@ -1,5 +1,3 @@
-//! A JSON object kept in its keys' order with every value typed.
-
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq)]

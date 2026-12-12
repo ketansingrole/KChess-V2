@@ -1,5 +1,3 @@
-//! Network usage and the user's themes.
-
 use std::sync::Arc;
 
 use kchess_contracts::core_api::{AiApi as _, SystemApi};

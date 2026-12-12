@@ -28,4 +28,5 @@ making the main thread's tree walks deeper, can overflow the stack on Windows al
 
 ## Where
 - `apps/gpui/build.rs`: `windows_resources`, `four_part_version`, `windows_stack`, `PRODUCT`, `AUTHOR`, `COPYRIGHT`
+- `apps/cli/build.rs`: `main`
 - `crates/kchess-domain/src/tree.rs`: `MAX_DEPTH`

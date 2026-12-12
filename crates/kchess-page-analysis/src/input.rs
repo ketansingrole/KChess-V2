@@ -1,5 +1,3 @@
-//! What drives the board besides the mouse: keys, a typed move, voice, and the engine switch.
-
 use super::{AnalysisKey, AnalysisPage, KEYS};
 use crate::prefs::ViewPreference;
 use crate::voice::moves::{Action, Reply, Turn};

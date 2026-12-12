@@ -1,11 +1,8 @@
-//! The app's colors (`kchess_ui::theme`), painted with the themes Settings chose.
-
 use gpui_kit::{App, Window};
 pub(crate) use kchess_ui::theme::*;
 
 use crate::settings::SettingsHandle;
 
-/// Paint the app with the chosen theme for the window's appearance.
 pub(crate) fn apply(window: &mut Window, cx: &mut App) {
     let handle = cx.global::<SettingsHandle>().0.clone();
     let choice = {

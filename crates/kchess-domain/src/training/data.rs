@@ -1,5 +1,3 @@
-//! The training constants (`crates/kchess-domain/data/training.json`), parsed once.
-
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
@@ -21,7 +19,6 @@ pub struct Data {
     pub default_engine_levels: Vec<EngineLevel>,
 }
 
-/// The constants; an error only if the embedded file is malformed.
 pub fn data() -> &'static Data {
     static DATA: OnceLock<Data> = OnceLock::new();
     DATA.get_or_init(|| crate::embedded::parse("training tables", TRAINING_JSON))
