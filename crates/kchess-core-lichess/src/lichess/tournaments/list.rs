@@ -9,6 +9,7 @@ use crate::lichess::accounts::{Lichess, path_segment};
 use crate::lichess::client::Lane;
 use crate::lichess::decode::Loose;
 use kchess_contracts::error::{CoreError, ErrorKind, Result as CoreResult};
+use kchess_contracts::said::{self, Said};
 use kchess_contracts::types::{
     PlayedTournament, TournamentList, TournamentStatus, TournamentSummary, TournamentTeam,
     UsageKind,
@@ -18,9 +19,9 @@ use kchess_contracts::types::{
 /// to connect again: a 403 for another reason did, and reconnecting changed nothing.
 fn team_problem(cause: &CoreError) -> &'static str {
     match cause.kind {
-        Some(ErrorKind::Login) => ". Connect the account again to allow it.",
-        Some(ErrorKind::RateLimited) => ". Lichess asked to slow down.",
-        _ => ".",
+        Some(ErrorKind::Login) => "login",
+        Some(ErrorKind::RateLimited) => "rate",
+        _ => "other",
     }
 }
 
@@ -68,9 +69,9 @@ pub async fn tournaments(lichess: &Lichess, account: &str) -> CoreResult<Tournam
             "tournaments",
             &format!("Could not load teams: {account} {}", cause.message),
         );
-        problems.push(format!(
-            "Could not load the teams of @{account}{}",
-            team_problem(&cause)
+        problems.push(said::could_not_load_the_teams_of(
+            account,
+            team_problem(&cause),
         ));
     }
     arenas.sort_by_key(|tournament| tournament.starts_at);
@@ -89,7 +90,7 @@ struct TeamEvents {
     arenas: Vec<TournamentSummary>,
     swiss: Vec<TournamentSummary>,
     led_teams: Vec<TournamentTeam>,
-    problems: Vec<String>,
+    problems: Vec<Said>,
 }
 
 /// The upcoming arenas and Swiss events of the account's teams (the first eight teams), and the
@@ -121,10 +122,9 @@ async fn team_events(lichess: &Lichess, account: &str, events: &mut TeamEvents) 
                     "tournaments",
                     &format!("Could not load Swiss events: {} {}", team.id, cause.message),
                 );
-                events.problems.push(format!(
-                    "Could not load Swiss events of {}{}",
-                    team.name,
-                    team_problem(&cause)
+                events.problems.push(said::could_not_load_swiss_events_of(
+                    &team.name,
+                    team_problem(&cause),
                 ));
             }
         }
@@ -141,10 +141,9 @@ async fn team_events(lichess: &Lichess, account: &str, events: &mut TeamEvents) 
                 if swiss_failed {
                     continue;
                 }
-                events.problems.push(format!(
-                    "Could not load arenas of {}{}",
-                    team.name,
-                    team_problem(&cause)
+                events.problems.push(said::could_not_load_arenas_of(
+                    &team.name,
+                    team_problem(&cause),
                 ));
             }
         }

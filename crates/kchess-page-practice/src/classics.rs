@@ -1,5 +1,7 @@
+use kchess_ui::text;
+
 pub(crate) struct Classic {
-    pub name: Option<&'static str>,
+    pub name: Option<text::Message>,
     pub players: &'static str,
     pub year: u16,
     pub era: &'static str,
@@ -26,7 +28,7 @@ Rae8 17. Ne4 Bd8 18. c5 Qc6 19. f3 Be7 20. Rac1 f5 21. Qc4+ Kh8 22. Ba4 Qh6 23. 
 Bd8 32. Qc4 Qe1 33. Rc1 d2 34. Qc5 Rg8 35. Rd1 e3 36. Qc3 Qxd1 37. Rxd1 e2 0-1"#,
     },
     Classic {
-        name: Some("The Immortal Game"),
+        name: Some(text::practice::THE_IMMORTAL_GAME),
         players: "Anderssen–Kieseritzky",
         year: 1851,
         era: "1800s",
@@ -42,7 +44,7 @@ c6 10. g4 Nf6 11. Rg1 cxb5 12. h4 Qg6 13. h5 Qg5 14. Qf3 Ng8 15. Bxf4 Qf6 16. Nc
 17. Nd5 Qxb2 18. Bd6 Bxg1 19. e5 Qxa1+ 20. Ke2 Na6 21. Nxg7+ Kd8 22. Qf6+ Nxf6 23. Be7 1-0"#,
     },
     Classic {
-        name: Some("The Evergreen Game"),
+        name: Some(text::practice::THE_EVERGREEN_GAME),
         players: "Anderssen–Dufresne",
         year: 1852,
         era: "1800s",
@@ -59,7 +61,7 @@ Qg6 10. Re1 Nge7 11. Ba3 b5 12. Qxb5 Rb8 13. Qa4 Bb6 14. Nbd2 Bb7 15. Ne4 Qf5 16
 Kf8 24. Bxe7# 1-0"#,
     },
     Classic {
-        name: Some("The Opera Game"),
+        name: Some(text::practice::THE_OPERA_GAME),
         players: "Morphy–Duke of Brunswick and Count Isouard",
         year: 1858,
         era: "1800s",
@@ -75,7 +77,7 @@ Kf8 24. Bxe7# 1-0"#,
 Nxd7 16. Qb8+ Nxb8 17. Rd8 1-0"#,
     },
     Classic {
-        name: Some("The Immortal Draw"),
+        name: Some(text::practice::THE_IMMORTAL_DRAW),
         players: "Hamppe–Meitner",
         year: 1872,
         era: "1800s",
@@ -144,7 +146,7 @@ Qc5 17. Qe2 Bxc3 18. bxc3 Qxc3 19. Rxd5 Nd4 20. Qh5 Ref8 21. Re5 Rh6 22. Qg5 Rxh
 Qg3 0-1"#,
     },
     Classic {
-        name: Some("The Immortal Zugzwang Game"),
+        name: Some(text::practice::THE_IMMORTAL_ZUGZWANG_GAME),
         players: "Sämisch–Nimzowitsch",
         year: 1923,
         era: "1900–1924",
@@ -161,7 +163,7 @@ cxd5 10. Bf4 a6 11. Rc1 b5 12. Qb3 Nc6 13. Nxc6 Bxc6 14. h3 Qd7 15. Kh2 Nh5 16. 
 24. Qe3 Bd3 25. Rce1 h6 0-1"#,
     },
     Classic {
-        name: Some("The Polish Immortal"),
+        name: Some(text::practice::THE_POLISH_IMMORTAL),
         players: "Glucksberg–Najdorf",
         year: 1930,
         era: "1925–1949",
@@ -177,7 +179,7 @@ Bxh2+ 10. Kh1 Ng4 11. f4 Qe8 12. g3 Qh5 13. Kg2 Bg1 14. Nxg1 Qh2+ 15. Kf3 e5 16.
 17. fxe5 Nxe5+ 18. Kf4 Ng6+ 19. Kf3 f4 20. exf4 Bg4+ 21. Kxg4 Ne5+ 22. fxe5 h5# 0-1"#,
     },
     Classic {
-        name: Some("The Peruvian Immortal"),
+        name: Some(text::practice::THE_PERUVIAN_IMMORTAL),
         players: "Canal–NN",
         year: 1934,
         era: "1925–1949",
@@ -211,7 +213,7 @@ b6 10. O-O Ba6 11. Bxa6 Nxa6 12. Bb2 Qd7 13. a4 Rfe8 14. Qd3 c4 15. Qc2 Nb8 16. 
 39. Kh4 Qe4+ 40. g4 Qe1+ 41. Kh5 1-0"#,
     },
     Classic {
-        name: Some("The Uruguayan Immortal"),
+        name: Some(text::practice::THE_URUGUAYAN_IMMORTAL),
         players: "Molinari–Roux Cabral",
         year: 1943,
         era: "1925–1949",
@@ -229,7 +231,7 @@ O-O 18. Bd2 a5 19. Nb5 Qa8 20. Nbd6 Bxg2 21. Nxc8 Rxc8 22. Re1 Bf3 23. Qf1 Qd5 2
 32. Bg3 Bg1+ 33. Qxg1 Ng4+ 0-1"#,
     },
     Classic {
-        name: Some("The Game of the Century"),
+        name: Some(text::practice::THE_GAME_OF_THE_CENTURY),
         players: "Byrne–Fischer",
         year: 1956,
         era: "1950s",
@@ -248,7 +250,7 @@ Rfe8+ 17. Kf1 Be6 18. Bxb6 Bxc4+ 19. Kg1 Ne2+ 20. Kf1 Nxd4+ 21. Kg1 Ne2+ 22. Kf1
 Bb4+ 38. Kd1 Bb3+ 39. Kc1 Ne2+ 40. Kb1 Nc3+ 41. Kc1 Rc2 0-1"#,
     },
     Classic {
-        name: Some("The Immortal Losing Game"),
+        name: Some(text::practice::THE_IMMORTAL_LOSING_GAME),
         players: "Śliwa–Bronstein",
         year: 1957,
         era: "1950s",
@@ -358,7 +360,7 @@ Nd3 32. Rc7 Re8 33. Nd6 Re1+ 34. Kh2 Nxf2 35. Nxf7+ Kg7 36. Ng5+ Kh6 37. Rxh7+ 1
 Bc6 17. Bf5 exf5 18. Rxe7 Bxe7 19. c4 1-0"#,
     },
     Classic {
-        name: Some("Kasparov's Immortal"),
+        name: Some(text::practice::KASPAROVS_IMMORTAL),
         players: "Kasparov–Topalov",
         year: 1999,
         era: "1990s",
@@ -377,7 +379,7 @@ Bb7 10. a3 e5 11. O-O-O Qe7 12. Kb1 a6 13. Nc1 O-O-O 14. Nb3 exd4 15. Rxd4 c5 16
 38. Bxc4 bxc4 39. Qxh8 Rd3 40. Qa8 c3 41. Qa4+ Ke1 42. f4 f5 43. Kc1 Rd2 44. Qa7 1-0"#,
     },
     Classic {
-        name: Some("Kasparov versus the World"),
+        name: Some(text::practice::KASPAROV_VERSUS_THE_WORLD),
         players: "Kasparov–the World",
         year: 1999,
         era: "1990s",

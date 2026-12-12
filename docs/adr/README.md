@@ -569,3 +569,10 @@ the old one's status `Superseded by NNNN`.
 | [0568](0568-saved-runs-latest-request-wins.md) | A page's saved runs keep only the latest read or save's answer |
 | [0569](0569-run-detail-drops-non-finite-numbers.md) | A run's detail drops a number that is not finite before it is saved |
 | [0570](0570-study-command-wire-meanings.md) | A study command's optional `id` chooses between a new study and a stored one, and its undo commands take back what the removal answered |
+| [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
+| [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
+| [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |
+| [0903](0903-pages-relabel-themselves-when-the-language-changes.md) | Pages relabel themselves when the language changes |
+| [0904](0904-core-messages-carry-ids.md) | Core messages carry ids the app words |
+| [0905](0905-domain-sentences-and-kept-failures-are-said.md) | kchess-domain's sentences and the pages' kept failures are `Said` |
+| [0906](0906-argument-check-refusals-are-said.md) | The contracts' argument-check refusals are `Said` |

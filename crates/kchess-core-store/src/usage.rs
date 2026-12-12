@@ -156,7 +156,7 @@ impl UsageBatch {
             .await
             .map_err(|cause| {
                 kchess_contracts::error::CoreError::caused_by(
-                    "Could not measure the databases.",
+                    kchess_contracts::said::COULD_NOT_MEASURE_THE_DATABASES,
                     cause,
                 )
             })?;

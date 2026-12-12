@@ -144,9 +144,9 @@ pub async fn teams_of(
             async move { lichess.client().get(path, &auth).read_json().await }
         })
         .await?;
-    let teams = teams
-        .0
-        .ok_or_else(|| CoreError::new("Lichess sent an unreadable team list."))?;
+    let teams = teams.0.ok_or_else(|| {
+        CoreError::new(kchess_contracts::said::LICHESS_SENT_AN_UNREADABLE_TEAM_LIST)
+    })?;
     Ok(teams
         .into_iter()
         .filter_map(|team| Some(team.0?.read(false)))
@@ -362,8 +362,8 @@ pub async fn answer_team_request(
             match sent {
                 Ok(_) => Ok(true),
                 Err(cause) if cause.may_have_been_done() => {
-                    let unsure = "Lichess may have answered this request. Check the requests \
-                                  before answering again.";
+                    let unsure =
+                        kchess_contracts::said::LICHESS_MAY_HAVE_ANSWERED_THIS_REQUEST_CHECK;
                     settle(cause, unsure, || async {
                         let waiting = requests(lichess, &auth, id).await?;
                         let answered = !waiting
@@ -415,8 +415,7 @@ pub async fn message_team(
                 Ok(_) => Ok(true),
                 Err(cause) if cause.may_have_been_done() => {
                     let kept = with_lichess_line_ends(text);
-                    let unsure = "Lichess may have sent this message. Check the team's messages \
-                                  before sending it again.";
+                    let unsure = kchess_contracts::said::LICHESS_MAY_HAVE_SENT_THIS_MESSAGE_CHECK;
                     settle(cause, unsure, || async {
                         let latest = updates_page(lichess, &auth, Some(id), 1).await?;
                         let found = latest.updates.iter().any(|update| {

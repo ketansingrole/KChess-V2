@@ -1,7 +1,9 @@
 use super::*;
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
 use kchess_domain::variant::Setup;
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,8 +54,8 @@ pub fn sheet_number(
         .test_support()
         .w(SHEET_NUMBER_WIDTH)
         .flex_none()
-        .pr(space::S)
-        .text_right()
+        .pad_end(space::S)
+        .text_align_end()
         .text_color(palette.dimmed)
         .child(number.to_string())
 }
@@ -180,14 +182,14 @@ impl Game {
     fn menu(self: &std::rc::Rc<Self>, ply: usize, menu: PopupMenu) -> PopupMenu {
         let (copied, analysed) = (self.clone(), self.clone());
         menu.item(
-            PopupMenuItem::new("Copy FEN")
+            PopupMenuItem::new(text::board::COPY_FEN)
                 .icon(kchess_ui::icon("copy"))
                 .on_click(move |_, window, cx| {
                     crate::export::copy(copied.fen(ply), "FEN", window, cx)
                 }),
         )
         .item(
-            PopupMenuItem::new("Analyse from here")
+            PopupMenuItem::new(text::board::ANALYSE_FROM_HERE)
                 .icon(kchess_ui::icon("microscope"))
                 .on_click(move |_, window, cx| {
                     let Some(fen) = analysed.fen(ply) else {
@@ -341,24 +343,29 @@ pub fn move_controls(
     turn: TurnButton,
 ) -> impl IntoElement {
     let (label, keyed, click): (SharedString, bool, _) = match turn {
-        TurnButton::Flip(click) => ("Flip board".into(), true, click),
+        TurnButton::Flip(click) => (text::FLIP_BOARD.into(), true, click),
         TurnButton::Named(label, click) => (label, false, click),
     };
     let targets = [
-        ("skip-back", "Go to start", 0, ply == 0),
+        ("skip-back", text::board::GO_TO_START, 0, ply == 0),
         (
             "chevron-left",
-            "Previous move",
+            text::board::PREVIOUS_MOVE,
             ply.saturating_sub(1),
             ply == 0,
         ),
         (
             "chevron-right",
-            "Next move",
+            text::board::NEXT_MOVE,
             (ply + 1).min(count),
             ply == count,
         ),
-        ("skip-forward", "Go to last move", count, ply == count),
+        (
+            "skip-forward",
+            text::board::GO_TO_LAST_MOVE,
+            count,
+            ply == count,
+        ),
     ];
     let icons = [
         icon("skip-back"),
@@ -410,7 +417,7 @@ pub fn move_entry(input: &Entity<InputState>, enabled: bool, palette: &Palette) 
     text_entry(
         input,
         enabled,
-        "Enter a chess move in SAN or UCI",
+        text::board::ENTER_A_CHESS_MOVE_IN_SAN.as_str(),
         true,
         palette,
     )
@@ -451,7 +458,7 @@ pub fn text_entry(
                     .flex()
                     .items_center()
                     .justify_center()
-                    .border_l_1()
+                    .border_start_1()
                     .border_color(palette.border)
                     .text_color(palette.text_muted)
                     .child("↵"),
@@ -504,12 +511,12 @@ pub fn lone_entry(entry: Div) -> Div {
 }
 
 fn entry_line(entry: Div, controls: Option<AnyElement>) -> Div {
-    h_flex().w_full().min_w_0().justify_end().child(
+    h_flex().w_full().min_w_0().justify_row_end().child(
         h_flex()
             .flex_1()
             .min_w_0()
             .gap(space::S)
-            .justify_end()
+            .justify_row_end()
             .child(entry)
             .children(controls.map(|controls| {
                 div()

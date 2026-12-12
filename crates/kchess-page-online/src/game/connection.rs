@@ -2,6 +2,7 @@
 
 use super::*;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::font::TextRole as _;
 
@@ -20,12 +21,17 @@ pub(crate) fn connection_lost(window: &mut Window, cx: &mut App) {
     }
     let online = handle.read(cx);
     let failure = connection_failure(online);
-    let status = online.model().online_status.clone();
+    let status = online
+        .model()
+        .online_status
+        .as_ref()
+        .map(text::said)
+        .unwrap_or_default();
     let id = online.id().to_string();
     let ok = match failure {
-        Failure::Login => "Account settings",
-        Failure::Refused => "Watch",
-        Failure::Interrupted | Failure::Checking | Failure::Elsewhere => "Reconnect",
+        Failure::Login => text::online::ACCOUNT_SETTINGS,
+        Failure::Refused => text::PAGE_WATCH,
+        Failure::Interrupted | Failure::Checking | Failure::Elsewhere => text::online::RECONNECT,
     };
     crate::widgets::ask(
         window,
@@ -35,7 +41,7 @@ pub(crate) fn connection_lost(window: &mut Window, cx: &mut App) {
             description: status.into(),
             ok: ok.into(),
             variant: gpui_kit::component::button::ButtonVariant::Primary,
-            cancel: "Close".into(),
+            cancel: text::online::CLOSE.into(),
         },
         move |window, cx| match failure {
             Failure::Login => kchess_ui_nav::shell::open_settings(
@@ -63,7 +69,13 @@ fn signal_from_latency(ms: f64) -> usize {
     }
 }
 
-const QUALITY: [&str; 5] = ["", "Poor", "Fair", "Good", "Great"];
+const QUALITY: [kchess_ui::text::Message; 5] = [
+    kchess_ui::text::Message::verbatim(""),
+    text::online::POOR,
+    text::online::FAIR,
+    text::online::GOOD,
+    text::online::GREAT,
+];
 
 /// The recent round trips to Lichess: the last, the average and the worst.
 fn ping_stats(samples: &[f64]) -> Option<(f64, f64, f64)> {
@@ -113,7 +125,7 @@ fn own_connection_panel(cx: &App, palette: &Palette) -> Stateful<Div> {
         .w(px(240.))
         .gap(space::S)
         .text_size(font::SMALL)
-        .aria_label("Your connection")
+        .aria_label(text::online::YOUR_CONNECTION)
         .child(
             h_flex()
                 .justify_between()
@@ -122,10 +134,14 @@ fn own_connection_panel(cx: &App, palette: &Palette) -> Stateful<Div> {
                         .items_baseline()
                         .gap(space::XXS)
                         .child(div().text_heading().child(format!("{}", current.round())))
-                        .child(div().text_color(palette.text_muted).child("ms ping")),
+                        .child(
+                            div()
+                                .text_color(palette.text_muted)
+                                .child(text::online::MS_PING),
+                        ),
                     None => h_flex()
                         .text_color(palette.text_muted)
-                        .child("Measuring ping…"),
+                        .child(text::online::MEASURING_PING),
                 })
                 .children(stats.map(|(current, _, _)| {
                     div()
@@ -138,7 +154,7 @@ fn own_connection_panel(cx: &App, palette: &Palette) -> Stateful<Div> {
                 div()
                     .id("ping-graph")
                     .role(Role::Image)
-                    .aria_label("Recent ping")
+                    .aria_label(text::online::RECENT_PING)
                     .w_full()
                     .h(px(36.))
                     .child(
@@ -168,50 +184,51 @@ fn own_connection_panel(cx: &App, palette: &Palette) -> Stateful<Div> {
             )
         })
         .child(connection_row(
-            "Average / worst",
+            text::online::AVERAGE_WORST.as_str(),
             stats.map_or("—".into(), |(_, average, worst)| {
-                format!("{average} / {} ms", worst.round())
+                text::online::ms(&average, &worst.round())
             }),
             palette,
         ))
         .child(connection_row(
-            "Last move accepted in",
+            text::online::LAST_MOVE_ACCEPTED_IN.as_str(),
             online
                 .move_ack
-                .map_or("—".into(), |ms| format!("{} ms", ms.round())),
+                .map_or("—".into(), |ms| text::online::ms_2(&ms.round())),
             palette,
         ))
         .child(connection_row(
-            "Downloaded this account",
+            text::online::DOWNLOADED_THIS_ACCOUNT.as_str(),
             widgets::format_bytes(downloaded),
             palette,
         ))
-        .child(div().text_color(palette.text_muted).child(format!(
-            "Measured against lichess.org every {} s",
-            crate::state::PRESENCE_EVERY.as_secs()
-        )))
+        .child(div().text_color(palette.text_muted).child(
+            text::online::measured_against_lichess_org_every_s(
+                crate::state::PRESENCE_EVERY.as_secs(),
+            ),
+        ))
 }
 
 /// The opponent's connection as Lichess reports it.
 fn opponent_connection_panel(cx: &App, palette: &Palette) -> Stateful<Div> {
     let online = crate::state::handle(cx).read(cx);
     let model = online.model();
-    let name = model.online_opponent.clone();
+    let name = text::said(&model.online_opponent);
     let them = model.opponent_id.to_lowercase();
     let entry = online
         .presence
         .as_ref()
         .and_then(|report| report.users.get(&them));
     let (status, signal) = if model.opponent_gone {
-        ("Disconnected".to_string(), "—".to_string())
+        (text::online::DISCONNECTED.to_string(), "—".to_string())
     } else {
         match entry {
-            None => ("Checking…".to_string(), "—".to_string()),
+            None => (text::online::CHECKING.to_string(), "—".to_string()),
             Some(entry) => (
                 if entry.online {
-                    "Online".to_string()
+                    text::online::ONLINE.to_string()
                 } else {
-                    "Offline".to_string()
+                    text::OFFLINE.to_string()
                 },
                 entry
                     .signal
@@ -219,7 +236,7 @@ fn opponent_connection_panel(cx: &App, palette: &Palette) -> Stateful<Div> {
                     .and_then(serde_json::Number::as_u64)
                     .filter(|signal| (1..=4).contains(signal))
                     .map_or("—".into(), |signal| {
-                        format!("{} · {signal} of 4", QUALITY[signal as usize])
+                        text::online::of_4(QUALITY[signal as usize], signal)
                     }),
             ),
         }
@@ -229,14 +246,22 @@ fn opponent_connection_panel(cx: &App, palette: &Palette) -> Stateful<Div> {
         .w(px(220.))
         .gap(space::S)
         .text_size(font::SMALL)
-        .aria_label(format!("{name}'s connection"))
+        .aria_label(text::online::s_connection(&name))
         .child(div().font_weight(FontWeight::MEDIUM).child(name))
-        .child(connection_row("Status", status, palette))
-        .child(connection_row("Signal", signal, palette))
+        .child(connection_row(
+            text::online::STATUS.as_str(),
+            status,
+            palette,
+        ))
+        .child(connection_row(
+            text::online::SIGNAL.as_str(),
+            signal,
+            palette,
+        ))
         .child(
             div()
                 .text_color(palette.text_muted)
-                .child("As reported by Lichess"),
+                .child(text::online::AS_REPORTED_BY_LICHESS),
         )
 }
 
@@ -253,16 +278,19 @@ pub(super) fn connection(
     let (text, color) = if mine {
         let me = online.account().to_lowercase();
         match online.latency.last() {
-            None => ("Measuring…".to_string(), palette.text_muted),
+            None => (text::online::MEASURING.to_string(), palette.text_muted),
             Some(ms) => {
                 let offline = report
                     .and_then(|r| r.users.get(&me))
                     .is_some_and(|entry| !entry.online);
                 (
-                    format!(
-                        "{} · {} ms",
-                        if offline { "Offline" } else { "Online" },
-                        ms.round()
+                    text::online::status_ping(
+                        if offline {
+                            text::OFFLINE
+                        } else {
+                            text::online::ONLINE
+                        },
+                        &ms.round(),
                     ),
                     if offline {
                         palette.error
@@ -273,18 +301,18 @@ pub(super) fn connection(
             }
         }
     } else if online.model().opponent_gone {
-        ("Away".to_string(), palette.warning)
+        (text::online::AWAY.to_string(), palette.warning)
     } else {
         let them = online.model().opponent_id.to_lowercase();
         match report.and_then(|r| r.users.get(&them)) {
             Some(entry) => {
                 if entry.online {
-                    ("Online".to_string(), palette.success)
+                    (text::online::ONLINE.to_string(), palette.success)
                 } else {
-                    ("Offline".to_string(), palette.error)
+                    (text::OFFLINE.to_string(), palette.error)
                 }
             }
-            _ => ("Checking…".to_string(), palette.text_muted),
+            _ => (text::online::CHECKING.to_string(), palette.text_muted),
         }
     };
     let palette = *palette;
@@ -337,7 +365,7 @@ impl OnlinePage {
                         .primary()
                         .icon(icon("refresh-cw"))
                         // gpui-lints: allow(icon_per_label) reconnects the game, not the account
-                        .label("Reconnect")
+                        .label(text::online::RECONNECT)
                         .loading(online.busy)
                         .on_click(|_, _, cx| {
                             crate::state::handle(cx).update(cx, |online, cx| online.reconnect(cx))
@@ -348,7 +376,7 @@ impl OnlinePage {
                 row.child(
                     Button::new("online-watch")
                         .primary()
-                        .label("Watch")
+                        .label(text::PAGE_WATCH)
                         .on_click(move |_, window, cx| {
                             crate::state::handle(cx).update(cx, |online, cx| online.stop(cx));
                             follow(Link::WatchGame(id.clone()), window, cx)
@@ -365,7 +393,7 @@ impl OnlinePage {
                                 button.outline()
                             }
                         })
-                        .label("Account settings")
+                        .label(text::online::ACCOUNT_SETTINGS)
                         .on_click(|_, window, cx| {
                             kchess_ui_nav::shell::open_settings(
                                 kchess_ui_nav::sections::Section::Accounts,
@@ -379,7 +407,7 @@ impl OnlinePage {
                 row.child(
                     Button::new("online-another")
                         .ghost()
-                        .label("Find another game")
+                        .label(text::online::FIND_ANOTHER_GAME)
                         .on_click(|_, _, cx| {
                             crate::state::handle(cx).update(cx, |online, cx| online.stop(cx))
                         }),
@@ -401,11 +429,11 @@ pub(super) enum Failure {
 impl Failure {
     pub(super) fn title(self) -> &'static str {
         match self {
-            Failure::Checking => "Checking game status",
-            Failure::Login => "Sign in again",
-            Failure::Refused => "Lichess won't open this game here",
-            Failure::Interrupted => "Connection interrupted",
-            Failure::Elsewhere => "Open on another device",
+            Failure::Checking => text::online::CHECKING_GAME_STATUS.as_str(),
+            Failure::Login => text::online::SIGN_IN_AGAIN.as_str(),
+            Failure::Refused => text::online::LICHESS_WONT_OPEN_THIS_GAME_HERE.as_str(),
+            Failure::Interrupted => text::online::CONNECTION_INTERRUPTED.as_str(),
+            Failure::Elsewhere => text::online::OPEN_ON_ANOTHER_DEVICE.as_str(),
         }
     }
 }

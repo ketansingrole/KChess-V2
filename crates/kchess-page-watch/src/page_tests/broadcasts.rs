@@ -95,7 +95,9 @@ fn round_update(
         round_id: round.into(),
         games,
         ended: ended.map(|_| true),
-        error: ended.filter(|error| !error.is_empty()).map(str::to_string),
+        error: ended
+            .filter(|error| !error.is_empty())
+            .map(kchess_contracts::said::Said::data),
     })
 }
 
@@ -244,7 +246,7 @@ fn a_cover_is_asked_of_the_core_once_and_shown(cx: &mut gpui_kit::TestAppContext
                     Ok(from(json!({ "format": "png", "base64": "iVBORw0KGgo=" })))
                 } else {
                     Err(kchess_contracts::error::CoreError::new(
-                        "Lichess did not send this picture.",
+                        kchess_contracts::said::LICHESS_DID_NOT_SEND_THIS_PICTURE,
                     ))
                 }
             });

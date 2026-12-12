@@ -6,7 +6,7 @@ crate::wire_enum!(
     }
 );
 crate::wire_enum!(
-    EngineLevel, ENGINE_LEVELS refused "Invalid engine level." {
+    EngineLevel, ENGINE_LEVELS refused crate::said::CHECK_INVALID_ENGINE_LEVEL {
         Beginner = "beginner",
         Novice = "novice",
         Casual = "casual",
@@ -79,7 +79,7 @@ crate::union!(
     }
 );
 crate::union!(
-    TournamentSystem refused "Invalid tournament." {
+    TournamentSystem refused crate::said::CHECK_INVALID_TOURNAMENT {
         Arena = "arena",
         Swiss = "swiss",
     }
@@ -102,23 +102,23 @@ pub const PERF_TYPES: &[&str] = &crate::perf::PERF_KEYS;
 pub const EXPLORER_RATINGS: [f64; 9] = [
     400.0, 1000.0, 1200.0, 1400.0, 1600.0, 1800.0, 2000.0, 2200.0, 2500.0,
 ];
-pub const TV_CHANNELS: [(&str, &str); 16] = [
-    ("best", "Top rated"),
-    ("bullet", "Bullet"),
-    ("blitz", "Blitz"),
-    ("rapid", "Rapid"),
-    ("classical", "Classical"),
-    ("ultraBullet", "UltraBullet"),
-    ("chess960", "Chess960"),
-    ("kingOfTheHill", "King of the Hill"),
-    ("threeCheck", "Three-check"),
-    ("antichess", "Antichess"),
-    ("atomic", "Atomic"),
-    ("horde", "Horde"),
-    ("racingKings", "Racing Kings"),
-    ("crazyhouse", "Crazyhouse"),
-    ("bot", "Bots"),
-    ("computer", "Computer"),
+pub const TV_CHANNELS: [(&str, crate::said::Said); 16] = [
+    ("best", crate::said::TV_BEST),
+    ("bullet", crate::said::TV_BULLET),
+    ("blitz", crate::said::TV_BLITZ),
+    ("rapid", crate::said::TV_RAPID),
+    ("classical", crate::said::TV_CLASSICAL),
+    ("ultraBullet", crate::said::TV_ULTRA_BULLET),
+    ("chess960", crate::said::TV_CHESS960),
+    ("kingOfTheHill", crate::said::TV_KING_OF_THE_HILL),
+    ("threeCheck", crate::said::TV_THREE_CHECK),
+    ("antichess", crate::said::TV_ANTICHESS),
+    ("atomic", crate::said::TV_ATOMIC),
+    ("horde", crate::said::TV_HORDE),
+    ("racingKings", crate::said::TV_RACING_KINGS),
+    ("crazyhouse", crate::said::TV_CRAZYHOUSE),
+    ("bot", crate::said::TV_BOT),
+    ("computer", crate::said::TV_COMPUTER),
 ];
 
 pub const MAX_DOCUMENT: usize = 2_000_000;

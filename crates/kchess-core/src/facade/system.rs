@@ -28,7 +28,12 @@ impl SystemApi for Core {
         let data_dir = self.data_dir();
         tokio::task::spawn_blocking(move || kchess_host::disk::folder_bytes(&data_dir))
             .await
-            .map_err(|cause| CoreError::caused_by("The profile's size could not be read.", cause))
+            .map_err(|cause| {
+                CoreError::caused_by(
+                    kchess_contracts::said::THE_PROFILES_SIZE_COULD_NOT_BE_READ,
+                    cause,
+                )
+            })
     }
 
     async fn leftover_size(&self) -> Result<u64> {
@@ -36,7 +41,10 @@ impl SystemApi for Core {
         tokio::task::spawn_blocking(move || crate::leftovers::bytes(&data_dir))
             .await
             .map_err(|cause| {
-                CoreError::caused_by("The earlier versions' files could not be measured.", cause)
+                CoreError::caused_by(
+                    kchess_contracts::said::THE_EARLIER_VERSIONS_FILES_COULD_NOT_BE,
+                    cause,
+                )
             })
     }
 
@@ -45,10 +53,16 @@ impl SystemApi for Core {
         tokio::task::spawn_blocking(move || crate::leftovers::remove(&data_dir))
             .await
             .map_err(|cause| {
-                CoreError::caused_by("The earlier versions' files could not be removed.", cause)
+                CoreError::caused_by(
+                    kchess_contracts::said::THE_EARLIER_VERSIONS_FILES_COULD_NOT_BE_2,
+                    cause,
+                )
             })?
             .map_err(|cause| {
-                CoreError::caused_by("The earlier versions' files could not be removed.", cause)
+                CoreError::caused_by(
+                    kchess_contracts::said::THE_EARLIER_VERSIONS_FILES_COULD_NOT_BE_2,
+                    cause,
+                )
             })
     }
 
@@ -89,7 +103,7 @@ impl SystemApi for Core {
         let (host, data_dir) = (Arc::clone(&self.host), self.data_dir());
         tokio::task::spawn_blocking(move || crate::themes::custom_themes(&*host, &data_dir))
             .await
-            .map_err(|_| CoreError::new("Custom themes could not be read."))?
+            .map_err(|_| CoreError::new(kchess_contracts::said::CUSTOM_THEMES_COULD_NOT_BE_READ))?
     }
 
     async fn network(&self) -> Result<NetworkState> {

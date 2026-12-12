@@ -5,11 +5,14 @@
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::select::{Select, SelectState};
-use gpui_kit::component::{Disableable as _, IndexPath, WindowExt as _, h_flex};
+use gpui_kit::component::{Disableable as _, IndexPath, WindowExt as _};
 use gpui_kit::*;
 use kchess_domain::variant::Variant;
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::icon;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 use super::{CLOCKS, chess960, drawn};
@@ -42,21 +45,23 @@ pub fn chess960_number(fen: &str) -> Option<i64> {
 
 /// "Crazyhouse start": what an empty FEN field starts from.
 pub fn start_label(variant: Variant) -> String {
-    format!("{} start", variant.label())
+    text::board::start(text::variant_named(variant).as_str())
 }
 
 /// `variants`' list, on the one at `row`.
-pub fn variant_select<T: 'static>(
-    variants: impl Iterator<Item = Variant>,
+pub fn variant_select<T: 'static, I: Iterator<Item = Variant>>(
+    variants: impl Fn() -> I + 'static,
     row: usize,
     window: &mut Window,
     cx: &mut Context<T>,
 ) -> Choices {
     cx.new(|cx| {
-        SelectState::new(
-            variants
-                .map(|variant| SharedString::from(variant.label()))
-                .collect(),
+        kchess_ui::relabel::select(
+            move |_| {
+                variants()
+                    .map(|variant| SharedString::from(text::variant_named(variant).as_str()))
+                    .collect()
+            },
             Some(IndexPath::new(row)),
             window,
             cx,
@@ -96,8 +101,8 @@ pub fn draw_number(number: &Entity<InputState>, window: &mut Window, cx: &mut Ap
 /// The variant's list, with what is different about the variant chosen under it.
 pub fn variant_field(variant: &Choices, hint: Option<String>, palette: &Palette) -> Div {
     widgets::field(
-        "Variant",
-        Select::new(variant).accessibility_label("Choose a variant"),
+        text::board::VARIANT.as_str(),
+        Select::new(variant).accessibility_label(text::board::CHOOSE_A_VARIANT),
         None,
         palette,
     )
@@ -121,8 +126,8 @@ pub fn chess960_field(
         .gap(space::S)
         .child(
             widgets::field(
-                "Position number (0–959)",
-                Input::new(number).aria_label("Position number (0–959)"),
+                text::board::POSITION_NUMBER_0959.as_str(),
+                Input::new(number).aria_label(text::board::POSITION_NUMBER_0959),
                 problem,
                 palette,
             )
@@ -132,7 +137,7 @@ pub fn chess960_field(
             Button::new("random-960")
                 .outline()
                 .icon(icon("shuffle"))
-                .label("Random")
+                .label(text::board::RANDOM)
                 .on_click(on_random),
         )
 }
@@ -144,8 +149,8 @@ pub fn start_fen_field(
     palette: &Palette,
 ) -> Div {
     widgets::field(
-        "Start from a FEN (optional)",
-        Input::new(fen).aria_label("Start from a FEN (optional)"),
+        text::board::START_FROM_A_FEN_OPTIONAL.as_str(),
+        Input::new(fen).aria_label(text::board::START_FROM_A_FEN_OPTIONAL),
         problem,
         palette,
     )
@@ -159,12 +164,12 @@ pub fn actions(
     on_start: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Div {
     h_flex()
-        .justify_end()
+        .justify_row_end()
         .gap(space::S)
         .child(
             Button::new(cancel)
                 .ghost()
-                .label("Cancel")
+                .label(text::CANCEL)
                 .on_click(|_, window, cx| window.close_dialog(cx)),
         )
         .child(

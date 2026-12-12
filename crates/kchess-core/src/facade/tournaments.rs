@@ -513,7 +513,7 @@ impl TournamentsApi for Core {
         );
         if pgn.trim().is_empty() {
             return Err(kchess_contracts::error::CoreError::new(
-                "This bulk pairing has no games yet.",
+                kchess_contracts::said::THIS_BULK_PAIRING_HAS_NO_GAMES_YET,
             ));
         }
         let saved = self

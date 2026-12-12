@@ -5,15 +5,17 @@
 use gpui_kit::component::Disableable as _;
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
 use gpui_kit::component::dialog::AlertDialog;
-use gpui_kit::component::{Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, v_flex};
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::AiModelName;
 use kchess_contracts::types::{
     AiConnection, AiEffort, AiExplanation, AiModelList, AiProblem, AiRequest, AiRequestFields,
 };
+use kchess_ui::direction::h_flex;
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui_app::log::ResultExt as _;
 use shakmaty::Color;
@@ -25,7 +27,7 @@ use kchess_ui::icon;
 /// Where a person manages what apps may spend of their plan.
 pub const USAGE_SETTINGS: &str = "https://chatgpt.com/#settings";
 
-pub const SENT_TO_OPENAI: &str = "When you ask for an explanation, the position, the move and the engine's best line go to OpenAI, and nothing else";
+pub const SENT_TO_OPENAI: kchess_ui::text::Message = text::board::WHEN_YOU_ASK_FOR_AN_EXPLANATION;
 
 /// The connection, and the models it may use.
 pub struct Ai {
@@ -207,11 +209,9 @@ impl Ai {
 fn welcome(window: &mut Window, cx: &mut App) {
     crate::widgets::open_alert_dialog(window, cx, |dialog: AlertDialog, _, _| {
         dialog
-            .title("Using your ChatGPT plan")
-            .description(
-                "Explanations you ask for use your ChatGPT plan. Manage usage in ChatGPT settings.",
-            )
-            .ok_text("Got it")
+            .title(text::board::USING_YOUR_CHATGPT_PLAN)
+            .description(text::board::EXPLANATIONS_YOU_ASK_FOR_USE_YOUR)
+            .ok_text(text::board::GOT_IT)
             .ok_variant(ButtonVariant::Primary)
     });
 }
@@ -282,12 +282,12 @@ impl Explainer {
 /// What a refusal says.
 fn refusal_text(problem: AiProblem) -> &'static str {
     match problem {
-        AiProblem::Connect => "Sign in to ChatGPT again.",
-        AiProblem::Limit => "ChatGPT usage limit reached.",
-        AiProblem::Ineligible => "This ChatGPT plan can't be used here.",
-        AiProblem::Unsupported => "This model can't answer here.",
-        AiProblem::Unverified => "No reliable explanation for this one.",
-        AiProblem::Unavailable => "ChatGPT is unavailable.",
+        AiProblem::Connect => text::board::SIGN_IN_TO_CHATGPT_AGAIN.as_str(),
+        AiProblem::Limit => text::board::CHATGPT_USAGE_LIMIT_REACHED.as_str(),
+        AiProblem::Ineligible => text::board::THIS_CHATGPT_PLAN_CANT_BE_USED.as_str(),
+        AiProblem::Unsupported => text::board::THIS_MODEL_CANT_ANSWER_HERE.as_str(),
+        AiProblem::Unverified => text::board::NO_RELIABLE_EXPLANATION_FOR_THIS_ONE.as_str(),
+        AiProblem::Unavailable => text::board::CHATGPT_IS_UNAVAILABLE.as_str(),
     }
 }
 
@@ -295,7 +295,7 @@ fn manage_usage(id: &'static str) -> Button {
     Button::new(id)
         .ghost()
         .small()
-        .label("Manage usage")
+        .label(text::board::MANAGE_USAGE)
         .on_click(|_, _, cx| cx.open_url(USAGE_SETTINGS))
 }
 
@@ -417,7 +417,9 @@ pub fn explain_block(
     };
     Some(match phase {
         None => button(label).on_click(ask).into_any_element(),
-        Some(Phase::Asking) => button("Explaining…").disabled(true).into_any_element(),
+        Some(Phase::Asking) => button(text::board::EXPLAINING.as_str())
+            .disabled(true)
+            .into_any_element(),
         Some(Phase::Said(text)) => panel(said(&text, &request, orientation, palette))
             .child(
                 h_flex()
@@ -425,7 +427,7 @@ pub fn explain_block(
                     .justify_between()
                     .text_size(font::SMALL)
                     .text_color(muted)
-                    .child("Using ChatGPT plan")
+                    .child(text::board::USING_CHATGPT_PLAN)
                     .child(manage_usage("ai-manage-usage")),
             )
             .into_any_element(),
@@ -435,7 +437,7 @@ pub fn explain_block(
                     Button::new("ai-connect-again")
                         .outline()
                         .small()
-                        .label("Continue with ChatGPT")
+                        .label(text::board::CONTINUE_WITH_CHATGPT)
                         .on_click(move |_, window, cx| {
                             ai.update(cx, |ai, cx| ai.connect(window, cx));
                         })

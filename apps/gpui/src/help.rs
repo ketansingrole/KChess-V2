@@ -1,7 +1,9 @@
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::text::TextView;
-use gpui_kit::component::{Selectable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Selectable as _, Sizable as _, WindowExt as _, v_flex};
 use gpui_kit::*;
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
 use kchess_ui::theme::font;
 
@@ -249,7 +251,7 @@ pub(crate) fn open(key: Option<&str>, window: &mut Window, cx: &mut App) {
                     .outline()
                     .small()
                     .icon(icon("message-circle"))
-                    .label("Report a problem…")
+                    .label(kchess_ui::text::app::REPORT_A_PROBLEM_2)
                     .on_click(|_, window, cx| {
                         window.close_dialog(cx);
                         crate::report::open(window, cx);
@@ -260,11 +262,11 @@ pub(crate) fn open(key: Option<&str>, window: &mut Window, cx: &mut App) {
                 Button::new("help-close")
                     .primary()
                     .small()
-                    .label("Close")
+                    .label(kchess_ui::text::app::CLOSE)
                     .on_click(|_, window, cx| window.close_dialog(cx)),
             );
         dialog
-            .title("KChess Help")
+            .title(kchess_ui::text::app::KCHESS_HELP)
             .w(width)
             .child(div().h(height).child(view.clone()))
             .footer(footer)
@@ -282,7 +284,7 @@ impl Render for HelpView {
         let list = v_flex()
             .id("help-articles")
             .role(Role::List)
-            .aria_label("Articles")
+            .aria_label(kchess_ui::text::app::ARTICLES)
             .flex_none()
             .w(px(200.))
             .h_full()
@@ -294,7 +296,7 @@ impl Render for HelpView {
                     .ghost()
                     .small()
                     .w_full()
-                    .justify_start()
+                    .justify_row_start()
                     .icon(icon(article.icon))
                     .label(article.title())
                     .selected(selected)
@@ -311,7 +313,7 @@ impl Render for HelpView {
             .min_w_0()
             .h_full()
             .overflow_y_scroll()
-            .pr(space::S)
+            .pad_end(space::S)
             .gap(space::S)
             .child(
                 div()

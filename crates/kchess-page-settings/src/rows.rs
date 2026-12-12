@@ -1,4 +1,5 @@
 use super::*;
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
 use kchess_ui::theme::font;
 
@@ -92,7 +93,7 @@ impl RowMark {
         )
         .absolute()
         .top_0()
-        .left_0()
+        .inset_start_0()
         .size_full();
         let primary = palette.primary;
         let lit = div()
@@ -215,14 +216,17 @@ impl Rows {
                     crate::settings::change(cx, move |settings| set(settings, checked));
                 }),
         );
-        let reset = self.reset(toggle.title, defaults::Reset::toggle(toggle, settings));
+        let reset = self.reset(
+            toggle.title.as_str(),
+            defaults::Reset::toggle(toggle, settings),
+        );
         let row = widgets::resettable_row(
             info(toggle.title, toggle.hint.map(SharedString::from), palette).min_w_0(),
             control,
             reset,
         )
         .into_any_element();
-        self.push(toggle.title, row, palette);
+        self.push(toggle.title.as_str(), row, palette);
         self
     }
 
@@ -273,7 +277,7 @@ impl Rows {
 
 pub(super) fn choice<T: Copy + PartialEq + 'static>(
     id: &'static str,
-    items: &[(T, &'static str, Option<Icon>)],
+    items: &[(T, kchess_ui::text::Message, Option<Icon>)],
     current: T,
     set: impl Fn(&mut SettingsFields, T) + Clone + 'static,
     palette: &Palette,

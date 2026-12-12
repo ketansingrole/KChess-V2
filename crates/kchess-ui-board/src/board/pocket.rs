@@ -7,6 +7,7 @@ use gpui_kit::component::h_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use shakmaty::{Color, Piece, Role};
 
@@ -51,9 +52,9 @@ pub fn pocket(board: &Entity<ChessBoard>, color: Color, cx: &App) -> Option<AnyE
     let palette = *cx.global::<Palette>();
     let set = looks::piece_set(&crate::settings::frontend(cx).piece_set).to_string();
     let side = if color == Color::White {
-        "White"
+        text::SIDE_WHITE
     } else {
-        "Black"
+        text::SIDE_BLACK
     };
     let cell = px(28.);
     let slots = ROLES.into_iter().map(|role| {
@@ -61,9 +62,10 @@ pub fn pocket(board: &Entity<ChessBoard>, color: Color, cx: &App) -> Option<AnyE
         let image = SharedString::from(looks::piece_path(&set, Piece { color, role }));
         let can_drop = drops.contains(&role);
         let selected = picked == Some(role);
-        let label = format!(
-            "{side} {} in hand: {count}",
-            kchess_domain::material::name(role)
+        let label = text::board::in_hand(
+            side,
+            text::piece_named(kchess_domain::material::name(role)).as_str(),
+            count,
         );
         let entity = board.downgrade();
         let ghost = image.clone();

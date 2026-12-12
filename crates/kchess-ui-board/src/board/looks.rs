@@ -1,3 +1,4 @@
+use kchess_ui::text;
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, LazyLock};
 
@@ -37,7 +38,7 @@ fn hex<'de, D: serde::Deserializer<'de>>(from: D) -> Result<u32, D::Error> {
     text.strip_prefix('#')
         .filter(|digits| digits.len() == 6)
         .and_then(|digits| u32::from_str_radix(digits, 16).ok())
-        .ok_or_else(|| serde::de::Error::custom(format!("{text} is not #rrggbb")))
+        .ok_or_else(|| serde::de::Error::custom(text::board::is_not_rrggbb(&text)))
 }
 
 impl Surface {

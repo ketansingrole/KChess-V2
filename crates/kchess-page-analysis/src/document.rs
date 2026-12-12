@@ -8,10 +8,12 @@ use crate::game::tree::moves_of;
 use crate::study_bar::StudyBar;
 use crate::widgets;
 use gpui_kit::*;
+use kchess_contracts::said::Said;
 use kchess_domain::result::GameResult;
 use kchess_domain::variant::Setup;
 use kchess_ui::notice::Notice;
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::text;
 use shakmaty::Color;
 
 impl AnalysisPage {
@@ -42,8 +44,12 @@ impl AnalysisPage {
         !self.study.is_empty() && self.root.pgn_text() != self.study_pgn
     }
 
-    pub(crate) fn study_error(&self) -> Option<&str> {
-        self.study_error.as_deref()
+    pub(crate) fn study_failure(&self) -> Option<Said> {
+        self.study_error.clone()
+    }
+
+    pub(crate) fn study_error(&self) -> Option<String> {
+        self.study_error.as_ref().map(text::said)
     }
 
     /// The game's PGN headers (White, Black, Event, Date, Result).
@@ -64,7 +70,10 @@ impl AnalysisPage {
 
     /// The white and black players named in the headers, for a new study's name.
     pub(crate) fn players(&self) -> Option<String> {
-        let (white, black) = (self.header("White"), self.header("Black"));
+        let (white, black) = (
+            self.header(kchess_domain::pgn::tag::WHITE),
+            self.header(kchess_domain::pgn::tag::BLACK),
+        );
         (!white.is_empty() && !black.is_empty()).then(|| format!("{white} – {black}"))
     }
 
@@ -127,7 +136,8 @@ impl AnalysisPage {
             orientation: self.orientation,
             white: self.player_name(Color::White),
             black: self.player_name(Color::Black),
-            result: GameResult::from_key(&self.header("Result")).and_then(GameResult::outcome),
+            result: GameResult::from_key(&self.header(kchess_domain::pgn::tag::RESULT))
+                .and_then(GameResult::outcome),
             player: self.review.origin.as_ref().and_then(|origin| origin.player),
             account: self
                 .review
@@ -167,7 +177,7 @@ impl AnalysisPage {
     /// Copy the moves from the start to `path` as PGN, without the side lines.
     pub(super) fn copy_line(&mut self, path: &str, window: &mut Window, cx: &mut Context<Self>) {
         let pgn = self.root.line_to(path).pgn_text();
-        self.copy(pgn, "Line", window, cx);
+        self.copy(pgn, text::analysis::LINE.as_str(), window, cx);
     }
 
     pub(super) fn copy(
@@ -178,7 +188,7 @@ impl AnalysisPage {
         cx: &mut Context<Self>,
     ) {
         cx.write_to_clipboard(ClipboardItem::new_string(text));
-        window.push_notice(SharedString::from(format!("{what} copied")), cx);
+        window.push_notice(SharedString::from(text::analysis::copied(what)), cx);
     }
 
     /// Cut the move shown and what follows it at once; the notice's Undo (or ⌘Z) brings it back.
@@ -191,9 +201,9 @@ impl AnalysisPage {
         let page = cx.entity().downgrade();
         window.push_notice(
             widgets::action_notification(
-                Notice::new().title("Moves deleted"),
+                Notice::new().title(text::analysis::MOVES_DELETED),
                 "undo-delete-moves",
-                "Undo",
+                text::analysis::UNDO.as_str(),
                 move |window, cx| {
                     page.update(cx, |page, cx| page.undo(window, cx)).ok();
                 },

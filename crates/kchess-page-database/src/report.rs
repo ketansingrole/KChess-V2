@@ -4,7 +4,7 @@
 
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, WindowExt as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
@@ -12,8 +12,11 @@ use kchess_contracts::check::{DatabaseId, PlayerName};
 use kchess_contracts::types::{GameDbPlayerReport, GameDbRecord, GameDbRow, GameDbSideReport};
 use kchess_ui::chart::{ChartPoint, LineChart};
 use kchess_ui::dialog_size::DialogSize;
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::icon;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 use crate::DatabasePage;
@@ -25,9 +28,9 @@ use crate::widgets::{self, KeyboardFocus as _, Pressable as _};
 /// What a record reads as: "Won 12 · Drawn 5 · Lost 3 · 72%".
 pub(crate) fn record_text(record: &GameDbRecord) -> String {
     let parts = [
-        ("Won", record.wins),
-        ("Drawn", record.draws),
-        ("Lost", record.losses),
+        (text::database::WON, record.wins),
+        (text::database::DRAWN, record.draws),
+        (text::database::LOST, record.losses),
     ]
     .map(|(label, count)| format!("{label} {count}"))
     .join(" · ");
@@ -145,9 +148,11 @@ impl PlayerReport {
         let domain =
             kchess_ui_data::rating_history::rating_domain(points.iter().map(|point| point.value));
         let summary = match (report.ratings.first(), report.ratings.last()) {
-            (Some(first), Some(last)) => format!(
-                "Rating from {} in {} to {} in {}",
-                first.rating, first.year, last.rating, last.year
+            (Some(first), Some(last)) => text::database::rating_from_in_to_in(
+                first.rating,
+                first.year,
+                last.rating,
+                last.year,
             ),
             _ => String::new(),
         };
@@ -186,7 +191,7 @@ impl PlayerReport {
             let said = format!(
                 "{}, {}, {}",
                 opening.name,
-                widgets::format_counted(opening.record.games as f64, "game", "games"),
+                text::games_count(text::Count::of(opening.record.games as f64)),
                 record_text(&opening.record)
             );
             h_flex()
@@ -206,11 +211,11 @@ impl PlayerReport {
                     div()
                         .w(px(40.))
                         .flex_none()
-                        .text_right()
+                        .text_align_end()
                         .text_color(muted)
                         .child(opening.record.games.to_string()),
                 )
-                .child(div().w(px(40.)).flex_none().text_right().child(score))
+                .child(div().w(px(40.)).flex_none().text_align_end().child(score))
         });
         v_flex()
             .flex_1()
@@ -223,13 +228,13 @@ impl PlayerReport {
                     .test_support()
                     .aria_label(format!(
                         "{title}: {}",
-                        widgets::format_counted(side.record.games as f64, "game", "games")
+                        text::games_count(text::Count::of(side.record.games as f64))
                     ))
                     .text_size(font::SMALL)
                     .text_color(muted)
                     .child(format!(
                         "{} · {}",
-                        widgets::format_counted(side.record.games as f64, "game", "games"),
+                        text::games_count(text::Count::of(side.record.games as f64)),
                         record_text(&side.record)
                     )),
             )
@@ -261,7 +266,7 @@ impl PlayerReport {
                 .test_support()
                 .role(Role::Button)
                 .keyboard_focus(palette.primary)
-                .aria_label(format!("Won against {opponent}"))
+                .aria_label(text::database::won_against(opponent))
                 .gap(space::S)
                 .px(space::S)
                 .py(space::S_NUDGE)
@@ -285,7 +290,7 @@ impl PlayerReport {
         });
         v_flex()
             .gap(space::XXS)
-            .child(widgets::heading("Best wins", palette))
+            .child(widgets::heading(text::database::BEST_WINS, palette))
             .children(rows)
     }
 }
@@ -299,25 +304,26 @@ impl Render for PlayerReport {
                     .text_color(palette.error)
                     .child(error.clone())
                     .into_any_element(),
-                None => widgets::loading("Reading their games…", &palette).into_any_element(),
+                None => widgets::loading(text::database::READING_THEIR_GAMES, &palette)
+                    .into_any_element(),
             };
             return v_flex().gap(space::M).child(body);
         };
         let games = report.white.record.games + report.black.record.games;
         let summary = [
-            Some(widgets::format_counted(games as f64, "game", "games")),
+            Some(text::games_count(text::Count::of(games as f64))),
             years(&report),
             report
                 .ratings
                 .last()
-                .map(|last| format!("Rated {}", last.rating)),
+                .map(|last| text::database::rated(last.rating)),
             report
                 .ratings
                 .iter()
                 .map(|point| point.rating)
                 .max()
                 .filter(|_| report.ratings.len() > 1)
-                .map(|peak| format!("Peak {peak}")),
+                .map(text::database::peak),
         ]
         .into_iter()
         .flatten()
@@ -343,7 +349,7 @@ impl Render for PlayerReport {
                             .outline()
                             .small()
                             .icon(icon("search"))
-                            .label("Show games")
+                            .label(text::database::SHOW_GAMES)
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.show_games(window, cx)),
                             ),
@@ -359,13 +365,13 @@ impl Render for PlayerReport {
                     .gap(space::XXL)
                     .child(Self::side(
                         "report-white",
-                        "As White",
+                        text::database::AS_WHITE.as_str(),
                         &report.white,
                         &palette,
                     ))
                     .child(Self::side(
                         "report-black",
-                        "As Black",
+                        text::database::AS_BLACK.as_str(),
                         &report.black,
                         &palette,
                     )),

@@ -26,8 +26,8 @@ pub(crate) const MISSES: &str = "repertoire:misses";
 pub(crate) const BROADCAST_ALERTS: &str = "broadcasts:alerts";
 pub(crate) const SCHEDULE: &str = "repertoire:schedule";
 
-const GAMES_FULL: &str = "This game was not saved because Your games has no room left. Export \
-                          the games you want to keep, then delete them in Your games to make room.";
+const GAMES_FULL: kchess_contracts::said::Said =
+    kchess_contracts::said::THIS_GAME_WAS_NOT_SAVED_YOUR_GAMES_HAS_NO_ROOM;
 
 pub fn session(
     host: &dyn Host,
@@ -59,8 +59,8 @@ pub fn remove_archived_game(db: &Connection, id: &str) -> Result<()> {
     Ok(())
 }
 
-pub(crate) const STALE_SESSION: &str =
-    "This game was continued elsewhere. Open it again to see the latest moves.";
+pub(crate) const STALE_SESSION: kchess_contracts::said::Said =
+    kchess_contracts::said::THIS_GAME_WAS_CONTINUED_ELSEWHERE_OPEN_IT;
 
 pub fn save_session_over(
     host: &dyn Host,
@@ -84,9 +84,9 @@ pub fn save_session_over(
 }
 
 fn stored_form(session: &SessionDocument) -> Result<Value> {
-    session
-        .stored()
-        .map_err(|cause| CoreError::caused_by("Could not save the session.", cause))
+    session.stored().map_err(|cause| {
+        CoreError::caused_by(kchess_contracts::said::COULD_NOT_SAVE_THE_SESSION, cause)
+    })
 }
 
 pub(crate) fn session_key(kind: SessionKind) -> String {
@@ -102,7 +102,7 @@ pub(crate) fn save_session(
         db,
         &session_key(kind),
         &stored_form(session)?,
-        "This session is too large to save automatically. Export a PGN copy.",
+        &kchess_contracts::said::THIS_SESSION_IS_TOO_LARGE_TO_SAVE,
     )
     .map(|_| ())
 }
@@ -139,10 +139,9 @@ const ARCHIVE_SIZE: &str = "SELECT COUNT(*) AS count, COALESCE(SUM(length(body))
 
 pub fn write_game(db: &Connection, game: &PlayedGame) -> Result<()> {
     let id = game.id.as_str();
-    let body = js_json(
-        &serde_json::to_value(game)
-            .map_err(|cause| CoreError::caused_by("Could not save the game.", cause))?,
-    );
+    let body = js_json(&serde_json::to_value(game).map_err(|cause| {
+        CoreError::caused_by(kchess_contracts::said::COULD_NOT_SAVE_THE_GAME, cause)
+    })?);
     let (count, bytes): (i64, i64) = db
         .query_row(ARCHIVE_SIZE, params![id], |row| {
             Ok((row.get(0)?, row.get(1)?))
@@ -172,7 +171,7 @@ fn write_mistakes(db: &Connection, items: Vec<Drill>) -> Result<()> {
         db,
         MISTAKES,
         &json!({ "version": 1, "items": items }),
-        "Too many mistakes are saved to keep more.",
+        &kchess_contracts::said::TOO_MANY_MISTAKES_ARE_SAVED_TO_KEEP,
     )
     .map(|_| ())
 }
@@ -476,7 +475,13 @@ pub fn answer_mistake(db: &Connection, id: &str, solved: bool, now: f64) -> Resu
 
 fn write_joined(db: &Connection, entries: Vec<JoinedTournament>) -> Result<()> {
     assert_replaceable(db, JOINED, None, Value::is_array)?;
-    write_document(db, JOINED, &json!(entries), "Too many joined tournaments.").map(|_| ())
+    write_document(
+        db,
+        JOINED,
+        &json!(entries),
+        &kchess_contracts::said::TOO_MANY_JOINED_TOURNAMENTS,
+    )
+    .map(|_| ())
 }
 
 pub fn joined_tournaments(
@@ -557,7 +562,7 @@ pub fn write_broadcast_alerts(db: &Connection, alerts: &[BroadcastAlert]) -> Res
         db,
         BROADCAST_ALERTS,
         &json!(alerts),
-        "Too many broadcast alerts.",
+        &kchess_contracts::said::TOO_MANY_BROADCAST_ALERTS,
     )
     .map(|_| ())
 }
@@ -575,13 +580,17 @@ pub fn change_broadcast_alerts(
 
 fn write_misses(db: &Connection, misses: &RepertoireMisses) -> Result<()> {
     assert_replaceable(db, MISSES, None, Value::is_object)?;
-    let document = serde_json::to_value(misses)
-        .map_err(|cause| CoreError::caused_by("Could not save the repertoire notes.", cause))?;
+    let document = serde_json::to_value(misses).map_err(|cause| {
+        CoreError::caused_by(
+            kchess_contracts::said::COULD_NOT_SAVE_THE_REPERTOIRE_NOTES,
+            cause,
+        )
+    })?;
     write_document(
         db,
         MISSES,
         &document,
-        "Too many repertoire notes are saved.",
+        &kchess_contracts::said::TOO_MANY_REPERTOIRE_NOTES_ARE_SAVED,
     )
     .map(|_| ())
 }
@@ -646,13 +655,14 @@ pub fn review_repertoire_line(
     now: f64,
 ) -> Result<RepertoireSchedule> {
     let mut lines = read_schedule_lines(host, db)?;
-    repetition::record(&mut lines, key, line, correct, now).map_err(CoreError::new)?;
+    repetition::record(&mut lines, key, line, correct, now)
+        .map_err(|refused| CoreError::new(kchess_domain::said::Said::from(refused)))?;
     assert_replaceable(db, SCHEDULE, Some(repetition::SCHEDULE_VERSION), |_| true)?;
     write_document(
         db,
         SCHEDULE,
         &repetition::encode_schedule(&lines),
-        "Too many repertoire lines are scheduled.",
+        &kchess_contracts::said::TOO_MANY_REPERTOIRE_LINES_ARE_SCHEDULED,
     )?;
     Ok(lines)
 }
@@ -827,7 +837,7 @@ mod tests {
         let first = session(&["e2e4"]);
         save(first.clone(), Some(None)).expect("over none");
         let stale = save(session(&["d2d4"]), Some(None)).expect_err("one was saved since");
-        assert_eq!(stale.message, STALE_SESSION);
+        assert_eq!(stale.said, STALE_SESSION);
         assert_eq!(stale.kind, Some(ErrorKind::Conflict));
         assert_eq!(stored(), Some(first.clone()));
 
@@ -849,7 +859,13 @@ mod tests {
             "times": { "white": -5, "black": "x" }, "result": { "reason": "r".repeat(90) },
             "note": "kept by an earlier release",
         });
-        write_document(&db, "session:local", &earlier, "").expect("an earlier session");
+        write_document(
+            &db,
+            "session:local",
+            &earlier,
+            &kchess_contracts::said::Said::data(""),
+        )
+        .expect("an earlier session");
         let read = read_session(&QUIET, &db, SessionKind::Local).expect("read");
         let Some(SessionDocument::Local(local)) = read.clone() else {
             panic!("a local session");
@@ -868,7 +884,7 @@ mod tests {
             result: local
                 .result
                 .map(|end| kchess_domain::records::games::GameEnd {
-                    reason: "r".repeat(90),
+                    reason: kchess_contracts::said::Said::data("r".repeat(90)),
                     ..end
                 }),
             ..match &continued {
@@ -905,7 +921,13 @@ mod tests {
                 .expect("seed");
             assert!(read_studies(&db).is_err());
             let session = json!({"version":1,"pgn":"1. d4 *","path":"","orientation":"white","study":"","chapter":""});
-            write_document(&db, "session:analysis", &session, "").expect("save session");
+            write_document(
+                &db,
+                "session:analysis",
+                &session,
+                &kchess_contracts::said::Said::data(""),
+            )
+            .expect("save session");
             let snapshot = snapshot_of(&QUIET, &db, 1.0).expect("other documents remain readable");
             assert_eq!(snapshot["studyError"], json!(DAMAGED_STUDIES));
             assert_eq!(snapshot["sessions"]["analysis"]["pgn"], json!("1. d4 *"));
@@ -958,7 +980,7 @@ mod tests {
             "1. e4 *",
         )
         .expect_err("removed");
-        assert_eq!(removed.message, super::super::studies::STALE_STUDY);
+        assert_eq!(removed.said, super::super::studies::STALE_STUDY);
         assert_eq!(
             removed.kind,
             Some(kchess_contracts::error::ErrorKind::Conflict)
@@ -966,7 +988,7 @@ mod tests {
         check_based_on(&db, &save("1. d4 *"), "1. e4 *").expect("based on the current chapter");
         study_command(&db, &save("1. d4 *"), 1.0, true).expect("first window saves");
         let stale = check_based_on(&db, &save("1. e4 e5 *"), "1. e4 *").expect_err("second window");
-        assert_eq!(stale.message, super::super::studies::STALE_STUDY);
+        assert_eq!(stale.said, super::super::studies::STALE_STUDY);
         assert_eq!(
             stale.kind,
             Some(kchess_contracts::error::ErrorKind::Conflict)
@@ -1009,7 +1031,7 @@ mod tests {
         assert_eq!(
             check_based_on(&db, &restore_chapter, "1. d4 *")
                 .expect_err("not what the window showed")
-                .message,
+                .said,
             super::super::studies::STALE_STUDY
         );
 
@@ -1059,7 +1081,7 @@ mod tests {
         assert_eq!(studies[0].chapters[0].pgn, "1. e4 e5 *");
         call(json!({"op":"remove", "id":id}), 4.0, None).unwrap();
         let removed = save("1. e4 e5 2. Nf3 *", "1. e4 e5 *").expect_err("removed");
-        assert_eq!(removed.message, super::super::studies::STALE_STUDY);
+        assert_eq!(removed.said, super::super::studies::STALE_STUDY);
         assert!(read_studies(&db).unwrap().is_empty());
     }
 
@@ -1302,7 +1324,7 @@ mod tests {
             let review = store_blunder_review(&db, "local", 20);
             seed(&db, key, body);
             let error = write(&db, &review).expect_err(method);
-            assert_eq!(error.message, DAMAGED_DOCUMENT, "{method}");
+            assert_eq!(error.said, DAMAGED_DOCUMENT, "{method}");
             let kept = read_document_text(&db, key).expect("read").expect("kept");
             assert_eq!(kept, body, "{method} replaced {key}");
             snapshot_of(&QUIET, &db, now).expect("library");

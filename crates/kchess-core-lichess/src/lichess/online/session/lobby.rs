@@ -19,11 +19,16 @@ impl OnlineSession {
         self.sync_streams();
     }
 
-    pub(super) fn lobby_state(&self, account: &str, phase: OnlinePhase, message: Option<&str>) {
+    pub(super) fn lobby_state(
+        &self,
+        account: &str,
+        phase: OnlinePhase,
+        message: Option<&kchess_contracts::said::Said>,
+    ) {
         self.emit(CoreEvent::OnlineLobby(LobbyState {
             account: account.to_string(),
             phase,
-            message: message.map(str::to_string),
+            message: message.cloned(),
         }));
     }
 
@@ -50,7 +55,11 @@ impl OnlineSession {
                 crate::tasks::spawn(async move {
                     let attached = crate::tasks::caught(this.attach(&account, &game_id))
                         .await
-                        .unwrap_or_else(|_| Err(CoreError::new("The game could not be opened.")));
+                        .unwrap_or_else(|_| {
+                            Err(CoreError::new(
+                                kchess_contracts::said::THE_GAME_COULD_NOT_BE_OPENED,
+                            ))
+                        });
                     if let Err(cause) = attached {
                         this.log(
                             Level::Warn,

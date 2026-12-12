@@ -7,6 +7,7 @@
 //! (`KCHESS_USER_DATA_DIR`).
 
 use crate::prefs::ViewPreference;
+use kchess_ui::text::Message;
 use std::collections::BTreeMap;
 use std::time::Duration;
 
@@ -123,7 +124,7 @@ pub(crate) fn start(window: AnyWindowHandle, cx: &mut App) {
                     ..Totals::default()
                 };
                 first.add(collector.collect_unseen().entries);
-                if let Some(open) = first.opens.get(label).and_then(|opens| opens.first()) {
+                if let Some(open) = first.opens.get(&label).and_then(|opens| opens.first()) {
                     first_opens.insert(label, open.as_secs_f64() * 1000.);
                 }
             }
@@ -237,11 +238,15 @@ fn window_report(window: &mut Window, cx: &mut App) -> Value {
     })
 }
 
-fn ended(report: &mut Value, first_opens: BTreeMap<&'static str, f64>, cx: &App) {
+fn ended(report: &mut Value, first_opens: BTreeMap<Message, f64>, cx: &App) {
     report["page"] = json!(shell::current_page(cx).map(|page| format!("{page:?}")));
     report["account"] = json!(crate::accounts::handle(cx).read(cx).active(cx));
     report["online_moves"] = json!(crate::online::handle(cx).read(cx).moves().len());
     if !first_opens.is_empty() {
+        let first_opens: BTreeMap<String, f64> = first_opens
+            .into_iter()
+            .map(|(page, ms)| (page.to_string(), ms))
+            .collect();
         report["first_open_ms"] = json!(first_opens);
     }
     let launch = crate::launch::times(cx);
@@ -427,8 +432,8 @@ fn decode(value: &str) -> String {
 }
 
 /// The pages `pages-tour` opens in turn: the sidebar's, then Settings.
-fn tour() -> Vec<(Page, &'static str)> {
-    let mut pages: Vec<(Page, &'static str)> =
+fn tour() -> Vec<(Page, Message)> {
+    let mut pages: Vec<(Page, Message)> =
         Page::all().map(|page| (page, page.info().label)).collect();
     // `KCHESS_BENCH_TOUR=Openings,Home`: those pages alone, in that order, so a page's first
     // opening is measured without the pages before it.
@@ -436,7 +441,7 @@ fn tour() -> Vec<(Page, &'static str)> {
         let all = pages;
         pages = only
             .split(',')
-            .filter_map(|label| all.iter().find(|(_, name)| *name == label).copied())
+            .filter_map(|label| all.iter().find(|(_, name)| *name.text() == *label).copied())
             .collect();
     }
     pages
@@ -519,10 +524,10 @@ struct Totals {
     cpu: Option<Duration>,
     views: BTreeMap<&'static str, ViewTotals>,
     /// The page just opened (`pages-tour`) and when, whose first frame is its opening's.
-    opening: Option<(&'static str, std::time::Instant)>,
+    opening: Option<(Message, std::time::Instant)>,
     /// Each page's openings: from the open, making the page if it is new, to the end of the
     /// frame that drew it.
-    opens: BTreeMap<&'static str, Vec<Duration>>,
+    opens: BTreeMap<Message, Vec<Duration>>,
     input: Option<std::time::Instant>,
     inputs: Vec<Duration>,
 }

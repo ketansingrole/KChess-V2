@@ -2,6 +2,7 @@ use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::*;
 use kchess_domain::variant::Setup;
+use kchess_ui::text;
 
 use super::control::Control;
 use super::{Entry, Heard, VoiceEvent};
@@ -286,7 +287,7 @@ impl VoiceMoves {
             self.record(
                 heard,
                 VoiceOutcome::Invalid,
-                Some("not your move"),
+                Some(text::audio::NOT_YOUR_MOVE.as_str()),
                 &fen,
                 false,
                 cx,
@@ -314,7 +315,8 @@ impl VoiceMoves {
             {
                 Some(choice) => self.choose(choice, VoiceOutcome::Confirmed, cx),
                 None => {
-                    self.control.feedback = Some("Choose one of the numbered moves".into());
+                    self.control.feedback =
+                        Some(text::audio::CHOOSE_ONE_OF_THE_NUMBERED_MOVES.into());
                     Action::Nothing
                 }
             };
@@ -345,7 +347,7 @@ impl VoiceMoves {
                         self.choose(only, VoiceOutcome::Confirmed, cx)
                     }
                     _ => {
-                        self.control.feedback = Some("Say a move, or choose its number".into());
+                        self.control.feedback = Some(text::audio::SAY_A_MOVE_OR_CHOOSE_ITS.into());
                         Action::Nothing
                     }
                 }
@@ -375,9 +377,9 @@ impl VoiceMoves {
                 );
                 self.control.feedback = Some(
                     if heard.unclear {
-                        "Did not catch that. Repeat, or try “Echo four” for E4.".to_string()
+                        text::audio::DIDNT_CATCH_THAT_REPEAT_OR_TRY.to_string()
                     } else {
-                        format!("Heard “{}”: no legal move matches.", heard.text)
+                        text::audio::heard_no_legal_move_matches(&heard.text)
                     }
                     .into(),
                 );
@@ -432,7 +434,7 @@ impl VoiceMoves {
             self.record(
                 heard,
                 VoiceOutcome::Command,
-                Some(&format!("repeat {sans}")),
+                Some(&text::audio::repeat(&sans)),
                 fen,
                 true,
                 cx,
@@ -453,14 +455,9 @@ impl VoiceMoves {
         self.pending = self.record(heard, VoiceOutcome::Pending, Some(&sans), fen, true, cx);
         self.control.feedback = Some(
             match offered.as_slice() {
-                [only] if heard.unclear => {
-                    format!(
-                        "Did you mean {}? Say “confirm”, or repeat the move.",
-                        only.san
-                    )
-                }
-                [only] => format!("Play {}? Say “confirm” or “cancel”.", only.san),
-                _ => "Several moves match: say its number, or select it.".into(),
+                [only] if heard.unclear => text::audio::did_you_mean_say_confirm_or(&only.san),
+                [only] => text::audio::play_say_confirm_or_cancel(&only.san),
+                _ => text::audio::SEVERAL_MOVES_MATCH_SAY_ITS_NUMBER.into(),
             }
             .into(),
         );
@@ -471,7 +468,7 @@ impl VoiceMoves {
     fn choose(&mut self, choice: Choice, outcome: VoiceOutcome, cx: &App) -> Action {
         self.settle(outcome, Some(&choice.san), cx);
         self.choices.clear();
-        self.control.feedback = Some(format!("Played {}", choice.san).into());
+        self.control.feedback = Some(text::audio::played(&choice.san).into());
         Action::Play(choice.uci)
     }
 
@@ -503,7 +500,7 @@ impl VoiceMoves {
                     .size(kchess_ui::widgets::ICON_TARGET)
                     .ghost()
                     .icon(icon("x"))
-                    .accessibility_label("Cancel move")
+                    .accessibility_label(text::audio::CANCEL_MOVE)
                     .on_click(move |_, window, cx| cancel(window, cx))
                     .into_any_element(),
             );
@@ -526,7 +523,7 @@ impl VoiceMoves {
     pub(crate) fn cancel(&mut self, cx: &App) {
         self.settle(VoiceOutcome::Cancelled, None, cx);
         self.choices.clear();
-        self.control.feedback = Some("Move cancelled".into());
+        self.control.feedback = Some(text::audio::MOVE_CANCELLED.into());
     }
 }
 

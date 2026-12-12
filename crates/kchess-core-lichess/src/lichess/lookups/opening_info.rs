@@ -51,7 +51,9 @@ struct SavedHistory {
 
 fn legal_line(moves: &[String]) -> CoreResult<&[String]> {
     if moves.len() > MAX_LINE_MOVES || line_fens(moves).is_none() {
-        return Err(CoreError::new("That line is not legal."));
+        return Err(CoreError::new(
+            kchess_contracts::said::THAT_LINE_IS_NOT_LEGAL,
+        ));
     }
     Ok(moves)
 }
@@ -273,8 +275,9 @@ impl PositionLookups {
         title: &str,
         now: i64,
     ) -> CoreResult<Option<OpeningDescription>> {
-        let mut url = reqwest::Url::parse(&self.wikibooks)
-            .map_err(|cause| CoreError::caused_by("Invalid Wikibooks URL.", cause))?;
+        let mut url = reqwest::Url::parse(&self.wikibooks).map_err(|cause| {
+            CoreError::caused_by(kchess_contracts::said::INVALID_WIKIBOOKS_URL, cause)
+        })?;
         url.query_pairs_mut()
             .append_pair("action", "query")
             .append_pair("prop", "extracts")
@@ -285,8 +288,9 @@ impl PositionLookups {
             .append_pair("formatversion", "2")
             .append_pair("titles", title);
         let text = self.wikibooks(url).await?;
-        let raw: Object<WikiAnswer> = serde_json::from_str(&text)
-            .map_err(|_| CoreError::new("The opening description could not be read."))?;
+        let raw: Object<WikiAnswer> = serde_json::from_str(&text).map_err(|_| {
+            CoreError::new(kchess_contracts::said::THE_OPENING_DESCRIPTION_COULD_NOT_BE_READ)
+        })?;
         Ok(described(raw, title, now))
     }
 
@@ -373,39 +377,46 @@ impl PositionLookups {
                 ("fen", fen),
                 ("speeds", "blitz,rapid,classical"),
             ])
-            .max_bytes(MAX_BYTES, "Opening popularity returned too much data.")
+            .max_bytes(
+                MAX_BYTES,
+                kchess_contracts::said::OPENING_POPULARITY_RETURNED_TOO_MUCH_DATA,
+            )
             .read_text(None)
             .await
             .map_err(|cause| {
                 explorer_error(
                     cause,
-                    "Opening popularity could not be loaded. Check your connection.",
+                    kchess_contracts::said::OPENING_POPULARITY_COULD_NOT_BE_LOADED_CHECK,
                 )
             })?;
-        serde_json::from_str(&text)
-            .map_err(|_| CoreError::new("Opening popularity could not be read."))
+        serde_json::from_str(&text).map_err(|_| {
+            CoreError::new(kchess_contracts::said::OPENING_POPULARITY_COULD_NOT_BE_READ)
+        })
     }
 
     async fn wikibooks(&self, url: reqwest::Url) -> CoreResult<String> {
         const WHAT: &str = "The opening description";
         let unreachable = || {
-            CoreError::new(format!(
-                "{WHAT} could not be loaded. Check your connection."
-            ))
+            CoreError::new(
+                kchess_contracts::said::could_not_be_loaded_check_your_connection(WHAT.to_string()),
+            )
             .with_kind(ErrorKind::Offline)
         };
         let attempt = async {
             let response = self.http.get(url).send().await.map_err(|_| unreachable())?;
             if !response.status().is_success() {
-                return Err(CoreError::new(format!(
-                    "{WHAT} could not be loaded. Try again shortly."
-                ))
+                return Err(CoreError::new(
+                    kchess_contracts::said::could_not_be_loaded_try_again_shortly(WHAT.to_string()),
+                )
                 .with_kind(ErrorKind::Unavailable));
             }
             crate::lichess::client::read_body(
                 response,
                 &self.lifetime,
-                (MAX_BYTES, "The opening description returned too much data."),
+                (
+                    MAX_BYTES,
+                    kchess_contracts::said::THE_OPENING_DESCRIPTION_RETURNED_TOO_MUCH_DATA,
+                ),
                 None,
             )
             .await
@@ -413,8 +424,10 @@ impl PositionLookups {
         tokio::time::timeout(self.timeout, attempt)
             .await
             .map_err(|_| {
-                CoreError::new(format!("{WHAT} took too long to load."))
-                    .with_kind(ErrorKind::TimedOut)
+                CoreError::new(kchess_contracts::said::took_too_long_to_load(
+                    WHAT.to_string(),
+                ))
+                .with_kind(ErrorKind::TimedOut)
             })?
     }
 }

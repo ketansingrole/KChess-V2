@@ -13,7 +13,10 @@ pub(crate) const CAPACITY: usize = 8 << 20;
 const BUILD_CAPACITY: usize = 16 << 20;
 
 fn io(error: std::io::Error) -> CoreError {
-    CoreError::caused_by("Could not write the position index.", error)
+    CoreError::caused_by(
+        kchess_contracts::said::COULD_NOT_WRITE_THE_POSITION_INDEX,
+        error,
+    )
 }
 
 fn entry(key: u32, game: u32) -> u64 {
@@ -111,7 +114,7 @@ impl DeepBuilder {
         let mut written = 0u64;
         self.merged(|value| {
             if written.is_multiple_of(1 << 20) && cancelled() {
-                return Err(CoreError::new("Import cancelled."));
+                return Err(CoreError::new(kchess_contracts::said::IMPORT_CANCELLED));
             }
             written += 1;
             let key = (value >> 32) as u32;

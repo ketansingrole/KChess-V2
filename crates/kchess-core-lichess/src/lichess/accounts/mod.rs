@@ -250,8 +250,12 @@ struct PerfRatingRaw {
 }
 
 fn decoded<T: serde::de::DeserializeOwned>(raw: &Value, what: &str) -> CoreResult<T> {
-    T::deserialize(raw)
-        .map_err(|cause| CoreError::caused_by(format!("Lichess sent an unreadable {what}."), cause))
+    T::deserialize(raw).map_err(|cause| {
+        CoreError::caused_by(
+            kchess_contracts::said::lichess_sent_an_unreadable(what.to_string()),
+            cause,
+        )
+    })
 }
 
 pub(super) fn profile_key(username: &str, kind: &str) -> String {
@@ -606,7 +610,9 @@ impl Lichess {
             Ok(value) => {
                 let current = || self.account_epoch(account) == epoch;
                 if !current() {
-                    return Err(CoreError::new("Account was logged out."));
+                    return Err(CoreError::new(
+                        kchess_contracts::said::ACCOUNT_WAS_LOGGED_OUT,
+                    ));
                 }
                 if let Err(cause) = self.store.write_api_cache(key, &value, &current).await {
                     self.host.log(
@@ -616,7 +622,9 @@ impl Lichess {
                     );
                 }
                 if !current() {
-                    return Err(CoreError::new("Account was logged out."));
+                    return Err(CoreError::new(
+                        kchess_contracts::said::ACCOUNT_WAS_LOGGED_OUT,
+                    ));
                 }
                 self.remember(key, &value);
                 Ok(value)
@@ -635,7 +643,9 @@ impl Lichess {
                     }
                 };
                 if self.account_epoch(account) != epoch {
-                    return Err(CoreError::new("Account was logged out."));
+                    return Err(CoreError::new(
+                        kchess_contracts::said::ACCOUNT_WAS_LOGGED_OUT,
+                    ));
                 }
                 match stale {
                     Some(stale) => {
@@ -697,7 +707,9 @@ impl Lichess {
         let dismissed = self.store.dismissed_friends().await?;
         let added: Vec<String> = rows.iter().map(|row| row.username.to_lowercase()).collect();
         if epoch != self.login_epoch() {
-            return Err(CoreError::new("Login was cancelled by logout."));
+            return Err(CoreError::new(
+                kchess_contracts::said::LOGIN_WAS_CANCELLED_BY_LOGOUT,
+            ));
         }
         let mut by_name: BTreeMap<String, FollowedUser> = BTreeMap::new();
         let mut following: HashMap<String, Value> = HashMap::new();
@@ -706,7 +718,7 @@ impl Lichess {
             let Ok(auth) = self.signed_in(&row.username, UsageKind::Profile).await else {
                 problems.push(FollowingProblem {
                     account: row.username.clone(),
-                    message: "Its Lichess login is unavailable.".to_string(),
+                    message: kchess_contracts::said::ITS_LICHESS_LOGIN_IS_UNAVAILABLE,
                     needs_reconnect: true,
                 });
                 continue;
@@ -756,10 +768,9 @@ impl Lichess {
                     problems.push(FollowingProblem {
                         account: row.username.clone(),
                         message: if denied {
-                            "Lichess needs your permission to read who this account follows."
-                                .to_string()
+                            kchess_contracts::said::LICHESS_NEEDS_PERMISSION_TO_READ_FOLLOWS
                         } else {
-                            failure.message
+                            failure.said
                         },
                         needs_reconnect: denied,
                     });
@@ -767,7 +778,9 @@ impl Lichess {
             }
         }
         if epoch != self.login_epoch() {
-            return Err(CoreError::new("Login was cancelled by logout."));
+            return Err(CoreError::new(
+                kchess_contracts::said::LOGIN_WAS_CANCELLED_BY_LOGOUT,
+            ));
         }
         {
             let mut last = lock(&self.last_following);
@@ -868,11 +881,14 @@ impl Lichess {
         };
         if pgn.trim().is_empty() {
             return Err(
-                CoreError::new("That game is not on Lichess.").with_kind(ErrorKind::NotFound)
+                CoreError::new(kchess_contracts::said::THAT_GAME_IS_NOT_ON_LICHESS)
+                    .with_kind(ErrorKind::NotFound),
             );
         }
         if pgn.encode_utf16().count() > MAX_PGN_UTF16_UNITS {
-            return Err(CoreError::new("That game is too long to open."));
+            return Err(CoreError::new(
+                kchess_contracts::said::THAT_GAME_IS_TOO_LONG_TO_OPEN,
+            ));
         }
         if let Err(cause) = self
             .store
@@ -944,9 +960,9 @@ impl Lichess {
             })
             .await;
         match result {
-            Err(error) if error.kind == Some(ErrorKind::NotFound) => Err(CoreError::new(format!(
-                "No Lichess player is called {username}."
-            ))),
+            Err(error) if error.kind == Some(ErrorKind::NotFound) => Err(CoreError::new(
+                kchess_contracts::said::no_lichess_player_is_called(username.to_string()),
+            )),
             other => other,
         }
     }
@@ -1006,23 +1022,29 @@ impl Lichess {
 }
 
 pub(crate) fn read_game(value: &Value) -> CoreResult<GameJson> {
-    GameJson::deserialize(value)
-        .map_err(|cause| CoreError::caused_by("Lichess sent an unreadable game record.", cause))
+    GameJson::deserialize(value).map_err(|cause| {
+        CoreError::caused_by(
+            kchess_contracts::said::LICHESS_SENT_AN_UNREADABLE_GAME_RECORD,
+            cause,
+        )
+    })
 }
 
 pub(crate) fn no_such_user(username: &str, error: CoreError) -> CoreError {
     if error.kind == Some(ErrorKind::NotFound) {
-        CoreError::new(format!("No such Lichess user \"{username}\"."))
-            .with_kind(ErrorKind::NotFound)
+        CoreError::new(kchess_contracts::said::no_such_lichess_user(
+            username.to_string(),
+        ))
+        .with_kind(ErrorKind::NotFound)
     } else {
         error
     }
 }
 
 pub(crate) fn login_unavailable(account: &str) -> CoreError {
-    CoreError::new(format!(
-        "@{account}'s Lichess login is unavailable. Reconnect it in Settings › Accounts."
-    ))
+    CoreError::new(
+        kchess_contracts::said::s_lichess_login_is_unavailable_reconnect_it(account.to_string()),
+    )
     .with_kind(ErrorKind::Login)
 }
 

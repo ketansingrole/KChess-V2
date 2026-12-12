@@ -10,6 +10,7 @@ use kchess_contracts::types::{
 use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui_data::game_db::GameDbHandle;
 use std::collections::HashSet;
@@ -87,7 +88,7 @@ impl Directory {
         self.reads.busy()
     }
 
-    pub(super) fn error(&self) -> Option<&SharedString> {
+    pub(super) fn error(&self) -> Option<SharedString> {
         self.reads.error()
     }
 
@@ -195,7 +196,7 @@ impl WatchPage {
                     Ok(Reply::NeedsReconnect) => directory.reads.show_reconnect(),
                     Err(cause) => directory
                         .reads
-                        .show_error(kchess_ui_app::loading::failure("watch", &cause)),
+                        .show_error(kchess_ui_app::loading::failed("watch", &cause)),
                 }
                 cx.notify();
             })
@@ -224,9 +225,9 @@ impl WatchPage {
             .map(|filter| widgets::Pill {
                 icon: None,
                 label: SharedString::new_static(match filter {
-                    Filter::Top => "Top",
-                    Filter::Official => "Official",
-                    Filter::Mine => "Mine",
+                    Filter::Top => text::watch::TOP.as_str(),
+                    Filter::Official => text::watch::OFFICIAL.as_str(),
+                    Filter::Mine => text::watch::MINE.as_str(),
                 }),
                 badge: None,
                 disabled: false,
@@ -258,7 +259,7 @@ impl WatchPage {
             return Some(
                 widgets::reconnect_banner(
                     "broadcast-mine-reconnect",
-                    format!("Connect @{account} again to allow running broadcasts"),
+                    text::watch::connect_again_to_allow_running_broadcasts(&account),
                     false,
                 )
                 .into_any_element(),
@@ -267,8 +268,8 @@ impl WatchPage {
         (directory.mine.is_some() && directory.mine().is_empty()).then(|| {
             widgets::empty_state(
                 icon("radio"),
-                "No broadcasts yet",
-                "A broadcast relays the games of your own event to Lichess, round by round.",
+                text::watch::NO_BROADCASTS_YET,
+                text::watch::A_BROADCAST_RELAYS_THE_GAMES_OF,
                 palette,
             )
             .child(self.new_broadcast_button(cx))
@@ -310,7 +311,7 @@ impl WatchPage {
             .small()
             .outline()
             .icon(icon("plus"))
-            .label("New broadcast")
+            .label(text::watch::NEW_BROADCAST)
             .on_click(cx.listener(|this, _, window, cx| this.edit_event(false, window, cx)))
     }
 
@@ -326,7 +327,7 @@ impl WatchPage {
                 .small()
                 .size(kchess_ui::widgets::ICON_TARGET)
                 .icon(icon("ellipsis"))
-                .accessibility_label("Broadcast")
+                .accessibility_label(text::watch::BROADCAST)
                 .dropdown_menu(move |menu, _, _| {
                     let act = |action: fn(&mut WatchPage, &mut Window, &mut Context<WatchPage>)| {
                         let page = page.clone();
@@ -336,33 +337,35 @@ impl WatchPage {
                     };
                     let mut menu = menu;
                     if round.is_some() {
-                        menu = menu.item(PopupMenuItem::new("Download round").on_click(act(
-                            |this, window, cx| this.download(BroadcastScope::Round, window, cx),
-                        )));
+                        menu = menu.item(PopupMenuItem::new(text::watch::DOWNLOAD_ROUND).on_click(
+                            act(|this, window, cx| {
+                                this.download(BroadcastScope::Round, window, cx)
+                            }),
+                        ));
                     }
-                    menu = menu.item(PopupMenuItem::new("Download event").on_click(act(
-                        |this, window, cx| this.download(BroadcastScope::Tour, window, cx),
-                    )));
+                    menu = menu.item(PopupMenuItem::new(text::watch::DOWNLOAD_EVENT).on_click(
+                        act(|this, window, cx| this.download(BroadcastScope::Tour, window, cx)),
+                    ));
                     if owner {
                         menu = menu
                             .separator()
-                            .item(PopupMenuItem::new("Edit event").on_click(act(
+                            .item(PopupMenuItem::new(text::watch::EDIT_EVENT).on_click(act(
                                 |this, window, cx| this.edit_event(true, window, cx),
                             )))
-                            .item(PopupMenuItem::new("Add round").on_click(act(
+                            .item(PopupMenuItem::new(text::watch::ADD_ROUND).on_click(act(
                                 |this, window, cx| this.edit_round(false, window, cx),
                             )));
                         if round.is_some() {
                             menu = menu
-                                .item(PopupMenuItem::new("Edit round").on_click(act(
+                                .item(PopupMenuItem::new(text::watch::EDIT_ROUND).on_click(act(
                                     |this, window, cx| this.edit_round(true, window, cx),
                                 )))
                                 .item(
-                                    PopupMenuItem::new("Send games").on_click(act(
+                                    PopupMenuItem::new(text::watch::SEND_GAMES).on_click(act(
                                         |this, window, cx| this.send_games(window, cx),
                                     )),
                                 )
-                                .item(PopupMenuItem::new("Reset round").on_click(act(
+                                .item(PopupMenuItem::new(text::watch::RESET_ROUND).on_click(act(
                                     |this, window, cx| this.reset_round(window, cx),
                                 )));
                         }
@@ -389,15 +392,15 @@ impl WatchPage {
             BroadcastScope::Tour => (tour.id.clone(), tour.name.clone()),
         };
         let ask = kchess_ui_data::database_target::Ask {
-            title: "Download games",
+            title: text::watch::DOWNLOAD_GAMES.as_str(),
             choices: kchess_ui_data::database_target::targets(
                 cx.global::<GameDbHandle>().0.read(cx).databases(cx),
                 None,
             ),
-            kind: "Database",
+            kind: text::PAGE_DATABASE_SHORT.as_str(),
             first: None,
             name,
-            confirm: "Download".to_string(),
+            confirm: text::watch::DOWNLOAD.to_string(),
             glyph: "download",
         };
         kchess_ui_data::database_target::open(ask, window, cx, move |into, name, _, cx| {
@@ -422,9 +425,9 @@ impl WatchPage {
         };
         let page = cx.entity().downgrade();
         let title = if editing {
-            "Edit event"
+            text::watch::EDIT_EVENT
         } else {
-            "New broadcast"
+            text::watch::NEW_BROADCAST
         };
         let dialog = cx.new(|cx| EventDialog::new(page, account, tour, window, cx));
         widgets::open_dialog(window, cx, move |dialog_box, _, _| {
@@ -450,7 +453,11 @@ impl WatchPage {
         };
         let page = cx.entity().downgrade();
         let tour = tour.id.clone();
-        let title = if editing { "Edit round" } else { "Add round" };
+        let title = if editing {
+            text::watch::EDIT_ROUND
+        } else {
+            text::watch::ADD_ROUND
+        };
         let dialog = cx.new(|cx| RoundDialog::new(page, account, tour, round, window, cx));
         widgets::open_dialog(window, cx, move |dialog_box, _, _| {
             dialog_box
@@ -483,9 +490,9 @@ impl WatchPage {
         widgets::confirm_danger(
             window,
             cx,
-            "Reset round?",
-            format!("Every game of {name} is removed from Lichess."),
-            "Reset",
+            text::watch::RESET_ROUND_2,
+            text::watch::every_game_of_is_removed_from(&name),
+            text::watch::RESET,
             move |window, cx| {
                 let reset = cx.global::<AppCore>().request(calls::build(|| {
                     Ok(calls::ResetBroadcastRound {
@@ -500,20 +507,20 @@ impl WatchPage {
                         let answer = reset.await;
                         cx.update(|window, cx| match answer {
                             Ok(Reply::Done(_)) => {
-                                window.push_notice("Round reset", cx);
+                                window.push_notice(text::watch::ROUND_RESET, cx);
                                 page.update(cx, |this, cx| {
                                     this.open_tour_at(tour, Some(round), String::new(), window, cx)
                                 })
                                 .ok();
                             }
                             Ok(Reply::NeedsReconnect) => kchess_ui_app::notifications::error(
-                                Some("Lichess needs a new permission"),
-                                format!("Connect @{account} again to allow running broadcasts"),
+                                Some(text::watch::LICHESS_NEEDS_A_NEW_PERMISSION.as_str()),
+                                text::watch::connect_again_to_allow_running_broadcasts(&account),
                                 window,
                                 cx,
                             ),
                             Err(cause) => kchess_ui_app::notifications::error(
-                                Some("Could not reset the round"),
+                                Some(text::watch::COULD_NOT_RESET_THE_ROUND.as_str()),
                                 kchess_ui_app::loading::failure("watch", &cause),
                                 window,
                                 cx,
@@ -545,10 +552,10 @@ fn line(
     window: &mut Window,
     cx: &mut App,
     value: Option<String>,
-    placeholder: &'static str,
+    placeholder: text::Message,
 ) -> Entity<InputState> {
     cx.new(|cx| {
-        let state = InputState::new(window, cx).placeholder(placeholder);
+        let state = InputState::new(window, cx).placeholder_in_language(placeholder, window, cx);
         match value {
             Some(value) => state.default_value(value),
             None => state,
@@ -625,15 +632,25 @@ impl EventDialog {
             .as_ref()
             .map(|tour| tour.info.clone())
             .unwrap_or_default();
-        let name = line(window, cx, editing.as_ref().map(|t| t.name.clone()), "Name");
-        let format = line(window, cx, info.format.clone(), "Format");
-        let location = line(window, cx, info.location.clone(), "Location");
-        let time_control = line(window, cx, info.time_control.clone(), "Time control");
-        let website = line(window, cx, info.website.clone(), "Website");
+        let name = line(
+            window,
+            cx,
+            editing.as_ref().map(|t| t.name.clone()),
+            text::NAME,
+        );
+        let format = line(window, cx, info.format.clone(), text::watch::FORMAT);
+        let location = line(window, cx, info.location.clone(), text::watch::LOCATION);
+        let time_control = line(
+            window,
+            cx,
+            info.time_control.clone(),
+            text::watch::TIME_CONTROL,
+        );
+        let website = line(window, cx, info.website.clone(), text::watch::WEBSITE);
         let description = cx.new(|cx| {
             let state = TextareaState::new(window, cx)
                 .rows(3)
-                .placeholder("Description");
+                .placeholder_in_language(text::watch::DESCRIPTION, window, cx);
             match editing.as_ref().and_then(|t| t.description.clone()) {
                 Some(text) => state.default_value(text),
                 None => state,
@@ -641,12 +658,12 @@ impl EventDialog {
         });
         let visibility = choices(
             vec![
-                Choice::new(BroadcastVisibility::Public.as_str(), "Everyone"),
+                Choice::new(BroadcastVisibility::Public.as_str(), text::watch::EVERYONE),
                 Choice::new(
                     BroadcastVisibility::Unlisted.as_str(),
-                    "Anyone with the link",
+                    text::watch::ANYONE_WITH_THE_LINK,
                 ),
-                Choice::new(BroadcastVisibility::Private.as_str(), "Only you"),
+                Choice::new(BroadcastVisibility::Private.as_str(), text::watch::ONLY_YOU),
             ],
             editing
                 .is_none()
@@ -775,43 +792,46 @@ impl Render for EventDialog {
         let editing = self.editing.is_some();
         v_flex()
             .gap(space::M)
-            .child(field("Name", &self.name))
+            .child(field(text::NAME.as_str(), &self.name))
             .child(pair(
-                field("Format", &self.format),
-                field("Location", &self.location),
+                field(text::watch::FORMAT.as_str(), &self.format),
+                field(text::watch::LOCATION.as_str(), &self.location),
             ))
             .child(pair(
-                field("Time control", &self.time_control),
-                field("Website", &self.website),
+                field(text::watch::TIME_CONTROL.as_str(), &self.time_control),
+                field(text::watch::WEBSITE.as_str(), &self.website),
             ))
             .child(widgets::field(
-                "Description",
-                Textarea::new(&self.description).aria_label("Description"),
+                text::watch::DESCRIPTION.as_str(),
+                Textarea::new(&self.description).aria_label(text::watch::DESCRIPTION),
                 None,
                 &palette,
             ))
             .child(widgets::field(
-                "Who can see it",
+                text::watch::WHO_CAN_SEE_IT.as_str(),
                 Select::new(&self.visibility)
-                    .accessibility_label("Who can see it")
-                    .placeholder("Choose who can see it"),
+                    .accessibility_label(text::watch::WHO_CAN_SEE_IT)
+                    .placeholder(text::watch::CHOOSE_WHO_CAN_SEE_IT),
                 None,
                 &palette,
             ))
             .child(event_switch(
-                ("broadcast-scores", "Show scores"),
+                ("broadcast-scores", text::watch::SHOW_SCORES.as_str()),
                 self.show_scores,
                 |this, on| this.show_scores = on,
                 cx,
             ))
             .child(event_switch(
-                ("broadcast-rating-diffs", "Show rating changes"),
+                (
+                    "broadcast-rating-diffs",
+                    text::watch::SHOW_RATING_CHANGES.as_str(),
+                ),
                 self.show_rating_diffs,
                 |this, on| this.show_rating_diffs = on,
                 cx,
             ))
             .child(event_switch(
-                ("broadcast-team-table", "Team standings"),
+                ("broadcast-team-table", text::watch::TEAM_STANDINGS.as_str()),
                 self.team_table,
                 |this, on| this.team_table = on,
                 cx,
@@ -819,29 +839,29 @@ impl Render for EventDialog {
             .when(self.saving.needs_reconnect(), |form| {
                 form.child(widgets::reconnect_banner(
                     "broadcast-event-reconnect",
-                    format!(
-                        "Connect @{} again to allow running broadcasts",
-                        self.account
-                    ),
+                    text::watch::connect_again_to_allow_running_broadcasts(&self.account),
                     true,
                 ))
             })
             .child(widgets::dialog_footer(
                 self.saving
                     .error()
-                    .cloned()
                     .map(|error| ("broadcast-event-error", error)),
                 None,
                 [
                     Button::new("broadcast-event-cancel")
                         .ghost()
-                        .label("Cancel")
+                        .label(text::CANCEL)
                         .on_click(|_, window, cx| window.close_dialog(cx))
                         .into_any_element(),
                     Button::new("broadcast-event-save")
                         .primary()
                         .icon(icon(if editing { "check" } else { "plus" }))
-                        .label(if editing { "Save" } else { "Create broadcast" })
+                        .label(if editing {
+                            text::watch::SAVE
+                        } else {
+                            text::watch::CREATE_BROADCAST
+                        })
                         .loading(self.saving.busy())
                         .disabled(!ready || self.saving.busy())
                         .on_click(cx.listener(|this, _, window, cx| this.save(window, cx)))
@@ -881,20 +901,32 @@ impl RoundDialog {
             window,
             cx,
             editing.as_ref().map(|r| r.name.clone()),
-            "Round 1",
+            text::watch::ROUND_1,
         );
         let mut sources = Vec::new();
         if editing.is_some() {
-            sources.push(Choice::new(KEEP_SOURCE, "As it is"));
+            sources.push(Choice::new(KEEP_SOURCE, text::watch::AS_IT_IS));
         }
         sources.extend([
-            Choice::new(BroadcastSourceKind::Push.as_str(), "Sent from KChess"),
-            Choice::new(BroadcastSourceKind::Url.as_str(), "A PGN address"),
-            Choice::new(BroadcastSourceKind::Urls.as_str(), "Several PGN addresses"),
-            Choice::new(BroadcastSourceKind::Ids.as_str(), "Lichess games"),
+            Choice::new(
+                BroadcastSourceKind::Push.as_str(),
+                text::watch::SENT_FROM_KCHESS,
+            ),
+            Choice::new(
+                BroadcastSourceKind::Url.as_str(),
+                text::watch::A_PGN_ADDRESS,
+            ),
+            Choice::new(
+                BroadcastSourceKind::Urls.as_str(),
+                text::watch::SEVERAL_PGN_ADDRESSES,
+            ),
+            Choice::new(
+                BroadcastSourceKind::Ids.as_str(),
+                text::watch::LICHESS_GAMES,
+            ),
             Choice::new(
                 BroadcastSourceKind::Users.as_str(),
-                "Lichess players' games",
+                text::watch::LICHESS_PLAYERS_GAMES,
             ),
         ]);
         let first = if editing.is_some() {
@@ -911,9 +943,9 @@ impl RoundDialog {
                 .as_ref()
                 .and_then(|r| r.starts_at)
                 .map(|at| crate::dates::start_field(at as f64)),
-            "YYYY-MM-DD HH:MM",
+            text::watch::YYYY_MM_DD_HH_MM,
         );
-        let delay = line(window, cx, None, "Seconds");
+        let delay = line(window, cx, None, text::watch::SECONDS);
         let subscriptions = vec![
             cx.observe(&name, |_, _, cx| cx.notify()),
             cx.observe(&source, |_, _, cx| cx.notify()),
@@ -947,7 +979,7 @@ impl RoundDialog {
         let typed = text(&self.starts, cx)?;
         crate::dates::parse_start(&typed)
             .is_none()
-            .then_some("Write the start as 2026-10-25 14:00")
+            .then_some(text::watch::WRITE_THE_START_AS_2026_10.as_str())
     }
 
     fn delay_problem(&self, cx: &App) -> Option<&'static str> {
@@ -957,7 +989,7 @@ impl RoundDialog {
             .ok()
             .filter(|delay| *delay <= 3600)
             .is_none()
-            .then_some("Up to 3600 seconds")
+            .then_some(text::watch::UP_TO_3600_SECONDS.as_str())
     }
 
     fn form(&self, cx: &App) -> Option<BroadcastRoundFormFields> {
@@ -1039,9 +1071,9 @@ impl Render for RoundDialog {
         let kind = self.source_kind(cx);
         let placeholder = match kind {
             Some(BroadcastSourceKind::Url) => Some("https://example.com/games.pgn"),
-            Some(BroadcastSourceKind::Urls) => Some("One address a line"),
-            Some(BroadcastSourceKind::Ids) => Some("Up to 100 game ids"),
-            Some(BroadcastSourceKind::Users) => Some("Up to 100 usernames"),
+            Some(BroadcastSourceKind::Urls) => Some(text::watch::ONE_ADDRESS_A_LINE.as_str()),
+            Some(BroadcastSourceKind::Ids) => Some(text::watch::UP_TO_100_GAME_IDS.as_str()),
+            Some(BroadcastSourceKind::Users) => Some(text::watch::UP_TO_100_USERNAMES.as_str()),
             _ => None,
         };
         let editing = self.editing.is_some();
@@ -1049,20 +1081,20 @@ impl Render for RoundDialog {
         v_flex()
             .gap(space::M)
             .child(widgets::field(
-                "Name",
-                Input::new(&self.name).aria_label("Name"),
+                text::NAME.as_str(),
+                Input::new(&self.name).aria_label(text::NAME),
                 None,
                 &palette,
             ))
             .child(widgets::field(
-                "Games from",
-                Select::new(&self.source).accessibility_label("Games from"),
+                text::watch::GAMES_FROM.as_str(),
+                Select::new(&self.source).accessibility_label(text::watch::GAMES_FROM),
                 None,
                 &palette,
             ))
             .children(placeholder.map(|placeholder| {
                 widgets::field(
-                    "Source",
+                    text::watch::SOURCE.as_str(),
                     Textarea::new(&self.value).aria_label(placeholder),
                     None,
                     &palette,
@@ -1070,14 +1102,14 @@ impl Render for RoundDialog {
             }))
             .child(pair(
                 widgets::field(
-                    "Starts",
-                    Input::new(&self.starts).aria_label("Starts"),
+                    text::watch::STARTS.as_str(),
+                    Input::new(&self.starts).aria_label(text::watch::STARTS),
                     self.start_problem(cx).map(SharedString::new_static),
                     &palette,
                 ),
                 widgets::field(
-                    "Delay",
-                    Input::new(&self.delay).aria_label("Delay"),
+                    text::watch::DELAY.as_str(),
+                    Input::new(&self.delay).aria_label(text::watch::DELAY),
                     self.delay_problem(cx).map(SharedString::new_static),
                     &palette,
                 ),
@@ -1085,29 +1117,29 @@ impl Render for RoundDialog {
             .when(self.saving.needs_reconnect(), |form| {
                 form.child(widgets::reconnect_banner(
                     "broadcast-round-reconnect",
-                    format!(
-                        "Connect @{} again to allow running broadcasts",
-                        self.account
-                    ),
+                    text::watch::connect_again_to_allow_running_broadcasts(&self.account),
                     true,
                 ))
             })
             .child(widgets::dialog_footer(
                 self.saving
                     .error()
-                    .cloned()
                     .map(|error| ("broadcast-round-error", error)),
                 None,
                 [
                     Button::new("broadcast-round-cancel")
                         .ghost()
-                        .label("Cancel")
+                        .label(text::CANCEL)
                         .on_click(|_, window, cx| window.close_dialog(cx))
                         .into_any_element(),
                     Button::new("broadcast-round-save")
                         .primary()
                         .icon(icon(if editing { "check" } else { "plus" }))
-                        .label(if editing { "Save" } else { "Add round" })
+                        .label(if editing {
+                            text::watch::SAVE
+                        } else {
+                            text::watch::ADD_ROUND
+                        })
                         .loading(self.saving.busy())
                         .disabled(!ready || self.saving.busy())
                         .on_click(cx.listener(|this, _, window, cx| this.save(window, cx)))

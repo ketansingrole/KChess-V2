@@ -1,3 +1,4 @@
+use kchess_ui::text;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -73,7 +74,7 @@ impl RemoteImages {
                 .await
                 .map_err(|error| format!("{error:#}"))
                 .and_then(image_of)
-                .map_err(|why| format!("The picture {url} could not be had: {why}"));
+                .map_err(|why| text::watch::the_picture_could_not_be_had_2(&url, &why));
             this.update(cx, |images, cx| {
                 let state = read
                     .warn_on_err()

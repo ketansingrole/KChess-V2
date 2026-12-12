@@ -18,7 +18,9 @@
 
 // Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
+use kchess_ui::text;
 
 use kchess_ui::{icon, theme};
 use kchess_ui_app::prefs::{self, ViewPreference};
@@ -61,52 +63,57 @@ use crate::widgets::Choice;
 use search::{choices, sort_key, sort_of};
 
 const PAGE_SIZES: [usize; 4] = [20, 50, 100, 200];
-const SIDES: [(&str, &str); 3] = [
-    ("either", "Either side"),
-    ("white", "As White"),
-    ("black", "As Black"),
+const SIDES: [(&str, kchess_ui::text::Message); 3] = [
+    ("either", text::database::EITHER_SIDE),
+    ("white", text::database::AS_WHITE),
+    ("black", text::database::AS_BLACK),
 ];
-const RATINGS: [(&str, &str); 6] = [
-    ("0", "Any rating"),
-    ("2000", "Both 2000+"),
-    ("2200", "Both 2200+"),
-    ("2400", "Both 2400+"),
-    ("2600", "Both 2600+"),
-    ("2700", "Both 2700+"),
+const RATINGS: [(&str, kchess_ui::text::Message); 6] = [
+    ("0", text::database::ANY_RATING),
+    ("2000", text::database::BOTH_2000),
+    ("2200", text::database::BOTH_2200),
+    ("2400", text::database::BOTH_2400),
+    ("2600", text::database::BOTH_2600),
+    ("2700", text::database::BOTH_2700),
 ];
-const SORTS: [(&str, &str); 3] = [
-    ("newest", "Newest first"),
-    ("oldest", "Oldest first"),
-    ("rating", "Best rated first"),
+const SORTS: [(&str, kchess_ui::text::Message); 3] = [
+    ("newest", text::database::NEWEST_FIRST),
+    ("oldest", text::database::OLDEST_FIRST),
+    ("rating", text::database::BEST_RATED_FIRST),
 ];
-const RESULTS: [&str; 4] = ["All", "White won", "Draws", "Black won"];
-const SPEEDS: [(&str, &str); 7] = [
-    ("any", "Any speed"),
-    ("ultraBullet", "UltraBullet"),
-    ("bullet", "Bullet"),
-    ("blitz", "Blitz"),
-    ("rapid", "Rapid"),
-    ("classical", "Classical"),
-    ("correspondence", "Correspondence"),
+const RESULTS: [kchess_ui::text::Message; 4] = [
+    text::database::ALL_2,
+    text::database::WHITE_WON,
+    text::database::DRAWS,
+    text::database::BLACK_WON,
 ];
-const STRUCTURES: [(&str, &str); 6] = [
-    ("any", "Any structure"),
+const SPEEDS: [(&str, kchess_ui::text::Message); 7] = [
+    ("any", text::database::ANY_SPEED),
     (
-        "isolatedQueenPawn",
-        GameDbStructure::IsolatedQueenPawn.label(),
+        "ultraBullet",
+        kchess_ui::text::Message::verbatim("UltraBullet"),
     ),
-    ("hangingPawns", GameDbStructure::HangingPawns.label()),
-    ("carlsbad", GameDbStructure::Carlsbad.label()),
-    ("maroczyBind", GameDbStructure::MaroczyBind.label()),
-    ("stonewall", GameDbStructure::Stonewall.label()),
+    ("bullet", text::SPEED_BULLET),
+    ("blitz", text::SPEED_BLITZ),
+    ("rapid", text::SPEED_RAPID),
+    ("classical", text::SPEED_CLASSICAL),
+    ("correspondence", text::SPEED_CORRESPONDENCE),
+];
+const STRUCTURES: [(&str, kchess_ui::text::Message); 6] = [
+    ("any", text::database::ANY_STRUCTURE),
+    ("isolatedQueenPawn", text::database::ISOLATED_QUEEN_PAWN),
+    ("hangingPawns", text::database::HANGING_PAWNS),
+    ("carlsbad", text::database::CARLSBAD),
+    ("maroczyBind", text::database::MAROCZY_BIND),
+    ("stonewall", text::database::STONEWALL),
 ];
 /// The most moves a moves field takes.
 const MOST_MOVES: u32 = 600;
 /// The broadcast games: Lichess's broadcast archive, some 770 MB to download in all (2026-11).
-const MASTERS_LABEL: &str = "Broadcast games · 770 MB";
+const MASTERS_LABEL: kchess_ui::text::Message = text::database::BROADCAST_GAMES_770_MB;
 const MASTERS_BYTES: u64 = 770 * 1024 * 1024;
 /// TCEC's engine games: its compact release, some 27 MB to download (2026-06).
-const TCEC_LABEL: &str = "Engine games · 27 MB";
+const TCEC_LABEL: kchess_ui::text::Message = text::database::ENGINE_GAMES_27_MB;
 const TCEC_BYTES: u64 = 27 * 1024 * 1024;
 
 /// What the page keeps between runs: the database shown, the order and the page size.
@@ -183,17 +190,23 @@ impl DatabasePage {
             .filter(|size| PAGE_SIZES.contains(size))
             .unwrap_or(PAGE_SIZES[0]);
         let database_select = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
-        let side_select = cx.new(|cx| SelectState::new(choices(&SIDES), None, window, cx));
-        let rating_select = cx.new(|cx| SelectState::new(choices(&RATINGS), None, window, cx));
-        let sort_select = cx.new(|cx| SelectState::new(choices(&SORTS), None, window, cx));
-        let sizes: Vec<Choice> = PAGE_SIZES
-            .iter()
-            .map(|size| Choice::new(size.to_string(), format!("{size} per page")))
-            .collect();
-        let size_select = cx.new(|cx| SelectState::new(sizes, None, window, cx));
-        let speed_select = cx.new(|cx| SelectState::new(choices(&SPEEDS), None, window, cx));
+        let side_select =
+            cx.new(|cx| kchess_ui::relabel::select(|_| choices(&SIDES), None, window, cx));
+        let rating_select =
+            cx.new(|cx| kchess_ui::relabel::select(|_| choices(&RATINGS), None, window, cx));
+        let sort_select =
+            cx.new(|cx| kchess_ui::relabel::select(|_| choices(&SORTS), None, window, cx));
+        let sizes = |_: &App| -> Vec<Choice> {
+            PAGE_SIZES
+                .iter()
+                .map(|size| Choice::new(size.to_string(), text::database::per_page(size)))
+                .collect()
+        };
+        let size_select = cx.new(|cx| kchess_ui::relabel::select(sizes, None, window, cx));
+        let speed_select =
+            cx.new(|cx| kchess_ui::relabel::select(|_| choices(&SPEEDS), None, window, cx));
         let structure_select =
-            cx.new(|cx| SelectState::new(choices(&STRUCTURES), None, window, cx));
+            cx.new(|cx| kchess_ui::relabel::select(|_| choices(&STRUCTURES), None, window, cx));
         for (select, value) in [
             (&side_select, "either".to_string()),
             (&rating_select, "0".to_string()),
@@ -206,17 +219,19 @@ impl DatabasePage {
                 state.set_selected_value(&SharedString::from(value), window, cx)
             });
         }
-        let field = |placeholder: &'static str, window: &mut Window, cx: &mut Context<Self>| {
-            cx.new(|cx| InputState::new(window, cx).placeholder(placeholder))
+        let field = |placeholder: text::Message, window: &mut Window, cx: &mut Context<Self>| {
+            cx.new(|cx| {
+                InputState::new(window, cx).placeholder_in_language(placeholder, window, cx)
+            })
         };
-        let player_input = field("Player", window, cx);
-        let event_input = field("Event", window, cx);
-        let from_input = field("From year", window, cx);
-        let to_input = field("To year", window, cx);
-        let min_moves_input = field("Min moves", window, cx);
-        let max_moves_input = field("Max moves", window, cx);
-        let material_input = field("Material, e.g. R vs B", window, cx);
-        let pieces_input = field("Pieces, e.g. Nd5 vs e6", window, cx);
+        let player_input = field(text::database::PLAYER, window, cx);
+        let event_input = field(text::database::EVENT, window, cx);
+        let from_input = field(text::database::FROM_YEAR, window, cx);
+        let to_input = field(text::database::TO_YEAR, window, cx);
+        let min_moves_input = field(text::database::MIN_MOVES, window, cx);
+        let max_moves_input = field(text::database::MAX_MOVES, window, cx);
+        let material_input = field(text::database::MATERIAL_E_G_R_VS_B, window, cx);
+        let pieces_input = field(text::database::PIECES_E_G_ND5_VS_E6, window, cx);
         let mut page = DatabasePage {
             focus: cx.focus_handle(),
             database: kept.database,
@@ -353,8 +368,8 @@ impl DatabasePage {
                 .border_color(palette.border)
                 .child(widgets::empty_state(
                     icon("database"),
-                    "No game databases",
-                    "Drop a PGN file here",
+                    text::database::NO_GAME_DATABASES,
+                    text::database::DROP_A_PGN_FILE_HERE,
                     palette,
                 ))
                 .into_any_element()
@@ -382,43 +397,46 @@ impl PageAction for Action {
         match self {
             Action::Import => ActionInfo::new(
                 "database:import",
-                "Import PGN",
+                text::database::IMPORT_PGN,
                 "import",
                 "pgn file games database",
             ),
             Action::Player => ActionInfo::new(
                 "database:player",
-                "Download a player's games",
+                text::database::DOWNLOAD_A_PLAYERS_GAMES,
                 "user",
                 "opponent prepare preparation lichess chess.com scout",
             ),
             Action::Lichess => ActionInfo::new(
                 "database:lichess",
-                "Download strong Lichess games",
+                text::database::DOWNLOAD_STRONG_LICHESS_GAMES,
                 "download",
                 "lichess rated month elite strong rating 2400 games",
             ),
             Action::Masters => ActionInfo::new(
                 "database:masters",
-                "Download broadcast games",
+                text::database::DOWNLOAD_BROADCAST_GAMES,
                 "download",
                 "masters broadcasts otb grandmaster update",
             ),
             Action::Tcec => ActionInfo::new(
                 "database:tcec",
-                "Download engine games",
+                text::database::DOWNLOAD_ENGINE_GAMES,
                 "download",
                 "tcec engines stockfish leela computer championship update",
             ),
             Action::Manage => ActionInfo::new(
                 "database:manage",
-                "Manage game databases",
+                text::database::MANAGE_GAME_DATABASES,
                 "hard-drive",
                 "storage disk space size delete free",
             ),
-            Action::ClearFilters => {
-                ActionInfo::new("database:clear", "Clear filters", "x", "reset all")
-            }
+            Action::ClearFilters => ActionInfo::new(
+                "database:clear",
+                text::database::CLEAR_FILTERS,
+                "x",
+                "reset all",
+            ),
         }
     }
 }
@@ -522,7 +540,7 @@ pub fn import_dropped(path: std::path::PathBuf, window: &mut Window, cx: &mut Ap
 pub(crate) fn install_masters(window: &mut Window, cx: &mut App) {
     game_db::with_room(
         Some(MASTERS_BYTES),
-        "Download anyway",
+        text::database::DOWNLOAD_ANYWAY.as_str(),
         window,
         cx,
         |_, cx| {
@@ -534,10 +552,16 @@ pub(crate) fn install_masters(window: &mut Window, cx: &mut App) {
 
 /// Download TCEC's engine games, once the disk has room for them.
 pub(crate) fn install_tcec(window: &mut Window, cx: &mut App) {
-    game_db::with_room(Some(TCEC_BYTES), "Download anyway", window, cx, |_, cx| {
-        let db = cx.global::<GameDbHandle>().0.clone();
-        db.update(cx, |db, cx| db.install_tcec(cx));
-    });
+    game_db::with_room(
+        Some(TCEC_BYTES),
+        text::database::DOWNLOAD_ANYWAY.as_str(),
+        window,
+        cx,
+        |_, cx| {
+            let db = cx.global::<GameDbHandle>().0.clone();
+            db.update(cx, |db, cx| db.install_tcec(cx));
+        },
+    );
 }
 
 #[cfg(test)]

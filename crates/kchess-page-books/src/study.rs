@@ -2,12 +2,14 @@
 //! move switched, and stepped through to the book's next or previous diagram.
 
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_domain::variant::{Setup, Variant};
+use kchess_ui::direction::h_flex;
 use kchess_ui::icon;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui_reader::book;
 use kchess_ui_reader::picture::Recognised;
 use shakmaty::variant::VariantPosition;
@@ -77,7 +79,7 @@ impl BooksPage {
                             "books",
                             &format!("a diagram was not read: {refusal}"),
                         );
-                        this.problem = Some("That diagram could not be read".into());
+                        this.problem = Some(text::books::THAT_DIAGRAM_COULD_NOT_BE_READ.into());
                     }
                 }
                 cx.notify();
@@ -95,8 +97,7 @@ impl BooksPage {
             Color::Black
         };
         let Some(start) = kchess_domain::rules::setup_start(Variant::Standard, &read.fen) else {
-            self.problem =
-                Some("That position is not one chess allows: check it in the board editor".into());
+            self.problem = Some(text::books::THAT_POSITION_IS_NOT_ONE_CHESS.into());
             self.study = None;
             let mut state = BoardState::shown(&read.fen, Variant::Standard, orientation, None);
             state.circles = read.doubtful.iter().map(|&at| Circle::yellow(at)).collect();
@@ -234,7 +235,7 @@ impl BooksPage {
                 self.problem = None;
             }
             None => {
-                self.problem = Some("The side to move cannot be in check from the other".into());
+                self.problem = Some(text::books::THE_SIDE_TO_MOVE_CANNOT_BE.into());
             }
         }
         self.changed(cx);
@@ -278,11 +279,11 @@ impl BooksPage {
     pub(crate) fn ended(&self) -> Option<&'static str> {
         let position = self.study.as_ref()?.position();
         if position.is_checkmate() {
-            Some("Checkmate")
+            Some(text::books::CHECKMATE.as_str())
         } else if position.is_stalemate() {
-            Some("Stalemate")
+            Some(text::books::STALEMATE.as_str())
         } else if position.is_insufficient_material() {
-            Some("Draw")
+            Some(text::books::DRAW.as_str())
         } else {
             None
         }
@@ -359,8 +360,8 @@ impl BooksPage {
                             Button::new("books-previous-diagram")
                                 .outline()
                                 .icon(icon("skip-back"))
-                                .label("Previous")
-                                .accessibility_label("Previous diagram")
+                                .label(text::books::PREVIOUS)
+                                .accessibility_label(text::books::PREVIOUS_DIAGRAM)
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     this.step_diagram(false, window, cx)
                                 })),
@@ -370,8 +371,8 @@ impl BooksPage {
                                 .outline()
                                 .icon(icon("skip-forward"))
                                 // gpui-lints: allow(icon_per_label) jumps to the next diagram, past pages
-                                .label("Next")
-                                .accessibility_label("Next diagram")
+                                .label(text::books::NEXT)
+                                .accessibility_label(text::books::NEXT_DIAGRAM)
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     this.step_diagram(true, window, cx)
                                 })),

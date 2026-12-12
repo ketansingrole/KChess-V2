@@ -3,7 +3,7 @@
 //! positions as Practice → Your mistakes does (`answerMistake`).
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Level;
@@ -11,7 +11,9 @@ use kchess_contracts::calls;
 use kchess_contracts::check::LibraryId;
 use kchess_contracts::types::{Drill, Judgment, Named};
 use kchess_domain::variant::Variant;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::icon_size;
@@ -335,10 +337,14 @@ impl AnalysisPage {
             .gap(space::S)
             .min_h(px(24.))
             .text_size(font::BODY)
-            .child(div().font_weight(FontWeight::MEDIUM).child("Practice"))
+            .child(
+                div()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(text::PAGE_PRACTICE),
+            )
             .when(practice.status != Status::Done, |head| {
                 head.child(widgets::caption(
-                    format!("{} of {count}", practice.index + 1),
+                    text::analysis::of(practice.index + 1, count),
                     palette,
                 ))
             })
@@ -349,8 +355,8 @@ impl AnalysisPage {
                     .small()
                     .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("x"))
-                    .tooltip("Stop practice")
-                    .accessibility_label("Stop practice")
+                    .tooltip(text::analysis::STOP_PRACTICE)
+                    .accessibility_label(text::analysis::STOP_PRACTICE)
                     .on_click(cx.listener(|this, _, _, cx| this.stop_practice(cx))),
             );
         let answer_san = practice
@@ -380,8 +386,8 @@ impl AnalysisPage {
     /// The game's players, with "you" beside the one practising.
     fn practice_players(&self, player: Option<Color>, palette: &Palette) -> Option<Div> {
         let named = self.review.origin.is_some()
-            || !self.header("White").is_empty()
-            || !self.header("Black").is_empty();
+            || !self.header(kchess_domain::pgn::tag::WHITE).is_empty()
+            || !self.header(kchess_domain::pgn::tag::BLACK).is_empty();
         named.then(|| {
             h_flex()
                 .flex_wrap()
@@ -407,7 +413,7 @@ impl AnalysisPage {
                                     .bg(palette.accented)
                                     .text_size(font::CAPTION)
                                     .text_color(palette.text_muted)
-                                    .child("you"),
+                                    .child(text::analysis::YOU),
                             )
                         })
                 }))
@@ -415,18 +421,11 @@ impl AnalysisPage {
     }
 
     /// The current mistake: what was played, how the try went, and what to do next.
-    fn practice_ongoing(
-        &self,
-        practice: &Practice,
-        player: Option<Color>,
-        answer_san: &str,
-        palette: &Palette,
-        cx: &Context<Self>,
-    ) -> Vec<AnyElement> {
-        let played = self.played().map(|(_, label, judgment, color)| {
+    fn played_line(&self, player: Option<Color>, palette: &Palette) -> Option<AnyElement> {
+        self.played().map(|(_, label, judgment, color)| {
             let (_, glyph, tone) = classification_look(judgment.as_str(), palette.dark);
             let mover = if player == Some(color) {
-                "You".to_string()
+                text::analysis::YOU_2.to_string()
             } else {
                 self.player_name(color)
             };
@@ -435,40 +434,47 @@ impl AnalysisPage {
                 .gap(space::XS)
                 .text_size(font::BODY)
                 .text_color(palette.text_muted)
-                .child(format!("{mover} played"))
+                .child(text::analysis::played(&mover))
                 .child(
                     div()
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(tone)
                         .child(format!("{label}{glyph}")),
                 )
-                .child(format!(
-                    ", {} {}.",
-                    if judgment == Judgment::Inaccuracy {
-                        "an"
-                    } else {
-                        "a"
-                    },
-                    judgment
-                ))
+                .child(text::analysis::played_judged(judgment.as_str()))
                 .into_any_element()
-        });
+        })
+    }
+
+    fn practice_ongoing(
+        &self,
+        practice: &Practice,
+        player: Option<Color>,
+        answer_san: &str,
+        palette: &Palette,
+        cx: &Context<Self>,
+    ) -> Vec<AnyElement> {
+        use kchess_ui::text::analysis::{
+            BACK_TO_THE_POSITION, FIND_A_BETTER_MOVE, FINISH, HINT, NEXT_MISTAKE, SHOW_SOLUTION,
+            SKIP,
+        };
+        let played = self.played_line(player, palette);
         let status = match practice.status {
-            Status::Find => status_line("Find a better move".into_any_element(), palette.text),
+            Status::Find => status_line(FIND_A_BETTER_MOVE.into_any_element(), palette.text),
             Status::Wrong => status_line(
-                format!("{} isn't the best move. Try again.", practice.tried).into_any_element(),
+                text::analysis::isnt_the_best_move_try_again(&practice.tried).into_any_element(),
                 judgment_color("blunder", palette.dark),
             ),
             Status::Solved => status_line(
                 h_flex()
                     .gap(space::XS)
                     .child(icon("check").size(icon_size::MEDIUM))
-                    .child(format!("{answer_san} is the best move"))
+                    .child(text::analysis::is_the_best_move(answer_san))
                     .into_any_element(),
                 palette.success,
             ),
             _ => status_line(
-                format!("The best move was {answer_san}").into_any_element(),
+                text::analysis::the_best_move_was(answer_san).into_any_element(),
                 palette.text,
             ),
         };
@@ -483,21 +489,21 @@ impl AnalysisPage {
                             .small()
                             .when(practice.hinted, |button| button.primary())
                             .when(!practice.hinted, |button| button.outline())
-                            .label("Hint")
+                            .label(HINT)
                             .on_click(cx.listener(|this, _, _, cx| this.practice_hint(cx))),
                     )
                     .child(
                         Button::new("practice-solution")
                             .outline()
                             .small()
-                            .label("Show solution")
+                            .label(SHOW_SOLUTION)
                             .on_click(cx.listener(|this, _, _, cx| this.practice_reveal(cx))),
                     )
                     .child(
                         Button::new("practice-skip")
                             .ghost()
                             .small()
-                            .label("Skip")
+                            .label(SKIP)
                             .on_click(cx.listener(|this, _, _, cx| this.practice_next(cx))),
                     )
             } else {
@@ -505,7 +511,7 @@ impl AnalysisPage {
                     Button::new("practice-back")
                         .primary()
                         .small()
-                        .label("Back to the position")
+                        .label(BACK_TO_THE_POSITION)
                         .on_click(cx.listener(|this, _, _, cx| this.show_position(cx))),
                 )
             }
@@ -514,7 +520,7 @@ impl AnalysisPage {
                 Button::new("practice-next")
                     .primary()
                     .small()
-                    .label(if last { "Finish" } else { "Next mistake" })
+                    .label(if last { FINISH } else { NEXT_MISTAKE })
                     .on_click(cx.listener(|this, _, _, cx| this.practice_next(cx))),
             )
         };
@@ -540,7 +546,7 @@ fn practice_done(
     let found = practice.found.iter().filter(|found| **found).count();
     vec![
         status_line(
-            format!("You found {found} of {count}").into_any_element(),
+            text::analysis::you_found_of(found, count).into_any_element(),
             palette.text,
         )
         .into_any_element(),
@@ -550,14 +556,14 @@ fn practice_done(
                 Button::new("practice-again")
                     .primary()
                     .small()
-                    .label("Practice again")
+                    .label(text::analysis::PRACTICE_AGAIN)
                     .on_click(cx.listener(|this, _, _, cx| this.practice_again(cx))),
             )
             .child(
                 Button::new("practice-done")
                     .outline()
                     .small()
-                    .label("Done")
+                    .label(text::analysis::DONE)
                     .on_click(cx.listener(|this, _, _, cx| this.stop_practice(cx))),
             )
             .into_any_element(),

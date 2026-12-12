@@ -39,7 +39,11 @@ fn rules(variant: &str) -> Result<Option<&'static str>> {
     fairy_names()
         .find(|name| *name == variant)
         .map(Some)
-        .ok_or_else(|| CoreError::new(format!("No engine here plays {variant}.")))
+        .ok_or_else(|| {
+            CoreError::new(kchess_contracts::said::no_engine_here_plays(
+                variant.to_string(),
+            ))
+        })
 }
 
 pub(crate) type Configured =

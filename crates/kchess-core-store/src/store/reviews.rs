@@ -105,13 +105,17 @@ pub fn analyse_stored(review: &StoredReview) -> Result<GameAnalysis> {
 }
 
 fn cannot_analyse(reason: kchess_domain::refusal::Refusal) -> CoreError {
-    CoreError::new(format!("This review cannot be analysed: {reason}."))
+    CoreError::new(kchess_contracts::said::this_review_cannot_be_analysed(
+        reason.said(),
+    ))
 }
 
 fn to_text(value: &impl serde::Serialize) -> Result<String> {
     serde_json::to_value(value)
         .map(|value| js_json(&value))
-        .map_err(|cause| CoreError::caused_by("Could not save the review.", cause))
+        .map_err(|cause| {
+            CoreError::caused_by(kchess_contracts::said::COULD_NOT_SAVE_THE_REVIEW, cause)
+        })
 }
 
 /// Save `review` unless a better one is stored; returns what is stored.

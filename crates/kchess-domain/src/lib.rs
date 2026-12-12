@@ -42,6 +42,7 @@ pub mod replay;
 pub mod result;
 pub mod review;
 pub mod rules;
+pub mod said;
 pub mod squares;
 pub mod tactics;
 pub mod theme;

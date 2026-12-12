@@ -53,8 +53,9 @@ pub(crate) fn study_text(study: &Study) -> String {
 }
 
 pub(crate) fn store_study(db: &Connection, study: &Study, position: i64, units: i64) -> Result<()> {
-    let mut body = serde_json::to_value(study)
-        .map_err(|cause| CoreError::caused_by("Could not save the study.", cause))?;
+    let mut body = serde_json::to_value(study).map_err(|cause| {
+        CoreError::caused_by(kchess_contracts::said::COULD_NOT_SAVE_THE_STUDY, cause)
+    })?;
     if let Some(fields) = body.as_object_mut() {
         fields.remove("chapters");
     }
@@ -71,8 +72,9 @@ pub(crate) fn store_study(db: &Connection, study: &Study, position: i64, units: 
     )
     .sql()?;
     for (place, chapter) in study.chapters.iter().enumerate() {
-        let body = serde_json::to_value(chapter)
-            .map_err(|cause| CoreError::caused_by("Could not save the chapter.", cause))?;
+        let body = serde_json::to_value(chapter).map_err(|cause| {
+            CoreError::caused_by(kchess_contracts::said::COULD_NOT_SAVE_THE_CHAPTER, cause)
+        })?;
         db.execute(
             "INSERT INTO study_chapters (study, id, position, body) VALUES (?1, ?2, ?3, ?4)",
             params![study.id, chapter.id, place as i64, js_json(&body)],
@@ -130,7 +132,7 @@ impl Studies {
         next.extend(self.items.iter().filter(|item| item.id() != id).cloned());
         if next.len() > MAX_STUDIES || self.text_size(&next) > STUDY_LIBRARY_MAX_TEXT {
             return Err(CoreError::new(
-                "The study library is full. Export and remove a study before saving another.",
+                kchess_contracts::said::THE_STUDY_LIBRARY_IS_FULL_EXPORT_AND,
             ));
         }
         self.items = next;
@@ -151,7 +153,7 @@ impl Studies {
                 .all(|c| kchess_domain::tree::valid_pgn(&c.pgn));
         if name.is_empty() || !valid {
             return Err(CoreError::new(
-                "Name the study and use up to 64 valid chapters.",
+                kchess_contracts::said::NAME_THE_STUDY_AND_USE_UP_TO,
             ));
         }
         let old = id
@@ -204,8 +206,8 @@ fn read_command_studies(db: &Connection, command: &StudyCommandFields) -> Result
     read_study_rows(db, StudyBodies::Only(target))
 }
 
-pub(crate) const STALE_STUDY: &str =
-    "This study was changed in another KChess window. Reload it to see the latest version.";
+pub(crate) const STALE_STUDY: kchess_contracts::said::Said =
+    kchess_contracts::said::THIS_STUDY_WAS_CHANGED_IN_ANOTHER_KCHESS;
 
 pub(crate) fn check_based_on(
     db: &Connection,
@@ -384,7 +386,7 @@ fn restored_study(command: &StudyCommandFields) -> Result<Option<Study>> {
             study.chapters.iter().all(|chapter| ids.insert(&chapter.id))
         })
         .map(Some)
-        .ok_or_else(|| CoreError::new("That study cannot be restored."))
+        .ok_or_else(|| CoreError::new(kchess_contracts::said::THAT_STUDY_CANNOT_BE_RESTORED))
 }
 
 fn stored_sizes(db: &Connection) -> Result<HashMap<String, usize>> {
@@ -417,7 +419,7 @@ impl Studies {
     ) -> Result<String> {
         let name = clean_name(name);
         if name.is_empty() {
-            return Err(CoreError::new("Name the study."));
+            return Err(CoreError::new(kchess_contracts::said::NAME_THE_STUDY));
         }
         let Some(old) = non_empty(id).and_then(|id| self.find(id).cloned()) else {
             let chapter = ChapterInput {
@@ -431,7 +433,9 @@ impl Studies {
             None => Some(0),
         };
         let Some(index) = index.filter(|_| kchess_domain::tree::valid_pgn(pgn)) else {
-            return Err(CoreError::new("That chapter cannot be saved."));
+            return Err(CoreError::new(
+                kchess_contracts::said::THAT_CHAPTER_CANNOT_BE_SAVED,
+            ));
         };
         let mut chapters = old.chapters.clone();
         chapters[index].pgn = pgn.to_string();
@@ -490,7 +494,7 @@ impl Studies {
     fn add_chapter(&mut self, id: &str, name: &str) -> Result<Option<String>> {
         let chapter_name = js::trim(name).to_string();
         let Some(study) = self.find(id).filter(|_| !chapter_name.is_empty()) else {
-            return Err(CoreError::new("Name the new chapter."));
+            return Err(CoreError::new(kchess_contracts::said::NAME_THE_NEW_CHAPTER));
         };
         let (study_id, study_name) = (study.id.clone(), study.name.clone());
         let mut chapters = inputs(&study.chapters);
@@ -510,10 +514,14 @@ impl Studies {
             .find(id)
             .and_then(|study| Some((study.clone(), study.chapter(chapter_id)?.clone())))
         else {
-            return Err(CoreError::new("That chapter no longer exists."));
+            return Err(CoreError::new(
+                kchess_contracts::said::THAT_CHAPTER_NO_LONGER_EXISTS,
+            ));
         };
         if study.chapters.len() >= MAX_CHAPTERS {
-            return Err(CoreError::new("A study can contain up to 64 chapters."));
+            return Err(CoreError::new(
+                kchess_contracts::said::A_STUDY_CAN_CONTAIN_UP_TO_64,
+            ));
         }
         let copy_id = random_uuid()?;
         let mut chapters = study.chapters.clone();
@@ -535,10 +543,14 @@ impl Studies {
             let index = study.chapters.iter().position(|c| c.id == *chapter_id)?;
             Some((study.clone(), index))
         }) else {
-            return Err(CoreError::new("That chapter no longer exists."));
+            return Err(CoreError::new(
+                kchess_contracts::said::THAT_CHAPTER_NO_LONGER_EXISTS,
+            ));
         };
         if study.chapters.len() == 1 {
-            return Err(CoreError::new("A study must keep at least one chapter."));
+            return Err(CoreError::new(
+                kchess_contracts::said::A_STUDY_MUST_KEEP_AT_LEAST_ONE,
+            ));
         }
         let mut chapters = study.chapters.clone();
         chapters.remove(index);
@@ -550,11 +562,15 @@ impl Studies {
 
     fn move_chapter(&mut self, id: &str, chapter_id: &str, index: u32) -> Result<()> {
         let Some(study) = self.find(id).cloned() else {
-            return Err(CoreError::new("That study no longer exists."));
+            return Err(CoreError::new(
+                kchess_contracts::said::THAT_STUDY_NO_LONGER_EXISTS,
+            ));
         };
         let mut chapters = study.chapters.clone();
         let Some(from) = chapters.iter().position(|c| c.id == *chapter_id) else {
-            return Err(CoreError::new("That chapter no longer exists."));
+            return Err(CoreError::new(
+                kchess_contracts::said::THAT_CHAPTER_NO_LONGER_EXISTS,
+            ));
         };
         let to = (index as usize).min(chapters.len() - 1);
         if from != to {
@@ -567,12 +583,16 @@ impl Studies {
 
     fn restore_chapter(&mut self, id: &str, chapter: &StudyChapter, index: u32) -> Result<()> {
         let Some(study) = self.find(id).cloned() else {
-            return Err(CoreError::new("That study no longer exists."));
+            return Err(CoreError::new(
+                kchess_contracts::said::THAT_STUDY_NO_LONGER_EXISTS,
+            ));
         };
         if study.chapter(&chapter.id).is_none() {
             if study.chapters.len() >= MAX_CHAPTERS || !kchess_domain::tree::valid_pgn(&chapter.pgn)
             {
-                return Err(CoreError::new("That chapter cannot be restored."));
+                return Err(CoreError::new(
+                    kchess_contracts::said::THAT_CHAPTER_CANNOT_BE_RESTORED,
+                ));
             }
             let mut chapters = study.chapters.clone();
             chapters.insert((index as usize).min(chapters.len()), chapter.clone());
@@ -679,7 +699,7 @@ fn study_matches(study: &Study, downloaded: &str) -> Result<bool> {
         .map(|c| (c.name.as_str(), c.pgn.as_str()))
         .collect();
     kchess_domain::pgn::study_matches(&pairs, downloaded)
-        .ok_or_else(|| CoreError::new("A study chapter holds no game."))
+        .ok_or_else(|| CoreError::new(kchess_contracts::said::A_STUDY_CHAPTER_HOLDS_NO_GAME))
 }
 
 pub fn save_chapter(
@@ -689,7 +709,7 @@ pub fn save_chapter(
     pgn: &str,
     now: f64,
 ) -> Result<(StudyCommandResult, String, String)> {
-    let unsaved = || CoreError::new("The study could not be saved.");
+    let unsaved = || CoreError::new(kchess_contracts::said::THE_STUDY_COULD_NOT_BE_SAVED);
     let Some(id) = non_empty(into) else {
         let command = StudyCommandFields::Save {
             name: name.to_string(),
@@ -713,9 +733,11 @@ pub fn save_chapter(
         .into_iter()
         .filter_map(Stored::into_study)
         .find(|study| study.id == id)
-        .ok_or_else(|| CoreError::new("That study no longer exists."))?;
+        .ok_or_else(|| CoreError::new(kchess_contracts::said::THAT_STUDY_NO_LONGER_EXISTS))?;
     if study.chapters.len() >= MAX_CHAPTERS {
-        return Err(CoreError::new("A study can contain up to 64 chapters."));
+        return Err(CoreError::new(
+            kchess_contracts::said::A_STUDY_CAN_CONTAIN_UP_TO_64,
+        ));
     }
     let mut chapters = inputs(&study.chapters);
     chapters.push(ChapterInput {
@@ -790,13 +812,18 @@ fn finish_studies(
     let overhead = utf16_len("{\"version\":2,\"items\":}");
     if overhead + text_units > MAX_DOCUMENT {
         return Err(CoreError::new(
-            "This study is too large to save automatically. Export a PGN copy.",
+            kchess_contracts::said::THIS_STUDY_IS_TOO_LARGE_TO_SAVE,
         ));
     }
     let changed_ids: HashSet<&str> = changed.iter().map(|study| study.id.as_str()).collect();
     transaction(db, || {
         if read_document_text(db, STUDIES)?.is_none() {
-            write_document(db, STUDIES, &json!({ "version": 3 }), "")?;
+            write_document(
+                db,
+                STUDIES,
+                &json!({ "version": 3 }),
+                &kchess_contracts::said::THE_STUDY_COULD_NOT_BE_SAVED,
+            )?;
         }
         for item in original {
             if !studies.items.iter().any(|next| next.id() == item.id()) {
@@ -965,7 +992,7 @@ mod tests {
                 json!({ "op": "save", "name": "Third", "pgn": "1. c4 *" }),
             )
             .expect_err("refused");
-            assert_eq!(error.message, DAMAGED_STUDIES, "{units}");
+            assert_eq!(error.said, DAMAGED_STUDIES, "{units}");
         }
     }
 

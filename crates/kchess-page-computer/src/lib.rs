@@ -32,9 +32,7 @@ use std::time::Instant;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Redo, Undo};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::{
-    Disableable as _, IndexPath, Sizable as _, WindowExt as _, h_flex, v_flex,
-};
+use gpui_kit::component::{Disableable as _, IndexPath, Sizable as _, WindowExt as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Level;
@@ -42,6 +40,7 @@ use kchess_contracts::types::{HistoryKind, SessionDocument, SessionKind, Session
 use kchess_domain::color::ColorChoice;
 use kchess_domain::games::archive::Identity;
 use kchess_domain::training::engine_levels;
+use kchess_ui::direction::h_flex;
 use shakmaty::Color;
 
 use crate::board::{BoardEvent, ChessBoard};
@@ -123,7 +122,7 @@ pub struct ComputerPage {
     ticker: Option<Task<()>>,
     low_time: crate::game::low_time::LowTime,
     faces: Faces<[Option<SharedString>; 2]>,
-    error: Option<SharedString>,
+    error: Option<kchess_contracts::said::Said>,
     retried: bool,
     stalled: bool,
     pending: Option<Chosen>,

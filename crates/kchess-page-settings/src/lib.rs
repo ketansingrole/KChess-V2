@@ -10,7 +10,9 @@
 )]
 
 use kchess_hack as _;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
+use kchess_ui::text;
 
 use kchess_ui::{dates, name_dialog, theme};
 use kchess_ui_app::{core, loading, log, network, prefs, reviews, setting_notice, settings};
@@ -49,13 +51,14 @@ use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
 use gpui_kit::component::switch::Switch;
-use gpui_kit::component::{Disableable as _, Icon, IndexPath, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Icon, IndexPath, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{
     AppTheme, Appearance, CloseAction, CoordinateMode, EngineLevel, EngineStatus, PieceAnimation,
     ProfileArea, PromotionMode, SettingsFields,
 };
+use kchess_ui::direction::h_flex;
 use shakmaty::{Color, Piece, Role};
 
 use crate::board::looks;
@@ -68,50 +71,53 @@ use kchess_ui::icon;
 
 pub use kchess_ui_nav::sections::{Section, SectionExt, SectionGroup};
 
-pub const APPEARANCES: [(Appearance, &str, &str); 3] = [
-    (Appearance::System, "System", "monitor"),
-    (Appearance::Light, "Light", "sun"),
-    (Appearance::Dark, "Dark", "moon"),
+pub const APPEARANCES: [(Appearance, kchess_ui::text::Message, &str); 3] = [
+    (Appearance::System, text::settings::SYSTEM, "monitor"),
+    (Appearance::Light, text::settings::LIGHT, "sun"),
+    (Appearance::Dark, text::settings::DARK, "moon"),
 ];
 
-pub const COORDINATES: [(CoordinateMode, &str); 4] = [
-    (CoordinateMode::Inside, "Inside"),
-    (CoordinateMode::Outside, "Outside"),
-    (CoordinateMode::Squares, "Every square"),
-    (CoordinateMode::None, "Hidden"),
+pub const COORDINATES: [(CoordinateMode, kchess_ui::text::Message); 4] = [
+    (CoordinateMode::Inside, text::settings::INSIDE),
+    (CoordinateMode::Outside, text::settings::OUTSIDE),
+    (CoordinateMode::Squares, text::settings::EVERY_SQUARE),
+    (CoordinateMode::None, text::settings::HIDDEN),
 ];
 
-const ANIMATIONS: [(PieceAnimation, &str); 4] = [
-    (PieceAnimation::None, "Off"),
-    (PieceAnimation::Fast, "Fast"),
-    (PieceAnimation::Normal, "Normal"),
-    (PieceAnimation::Slow, "Slow"),
+const ANIMATIONS: [(PieceAnimation, kchess_ui::text::Message); 4] = [
+    (PieceAnimation::None, text::settings::OFF),
+    (PieceAnimation::Fast, text::settings::FAST),
+    (PieceAnimation::Normal, text::settings::NORMAL),
+    (PieceAnimation::Slow, text::settings::SLOW),
 ];
 
-const CLOSES: [(CloseAction, &str); 2] = [
-    (CloseAction::Background, "Keep running"),
-    (CloseAction::Quit, "Quit"),
+const CLOSES: [(CloseAction, kchess_ui::text::Message); 2] = [
+    (CloseAction::Background, text::settings::KEEP_RUNNING),
+    (CloseAction::Quit, text::settings::QUIT),
 ];
 
-const NOTATIONS: [(bool, &str); 2] = [(false, "Letters"), (true, "Symbols")];
+const NOTATIONS: [(bool, kchess_ui::text::Message); 2] = [
+    (false, text::settings::LETTERS),
+    (true, text::settings::SYMBOLS),
+];
 
-const PROMOTIONS: [(PromotionMode, &str); 3] = [
-    (PromotionMode::Ask, "Ask me"),
-    (PromotionMode::Queen, "Always queen"),
-    (PromotionMode::Premove, "Queen when premoving"),
+const PROMOTIONS: [(PromotionMode, kchess_ui::text::Message); 3] = [
+    (PromotionMode::Ask, text::settings::ASK_ME),
+    (PromotionMode::Queen, text::settings::ALWAYS_QUEEN),
+    (PromotionMode::Premove, text::settings::QUEEN_WHEN_PREMOVING),
 ];
 
 fn items<T: Copy, const N: usize>(
-    named: &[(T, &'static str); N],
-) -> [(T, &'static str, Option<Icon>); N] {
+    named: &[(T, text::Message); N],
+) -> [(T, text::Message, Option<Icon>); N] {
     named.map(|(value, name)| (value, name, None))
 }
 
-fn name_of<T: PartialEq>(named: &[(T, &'static str)], value: T) -> SharedString {
+fn name_of<T: PartialEq>(named: &[(T, text::Message)], value: T) -> SharedString {
     named
         .iter()
         .find(|(of, _)| *of == value)
-        .map(|(_, name)| SharedString::new_static(name))
+        .map(|(_, name)| name.text())
         .unwrap_or_default()
 }
 
@@ -122,9 +128,10 @@ fn zoom_hint(cx: &App) -> String {
     ) else {
         return String::new();
     };
-    format!(
-        "{bigger} and {smaller} adjust it anywhere{}",
-        if cfg!(target_os = "macos") { "." } else { "" }
+    text::settings::and_adjust_it_anywhere(
+        &bigger,
+        &smaller,
+        if cfg!(target_os = "macos") { "." } else { "" },
     )
 }
 
@@ -134,7 +141,7 @@ fn kept_section(cx: &App) -> Option<Section> {
         .filter(|section| *section != Section::Appearance)
 }
 
-pub fn section_rows(section: Section) -> Vec<&'static str> {
+pub fn section_rows(section: Section) -> Vec<text::Message> {
     toggles::titles(section)
         .chain(other_rows(section).iter().copied())
         .collect()
@@ -143,46 +150,63 @@ pub fn section_rows(section: Section) -> Vec<&'static str> {
 pub fn section_keywords(section: Section) -> String {
     section_rows(section)
         .into_iter()
-        .chain([other_words(section)])
+        .map(|row| row.to_string())
+        .chain([other_keywords(section).to_string()])
         .collect::<Vec<_>>()
         .join(" ")
 }
 
-fn other_rows(section: Section) -> &'static [&'static str] {
+const CHATGPT: text::Message = text::Message::verbatim("ChatGPT");
+
+fn other_rows(section: Section) -> &'static [text::Message] {
     match section {
         Section::Appearance => &[
-            "Theme",
-            "Interface size",
-            "Board coordinates",
-            "Piece animation",
-            "Piece notation",
-            "Piece set",
-            "Board theme",
+            text::settings::THEME,
+            text::settings::INTERFACE_SIZE,
+            text::settings::LANGUAGE,
+            text::settings::BOARD_COORDINATES,
+            text::settings::PIECE_ANIMATION,
+            text::settings::PIECE_NOTATION,
+            text::settings::PIECE_SET,
+            text::settings::BOARD_THEME,
         ],
         Section::Themes => &[
-            "Appearance",
-            "Light mode theme",
-            "Dark mode theme",
-            "Your own themes",
+            text::settings::APPEARANCE,
+            text::settings::LIGHT_MODE_THEME,
+            text::settings::DARK_MODE_THEME,
+            text::settings::YOUR_OWN_THEMES,
         ],
-        Section::Sound => &["Volume"],
-        Section::Notifications => &["Try it", "When you close the window"],
-        Section::Gameplay => &["Pawn promotion", "Computer levels"],
-        Section::Voice => &["Microphone access", "Test your microphone"],
-        Section::Engine => &["Status", "Game review", "Review my games automatically"],
-        Section::Ai => &["ChatGPT"],
-        Section::Online => &["Check correspondence games"],
+        Section::Sound => &[text::settings::VOLUME],
+        Section::Notifications => &[
+            text::settings::TRY_IT,
+            text::settings::WHEN_YOU_CLOSE_THE_WINDOW,
+        ],
+        Section::Gameplay => &[
+            text::settings::PAWN_PROMOTION,
+            text::settings::COMPUTER_LEVELS,
+        ],
+        Section::Voice => &[
+            text::settings::MICROPHONE_ACCESS,
+            text::settings::TEST_YOUR_MICROPHONE,
+        ],
+        Section::Engine => &[
+            text::settings::STATUS,
+            text::settings::GAME_REVIEW,
+            text::settings::REVIEW_MY_GAMES_AUTOMATICALLY,
+        ],
+        Section::Ai => &[CHATGPT],
+        Section::Online => &[text::settings::CHECK_CORRESPONDENCE_GAMES],
         Section::Storage => &[
-            "Local scores",
-            "Settings backup",
-            "Diagnostics",
-            "Delete all data",
+            text::settings::LOCAL_SCORES,
+            text::settings::SETTINGS_BACKUP,
+            text::settings::DIAGNOSTICS,
+            text::settings::DELETE_ALL_DATA,
         ],
         Section::Gestures | Section::Analysis | Section::Accounts | Section::Updates => &[],
     }
 }
 
-fn other_words(section: Section) -> &'static str {
+fn other_keywords(section: Section) -> &'static str {
     match section {
         Section::Appearance => "zoom figurine symbols letters colours colors",
         Section::Themes => "app theme colours colors custom",
@@ -192,8 +216,7 @@ fn other_words(section: Section) -> &'static str {
         Section::Gestures => "trackpad back forward",
         Section::Voice => "speech",
         Section::Engine => {
-            "Stockfish executable download update Lichess engines register this computer \
-             Answer analysis requests"
+            "Stockfish executable download update Lichess engines register this computer Answer analysis requests"
         }
         Section::Analysis => "analysis",
         Section::Ai => "model effort usage coach explain",
@@ -202,24 +225,21 @@ fn other_words(section: Section) -> &'static str {
         }
         Section::Online => "",
         Section::Storage => {
-            "Offline downloads Data disk space free Downloads Game databases Puzzles voice speech \
-             model Stockfish engine endgame tablebases syzygy Accounts downloaded Export diagnostics Clear local scores \
-             Reset counters"
+            "Offline downloads Data disk space free Downloads Game databases Puzzles voice speech model Stockfish engine endgame tablebases syzygy Accounts downloaded Export diagnostics Clear local scores Reset counters"
         }
         Section::Updates => {
-            "version about upgrade Check for updates What's new release notes \
-             Website Source code GitHub Report a problem issues bug"
+            "version about upgrade Check for updates What's new release notes Website Source code GitHub Report a problem issues bug"
         }
     }
 }
 
-const POLL_MINUTES: [(f64, &str); 6] = [
-    (0., "Off"),
-    (2., "2 min"),
-    (5., "5 min"),
-    (15., "15 min"),
-    (30., "30 min"),
-    (60., "1 hour"),
+const POLL_MINUTES: [(f64, kchess_ui::text::Message); 6] = [
+    (0., text::settings::OFF),
+    (2., text::settings::N2_MIN),
+    (5., text::settings::N5_MIN),
+    (15., text::settings::N15_MIN),
+    (30., text::settings::N30_MIN),
+    (60., text::settings::N1_HOUR),
 ];
 
 fn poll_row(minutes: f64) -> Option<IndexPath> {
@@ -281,7 +301,7 @@ pub struct SettingsPage {
     test_pending: bool,
     mic_test: Option<voice::MicTest>,
     mic_opening: Option<Task<()>>,
-    mic_error: Option<SharedString>,
+    mic_error: Option<kchess_ui_board::voice::capture::CaptureError>,
     mic: crate::microphone::Host,
     mic_asking: bool,
     free_space: Option<u64>,
@@ -290,16 +310,16 @@ pub struct SettingsPage {
     leftover_bytes: Option<u64>,
     size_reads: crate::loading::Epoch,
     leftovers_busy: bool,
-    leftovers_error: Option<SharedString>,
-    runs_note: Option<SharedString>,
+    leftovers_error: Option<kchess_contracts::said::Said>,
+    runs_note: Option<kchess_contracts::said::Said>,
     exports: data::Exports,
     voice_history: Option<Entity<voice_history::VoiceHistory>>,
     voice_model: Option<kchess_contracts::voice::Status>,
-    voice_model_error: Option<SharedString>,
+    voice_model_error: Option<kchess_contracts::said::Said>,
     voice_downloading: bool,
     tablebases: Entity<kchess_ui_app::live::Live<kchess_contracts::calls::TablebaseStatus>>,
     downloads: Entity<kchess_ui_data::downloads::Downloads>,
-    tablebase_error: Option<SharedString>,
+    tablebase_error: Option<kchess_contracts::said::Said>,
     engine_reads: crate::loading::Epoch,
     lichess_server: Option<kchess_contracts::types::LichessServer>,
     chesscom_input: Entity<gpui_kit::component::input::InputState>,
@@ -362,7 +382,7 @@ impl SettingsPage {
         cx.notify();
         let page = cx.entity().downgrade();
         crate::setting_notice::offer(
-            "Interface size changed",
+            text::settings::INTERFACE_SIZE_CHANGED,
             move |window, cx| {
                 choose(before, window, cx);
                 page.update(cx, |this, cx| {
@@ -544,22 +564,19 @@ impl SettingsPage {
         };
         let volume = cx.new(|_| volume_slider(volume_now));
         let poll = cx.new(|cx| {
-            let labels = POLL_MINUTES
-                .iter()
-                .map(|(_, label)| SharedString::from(*label));
-            SelectState::new(labels.collect(), poll_row(poll_now), window, cx)
+            kchess_ui::relabel::select(labels_of(&POLL_MINUTES), poll_row(poll_now), window, cx)
         });
         let zoom = cx.new(|cx| SelectState::new(Vec::<SharedString>::new(), None, window, cx));
         let ai_model = cx.new(|cx| SelectState::new(Vec::<SharedString>::new(), None, window, cx));
         let ai_effort = cx.new(|cx| {
-            let labels = ai::EFFORTS
-                .iter()
-                .map(|(_, label)| SharedString::from(*label));
-            SelectState::new(labels.collect(), Some(IndexPath::new(0)), window, cx)
+            kchess_ui::relabel::select(labels_of(&ai::EFFORTS), Some(IndexPath::new(0)), window, cx)
         });
         let chesscom_input = cx.new(|cx| {
-            gpui_kit::component::input::InputState::new(window, cx)
-                .placeholder("Chess.com username")
+            gpui_kit::component::input::InputState::new(window, cx).placeholder_in_language(
+                text::settings::CHESS_COM_USERNAME,
+                window,
+                cx,
+            )
         });
         let tablebases = kchess_ui_app::live::Live::new(
             kchess_contracts::calls::TablebaseStatus {},
@@ -737,7 +754,7 @@ impl SettingsPage {
         self.zoom_shown = Some(shown);
         let (setting, auto, largest) = shown;
         let items: Vec<SharedString> =
-            std::iter::once(format!("Auto ({}%)", auto.min(largest)).into())
+            std::iter::once(text::settings::auto_2(auto.min(largest)).into())
                 .chain(
                     PERCENTS
                         .iter()
@@ -834,7 +851,7 @@ impl SettingsPage {
                     .child(widgets::caption(
                         match rung.elo {
                             Some(elo) if elo != 0. => format!("~{elo}"),
-                            _ => "Full strength".into(),
+                            _ => text::FULL_STRENGTH.into(),
                         },
                         palette,
                     ))
@@ -859,7 +876,7 @@ impl SettingsPage {
             .switch("premove", settings, true, palette)
             .switch("confirm-move", settings, true, palette)
             .row(
-                "Pawn promotion",
+                text::settings::PAWN_PROMOTION,
                 None,
                 choice(
                     "promotion",
@@ -876,13 +893,13 @@ impl SettingsPage {
                 palette,
             )
             .stacked(
-                "Computer levels",
-                Some("Approximate engine ratings"),
+                text::settings::COMPUTER_LEVELS.as_str(),
+                Some(text::settings::APPROXIMATE_ENGINE_RATINGS.as_str()),
                 checkboxes,
                 Some(defaults::Reset::new(
                     kchess_ui_app::settings::SettingKey::EngineLevels,
                     settings,
-                    |d| format!("{} levels", d.core.engine_levels.len()).into(),
+                    |d| text::settings::levels(d.core.engine_levels.len()).into(),
                 )),
                 palette,
             );
@@ -910,10 +927,11 @@ impl SettingsPage {
             .switch("receive-challenges", settings, true, palette)
             .switch("online-chat", settings, true, palette)
             .row(
-                "Check correspondence games",
-                Some("Only while KChess is open".into()),
+                text::settings::CHECK_CORRESPONDENCE_GAMES,
+                Some(text::settings::ONLY_WHILE_KCHESS_IS_OPEN.into()),
                 widgets::setting_field(
-                    Select::new(&self.poll).accessibility_label("Check correspondence games"),
+                    Select::new(&self.poll)
+                        .accessibility_label(text::settings::CHECK_CORRESPONDENCE_GAMES),
                 ),
                 Some(defaults::Reset::new(
                     kchess_ui_app::settings::SettingKey::CorrespondencePoll,
@@ -936,12 +954,12 @@ impl SettingsPage {
         self.rows()
             .switch("sound", settings, true, palette)
             .row(
-                "Volume",
+                text::settings::VOLUME,
                 Some(format!("{}%", (frontend.sound_volume * 100.).round()).into()),
                 widgets::setting_field(
                     Slider::new(&self.volume)
                         .disabled(!frontend.sound_enabled)
-                        .accessibility_label("Volume"),
+                        .accessibility_label(text::settings::VOLUME),
                 ),
                 Some(defaults::Reset::new(
                     kchess_ui_app::settings::SettingKey::SoundVolume,
@@ -960,19 +978,21 @@ impl SettingsPage {
         cx.spawn(async move |this, cx| {
             for left in (1..=DELAY).rev() {
                 this.update(cx, |this, cx| {
-                    this.test_note = Some(format!("Switch to another app now… sending in {left}s").into());
+                    this.test_note =
+                        Some(text::settings::switch_to_another_app_now_sending(left).into());
                     cx.notify();
                 })
-.ok();
-                cx.background_executor().timer(std::time::Duration::from_secs(1)).await;
+                .ok();
+                cx.background_executor()
+                    .timer(std::time::Duration::from_secs(1))
+                    .await;
             }
             this.update(cx, |this, cx| {
                 let outcome = kchess_ui_app::notifications::announce(
                     kchess_ui_app::notifications::Announcement {
                         kind: kchess_contracts::types::NotificationKind::Test,
-                        title: "KChess notifications".into(),
-                        body: "This is how game alerts will look. Click it to return to KChess."
-                            .into(),
+                        title: text::settings::KCHESS_NOTIFICATIONS.into(),
+                        body: text::settings::THIS_IS_HOW_GAME_ALERTS_WILL.into(),
                         link: kchess_contracts::types::NotificationLink::None,
                         key: None,
                     },
@@ -981,18 +1001,20 @@ impl SettingsPage {
                 use kchess_ui_app::notifications::Outcome;
                 this.test_note = Some(
                     match outcome {
-                        Outcome::InApp => "Shown inside KChess. Switch to another app before it sends to try the system notification.",
-                        Outcome::System => "Sent. If nothing appeared, check KChess in your system notification settings and that Focus is off.",
-                        Outcome::Disabled => "Notifications are turned off",
-                        Outcome::CategoryOff => "That kind of notification is turned off",
-                        Outcome::WindowState | Outcome::Redundant => "Alerts are off for the current window state",
+                        Outcome::InApp => text::settings::SHOWN_INSIDE_KCHESS_SWITCH_TO_ANOTHER,
+                        Outcome::System => text::settings::SENT_IF_NOTHING_APPEARED_CHECK_KCHESS,
+                        Outcome::Disabled => text::settings::NOTIFICATIONS_ARE_TURNED_OFF,
+                        Outcome::CategoryOff => text::settings::THAT_KIND_OF_NOTIFICATION_IS_TURNED,
+                        Outcome::WindowState | Outcome::Redundant => {
+                            text::settings::ALERTS_ARE_OFF_FOR_THE_CURRENT
+                        }
                     }
                     .into(),
                 );
                 this.test_pending = false;
                 cx.notify();
             })
-.ok();
+            .ok();
         })
         .detach();
     }
@@ -1007,15 +1029,15 @@ impl SettingsPage {
             ))
         .then(|| {
             if crate::host::tray_unavailable(cx).is_some() {
-                SharedString::new_static("No system tray was found, so closing quits")
+                text::settings::NO_SYSTEM_TRAY_WAS_FOUND_SO.text()
             } else {
-                SharedString::new_static("Quits while the tray icon is off")
+                text::settings::QUITS_WHILE_THE_TRAY_ICON_IS.text()
             }
         });
         let mut rows = self
             .rows()
             .row(
-                "When you close the window",
+                text::settings::WHEN_YOU_CLOSE_THE_WINDOW,
                 hint,
                 choice(
                     "close-action",
@@ -1073,11 +1095,11 @@ impl SettingsPage {
             rows = rows.switch(id, settings, enabled, palette);
         }
         rows.row(
-            "Try it",
+            text::settings::TRY_IT,
             Some(
                 self.test_note
                     .clone()
-                    .unwrap_or_else(|| "Sends a sample in 5 seconds".into()),
+                    .unwrap_or_else(|| text::settings::SENDS_A_SAMPLE_IN_5_SECONDS.into()),
             ),
             h_flex()
                 .gap(space::S)
@@ -1085,7 +1107,7 @@ impl SettingsPage {
                     Button::new("notify-system")
                         .ghost()
                         .icon(icon("settings-2"))
-                        .label("System settings")
+                        .label(text::settings::SYSTEM_SETTINGS)
                         .on_click(cx.listener(|this, _, _, cx| {
                             let url = if cfg!(target_os = "macos") {
                                 Some("x-apple.systempreferences:com.apple.Notifications-Settings.extension")
@@ -1098,7 +1120,7 @@ impl SettingsPage {
                                 Some(url) => cx.open_url(url),
                                 None => {
                                     this.test_note = Some(
-                                        "Open your system notification settings and allow KChess there".into(),
+                                        text::settings::OPEN_YOUR_SYSTEM_NOTIFICATION_SETTINGS_AND.into(),
                                     );
                                     cx.notify();
                                 }
@@ -1109,7 +1131,7 @@ impl SettingsPage {
                     Button::new("notify-test")
                         .outline()
                         .icon(icon("bell-ring"))
-                        .label("Send test")
+                        .label(text::settings::SEND_TEST)
                         .disabled(self.test_pending)
                         .on_click(cx.listener(|this, _, _, cx| this.send_test(cx))),
                 ),
@@ -1205,6 +1227,20 @@ impl PageView for SettingsPage {
             self.show(Section::Engine, cx);
             self.install_engine_with_room(window, cx);
         }
+    }
+}
+
+fn labels_of<T>(
+    choices: &'static [(T, kchess_ui::text::Message)],
+) -> impl Fn(&App) -> Vec<SharedString> + 'static
+where
+    T: 'static,
+{
+    move |_| {
+        choices
+            .iter()
+            .map(|(_, label)| SharedString::from(*label))
+            .collect()
     }
 }
 

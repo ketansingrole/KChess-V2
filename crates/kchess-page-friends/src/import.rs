@@ -1,5 +1,6 @@
 use super::*;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 
@@ -15,7 +16,13 @@ pub(crate) struct ImportDialog {
 
 impl ImportDialog {
     pub(super) fn new(window: &mut Window, cx: &mut Context<Self>) -> ImportDialog {
-        let filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter by name"));
+        let filter = cx.new(|cx| {
+            InputState::new(window, cx).placeholder_in_language(
+                text::friends::FILTER_BY_NAME,
+                window,
+                cx,
+            )
+        });
         let subscriptions = vec![cx.subscribe(&filter, |_, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
                 cx.notify();
@@ -52,7 +59,7 @@ impl ImportDialog {
 
     #[cfg(any(test, feature = "test-support"))]
     pub(super) fn error(&self) -> Option<String> {
-        self.loading.error().map(ToString::to_string)
+        self.loading.error().map(String::from)
     }
 
     #[cfg(any(test, feature = "test-support"))]
@@ -100,15 +107,17 @@ impl ImportDialog {
             .child(
                 h_flex()
                     .gap(space::S)
-                    .child(
-                        div()
-                            .flex_1()
-                            .child(Input::new(&self.filter).aria_label("Filter followed players")),
-                    )
+                    .child(div().flex_1().child(
+                        Input::new(&self.filter).aria_label(text::friends::FILTER_FOLLOWED_PLAYERS),
+                    ))
                     .child(
                         Button::new("import-all")
                             .outline()
-                            .label(if all_selected { "Clear" } else { "Select all" })
+                            .label(if all_selected {
+                                text::friends::CLEAR
+                            } else {
+                                text::friends::SELECT_ALL
+                            })
                             .disabled(candidates.is_empty())
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 let names: Vec<String> = this
@@ -129,14 +138,14 @@ impl ImportDialog {
                 widgets::empty_state(
                     icon("users"),
                     if users.is_empty() {
-                        "No followed players found"
+                        text::friends::NO_FOLLOWED_PLAYERS_FOUND
                     } else {
-                        "Nobody new to add"
+                        text::friends::NOBODY_NEW_TO_ADD
                     },
                     if users.is_empty() {
-                        "Follow players on lichess.org and they will show up here"
+                        text::friends::FOLLOW_PLAYERS_ON_LICHESS_ORG_AND
                     } else {
-                        "Everyone they follow is already in Following"
+                        text::friends::EVERYONE_THEY_FOLLOW_IS_ALREADY_IN
                     },
                     palette,
                 )
@@ -158,7 +167,7 @@ impl ImportDialog {
                     .gap(space::XS)
                     .text_size(font::SMALL)
                     .text_color(palette.text_muted)
-                    .child(format!("{already} already added"))
+                    .child(text::friends::already_added(already))
                     .when(removed > 0, |row| {
                         row.child(self.render_removed_toggle(removed, palette, cx))
                     }),
@@ -178,10 +187,10 @@ impl ImportDialog {
         let checked = self.selected.contains(&name);
         let mut ratings = Vec::new();
         if let Some(blitz) = user.ratings.blitz {
-            ratings.push(format!("Blitz {blitz}"));
+            ratings.push(text::friends::blitz(blitz));
         }
         if let Some(rapid) = user.ratings.rapid {
-            ratings.push(format!("Rapid {rapid}"));
+            ratings.push(text::friends::rapid(rapid));
         }
         let via: Vec<String> = user
             .followed_by
@@ -213,12 +222,19 @@ impl ImportDialog {
                     .map(|title| widgets::badge(title, Look::Primary, palette)),
             )
             .when(user.dismissed, |row| {
-                row.child(widgets::badge("Removed before", Look::NeutralSoft, palette))
+                row.child(widgets::badge(
+                    text::friends::REMOVED_BEFORE,
+                    Look::NeutralSoft,
+                    palette,
+                ))
             })
             .child(div().flex_1())
             .child(widgets::caption(ratings.join(" · "), palette))
             .when(several, |row| {
-                row.child(widgets::caption(format!("via {}", via.join(", ")), palette))
+                row.child(widgets::caption(
+                    text::friends::via(via.join(", ")),
+                    palette,
+                ))
             })
     }
 
@@ -232,20 +248,22 @@ impl ImportDialog {
             .id("import-removed")
             .role(Role::Button)
             .keyboard_focus(palette.primary)
-            .aria_label(format!(
-                "{} {removed} you removed earlier",
-                if self.show_removed { "Hide" } else { "Show" }
-            ))
+            .aria_label(if self.show_removed {
+                text::friends::hide_removed(removed)
+            } else {
+                text::friends::show_removed(removed)
+            })
             .underline()
             .cursor_pointer()
             .on_click(cx.listener(|this, _, _, cx| {
                 this.show_removed = !this.show_removed;
                 cx.notify();
             }))
-            .child(format!(
-                "{} {removed} you removed earlier",
-                if self.show_removed { "Hide" } else { "Show" }
-            ))
+            .child(if self.show_removed {
+                text::friends::hide_removed(removed)
+            } else {
+                text::friends::show_removed(removed)
+            })
             .test_support()
     }
 }
@@ -270,7 +288,7 @@ impl Render for ImportDialog {
                 .gap(space::S)
                 .text_color(palette.text_muted)
                 .child(widgets::spinner(widgets::SpinnerSize::BesideText))
-                .child("Asking Lichess…")
+                .child(text::friends::ASKING_LICHESS)
                 .into_any_element()
         } else if self.report.is_some() {
             self.render_report(&users, &candidates, &palette, cx)
@@ -280,7 +298,7 @@ impl Render for ImportDialog {
         v_flex()
             .gap(space::M)
             .child(widgets::hint(
-                "Players your connected accounts follow on Lichess",
+                text::friends::PLAYERS_YOUR_CONNECTED_ACCOUNTS_FOLLOW_ON,
                 &palette,
             ))
             .children(problems.iter().map(|problem| {
@@ -294,36 +312,28 @@ impl Render for ImportDialog {
                     ))
                     .text_size(font::BODY)
                     .child(icon("triangle-alert").size(icon_size::SMALL))
-                    .child(format!(
-                        "@{}: could not read who it follows. {}",
-                        problem.account, problem.message
+                    .child(text::friends::could_not_read_who_it_follows(
+                        &problem.account,
+                        &problem.message,
                     ))
             }))
             .children(self.loading.error().map(|error| {
                 div()
                     .text_size(font::BODY)
                     .text_color(palette.error)
-                    .child(format!("Could not reach Lichess: {error}"))
+                    .child(text::friends::could_not_reach_lichess(error))
             }))
             .child(body)
             .child(
                 h_flex()
                     .justify_between()
                     .pt(space::S)
-                    .child(widgets::caption(format!("{count} selected"), &palette))
+                    .child(widgets::caption(text::friends::selected(count), &palette))
                     .child(
                         Button::new("import-add")
                             .primary()
                             .icon(icon("user-plus"))
-                            .label(format!(
-                                "Add {} {}",
-                                if count > 0 {
-                                    count.to_string()
-                                } else {
-                                    String::new()
-                                },
-                                if count == 1 { "player" } else { "players" }
-                            ))
+                            .label(kchess_ui::text::add_players(count))
                             .disabled(count == 0)
                             .on_click(cx.listener(|this, _, window, cx| {
                                 let names: Vec<String> = this.selected.iter().cloned().collect();

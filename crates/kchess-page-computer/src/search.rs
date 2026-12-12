@@ -3,6 +3,7 @@
 
 use super::*;
 use kchess_contracts::types::{BestMoveOptions, LookupOptionsFields};
+use kchess_ui::text;
 
 impl ComputerPage {
     /// Carry out what a transition asks, in order.
@@ -14,7 +15,7 @@ impl ComputerPage {
         let effects = match effects {
             Ok(effects) => effects,
             Err(cause) => {
-                self.log_warn(cause.message());
+                self.log_warn(&cause.message());
                 return;
             }
         };
@@ -47,8 +48,8 @@ impl ComputerPage {
                         kchess_ui_app::notifications::announce(
                             kchess_ui_app::notifications::Announcement {
                                 kind: kchess_contracts::types::NotificationKind::ComputerMove,
-                                title: format!("{} moved", self.opponent_name()),
-                                body: format!("{san}. Your move."),
+                                title: text::computer::moved(self.opponent_name()),
+                                body: text::computer::your_move(&san),
                                 link: kchess_contracts::types::NotificationLink::ComputerGame,
                                 key: None,
                             },
@@ -225,8 +226,8 @@ impl ComputerPage {
             }
             Err(cause) => {
                 if !cause.aborted {
-                    self.log_warn(&format!("engine operation failed: {}", cause.message));
-                    self.error = Some(cause.message.into());
+                    self.log_warn(&text::computer::engine_operation_failed(&cause.message));
+                    self.error = Some(cause.said);
                 }
                 self.game.search_failed(request)
             }

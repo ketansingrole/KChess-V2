@@ -5,6 +5,7 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
 use kchess_ui::notice::Notice;
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::text;
 
 use super::StudyBar;
 use crate::AnalysisPage;
@@ -68,7 +69,11 @@ impl StudyBar {
                 flushed.await?;
                 let answer = this
                     .update(cx, |_, cx| library.read(cx).command(command))
-                    .map_err(|_| "The analysis board closed".to_string())?;
+                    .map_err(|_| {
+                        kchess_contracts::said::Said::from(
+                            text::analysis::THE_ANALYSIS_BOARD_CLOSED,
+                        )
+                    })?;
                 answer.await
             }
             .await;
@@ -92,7 +97,9 @@ impl StudyBar {
                     cx.notify();
                 }
                 Err(cause) => match &dialog {
-                    Some(dialog) => dialog.update(cx, |dialog, cx| dialog.fail(cause, cx)),
+                    Some(dialog) => {
+                        dialog.update(cx, |dialog, cx| dialog.fail(text::said(&cause), cx))
+                    }
                     None => {
                         this.chapter_error = Some(cause);
                         cx.notify();
@@ -110,9 +117,9 @@ impl StudyBar {
             return;
         };
         NameDialog::open(
-            "Add chapter",
+            text::analysis::ADD_CHAPTER,
             "",
-            "Add",
+            text::analysis::ADD,
             window,
             cx,
             move |name, dialog, window, cx| {
@@ -137,9 +144,9 @@ impl StudyBar {
             .map(|entry| entry.name.clone())
             .unwrap_or_default();
         crate::studies::ask_name(
-            "Rename chapter",
+            text::analysis::RENAME_CHAPTER,
             &current,
-            "Save",
+            text::analysis::SAVE,
             window,
             cx,
             move |name| StudyCommandFields::RenameChapter {
@@ -198,9 +205,9 @@ impl StudyBar {
         crate::widgets::confirm_danger(
             window,
             cx,
-            "Delete this chapter on Lichess?",
-            format!("“{name}” will be deleted from the study on Lichess and on this computer."),
-            "Delete",
+            text::analysis::DELETE_THIS_CHAPTER_ON_LICHESS,
+            text::analysis::will_be_deleted_from_the_study(&name),
+            text::analysis::DELETE,
             move |window, cx| {
                 bar.update(cx, |bar, cx| bar.remove_cloud_chapter(window, cx))
                     .ok();
@@ -227,7 +234,7 @@ impl StudyBar {
         cx.spawn_in(window, async move |this, cx| {
             if !closed.await {
                 this.update(cx, |this, cx| {
-                    this.chapter_error = analysis.read(cx).study_error().map(str::to_string);
+                    this.chapter_error = analysis.read(cx).study_failure();
                     cx.notify();
                 })
                 .ok();
@@ -257,13 +264,14 @@ impl StudyBar {
                         result.id
                     }
                     Ok(kchess_contracts::types::Reply::NeedsReconnect) => {
-                        this.chapter_error =
-                            Some(format!("Connect @{account} again to allow study access"));
+                        this.chapter_error = Some(
+                            text::analysis::said::connect_again_to_allow_study_access(&account),
+                        );
                         Some(chapter.clone())
                     }
                     Err(cause) => {
                         this.chapter_error =
-                            Some(kchess_ui_app::loading::failure("studies", &cause));
+                            Some(kchess_ui_app::loading::failed("studies", &cause));
                         Some(chapter.clone())
                     }
                 };
@@ -301,7 +309,7 @@ impl StudyBar {
         cx.spawn_in(window, async move |this, cx| {
             if !closed.await {
                 this.update(cx, |this, cx| {
-                    this.chapter_error = analysis.read(cx).study_error().map(str::to_string);
+                    this.chapter_error = analysis.read(cx).study_failure();
                     cx.notify();
                 })
                 .ok();
@@ -375,9 +383,9 @@ impl StudyBar {
             .read(cx)
             .study(&id)
             .is_some_and(|study| study.cloud.is_some());
-        let note = Notice::new().title(format!("Deleted “{name}”"));
+        let note = Notice::new().title(text::analysis::deleted(&name));
         let note = if cloud {
-            note.message("The Lichess copy is unchanged")
+            note.message(text::analysis::THE_LICHESS_COPY_IS_UNCHANGED)
         } else {
             note
         };
@@ -386,7 +394,7 @@ impl StudyBar {
             crate::widgets::action_notification(
                 note,
                 "undo-delete-chapter",
-                "Undo",
+                text::analysis::UNDO.as_str(),
                 move |window, cx| {
                     let answer = library
                         .read(cx)
@@ -412,13 +420,19 @@ impl StudyBar {
                                     });
                                     if let Err(cause) = opened {
                                         kchess_ui_app::notifications::error(
-                                            None, cause, window, cx,
+                                            None,
+                                            text::said(&cause),
+                                            window,
+                                            cx,
                                         );
                                     }
                                 }
-                                Err(cause) => {
-                                    kchess_ui_app::notifications::error(None, cause, window, cx)
-                                }
+                                Err(cause) => kchess_ui_app::notifications::error(
+                                    None,
+                                    text::said(&cause),
+                                    window,
+                                    cx,
+                                ),
                             })
                             .ok();
                         })

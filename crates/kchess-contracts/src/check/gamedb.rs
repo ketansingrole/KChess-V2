@@ -8,11 +8,11 @@ use crate::types::{
     GameSite, LichessGames, LichessGamesFields, PlayerGames, PlayerGamesFields, Speed,
 };
 
-const DATABASE: &str = "Invalid database.";
-const QUERY: &str = "Invalid game search.";
-const POSITION: &str = "Invalid position.";
-const MATERIAL: &str = "Write the material as each side's pieces, like R vs B.";
-const PIECES: &str = "Write the pieces as each side's, like Nd5 vs e6.";
+const DATABASE: crate::said::Said = crate::said::CHECK_INVALID_DATABASE;
+const QUERY: crate::said::Said = crate::said::CHECK_INVALID_GAME_SEARCH;
+const POSITION: crate::said::Said = crate::said::CHECK_INVALID_POSITION;
+const MATERIAL: crate::said::Said = crate::said::CHECK_WRITE_THE_MATERIAL_AS_EACH_SIDES_PIECES_LIKE;
+const PIECES: crate::said::Said = crate::said::CHECK_WRITE_THE_PIECES_AS_EACH_SIDES_LIKE_ND5;
 
 /// A database's id, as `gameDbStatus` lists it: 1 to 40 lowercase letters, digits and dashes.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
@@ -46,7 +46,7 @@ impl TryFrom<Value> for DatabaseName {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const NAME: &str = "A database name is 1 to 80 characters.";
+        const NAME: crate::said::Said = crate::said::CHECK_A_DATABASE_NAME_IS_1_TO_80_CHARACTERS;
         let name: String = decode(value, |_| Some(NAME))?;
         let name = name.trim();
         ensure(
@@ -74,7 +74,7 @@ impl TryFrom<Value> for RepertoireSteps {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const STEPS: &str = "Invalid repertoire.";
+        const STEPS: crate::said::Said = crate::said::CHECK_INVALID_REPERTOIRE;
         let steps: Vec<crate::types::RepertoireStep> = decode(value, |_| Some(STEPS))?;
         max_items(&steps, MOST_STEPS, Some(STEPS), "")?;
         for step in &steps {
@@ -101,7 +101,7 @@ impl TryFrom<Value> for PlayerName {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const NAME: &str = "A player's name is 1 to 200 characters.";
+        const NAME: crate::said::Said = crate::said::CHECK_A_PLAYERS_NAME_IS_1_TO_200_CHARACTERS;
         let name: String = decode(value, |_| Some(NAME))?;
         let name = name.trim();
         ensure(
@@ -123,7 +123,7 @@ impl TryFrom<Value> for PlayerNames {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const NAMES: &str = "Choose 1 to 100 names, each 1 to 200 characters.";
+        const NAMES: crate::said::Said = crate::said::CHECK_CHOOSE_1_TO_100_NAMES_EACH_1_TO;
         let values: Vec<String> = decode(value, |_| Some(NAMES))?;
         let mut names: Vec<String> = Vec::with_capacity(values.len());
         for name in values {
@@ -156,7 +156,7 @@ impl TryFrom<Value> for GameDbGameId {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const GAME: &str = "Invalid game.";
+        const GAME: crate::said::Said = crate::said::CHECK_INVALID_GAME;
         let id: u64 = decode(value, |_| Some(GAME))?;
         within(id, 1, i64::MAX as u64, Some(GAME), "")?;
         Ok(GameDbGameId(id))
@@ -172,7 +172,7 @@ impl TryFrom<Value> for GameDbGameIds {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const GAMES: &str = "Choose 1 to 10,000 games.";
+        const GAMES: crate::said::Said = crate::said::CHECK_CHOOSE_1_TO_10_000_GAMES;
         let mut ids: Vec<u64> = decode(value, |_| Some(GAMES))?;
         ensure(
             (1..=10_000).contains(&ids.len())
@@ -196,7 +196,7 @@ impl TryFrom<Value> for PgnSavePath {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const PATH: &str = "Save the games as a .pgn file.";
+        const PATH: crate::said::Said = crate::said::CHECK_SAVE_THE_GAMES_AS_A_PGN_FILE;
         let path: String = decode(value, |_| Some(PATH))?;
         ensure(
             std::path::Path::new(&path).is_absolute()
@@ -255,7 +255,7 @@ impl TryFrom<Value> for PgnFilePath {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const PATH: &str = "Choose a .pgn, .pgn.zst, .pgn.bz2, .zip or .7z file.";
+        const PATH: crate::said::Said = crate::said::CHECK_CHOOSE_A_PGN_PGN_ZST_PGN_BZ2_ZIP;
         let path: String = decode(value, |_| Some(PATH))?;
         let lower = path.to_ascii_lowercase();
         ensure(
@@ -282,7 +282,7 @@ impl TryFrom<Value> for MasterMonths {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const MONTHS: &str = "Invalid number of months.";
+        const MONTHS: crate::said::Said = crate::said::CHECK_INVALID_NUMBER_OF_MONTHS;
         let months: u64 = decode(value, |_| Some(MONTHS))?;
         within(months, 1, 600, Some(MONTHS), "")?;
         Ok(MasterMonths(u32::try_from(months).unwrap_or(600)))
@@ -305,8 +305,8 @@ impl TryFrom<Value> for PlayerGames {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const PLAYER: &str = "Invalid player download.";
-        const MONTHS: &str = "Invalid number of months.";
+        const PLAYER: crate::said::Said = crate::said::CHECK_INVALID_PLAYER_DOWNLOAD;
+        const MONTHS: crate::said::Said = crate::said::CHECK_INVALID_NUMBER_OF_MONTHS;
         let sent: SentPlayer = decode(value, |keys| match keys {
             ["months"] => Some(MONTHS),
             _ => Some(PLAYER),
@@ -346,7 +346,7 @@ impl TryFrom<Value> for PlayerGames {
 #[serde(transparent)]
 pub struct LichessMonth(String);
 
-const MONTH: &str = "Invalid month.";
+const MONTH: crate::said::Said = crate::said::CHECK_INVALID_MONTH;
 
 fn lichess_month(month: &str) -> Result<String, Refusal> {
     let month = month.trim();
@@ -384,11 +384,11 @@ impl TryFrom<Value> for LichessGames {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const RATING: &str = "Invalid rating.";
+        const RATING: crate::said::Said = crate::said::CHECK_INVALID_RATING;
         let sent: SentLichess = decode(value, |keys| match keys {
             ["month"] => Some(MONTH),
             ["minRating"] => Some(RATING),
-            _ => Some("Invalid Lichess download."),
+            _ => Some(crate::said::CHECK_INVALID_LICHESS_DOWNLOAD),
         })?;
         within(sent.min_rating, 1000, 3000, Some(RATING), "")?;
         ensure(
@@ -446,10 +446,10 @@ impl TryFrom<Value> for GameDbQuery {
     fn try_from(value: Value) -> Result<Self, Refusal> {
         let sent: SentQuery = decode(value, |keys| match keys {
             ["database"] => Some(DATABASE),
-            ["yearFrom" | "yearTo"] => Some("Invalid year."),
-            ["minElo"] => Some("Invalid rating."),
+            ["yearFrom" | "yearTo"] => Some(crate::said::CHECK_INVALID_YEAR),
+            ["minElo"] => Some(crate::said::CHECK_INVALID_RATING),
             ["position"] => Some(POSITION),
-            ["minMoves" | "maxMoves"] => Some("Invalid number of moves."),
+            ["minMoves" | "maxMoves"] => Some(crate::said::CHECK_INVALID_NUMBER_OF_MOVES),
             ["material"] => Some(MATERIAL),
             ["pieces"] => Some(PIECES),
             _ => Some(QUERY),
@@ -461,10 +461,10 @@ impl TryFrom<Value> for GameDbQuery {
             String::new,
         )?;
         for year in sent.year_from.iter().chain(&sent.year_to) {
-            within(*year, 1000, 9999, Some("Invalid year."), "")?;
+            within(*year, 1000, 9999, Some(crate::said::CHECK_INVALID_YEAR), "")?;
         }
         if let Some(elo) = sent.min_elo {
-            within(elo, 0, 4000, Some("Invalid rating."), "")?;
+            within(elo, 0, 4000, Some(crate::said::CHECK_INVALID_RATING), "")?;
         }
         let eco = search_text(sent.eco)?.map(|eco| eco.to_ascii_uppercase());
         if let Some(eco) = &eco {
@@ -472,13 +472,24 @@ impl TryFrom<Value> for GameDbQuery {
             let valid = chars.next().is_some_and(|c| ('A'..='E').contains(&c))
                 && eco.len() <= 3
                 && chars.all(|c| c.is_ascii_digit());
-            ensure(valid, Some("Invalid ECO code."), "", String::new)?;
+            ensure(
+                valid,
+                Some(crate::said::CHECK_INVALID_ECO_CODE),
+                "",
+                String::new,
+            )?;
         }
         if let Some(position) = &sent.position {
             analysis_position(position, None).map_err(|_| Refusal::from(POSITION))?;
         }
         for moves in sent.min_moves.iter().chain(&sent.max_moves) {
-            within(*moves, 0, 600, Some("Invalid number of moves."), "")?;
+            within(
+                *moves,
+                0,
+                600,
+                Some(crate::said::CHECK_INVALID_NUMBER_OF_MOVES),
+                "",
+            )?;
         }
         let material = search_text(sent.material)?;
         if let Some(material) = &material {

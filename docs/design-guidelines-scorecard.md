@@ -44,7 +44,7 @@ reviews hold are cited from the published texts as their reviewers know them.
 | Writing | 7 | 9.5 | 9.5 |
 | Perceived performance | 8 | 9.5 | 9.5 |
 | Privacy and trust | 7.5 | 9.5 | 9.5 |
-| Localization | 2 | 4 | 9.5 |
+| Localization | 2 | 9.5 | 9.5 |
 
 ## What holds it up
 
@@ -250,25 +250,88 @@ cannot leave it (ADR 0082, ADR 0211). What remains is outside KChess's control:
 - A file another process holds open on Windows (an engine still running) is removed when KChess
   closes or next starts, not at once.
 
-### Localization (4)
+### Localization (9.5)
 
-Dates, times, numbers and plural forms now follow the system's region, through ICU4X's CLDR
+Dates, times, numbers and plural forms follow the system's region, through ICU4X's CLDR
 formatters (ADR 0084): the region is read on macOS (with its 24-hour switch), Windows (with its
 short time) and Linux (`LC_ALL`, `LC_TIME`, `LANG`); the 58 fixed `strftime` pattern strings, Database's
 and Insights' own month and weekday names, and the "," grouping in counts, percentages and sizes
 go through one module (`kchess_ui::locale`), and a boundary test refuses a new fixed pattern.
+
+The app's words live in a Fluent catalog (ADR 0900): 3,478 messages in 28 files under
+`crates/kchess-ui/src/text/`, one per page, the shell and each shared crate, compiled in and read
+through typed lookups (`kchess_ui::text`). Every page, the shared UI crates and all of
+`apps/gpui/src` (the shell, menus, Quick Pick, dialogs, notifications, updates) read from it. 47
+messages put a count beside a noun and take CLDR's plural forms through Fluent (`text::Count`), so
+no code adds "s" by hand; numbers in messages take the region's grouping and decimal mark. A test
+fails when the code names a message the catalog lacks, gives it other arguments, or the catalog
+holds one nothing names. A lint (`literal_text`, `cargo xtask lints`) refuses literal words in
+every one of those files, and the wording checks (British spelling, straight apostrophes, no
+boilerplate) read the catalog as well as the code. A pseudo-locale (accented, 40 per cent longer,
+bracketed; `KCHESS_PSEUDO_LOCALE=1` in development builds) runs the layout audit over every page
+at every audit size, and nothing is cut off or overlaps; it found six layouts that broke when
+words grew (Tournaments' toolbar, Analysis's tool tabs, Settings' rows, Board editor's castling
+boxes, Puzzles' empty-board buttons, a one-symbol segment), which now wrap or shorten.
+
+The layout reads right to left (ADR 0901). Every row is `kchess_ui::direction::h_flex`, which
+follows the language's direction, and the 123 edges outside the board and the charts are logical
+(`pad_start`, `inset_end`, `border_start_1`, `text_align_end`…); GPUI Kit's components follow the
+same direction, set from the language. Direction-bearing icons (chevrons, arrows, the sidebar's
+panel) mirror; the board, the charts and Tournaments' timeline do not, by design. Fluent's
+isolation marks are on in right-to-left languages. A right-to-left pseudo-locale
+(`KCHESS_PSEUDO_LOCALE=rtl`) runs the layout audit over every page at every size and checks that
+the sidebar and the page title sit on the right; a lint (`physical_edge`) refuses a new physical
+edge or a left-to-right-only row.
+
+German and Arabic ship (ADR 0902): every one of the 3,503 en-GB messages has a German and an Arabic
+entry, drafted by machine and marked in every file as awaiting review by native speakers. A test
+fails when an entry is missing, names other variables or cannot be read; a message missing at run
+time reads in English. The language follows the system's, and Settings › Appearance › Language
+overrides it (System, English (UK), Deutsch, العربية), redrawing every window and relabelling the
+menus at once; dates and numbers take the chosen language in the system's region. Variant, speed,
+piece and side names come from the catalog, not from `kchess-domain`'s English labels. The layout
+audit runs every page at every size in German and in Arabic as well as under both pseudo-locales.
+The core's messages carry ids (ADR 0904): its errors, notices, status lines, the activity feed,
+insight bands and the service's start and refusal reasons are entries of one more catalog
+(`crates/kchess-domain/src/said/`), sent as an id with typed arguments beside the English text
+the log and older clients read; plurals and case-dependent sentences are Fluent selectors, never
+English joined in code. The app writes each in the language shown, and every entry has a German
+and an Arabic draft. The sign-in page the core serves to the browser follows the browser's
+language. Two boundary tests refuse a literal or `format!` written into `Said::data` in the
+core-side crates and a contract field of words typed as a String; `CoreError` cannot be made from
+a string. Pages kept open relabel when the language changes (ADR 0903): inputs' placeholders and
+fixed selects rebuild through the notification the menus use, and a test opens every page,
+switches to German, and fails on any English label left on a page that was not reopened.
+`kchess-domain` writes no sentence of its own (ADR 0905): FEN problems, game-end reasons, the
+computer game's verdicts, the online game's notifications, the coach's reasons and clues,
+practice ratings, drills' statuses and fallback names ("Opponent", "Stockfish level 3") return
+ids of the same catalog; game-end reasons are still stored in English, as earlier
+releases read them, and mapped back to their ids when read. A boundary test reads every literal
+in `kchess-domain` and fails on a new sentence a player would read. Failures a page keeps until
+the next attempt hold the id and are written when drawn, so they too change with the language.
+The contracts' argument checks refuse with ids too (ADR 0906): some 190 refusals such as
+"Searches are limited to 100 characters." are entries of the same catalog, now 1,014 entries, and
+the boundary test reads `kchess-contracts/src/check` as it reads `kchess-domain`.
+
 What remains:
 
-- No string catalog: about 4,000 user-visible strings and 1,100 formatted ones in the app,
-  and 1,000 or more messages composed in the core. Estimated 30–45 engineer-days to externalize.
-  Plurals keep English's two forms, chosen by `icu_plurals`, until the catalog brings the others.
-- The formats are English's in the system's region (`en-DE` for `de-DE`), so month and weekday
-  names stay English until real locales arrive; numbers written with `{:.1}` outside the shared
-  helpers still use ".", and about five nouns still add "s" by hand.
-- 167 physical edges and no logical ones, though GPUI Kit offers both.
-- The stages left: a Fluent catalog with a pseudo-locale run of the layout audit (stage 2); every
-  page through it (stage 3); logical edges and a right-to-left audit (stage 4); two real locales
-  (stage 5).
+- **Outside KChess's control: a native review.** The German and Arabic catalogs, the app's 3,503
+  entries and the core's 1,014, are machine drafts, marked as such in every file and still
+  unreviewed. The score assumes a native reviewer signs them off; until then they may read
+  stiffly or wrongly in places.
+- Data stays as it is, by design, and the boundary test lists it (`DATA_FIELDS`): Lichess's own
+  reasons, descriptions and chat, a player's notes and messages, file and folder names in a reason,
+  a library's or the system's error text inside a message, notifications kept as they were shown,
+  PGN tags and names. `kchess-domain` lists what it writes on purpose (`DOMAIN_DATA`): PGN names and
+  events, variants' PGN names, the coach's prompts to a language model, log lines and the keys of
+  lesson and endgame groups. Lesson and course content (titles, steps and hints in the bundled
+  lesson data), engine levels' names, opening names and the bundled endgame drills stay English
+  chess data. Voice input and its commands stay English.
+- A failure shown once as a notice, or kept by a quit dialog, is written when it is shown and
+  keeps that language.
+- The right-to-left lint reads syntax: an edge written into a `StyleRefinement`, or a
+  `div().flex()` row, passes it, and only the audit sees them. How macOS's traffic lights and
+  Windows' caption buttons sit beside a right-to-left layout is not verified.
 
 ## Progress
 
@@ -278,5 +341,6 @@ What remains:
 | #975 | Accessibility, Motion, Platform, Input, Navigation, Feedback, Errors, Onboarding, Writing |
 | This pull request | Layout, Perceived performance, Privacy, Localization (the system's formats) |
 | Visual design (`wt/visual2`) | Visual design (colour roles, tint and fade steps, two elevation levels, heading roles and outlined icons, each held by a lint) |
+| Localization (`wt/l10n2`) | Localization (a Fluent catalog every page reads, a lint over all of them and a pseudo-locale audit of every page; right to left; German and Arabic drafts with a Language setting; pages relabel live; the core's, the domain's and the argument checks' messages carry ids) |
 | Input, onboarding, consistency (`wt/polish`) | Consistency (one component per role, one name per action, the tokens in the gallery, each held by a lint), Input (keys in tooltips and menus, sidebar rows' menus by mouse and Shift+F10, notifications' More actions, 28 px icon targets with a lint), Onboarding (help for every page, opened in place; Report a Problem in KChess) |
 | `wt/nines` | Accessibility (the system's text size), Privacy (permissions end to end, erasing before quitting), Platform (access keys), Layout (a real window at 200%), Navigation (More), Feedback (every download in Activity), Errors and Writing (no bare "Could not", the core under the wording test), Perceived performance (budgets on CI) |

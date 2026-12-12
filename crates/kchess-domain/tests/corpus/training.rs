@@ -149,7 +149,18 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
             let player: String = value_arg(args, 2, "player")?;
             let player = kchess_domain::color::from_name(&player).ok_or("Invalid player.")?;
             let goal: endgames::EndgameGoal = value_arg(args, 3, "goal")?;
-            to_value(endgames::evaluate(&fen, &moves, player, goal)?)
+            let status = endgames::evaluate(&fen, &moves, player, goal)?;
+            let title = status.title.english();
+            let detail = status
+                .detail
+                .as_ref()
+                .map(kchess_domain::said::Said::english);
+            let mut value = to_value(status)?;
+            value["title"] = json!(title);
+            if let Some(detail) = detail {
+                value["detail"] = json!(detail);
+            }
+            Ok(value)
         })(),
         "sanFrom" => (|| {
             let fen: String = value_arg(args, 0, "fen")?;
@@ -209,7 +220,7 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
             .and_then(|id| to_value(EngineLevel::from_key(id).map(engine_levels::info))),
         "engineLevelLabel" => text_arg(args, 0, "id").and_then(|id| {
             EngineLevel::from_key(id)
-                .map(|level| Value::String(engine_levels::label(level)))
+                .map(|level| Value::String(engine_levels::label(level).english()))
                 .ok_or_else(|| format!("unknown engine level {id}"))
         }),
         "normalizeEngineLevels" => value_arg::<Vec<String>>(args, 0, "levels").and_then(|levels| {

@@ -90,6 +90,7 @@ view_preferences! {
     background_told BackgroundTold: bool = "kchess:background-told";
     palette_recent PaletteRecent: Vec<String> = "kchess:palette-recent";
     interface_zoom InterfaceZoom: u16 = "kchess:interface-zoom";
+    interface_language InterfaceLanguage: String = "kchess:interface-language";
     whats_new_seen WhatsNewSeen: String = "kchess:whats-new-seen";
     window_state WindowState: WindowState = "kchess:window-state";
     last_page LastPage: Page = "kchess:last-page";

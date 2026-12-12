@@ -3,7 +3,10 @@ use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{FideQuery, Username};
 use kchess_contracts::types::{FidePlayer, GameSite, PlayerSuggestion};
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 use kchess_ui_app::log::ResultExt as _;
@@ -448,7 +451,7 @@ fn name_sections(
                 hint: None,
             })
             .collect();
-        sections.push((Some("Players"), None, rows));
+        sections.push((Some(text::PAGE_PLAYERS.as_str()), None, rows));
     } else {
         let typed_lower = typed.to_lowercase();
         let starts = |name: &String| name.to_lowercase().starts_with(&typed_lower);
@@ -528,8 +531,9 @@ fn name_list<V: 'static>(
     palette: &Palette,
     cx: &mut Context<V>,
 ) -> impl IntoElement + use<V> {
-    use gpui_kit::component::{h_flex, v_flex};
+    use gpui_kit::component::v_flex;
     use gpui_kit::prelude::FluentBuilder as _;
+    use kchess_ui::direction::h_flex;
     let mut at = 0usize;
     let sections: Vec<AnyElement> = sections
         .into_iter()
@@ -572,8 +576,8 @@ fn name_list<V: 'static>(
             .role(Role::ListBox)
             .absolute()
             .top(relative(1.))
-            .left_0()
-            .right_0()
+            .inset_start_0()
+            .inset_end_0()
             .mt(space::XS)
             .max_h(px(336.))
             .overflow_y_scroll()
@@ -602,7 +606,6 @@ fn name_row<V: 'static>(
     palette: &Palette,
     cx: &mut Context<V>,
 ) -> AnyElement {
-    use gpui_kit::component::h_flex;
     use gpui_kit::prelude::FluentBuilder as _;
     let (hover_name, pick_name) = (row.pick.clone(), row.pick.clone());
     let mut label = match &row.title {
@@ -618,7 +621,7 @@ fn name_row<V: 'static>(
         .role(Role::ListBoxOption)
         .aria_label(match row.hint {
             Some(hint) => format!("{hint} {label}"),
-            None if row.online => format!("{label}, online"),
+            None if row.online => text::data::online(&label),
             None => label,
         })
         .aria_selected(selected)
@@ -705,7 +708,6 @@ fn name_row<V: 'static>(
 }
 
 pub fn centred_search(search: impl IntoElement, before: Option<AnyElement>) -> Div {
-    use gpui_kit::component::h_flex;
     h_flex()
         .w_full()
         .gap(space::M)

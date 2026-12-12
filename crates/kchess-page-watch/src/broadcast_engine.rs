@@ -3,6 +3,7 @@ use kchess_contracts::types::{
     AnalysisRequestFields, AnalysisUpdate, BroadcastGame, EngineLine, GameResult,
 };
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use std::collections::HashMap;
 use std::time::Duration;
@@ -11,9 +12,10 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::popover::Popover;
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::switch::Switch;
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::direction::h_flex;
 use shakmaty::{Position as _, Square};
 
 use super::WatchPage;
@@ -380,34 +382,33 @@ impl WatchPage {
     fn engine_status(&self, cx: &App) -> String {
         let broadcasts = &self.broadcasts;
         if !assistance(cx) {
-            return "Analysis paused during your game".into();
+            return text::watch::ANALYSIS_PAUSED_DURING_YOUR_GAME.into();
         }
         if !broadcasts.engine.ready {
-            return "Engine unavailable".into();
+            return text::watch::ENGINE_UNAVAILABLE.into();
         }
         if let Some(error) = &broadcasts.engine.engine.error {
-            return error.clone();
+            return text::said(error);
         }
         if !crate::prefs::get(cx).broadcast_engine.unwrap_or(false) {
-            return "Off".into();
+            return text::watch::OFF.into();
         }
         if let Some(result) = broadcasts.terminal() {
             return if result == GameResult::Draw {
-                "Drawn position".into()
+                text::watch::DRAWN_POSITION.into()
             } else {
-                "Checkmate".into()
+                text::watch::CHECKMATE.into()
             };
         }
         match &broadcasts.engine.engine.update {
-            None => "Starting…".into(),
-            Some(update) => format!(
-                "Depth {}{}",
-                update.depth,
+            None => text::watch::STARTING.into(),
+            Some(update) => text::watch::depth(
+                &update.depth,
                 if broadcasts.engine.engine.busy {
                     "…"
                 } else {
                     ""
-                }
+                },
             ),
         }
     }
@@ -445,8 +446,8 @@ impl WatchPage {
                     .large()
                     .checked(on && allowed)
                     .disabled(!allowed)
-                    .accessibility_label("Broadcast engine analysis")
-                    .tooltip("Turn the engine on or off (L)")
+                    .accessibility_label(text::watch::BROADCAST_ENGINE_ANALYSIS)
+                    .tooltip(text::watch::TURN_THE_ENGINE_ON_OR_OFF)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.toggle_broadcast_engine(cx);
                     })),
@@ -466,7 +467,7 @@ impl WatchPage {
                         div()
                             .text_size(font::SMALL)
                             .font_weight(FontWeight::MEDIUM)
-                            .child("Stockfish"),
+                            .child(text::watch::STOCKFISH),
                     )
                     .child(
                         div()
@@ -511,7 +512,7 @@ impl WatchPage {
             .id("broadcast-engine")
             .flex_none()
             .gap(space::S)
-            .aria_label("Broadcast engine analysis")
+            .aria_label(text::watch::BROADCAST_ENGINE_ANALYSIS)
             .child(head)
             .when(error && active, |panel| {
                 panel.child(
@@ -519,7 +520,7 @@ impl WatchPage {
                         .outline()
                         .small()
                         .icon(icon("refresh-cw"))
-                        .label("Try the engine again")
+                        .label(text::watch::TRY_THE_ENGINE_AGAIN)
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.broadcasts.engine.engine.retry(engine_of, cx);
                             cx.notify();
@@ -548,7 +549,9 @@ impl WatchPage {
                             .broadcast_engine_lines
                             .map_or(3, |lines| lines as usize)
                             .clamp(1, 5),
-                        ended: terminal.map(|_| "Nothing to analyse"),
+                        ended: terminal
+                            .map(|_| text::watch::NOTHING_TO_ANALYSE)
+                            .map(kchess_ui::text::Message::as_str),
                     },
                     std::rc::Rc::new(move |pv: &[String], at, _: &mut Window, cx: &mut App| {
                         page.update(cx, |page, cx| page.explore(pv, at, cx)).ok();
@@ -562,7 +565,7 @@ impl WatchPage {
                     Button::new("broadcast-return")
                         .small()
                         .icon(icon("undo-2"))
-                        .label("Return to game")
+                        .label(text::watch::RETURN_TO_GAME)
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.broadcasts.return_to_game();
                             this.engine_changed(cx);
@@ -584,7 +587,7 @@ fn engine_settings(
                 .small()
                 .size(kchess_ui::widgets::ICON_TARGET)
                 .icon(icon("settings-2"))
-                .accessibility_label("Broadcast analysis settings"),
+                .accessibility_label(text::watch::BROADCAST_ANALYSIS_SETTINGS),
         )
         .content(move |_, _, cx| {
             v_flex()
@@ -594,12 +597,12 @@ fn engine_settings(
                 .child(
                     h_flex()
                         .justify_between()
-                        .child(div().text_size(font::LARGE).child("Lines"))
+                        .child(div().text_size(font::LARGE).child(text::watch::LINES))
                         .child(
                             div().w(px(96.)).child(
                                 Select::new(&lines_select)
                                     .small()
-                                    .accessibility_label("Broadcast engine lines"),
+                                    .accessibility_label(text::watch::BROADCAST_ENGINE_LINES),
                             ),
                         ),
                 )
@@ -608,7 +611,7 @@ fn engine_settings(
                     "broadcast-bar",
                     |prefs| prefs.broadcast_engine_bar,
                     ViewPreference::BroadcastEngineBar,
-                    "Evaluation bar",
+                    text::watch::EVALUATION_BAR.as_str(),
                     true,
                     cx,
                 ))
@@ -617,7 +620,7 @@ fn engine_settings(
                     "broadcast-arrows",
                     |prefs| prefs.broadcast_engine_arrows,
                     ViewPreference::BroadcastEngineArrows,
-                    "Best move arrows",
+                    text::watch::BEST_MOVE_ARROWS.as_str(),
                     true,
                     cx,
                 ))
@@ -626,7 +629,7 @@ fn engine_settings(
                     "broadcast-infinite",
                     |prefs| prefs.broadcast_engine_infinite,
                     ViewPreference::BroadcastEngineInfinite,
-                    "Infinite analysis",
+                    text::watch::INFINITE_ANALYSIS.as_str(),
                     false,
                     cx,
                 ))

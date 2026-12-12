@@ -91,7 +91,7 @@ impl AnalysisPage {
         if !self.study.is_empty() {
             library.read(cx).track(&self.study, &self.chapter);
         }
-        self.study_error = conflict.then(|| CONFLICT.to_string());
+        self.study_error = conflict.then(|| CONFLICT.into());
         self.edits = edits::Edits::new(&self.root, &self.path);
         self.clear_evaluations();
     }

@@ -77,7 +77,7 @@ pub struct Board {
     sans: Vec<String>,
     position: VariantPosition,
     info: Info,
-    draw: Option<String>,
+    draw: Option<crate::said::Said>,
     end: Option<GameEnd>,
 }
 
@@ -88,9 +88,8 @@ impl Board {
         let position =
             rules::setup_start(setup.variant, &replayed.fen).ok_or(Refusal::IllegalSetup)?;
         let texts: Vec<&str> = moves.iter().map(String::as_str).collect();
-        let draw =
-            results::setup_draw_reason(setup.variant, &setup.fen, &texts).map(str::to_string);
-        let end = results::board_result(&position, setup.variant, draw.as_deref());
+        let draw = results::setup_draw_reason(setup.variant, &setup.fen, &texts);
+        let end = results::board_result(&position, setup.variant, draw.as_ref());
         Ok(Board {
             info: position::info(&position),
             sans: replayed
@@ -143,8 +142,8 @@ impl Board {
         shakmaty::Position::turn(&self.position)
     }
 
-    pub(crate) fn draw(&self) -> Option<&str> {
-        self.draw.as_deref()
+    pub(crate) fn draw(&self) -> Option<&crate::said::Said> {
+        self.draw.as_ref()
     }
 
     pub(crate) fn end(&self) -> Option<&GameEnd> {

@@ -77,8 +77,12 @@ pub(crate) struct PuzzleService {
 }
 
 pub fn write_database(data_dir: &Path, rows: &[queries::DbPuzzle]) -> Result<usize> {
-    let db = Connection::open(data_dir.join("puzzles.db"))
-        .map_err(|e| CoreError::caused_by("Could not open the puzzle database.", e))?;
+    let db = Connection::open(data_dir.join("puzzles.db")).map_err(|e| {
+        CoreError::caused_by(
+            kchess_contracts::said::COULD_NOT_OPEN_THE_PUZZLE_DATABASE,
+            e,
+        )
+    })?;
     queries::create_schema(&db)?;
     attempts::create_schema(&db)?;
     let count = queries::store_sample(&db, rows, &|| false)?;
@@ -89,8 +93,12 @@ pub fn write_database(data_dir: &Path, rows: &[queries::DbPuzzle]) -> Result<usi
 
 fn open(config: &Config, host: &dyn Host) -> Result<Connection> {
     let path = config.data_dir.join("puzzles.db");
-    let db = Connection::open(&path)
-        .map_err(|e| CoreError::caused_by("Could not open the puzzle database.", e))?;
+    let db = Connection::open(&path).map_err(|e| {
+        CoreError::caused_by(
+            kchess_contracts::said::COULD_NOT_OPEN_THE_PUZZLE_DATABASE,
+            e,
+        )
+    })?;
     db.execute_batch("PRAGMA busy_timeout = 5000;").sql()?;
     queries::create_schema(&db)?;
     attempts::create_schema(&db)?;
@@ -177,8 +185,8 @@ impl PuzzleService {
         let lane = Lane::new(
             "puzzles",
             LaneMessages {
-                closed: "Puzzle service closed.",
-                stopped: "Puzzle service stopped. Retry the operation.",
+                closed: kchess_contracts::said::PUZZLE_SERVICE_CLOSED,
+                stopped: kchess_contracts::said::PUZZLE_SERVICE_STOPPED_RETRY_THE_OPERATION,
             },
             Arc::clone(&host),
             move |host| open(&config, host),
@@ -258,7 +266,7 @@ impl PuzzleService {
     pub(crate) async fn delete(&self) -> Result<PuzzleDbStatus> {
         let result = if self.inner.running().is_some() {
             Err(CoreError::new(
-                "Cancel the download before deleting puzzles.",
+                kchess_contracts::said::CANCEL_THE_DOWNLOAD_BEFORE_DELETING_PUZZLES,
             ))
         } else {
             self.inner
@@ -294,7 +302,9 @@ impl PuzzleService {
             let _ending = lock(&self.inner.ending);
             let mut running = lock(&self.inner.running);
             if running.is_some() {
-                let error = CoreError::new("The puzzle database is already downloading.");
+                let error = CoreError::new(
+                    kchess_contracts::said::THE_PUZZLE_DATABASE_IS_ALREADY_DOWNLOADING,
+                );
                 self.inner.failed("install", &error);
                 return Err(error);
             }
@@ -325,7 +335,7 @@ impl PuzzleService {
                 } else {
                     Phase::Failed
                 };
-                let end = progress.event(phase, 0, (!aborted).then_some(error.message.as_str()));
+                let end = progress.event(phase, 0, (!aborted).then_some(&error.said));
                 (end, if aborted { Ok(()) } else { Err(error) })
             }
         };
@@ -375,13 +385,18 @@ impl PuzzleService {
             tokio::task::spawn_blocking(move || -> Result<(Vec<queries::DbPuzzle>, usize)> {
                 let mut sampler = Sampler::new(Random::new(seed()));
                 crate::zst::decode(crate::zst::ChannelReader::new(receive), |chunk| {
-                    sampler
-                        .push(chunk)
-                        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+                    sampler.push(chunk).map_err(|e| {
+                        std::io::Error::new(std::io::ErrorKind::InvalidData, e.english())
+                    })?;
                     count.store(sampler.count(), Ordering::Relaxed);
                     Ok(())
                 })
-                .map_err(|e| CoreError::caused_by("Could not read the puzzle database.", e))?;
+                .map_err(|e| {
+                    CoreError::caused_by(
+                        kchess_contracts::said::COULD_NOT_READ_THE_PUZZLE_DATABASE,
+                        e,
+                    )
+                })?;
                 sampler.finish().map_err(CoreError::new)?;
                 let rows = sampler
                     .kept()
@@ -412,9 +427,9 @@ impl PuzzleService {
         .await;
         drop(body);
         drop(send);
-        let sampled = sampling
-            .await
-            .map_err(|_| CoreError::new("Puzzle service stopped. Retry the operation."))?;
+        let sampled = sampling.await.map_err(|_| {
+            CoreError::new(kchess_contracts::said::PUZZLE_SERVICE_STOPPED_RETRY_THE_OPERATION)
+        })?;
         fed?;
         let (rows, kept) = sampled?;
         if download.cancel.is_cancelled() {
@@ -429,9 +444,9 @@ impl PuzzleService {
     }
 }
 
-const WORDING: crate::download::Wording = crate::download::Wording {
-    what: "the puzzle database",
-    from: "Lichess",
+static WORDING: crate::download::Wording = crate::download::Wording {
+    what: kchess_contracts::said::THE_PUZZLE_DATABASE,
+    from: kchess_contracts::said::LICHESS,
 };
 
 struct Progress {
@@ -450,18 +465,23 @@ impl Progress {
         self.send(phase, kept, None);
     }
 
-    fn send(&self, phase: Phase, kept: usize, message: Option<&str>) {
+    fn send(&self, phase: Phase, kept: usize, message: Option<&kchess_contracts::said::Said>) {
         let progress = self.event(phase, kept, message);
         self.host.emit(CoreEvent::PuzzleDbProgress(progress));
     }
 
-    fn event(&self, phase: Phase, kept: usize, message: Option<&str>) -> PuzzleDbProgress {
+    fn event(
+        &self,
+        phase: Phase,
+        kept: usize,
+        message: Option<&kchess_contracts::said::Said>,
+    ) -> PuzzleDbProgress {
         PuzzleDbProgress {
             phase,
             received: self.received,
             kept: kept as u64,
             total: self.total,
-            message: message.map(str::to_string),
+            message: message.cloned(),
         }
     }
 }

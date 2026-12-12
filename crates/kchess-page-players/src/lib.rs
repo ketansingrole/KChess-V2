@@ -12,6 +12,7 @@
 use kchess_hack as _;
 use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::space;
+use kchess_ui::text;
 
 mod cards;
 mod chesscom;
@@ -38,11 +39,12 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{InputState, Textarea, TextareaState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{FidePlayer, LeaderboardCategory, LeaderboardTitles, LichessUser};
 use kchess_domain::perf::{Perf, Speed};
+use kchess_ui::direction::h_flex;
 
 use kchess_ui::icon;
 use kchess_ui::theme::{Palette, radii};
@@ -93,7 +95,7 @@ fn hours(seconds: f64) -> String {
     if hours >= 1. {
         format!("{} h", hours.round())
     } else {
-        format!("{} min", (seconds / 60.).round())
+        text::players::min(&((seconds / 60.).round()))
     }
 }
 
@@ -130,7 +132,7 @@ pub struct PlayersPage {
     stats: Option<PerfStats>,
     stats_loading: Loading,
     record: Option<Crosstable>,
-    extras_failed: Vec<&'static str>,
+    extras_failed: Vec<text::Message>,
     games: Option<Vec<LichessGame>>,
     games_error: bool,
     events: tournaments::PlayerEvents,
@@ -228,28 +230,32 @@ impl PlayersPage {
         kchess_ui_app::prefs::get(cx).players_fide == Some(true)
     }
 
+    fn relabel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let placeholder = self.field_name();
+        self.input.update(cx, |input, cx| {
+            input.set_placeholder(placeholder, window, cx)
+        });
+        self.board_select.update(cx, |select, cx| {
+            kchess_ui::relabel::relabel_select(select, board_choices(), window, cx)
+        });
+        self.title_choices_for = None;
+        self.sync_title_choices(window, cx);
+    }
+
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> PlayersPage {
         let fide_search = Self::fide_search(cx);
-        let input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(if fide_search {
-                "FIDE player"
-            } else {
-                "Lichess username"
-            })
-        });
+        let hint =
+            [text::players::LICHESS_USERNAME, text::players::FIDE_PLAYER][usize::from(fide_search)];
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder(hint));
         let perf_select = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
-        let history = cx.new(|cx| RatingSpeeds::new("Built from the last 200 rated games", cx));
+        let history =
+            cx.new(|cx| RatingSpeeds::new(text::players::BUILT_FROM_THE_LAST_200_RATED, cx));
         let fide_history = cx.new(RatingSpeeds::fide);
         let accounts = kchess_ui_app::accounts::handle(cx);
         let board_perf = kchess_ui_app::prefs::get(cx)
             .leaderboard_perf
             .unwrap_or(LeaderboardCategory::Perf(Perf::Speed(Speed::Blitz)));
-        let board_items: Vec<Choice> = std::iter::once(Choice::new(
-            LeaderboardCategory::Top.as_str(),
-            "All categories",
-        ))
-        .chain(board_perfs().map(|perf| Choice::new(perf.key(), perf.label())))
-        .collect();
+        let board_items = board_choices();
         let chosen = SharedString::from(board_perf.as_str());
         let board_select = cx.new(|cx| {
             let mut select = SelectState::new(board_items, None, window, cx);
@@ -260,6 +266,7 @@ impl PlayersPage {
             .leaderboard_title
             .unwrap_or(LeaderboardTitles::All);
         let title_select = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
+        kchess_ui::relabel::on_change(window, cx, Self::relabel);
         let subscriptions = vec![
             player_search::follow_name_field(
                 &input,
@@ -467,9 +474,9 @@ impl PlayersPage {
         }
         if !kchess_ui_board::game::is_username(&name) {
             self.profile_loading.refuse(if name.is_empty() {
-                "Enter a Lichess username"
+                text::players::ENTER_A_LICHESS_USERNAME
             } else {
-                "Lichess usernames are 2–30 letters, digits, - or _"
+                text::players::LICHESS_USERNAMES_ARE_230_LETTERS_DIGITS
             });
             cx.notify();
             return;
@@ -616,9 +623,9 @@ impl PlayersPage {
         kchess_ui_board::widgets::confirm_danger(
             window,
             cx,
-            format!("Block {name}?"),
-            format!("@{account} stops seeing their messages, challenges and chat on Lichess."),
-            "Block",
+            text::players::block_2(&name),
+            text::players::stops_seeing_their_messages_challenges_and(&account),
+            text::players::BLOCK,
             apply,
         );
     }
@@ -643,7 +650,7 @@ impl PlayersPage {
                     Ok(report) => this.status = report.users.get(&key).cloned(),
                     Err(cause) => {
                         kchess_ui_app::loading::failure("players", &cause);
-                        this.extras_failed.push("online status");
+                        this.extras_failed.push(text::players::ONLINE_STATUS);
                     }
                 }
                 cx.notify();
@@ -672,7 +679,8 @@ impl PlayersPage {
         let account_epoch = self.account_epoch.start();
         self.record = None;
         self.relation = None;
-        self.extras_failed.retain(|failed| *failed != "your record");
+        self.extras_failed
+            .retain(|failed| *failed != text::players::YOUR_RECORD);
         self.extras_account = Self::active_account(cx);
         self.notes = None;
         self.notes_loading.stop();
@@ -722,7 +730,7 @@ impl PlayersPage {
                     Ok(record) => this.record = Some(record),
                     Err(cause) => {
                         kchess_ui_app::loading::failure("players", &cause);
-                        this.extras_failed.push("your record");
+                        this.extras_failed.push(text::players::YOUR_RECORD);
                     }
                 }
                 cx.notify();
@@ -832,7 +840,7 @@ impl PlayersPage {
                 page.update(cx, |page, cx| page.load_activity(cx)).ok();
             });
             (
-                SharedString::from("Lichess isn't sending this player's rating history right now"),
+                SharedString::from(text::players::LICHESS_ISNT_SENDING_THIS_PLAYERS_RATING),
                 retry,
             )
         })
@@ -882,7 +890,7 @@ impl PlayersPage {
         let field = dialog.read(cx).text.clone();
         kchess_ui_board::widgets::open_dialog(window, cx, move |modal, _, _| {
             modal
-                .title(format!("Message {username}"))
+                .title(text::players::message_3(&username))
                 .w(DialogSize::Small)
                 .child(dialog.clone())
         });
@@ -910,11 +918,14 @@ fn title_choices(board: &[LeaderboardEntry], chosen: LeaderboardTitles) -> Vec<C
             .count()
     };
     let titled = held(LeaderboardTitles::Titled);
-    let mut choices = vec![Choice::new(LeaderboardTitles::All.as_str(), "All players")];
+    let mut choices = vec![Choice::new(
+        LeaderboardTitles::All.as_str(),
+        text::players::ALL_PLAYERS,
+    )];
     if titled > 0 || chosen == LeaderboardTitles::Titled {
         choices.push(Choice::new(
             LeaderboardTitles::Titled.as_str(),
-            format!("Titled ({titled})"),
+            text::players::titled_2(titled),
         ));
     }
     choices.extend(titles().filter_map(|title| {
@@ -1024,19 +1035,27 @@ impl kchess_ui_nav::page::PageAction for Action {
     fn info(&self) -> kchess_ui_nav::page::ActionInfo {
         use kchess_ui_nav::page::ActionInfo;
         match self {
-            Action::Follow => {
-                ActionInfo::new("players:follow", "Follow player", "user-plus", "friend add")
-            }
+            Action::Follow => ActionInfo::new(
+                "players:follow",
+                text::players::FOLLOW_PLAYER,
+                "user-plus",
+                "friend add",
+            ),
             Action::Challenge => ActionInfo::new(
                 "players:challenge",
-                "Challenge",
+                text::players::CHALLENGE,
                 "swords",
                 "play game invite",
             ),
-            Action::Message => {
-                ActionInfo::new("players:message", "Message", "message-circle", "send write")
+            Action::Message => ActionInfo::new(
+                "players:message",
+                text::players::MESSAGE,
+                "message-circle",
+                "send write",
+            ),
+            Action::Watch => {
+                ActionInfo::new("players:watch", text::PAGE_WATCH, "tv", "spectate game")
             }
-            Action::Watch => ActionInfo::new("players:watch", "Watch", "tv", "spectate game"),
         }
     }
 }
@@ -1103,3 +1122,12 @@ pub fn open_fide_player(id: u64, window: &mut Window, cx: &mut App) {
 
 #[cfg(test)]
 mod tests;
+
+fn board_choices() -> Vec<Choice> {
+    std::iter::once(Choice::new(
+        LeaderboardCategory::Top.as_str(),
+        text::players::ALL_CATEGORIES,
+    ))
+    .chain(board_perfs().map(|perf| Choice::new(perf.key(), text::speed_text(perf.label()))))
+    .collect()
+}

@@ -76,7 +76,7 @@ pub struct AppTheme {
 pub struct CustomThemeReport {
     pub themes: Vec<AppTheme>,
     pub dir: String,
-    pub problems: Vec<String>,
+    pub problems: Vec<crate::said::Said>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]

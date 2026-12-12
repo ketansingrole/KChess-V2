@@ -6,7 +6,8 @@ use futures_util::FutureExt;
 
 use kchess_contracts::error::CoreError;
 
-pub const ABORTED: &str = "This operation was aborted";
+pub const ABORTED: kchess_contracts::said::Said =
+    kchess_contracts::said::THIS_OPERATION_WAS_ABORTED;
 
 pub fn aborted() -> CoreError {
     CoreError::aborted(ABORTED)

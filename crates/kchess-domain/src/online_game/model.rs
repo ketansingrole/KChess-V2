@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use crate::named::Named;
 use crate::perf::Speed;
 use crate::records::challenge::OnlineOptions;
+use crate::said::Said;
 use crate::variant::Variant;
 
 use super::connection::OnlineConnection;
@@ -32,7 +33,7 @@ crate::union!(
 );
 
 crate::wire_enum!(
-    ChatRoom, CHAT_ROOMS refused "Invalid chat room." {
+    ChatRoom, CHAT_ROOMS refused crate::said::CHECK_INVALID_CHAT_ROOM {
         Player = "player",
         Spectator = "spectator",
     }
@@ -74,11 +75,12 @@ pub struct Model {
     #[serde(with = "color::by_name")]
     #[schemars(with = "color::ColorName")]
     pub online_color: Color,
-    pub online_opponent: String,
+    #[serde(deserialize_with = "crate::said::or_text")]
+    pub online_opponent: Said,
     pub online_opponent_rating: Option<f64>,
     #[serde(default)]
     pub online_rating: Option<f64>,
-    pub online_status: String,
+    pub online_status: Option<crate::said::Said>,
     #[serde(default, with = "crate::result::empty_as_none")]
     #[schemars(with = "String")]
     pub online_result: Option<GameResult>,
@@ -173,8 +175,8 @@ pub enum Effect {
     },
     Notify {
         kind: NotificationKind,
-        title: String,
-        body: String,
+        title: Said,
+        body: Said,
     },
     Moved {
         san: Option<String>,
@@ -265,7 +267,7 @@ pub enum Op {
     Chat(String),
 }
 
-crate::wire_enum!(#[doc = "An action the player can take in an online game, such as resigning, aborting, offering or declining a takeback or draw, claiming a result, going berserk, or giving the opponent 15 seconds."] OnlineAction, ONLINE_ACTIONS refused "Invalid game action." {
+crate::wire_enum!(#[doc = "An action the player can take in an online game, such as resigning, aborting, offering or declining a takeback or draw, claiming a result, going berserk, or giving the opponent 15 seconds."] OnlineAction, ONLINE_ACTIONS refused crate::said::CHECK_INVALID_GAME_ACTION {
     Resign = "resign",
     Abort = "abort",
     Takeback = "takeback",
@@ -366,12 +368,8 @@ impl<'a> Run<'a> {
         self.fx.push(Effect::Warn { message });
     }
 
-    pub(crate) fn notify(&mut self, kind: NotificationKind, title: &str, body: String) {
-        self.fx.push(Effect::Notify {
-            kind,
-            title: title.to_string(),
-            body,
-        });
+    pub(crate) fn notify(&mut self, kind: NotificationKind, title: Said, body: Said) {
+        self.fx.push(Effect::Notify { kind, title, body });
     }
 
     pub(crate) fn clock_pause(&mut self) {
@@ -489,10 +487,10 @@ impl Model {
             online_connection: None,
             online_moves: Vec::new(),
             online_color: Color::White,
-            online_opponent: "Opponent".into(),
+            online_opponent: crate::said::OPPONENT,
             online_opponent_rating: None,
             online_rating: None,
-            online_status: String::new(),
+            online_status: None,
             online_result: None,
             online_initial: 0.0,
             online_game_rated: false,

@@ -1,5 +1,6 @@
 use super::*;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::chess;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -69,14 +70,14 @@ impl Arrow {
 
     pub fn solution(from: Square, to: Square) -> Arrow {
         Arrow {
-            spoken: Some("Solution"),
+            spoken: Some(text::board::SOLUTION.as_str()),
             ..Arrow::brush("green", from, to)
         }
     }
 
     pub fn hint(from: Square, to: Square) -> Arrow {
         Arrow {
-            spoken: Some("Hint"),
+            spoken: Some(text::board::HINT.as_str()),
             ..Arrow::brush("blue", from, to)
         }
     }

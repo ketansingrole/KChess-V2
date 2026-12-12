@@ -232,7 +232,7 @@ pub struct PuzzleDbProgress {
     pub total: Option<u64>,
     /// Why it failed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub message: Option<String>,
+    pub message: Option<crate::said::Said>,
 }
 
 impl PuzzleDbPhase {

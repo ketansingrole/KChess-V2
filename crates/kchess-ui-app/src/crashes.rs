@@ -115,11 +115,13 @@ fn report_leftovers(dir: &Path, reports: Option<&Path>) -> Vec<String> {
         fs::remove_file(&path).ok_if_missing().warn_on_err();
         let version = version.trim();
         let version = if version.is_empty() { "?" } else { version };
+        // gpui-lints: allow(literal_text) the log's words, which only developers read
         let mut line = format!("KChess {version} did not quit cleanly the last time it ran");
         if let Some(report) = reports
             .zip(started)
             .and_then(|(dir, at)| newest_report(dir, at))
         {
+            // gpui-lints: allow(literal_text) the log's words, which only developers read
             line.push_str(&format!("; the system's crash report is {report}"));
         }
         lines.push(line);

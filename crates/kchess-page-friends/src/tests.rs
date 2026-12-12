@@ -98,7 +98,7 @@ fn timeline_entry(player: &str, text: &str, date: f64) -> TimelineEntry {
         player: player.into(),
         item: ActivityItem {
             kind: ActivityKind::Games,
-            text: text.into(),
+            text: kchess_contracts::said::Said::data(text),
             username: None,
             game_id: None,
             rating: None,

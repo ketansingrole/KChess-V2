@@ -13,6 +13,7 @@
 //! profile, so neither is a core method.
 
 use crate::prefs::ViewPreference;
+use kchess_ui::text;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -212,22 +213,22 @@ fn show(
 /// The menu as KChess's state is now, and what each entry does.
 fn menu(cx: &App) -> (Vec<tray::Item>, HashMap<u32, Choice>) {
     let mut built = Menu::default();
-    built.action("Open KChess", Choice::Open);
+    built.action(text::app::OPEN_KCHESS.as_str(), Choice::Open);
     let unread = kchess_ui_app::notifications::unread(cx);
     built.action(
         &match unread {
-            0 => "Notifications".to_string(),
-            n => format!("Notifications ({n})"),
+            0 => text::app::NOTIFICATIONS.to_string(),
+            n => text::app::notifications_2(n),
         },
         Choice::Notifications,
     );
     built.separator();
     if !crate::accounts::handle(cx).read(cx).connected().is_empty() {
-        built.action("Play on Lichess", Choice::Page(Page::Online));
+        built.action(text::PAGE_ONLINE.as_str(), Choice::Page(Page::Online));
     }
-    built.action("Play with computer", Choice::Page(Page::Computer));
-    built.action("Daily puzzle", Choice::DailyPuzzle);
-    built.action("Puzzles", Choice::Page(Page::Puzzles));
+    built.action(text::PAGE_COMPUTER.as_str(), Choice::Page(Page::Computer));
+    built.action(text::app::DAILY_PUZZLE.as_str(), Choice::DailyPuzzle);
+    built.action(text::PAGE_PUZZLES.as_str(), Choice::Page(Page::Puzzles));
     let online = crate::online::handle(cx).read(cx);
     let waiting: Vec<_> = online
         .ongoing
@@ -239,7 +240,7 @@ fn menu(cx: &App) -> (Vec<tray::Item>, HashMap<u32, Choice>) {
         built.separator();
         for game in waiting {
             built.action(
-                &format!("Your move against {}", game.opponent.name),
+                &text::app::your_move_against(&game.opponent.name),
                 Choice::Game {
                     account: game.account.clone(),
                     id: game.game_id.clone(),
@@ -259,8 +260,14 @@ fn menu(cx: &App) -> (Vec<tray::Item>, HashMap<u32, Choice>) {
             let (title, terms) = crate::online::challenge_alert(challenge);
             let items = vec![
                 tray::Item::note(terms),
-                built.item("Accept", Choice::Accept(challenge.id.clone())),
-                built.item("Decline", Choice::Decline(challenge.id.clone())),
+                built.item(
+                    text::app::ACCEPT.as_str(),
+                    Choice::Accept(challenge.id.clone()),
+                ),
+                built.item(
+                    text::app::DECLINE.as_str(),
+                    Choice::Decline(challenge.id.clone()),
+                ),
             ];
             built.items.push(tray::Item::Submenu {
                 label: title,
@@ -273,17 +280,17 @@ fn menu(cx: &App) -> (Vec<tray::Item>, HashMap<u32, Choice>) {
     let id = built.choose(Choice::DoNotDisturb);
     built
         .items
-        .push(tray::Item::check(id, "Do not disturb", quiet));
+        .push(tray::Item::check(id, text::app::DO_NOT_DISTURB, quiet));
     built.action(
         if cfg!(target_os = "macos") {
-            "Settings…"
+            text::app::SETTINGS.as_str()
         } else {
-            "Settings"
+            text::PAGE_SETTINGS.as_str()
         },
         Choice::Page(Page::Settings),
     );
     built.separator();
-    built.action("Quit KChess", Choice::Quit);
+    built.action(text::app::QUIT_KCHESS.as_str(), Choice::Quit);
     (built.items, built.choices)
 }
 
@@ -410,13 +417,17 @@ pub(crate) fn went_to_background(cx: &mut App) {
         return;
     }
     let body = if tray_shown(cx) && cfg!(target_os = "macos") {
-        "Open or quit it from the menu bar."
+        text::app::OPEN_OR_QUIT_IT_FROM_THE
     } else if cfg!(target_os = "macos") {
-        "Open it again from the Dock."
+        text::app::OPEN_IT_AGAIN_FROM_THE_DOCK
     } else {
-        "Open or quit it from the system tray."
+        text::app::OPEN_OR_QUIT_IT_FROM_THE_2
     };
-    if crate::notifications::still_running("KChess is still running", body, cx) {
+    if crate::notifications::still_running(
+        text::app::KCHESS_IS_STILL_RUNNING.as_str(),
+        body.as_str(),
+        cx,
+    ) {
         crate::prefs::set(cx, ViewPreference::BackgroundTold(Some(true)));
     }
 }
@@ -433,7 +444,7 @@ fn write_login(on: bool, cx: &mut App) {
             Some(entry) => autostart::remove(&folder, &entry.name),
             None => Ok(()),
         };
-        done.map_err(|cause| format!("The login entry could not be changed: {cause}"))
+        done.map_err(|cause| text::app::the_login_entry_could_not_be(&cause))
             .warn_on_err();
     })
     .detach();
@@ -461,9 +472,9 @@ fn entry_name() -> &'static str {
         }
     } else if cfg!(windows) {
         if development {
-            "KChess (development)"
+            text::app::KCHESS_DEVELOPMENT.as_str()
         } else {
-            "KChess"
+            text::app::KCHESS.as_str()
         }
     } else if development {
         "kchess-dev"

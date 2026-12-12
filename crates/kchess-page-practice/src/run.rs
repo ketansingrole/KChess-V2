@@ -1,12 +1,14 @@
 use kchess_contracts::types::{RunInputFields, RunKind};
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use std::time::{Duration, Instant};
 
-use gpui_kit::component::h_flex;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::direction::h_flex;
 use kchess_ui_app::runs::Records;
 
 use crate::theme::{Palette, Tint, radii, tint};
@@ -16,12 +18,12 @@ use crate::widgets::{self, KeyboardFocus as _, Pill};
 use kchess_ui::icon;
 use kchess_ui::theme::font::TextRole as _;
 
-pub(crate) const LENGTHS: [(u32, &str); 5] = [
-    (30, "30s"),
-    (60, "1 min"),
-    (120, "2 min"),
-    (300, "5 min"),
-    (0, "∞"),
+pub(crate) const LENGTHS: [(u32, kchess_ui::text::Message); 5] = [
+    (30, text::practice::N30_S),
+    (60, text::practice::N1_MIN),
+    (120, text::practice::N2_MIN),
+    (300, text::practice::N5_MIN),
+    (0, kchess_ui::text::Message::verbatim("∞")),
 ];
 
 #[derive(Default)]
@@ -235,7 +237,7 @@ pub(crate) fn length_picker(
     palette: &Palette,
 ) -> impl IntoElement {
     field(
-        "Length",
+        text::practice::LENGTH.as_str(),
         widgets::pills(
             id,
             LENGTHS
@@ -359,7 +361,7 @@ pub(crate) fn training_list(
                         .child(div().min_w_0().child(item.title))
                         .children(item.aside.map(|aside| {
                             div()
-                                .ml_auto()
+                                .margin_start(auto())
                                 .text_size(font::SMALL)
                                 .text_color(palette.text_muted)
                                 .child(aside)

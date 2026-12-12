@@ -25,7 +25,11 @@ const SETTLE: Retry = Retry {
 /// finds the write's result there (`Some`) or not (`None`). Its result when found; `cause` when
 /// Lichess shows the write undone, so it may be sent again; and `unsure`, an error saying to look
 /// before trying again, when Lichess cannot be read for a while.
-pub(crate) async fn settle<T, F, Fut>(cause: CoreError, unsure: &str, look: F) -> CoreResult<T>
+pub(crate) async fn settle<T, F, Fut>(
+    cause: CoreError,
+    unsure: kchess_contracts::said::Said,
+    look: F,
+) -> CoreResult<T>
 where
     F: FnMut() -> Fut,
     Fut: Future<Output = CoreResult<Option<T>>>,

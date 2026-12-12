@@ -4,16 +4,18 @@
 
 use kchess_contracts::calls;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 use std::collections::HashMap;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Disableable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::check::VoiceLimit;
 use kchess_contracts::types::{VoiceAttempt, VoiceOutcome};
+use kchess_ui::direction::h_flex;
 use kchess_ui::notice::PushNotice as _;
 
 use crate::core::AppCore;
@@ -84,20 +86,20 @@ fn missed(outcome: VoiceOutcome) -> bool {
     matches!(outcome, Invalid | Unclear | Wrong | Cancelled | Replaced)
 }
 
-fn outcome_label(outcome: VoiceOutcome) -> &'static str {
+fn outcome_label(outcome: VoiceOutcome) -> kchess_ui::text::Message {
     match outcome {
-        VoiceOutcome::Played => "Played",
-        VoiceOutcome::Pending => "Waiting",
-        VoiceOutcome::Confirmed => "Confirmed",
-        VoiceOutcome::Picked => "Picked",
-        VoiceOutcome::Cancelled => "Cancelled",
-        VoiceOutcome::Replaced => "Said again",
-        VoiceOutcome::Abandoned => "Moved by hand",
-        VoiceOutcome::Invalid => "No match",
-        VoiceOutcome::Unclear => "Unclear",
-        VoiceOutcome::Command => "Command",
-        VoiceOutcome::Correct => "Correct",
-        VoiceOutcome::Wrong => "Wrong square",
+        VoiceOutcome::Played => text::settings::PLAYED,
+        VoiceOutcome::Pending => text::settings::WAITING_2,
+        VoiceOutcome::Confirmed => text::settings::CONFIRMED,
+        VoiceOutcome::Picked => text::settings::PICKED,
+        VoiceOutcome::Cancelled => text::settings::CANCELLED,
+        VoiceOutcome::Replaced => text::settings::SAID_AGAIN,
+        VoiceOutcome::Abandoned => text::settings::MOVED_BY_HAND,
+        VoiceOutcome::Invalid => text::settings::NO_MATCH,
+        VoiceOutcome::Unclear => text::settings::UNCLEAR,
+        VoiceOutcome::Command => text::settings::COMMAND,
+        VoiceOutcome::Correct => text::settings::CORRECT,
+        VoiceOutcome::Wrong => text::settings::WRONG_SQUARE,
     }
 }
 
@@ -119,15 +121,9 @@ fn outcome_look(outcome: VoiceOutcome) -> Look {
 /// Advice for words that keep scoring low.
 fn tip_for(word: &str) -> Option<&'static str> {
     match word {
-        "pawn" | "pond" => {
-            Some("For pawn moves you can skip the word: just say the square, like “E four”.")
-        }
-        "b" | "c" | "d" | "e" | "g" => Some(
-            "B, C, D, E and G rhyme. The phonetic names (Bravo, Charlie, Delta, Echo, Golf) are much clearer.",
-        ),
-        "to" | "two" => {
-            Some("“To” and “two” sound the same. Leaving “to” out (“E two E four”) works too.")
-        }
+        "pawn" | "pond" => Some(text::settings::FOR_PAWN_MOVES_YOU_CAN_SKIP.as_str()),
+        "b" | "c" | "d" | "e" | "g" => Some(text::settings::B_C_D_E_AND_G.as_str()),
+        "to" | "two" => Some(text::settings::TO_AND_TWO_SOUND_THE_SAME.as_str()),
         _ => None,
     }
 }
@@ -284,11 +280,11 @@ impl VoiceHistory {
             };
             cx.update(|window, cx| match outcome {
                 Some(Ok(path)) => window.push_notice(
-                    crate::export::saved_notice("Saved the voice history", path),
+                    crate::export::saved_notice(text::settings::SAVED_THE_VOICE_HISTORY, path),
                     cx,
                 ),
                 Some(Err(cause)) => kchess_ui_app::notifications::error(
-                    Some("The export failed"),
+                    Some(text::settings::THE_EXPORT_FAILED.as_str()),
                     cause,
                     window,
                     cx,
@@ -305,9 +301,9 @@ impl VoiceHistory {
         crate::widgets::confirm_danger(
             window,
             cx,
-            "Clear voice history?",
-            "Every logged phrase is deleted. Export it first if you want to keep it.",
-            "Clear",
+            text::settings::CLEAR_VOICE_HISTORY,
+            text::settings::EVERY_LOGGED_PHRASE_IS_DELETED_EXPORT,
+            text::settings::CLEAR,
             move |_, cx| {
                 this.update(cx, |this, cx| this.clear(cx)).ok();
             },
@@ -345,7 +341,7 @@ impl VoiceHistory {
         h_flex()
             .justify_between()
             .gap(space::M)
-            .child(widgets::heading("Voice history", palette))
+            .child(widgets::heading(text::settings::VOICE_HISTORY, palette))
             .child(
                 h_flex()
                     .gap(space::S)
@@ -354,14 +350,14 @@ impl VoiceHistory {
                             .ghost()
                             .icon(icon("rotate-cw"))
                             .loading(self.loading.busy())
-                            .accessibility_label("Refresh")
+                            .accessibility_label(text::settings::REFRESH)
                             .on_click(cx.listener(|this, _, _, cx| this.load(cx))),
                     )
                     .child(
                         Button::new("voice-history-export")
                             .outline()
                             .icon(icon("download"))
-                            .label("Export JSON")
+                            .label(text::settings::EXPORT_JSON)
                             .disabled(empty)
                             .on_click(cx.listener(|this, _, window, cx| this.export(window, cx))),
                     )
@@ -370,7 +366,7 @@ impl VoiceHistory {
                             .ghost()
                             .danger()
                             .icon(icon("trash-2"))
-                            .label("Clear")
+                            .label(text::settings::CLEAR)
                             .disabled(empty)
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.ask_clear(window, cx)),
@@ -403,13 +399,17 @@ fn stat_tiles(entries: &[Entry], palette: &Palette) -> Div {
         .child(stat_tile(format!("{}%", stats.rate), "understood", palette))
         .child(stat_tile(
             stats.repeats.to_string(),
-            "had to repeat",
+            text::settings::HAD_TO_REPEAT.as_str(),
             palette,
         ))
-        .child(stat_tile(stats.unclear.to_string(), "too unclear", palette))
+        .child(stat_tile(
+            stats.unclear.to_string(),
+            text::settings::TOO_UNCLEAR.as_str(),
+            palette,
+        ))
         .child(stat_tile(
             stats.noise.to_string(),
-            "with unknown sounds",
+            text::settings::WITH_UNKNOWN_SOUNDS.as_str(),
             palette,
         ))
 }
@@ -421,9 +421,15 @@ fn weak_words_column(entries: &[Entry], palette: &Palette) -> Div {
         .flex_1()
         .min_w(px(260.))
         .gap(space::S)
-        .child(subtitle("Least certain words", palette))
+        .child(subtitle(
+            text::settings::LEAST_CERTAIN_WORDS.as_str(),
+            palette,
+        ))
         .when(weak.is_empty(), |column| {
-            column.child(widgets::caption("No word stands out yet", palette))
+            column.child(widgets::caption(
+                text::settings::NO_WORD_STANDS_OUT_YET,
+                palette,
+            ))
         })
         .children(weak.into_iter().map(|(word, count, conf)| {
             v_flex()
@@ -472,9 +478,12 @@ fn heard_meant_column(entries: &[Entry], palette: &Palette) -> Div {
         .flex_1()
         .min_w(px(260.))
         .gap(space::S)
-        .child(subtitle("Heard → meant", palette))
+        .child(subtitle(text::settings::HEARD_MEANT.as_str(), palette))
         .when(pairs.is_empty(), |column| {
-            column.child(widgets::caption("No corrections yet", palette))
+            column.child(widgets::caption(
+                text::settings::NO_CORRECTIONS_YET,
+                palette,
+            ))
         })
         .children(pairs.into_iter().map(|(heard, meant, count)| {
             h_flex()
@@ -597,7 +606,7 @@ impl Render for VoiceHistory {
         if empty {
             if !self.loading.busy() {
                 card = card.child(widgets::caption(
-                    "Nothing yet. Speak a few moves in Play with computer or answer a practice drill by voice, then come back.",
+                    text::settings::NOTHING_YET_SPEAK_A_FEW_MOVES,
                     &palette,
                 ));
             }
@@ -620,16 +629,16 @@ impl Render for VoiceHistory {
                     .child(words)
                     .child(heard_meant),
             )
-            .child(subtitle("Recent", &palette))
+            .child(subtitle(text::settings::RECENT.as_str(), &palette))
             .child(
                 v_flex()
                     .child(history_row(
                         [
-                            head("When", &palette),
-                            head("Heard", &palette),
-                            head("Read as", &palette),
-                            head("Meant", &palette),
-                            head("Result", &palette),
+                            head(text::settings::WHEN.as_str(), &palette),
+                            head(text::settings::HEARD.as_str(), &palette),
+                            head(text::settings::READ_AS.as_str(), &palette),
+                            head(text::settings::MEANT.as_str(), &palette),
+                            head(text::settings::RESULT.as_str(), &palette),
                         ],
                         &palette,
                     ))
@@ -639,7 +648,7 @@ impl Render for VoiceHistory {
                 card.child(
                     h_flex().child(
                         widgets::text_button("voice-history-more")
-                            .label("Show more")
+                            .label(text::settings::SHOW_MORE)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.shown += MORE;
                                 cx.notify();

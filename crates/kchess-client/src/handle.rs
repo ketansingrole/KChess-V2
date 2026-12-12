@@ -14,7 +14,7 @@ use tokio::sync::mpsc;
 use crate::client::{Client, ClientEvent, ConnectError, Hello, Start, connect_or_start};
 use crate::transport::Stream;
 
-const STOPPED: &str = "The KChess core stopped.";
+const STOPPED: kchess_contracts::said::Said = kchess_contracts::said::THE_KCHESS_CORE_STOPPED;
 const FOCUS_UNKNOWN: u8 = 0;
 const FOCUS_BLURRED: u8 = 1;
 const FOCUS_FOCUSED: u8 = 2;
@@ -91,8 +91,12 @@ impl CoreHandle {
         let focused: Arc<AtomicU8> = Arc::default();
         let (client, incoming, owned, restart) = match mode {
             Mode::Embedded => {
-                let core = embed(Embedding { config, log }).map_err(ConnectError::Failed)?;
-                let (stream, token) = core.connect().map_err(ConnectError::Failed)?;
+                let core = embed(Embedding { config, log }).map_err(|error| {
+                    ConnectError::Failed(kchess_contracts::said::Said::data(error))
+                })?;
+                let (stream, token) = core.connect().map_err(|error| {
+                    ConnectError::Failed(kchess_contracts::said::Said::data(error))
+                })?;
                 let (client, incoming) = match Client::over(stream, token, &hello).await {
                     Ok(connected) => connected,
                     Err(error) => {
@@ -212,8 +216,9 @@ impl CoreHandle {
 
 async fn reply_to(client: Option<Client>, id: u64, reply: HostReply) -> Result<(), CoreError> {
     let client = client.ok_or_else(|| CoreError::new(STOPPED))?;
-    let reply = serde_json::to_value(reply)
-        .map_err(|cause| CoreError::wrap("Could not answer the core.", cause))?;
+    let reply = serde_json::to_value(reply).map_err(|cause| {
+        CoreError::wrap(kchess_contracts::said::COULD_NOT_ANSWER_THE_CORE, cause)
+    })?;
     client
         .call(kchess_contracts::host::REPLY_METHOD, vec![json!(id), reply])
         .await

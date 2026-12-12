@@ -11,6 +11,7 @@
 
 use kchess_hack as _;
 
+use kchess_ui::text;
 use kchess_ui::{dates, theme};
 use kchess_ui_app::prefs::{ViewPreference, ViewPreferences};
 use kchess_ui_app::{accounts, core, loading, log, prefs, settings, timer};
@@ -20,15 +21,17 @@ use crate::loading::Epoch;
 use kchess_contracts::ErrorKind;
 use kchess_contracts::calls;
 use kchess_contracts::check::{Bounded, LichessId, PresenceUsers};
+use kchess_contracts::said::Said;
 use kchess_contracts::types::{
     TvChannel, UserPresence, WatchPhase, WatchPlayer, WatchTarget, WatchTargetFields,
 };
 use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::direction::h_flex;
 use shakmaty::Color;
 
 use crate::core::{AppCore, ClientEvent, CoreEvent};
@@ -75,40 +78,45 @@ impl PageTab<WatchPage> for Tab {
 
     fn info(self) -> TabInfo {
         let (label, title, icon, keywords) = match self {
-            Tab::Tv => ("TV", "Lichess TV", "tv", "channels top rated"),
+            Tab::Tv => (
+                text::watch::TV,
+                text::watch::LICHESS_TV,
+                "tv",
+                "channels top rated",
+            ),
             Tab::Friends => (
-                "Following",
-                "Following games",
+                text::PAGE_FRIENDS,
+                text::watch::FOLLOWING_GAMES,
                 "users",
                 "friends players live",
             ),
             Tab::Streamers => (
-                "Streamers",
-                "Streamers",
+                text::watch::STREAMERS,
+                text::watch::STREAMERS,
                 "video-person",
                 "streaming live stream twitch youtube",
             ),
             Tab::Simuls => (
-                "Simuls",
-                "Simuls",
+                text::watch::SIMULS,
+                text::watch::SIMULS,
                 "simul",
                 "simul simultaneous exhibition host",
             ),
             Tab::Boards => (
-                "Boards",
-                "Boards side by side",
+                text::watch::BOARDS,
+                text::watch::BOARDS_SIDE_BY_SIDE,
                 "layout-grid",
                 "multi board several games side by side",
             ),
             Tab::Broadcasts => (
-                "Broadcasts",
-                "Broadcasts",
+                text::watch::BROADCASTS,
+                text::watch::BROADCASTS,
                 "radio",
                 "over the board events rounds",
             ),
         };
         TabInfo {
-            label,
+            label: label.as_str(),
             title,
             icon,
             keywords,
@@ -122,8 +130,8 @@ pub struct WatchPage {
     target: Option<Target>,
     phase: Option<WatchPhase>,
     failure: Option<ErrorKind>,
-    error: Option<SharedString>,
-    channels_error: Option<SharedString>,
+    error: Option<Said>,
+    channels_error: Option<Said>,
     channel_reads: Epoch,
     session: Option<u64>,
     round_session: Option<u64>,
@@ -135,7 +143,7 @@ pub struct WatchPage {
     broadcasts: Broadcasts,
     games: games::Games,
     presence: std::collections::HashMap<String, UserPresence>,
-    presence_error: Option<SharedString>,
+    presence_error: Option<Said>,
     presence_polls: Epoch,
     live_panel: Entity<kchess_ui_nav::part::Part<WatchPage>>,
     live_list: Entity<kchess_ui_nav::part::Part<WatchPage>>,
@@ -168,17 +176,24 @@ impl PageAction for Action {
             Action::Live(action) => {
                 let (id, label, glyph, keywords) = match action {
                     live::Action::Flip => return ActionInfo::flip("watch:flip"),
-                    live::Action::AllBoards => {
-                        ("all-boards", "All boards", "layout-grid", "round broadcast")
+                    live::Action::AllBoards => (
+                        "all-boards",
+                        text::watch::ALL_BOARDS,
+                        "layout-grid",
+                        "round broadcast",
+                    ),
+                    live::Action::Analyse => {
+                        ("analyse", text::watch::ANALYSE, "microscope", "analysis")
                     }
-                    live::Action::Analyse => ("analyse", "Analyse", "microscope", "analysis"),
-                    live::Action::Stop => ("stop", "Stop watching", "square", "close end"),
+                    live::Action::Stop => {
+                        ("stop", text::watch::STOP_WATCHING, "square", "close end")
+                    }
                 };
                 ActionInfo::new(format!("watch:{id}"), label, glyph, keywords)
             }
             Action::Channel(key, name) => ActionInfo::new(
                 format!("watch:channel:{key}"),
-                format!("Watch {name}"),
+                text::watch::watch_3(name),
                 "tv",
                 "tv channel",
             ),

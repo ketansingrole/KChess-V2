@@ -2,13 +2,16 @@
 //! account and keeps on this computer, clearing the local scores, and the diagnostics export.
 
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
-use gpui_kit::component::{Disableable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
+use kchess_contracts::said::Said;
 use kchess_contracts::types::{Account, UsageCell, UsageReport};
+use kchess_ui::direction::h_flex;
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 use super::SettingsPage;
@@ -17,7 +20,7 @@ use crate::theme::Palette;
 use crate::widgets::{self, Look, format_bytes, format_count};
 use kchess_ui::icon;
 
-const DELETE_ALL_DATA: &str = "This signs your accounts out on Lichess and ChatGPT, removes KChess's key from your system's keychain, and deletes your games, databases, studies, puzzle scores, settings and voice history from this computer as KChess quits. It cannot be undone.";
+const DELETE_ALL_DATA: kchess_ui::text::Message = text::settings::THIS_SIGNS_YOUR_ACCOUNTS_OUT_ON;
 
 /// One account's line: what it keeps here and what it downloaded.
 #[derive(Clone, Debug, PartialEq)]
@@ -60,7 +63,7 @@ pub(crate) fn data_rows(accounts: &[Account], usage: &UsageReport) -> Vec<DataRo
                 .unwrap_or_default();
             let kept = usage.storage.get(&name).copied().unwrap_or_default();
             let label = if name.is_empty() {
-                "App (no account)".to_string()
+                text::settings::APP_NO_ACCOUNT.to_string()
             } else {
                 format!(
                     "@{}",
@@ -70,19 +73,19 @@ pub(crate) fn data_rows(accounts: &[Account], usage: &UsageReport) -> Vec<DataRo
                 )
             };
             let badge = match account {
-                Some(account) if account.connected => Some("Connected"),
-                Some(_) => Some("Friend"),
-                None if !name.is_empty() => Some("Removed"),
+                Some(account) if account.connected => Some(text::settings::CONNECTED),
+                Some(_) => Some(text::settings::FRIEND),
+                None if !name.is_empty() => Some(text::settings::REMOVED),
                 None => None,
             };
             (
                 account.is_some(),
                 DataRow {
                     label,
-                    badge,
+                    badge: badge.map(kchess_ui::text::Message::as_str),
                     detail: name
                         .is_empty()
-                        .then_some("Sign-in and other requests not tied to one account"),
+                        .then_some(text::settings::SIGN_IN_AND_OTHER_REQUESTS_NOT.as_str()),
                     stored: (kept.bytes + kept.cache_bytes) as f64,
                     games: kept.games as f64,
                     downloaded: used.bytes_in as f64,
@@ -145,11 +148,11 @@ fn table_row(account: AnyElement, cells: [AnyElement; 3], palette: &Palette) -> 
 fn usage_table(rows: Vec<DataRow>, palette: &Palette) -> Div {
     v_flex()
         .child(table_row(
-            head("Account", palette),
+            head(text::settings::ACCOUNT.as_str(), palette),
             [
-                head("Stored here", palette),
-                head("Downloaded", palette),
-                head("Requests", palette),
+                head(text::settings::STORED_HERE.as_str(), palette),
+                head(text::settings::DOWNLOADED.as_str(), palette),
+                head(text::settings::REQUESTS.as_str(), palette),
             ],
             palette,
         ))
@@ -172,7 +175,7 @@ fn usage_table(rows: Vec<DataRow>, palette: &Palette) -> Div {
                         .items_end()
                         .child(format_bytes(row.stored))
                         .child(muted(
-                            widgets::format_counted(row.games, "game", "games"),
+                            text::games_count(text::Count::of(row.games)),
                             palette,
                         ))
                         .into_any_element(),
@@ -190,9 +193,9 @@ impl SettingsPage {
             window,
             cx,
             ButtonVariant::Primary,
-            "Reset the data counters?",
-            "This only clears the download counts shown here. Your stored games and accounts are not touched.",
-            ("Reset", "Cancel"),
+            text::settings::RESET_THE_DATA_COUNTERS,
+            text::settings::THIS_ONLY_CLEARS_THE_DOWNLOAD_COUNTS,
+            (text::settings::RESET, text::CANCEL),
             |_, cx| {
                 let reset = cx.global::<AppCore>().request(calls::ResetUsage {});
                 cx.spawn(async move |cx| {
@@ -218,9 +221,9 @@ impl SettingsPage {
         crate::widgets::confirm_danger(
             window,
             cx,
-            "Clear your local scores?",
-            "This deletes the Storm, Streak, Rush and board-training scores and the endgame and lesson progress stored on this computer. Nothing on Lichess is affected.",
-            "Clear",
+            text::settings::CLEAR_YOUR_LOCAL_SCORES,
+            text::settings::THIS_DELETES_THE_STORM_STREAK_RUSH,
+            text::settings::CLEAR,
             move |_, cx| {
                 this.update(cx, |this, cx| this.clear_runs(cx)).ok();
             },
@@ -231,9 +234,9 @@ impl SettingsPage {
         crate::widgets::confirm_danger(
             window,
             cx,
-            "Delete all of KChess's data?",
+            text::settings::DELETE_ALL_OF_KCHESSS_DATA,
             DELETE_ALL_DATA,
-            "Delete all data",
+            text::settings::DELETE_ALL_DATA,
             Self::delete_all_data,
         );
     }
@@ -247,15 +250,15 @@ impl SettingsPage {
                     Ok(()) => {
                         window.push_notice(
                             kchess_ui::notice::Notice::warning(
-                                "KChess quits now to finish deleting your data",
+                                text::settings::KCHESS_QUITS_NOW_TO_FINISH_DELETING,
                             )
-                            .title("Data deleted"),
+                            .title(text::settings::DATA_DELETED),
                             cx,
                         );
                         crate::host::quit(cx);
                     }
                     Err(cause) => kchess_ui_app::notifications::error(
-                        Some("Could not delete all data"),
+                        Some(text::settings::COULD_NOT_DELETE_ALL_DATA.as_str()),
                         crate::loading::failure("privacy", &cause),
                         window,
                         cx,
@@ -276,14 +279,14 @@ impl SettingsPage {
             let cleared = clearing.await;
             this.update(cx, |this, cx| {
                 this.runs_note = Some(match cleared {
-                    Ok(_) => "Local scores and progress cleared".into(),
+                    Ok(_) => text::settings::LOCAL_SCORES_AND_PROGRESS_CLEARED.into(),
                     Err(cause) => {
                         crate::log::write(
                             kchess_contracts::Level::Warn,
                             "settings",
                             &format!("Clearing local scores failed: {}", cause.message),
                         );
-                        cause.message.into()
+                        cause.said
                     }
                 });
                 cx.notify();
@@ -312,14 +315,14 @@ impl SettingsPage {
             this.update(cx, |this, cx| {
                 this.exports.exporting = false;
                 this.exports.diagnostics_note = match saved {
-                    Some(Ok(_)) => Some("Diagnostics exported".into()),
+                    Some(Ok(_)) => Some(text::settings::DIAGNOSTICS_EXPORTED.into()),
                     Some(Err(cause)) => {
                         crate::log::write(
                             kchess_contracts::Level::Warn,
                             "settings",
                             &format!("Diagnostics export failed: {cause}"),
                         );
-                        Some(cause.into())
+                        Some(Said::data(cause))
                     }
                     None => None,
                 };
@@ -339,7 +342,7 @@ impl SettingsPage {
             let path = match chosen.await {
                 Some(Ok(path)) => path,
                 Some(Err(cause)) => {
-                    this.update(cx, |this, cx| this.backed_up(Err(cause), cx))
+                    this.update(cx, |this, cx| this.backed_up(Err(Said::data(cause)), cx))
                         .ok();
                     return;
                 }
@@ -360,11 +363,14 @@ impl SettingsPage {
             let outcome = export
                 .await
                 .map(|()| path)
-                .map_err(|cause| crate::loading::failure("settings", &cause));
+                .map_err(|cause| crate::loading::failed("settings", &cause));
             this.update_in(cx, |this, window, cx| match outcome {
                 Ok(path) => {
                     this.exports.backup_note = None;
-                    window.push_notice(crate::export::saved_notice("Settings backed up", path), cx);
+                    window.push_notice(
+                        crate::export::saved_notice(text::settings::SETTINGS_BACKED_UP, path),
+                        cx,
+                    );
                     cx.notify();
                 }
                 Err(cause) => this.backed_up(Err(cause), cx),
@@ -373,8 +379,8 @@ impl SettingsPage {
         }));
     }
 
-    fn backed_up(&mut self, outcome: Result<(), String>, cx: &mut Context<Self>) {
-        self.exports.backup_note = outcome.err().map(SharedString::from);
+    fn backed_up(&mut self, outcome: Result<(), Said>, cx: &mut Context<Self>) {
+        self.exports.backup_note = outcome.err();
         cx.notify();
     }
 
@@ -383,7 +389,7 @@ impl SettingsPage {
             files: true,
             directories: false,
             multiple: false,
-            prompt: Some("Restore".into()),
+            prompt: Some(text::settings::RESTORE.into()),
         });
         self.exports.backup_task = Some(cx.spawn_in(window, async move |this, cx| {
             let Ok(Ok(Some(paths))) = chosen.await else {
@@ -413,10 +419,10 @@ impl SettingsPage {
                         .0
                         .clone();
                     kchess_ui_app::settings::reload(&handle, cx);
-                    window.push_notice("Settings restored", cx);
+                    window.push_notice(text::settings::SETTINGS_RESTORED, cx);
                     cx.notify();
                 }
-                Err(cause) => this.backed_up(Err(crate::loading::failure("settings", &cause)), cx),
+                Err(cause) => this.backed_up(Err(crate::loading::failed("settings", &cause)), cx),
             })
             .ok();
         }));
@@ -438,13 +444,13 @@ impl SettingsPage {
             .since
             .map(|at| {
                 let day = crate::dates::local_format(at, kchess_ui::locale::Form::NumericDate);
-                format!(" since {day}")
+                text::settings::since(&day)
             })
             .unwrap_or_default();
-        let downloads = format!(
-            "{} downloaded from Lichess · {}{since}",
+        let downloads = text::settings::downloaded_from_lichess(
             format_bytes(downloaded),
-            widgets::format_counted(requests, "request", "requests")
+            text::settings::requests_count(text::Count::of(requests)),
+            &since,
         );
         widgets::card(palette)
             .gap(space::L)
@@ -455,7 +461,7 @@ impl SettingsPage {
                     .child(
                         v_flex()
                             .gap(space::XXS)
-                            .child(widgets::heading("Accounts", palette))
+                            .child(widgets::heading(text::settings::ACCOUNTS, palette))
                             .child(
                                 div()
                                     .id("storage-downloaded")
@@ -468,7 +474,7 @@ impl SettingsPage {
                         Button::new("data-reset-usage")
                             .outline()
                             .icon(icon("rotate-ccw"))
-                            .label("Reset counters")
+                            .label(text::settings::RESET_COUNTERS)
                             .disabled(requests == 0.)
                             .on_click(|_, window, cx| Self::ask_reset_usage(window, cx)),
                     ),
@@ -477,8 +483,8 @@ impl SettingsPage {
                 if rows.is_empty() {
                     return card.child(widgets::empty_state(
                         icon("database"),
-                        "Nothing counted yet",
-                        "Each request KChess sends to Lichess or Chess.com is counted here.",
+                        text::settings::NOTHING_COUNTED_YET,
+                        text::settings::EACH_REQUEST_KCHESS_SENDS_TO_LICHESS,
                         palette,
                     ));
                 }
@@ -490,13 +496,13 @@ impl SettingsPage {
     pub(super) fn scores_card(&self, cx: &mut Context<Self>, palette: &Palette) -> Div {
         self.rows()
             .row(
-                "Local scores",
-                self.runs_note.clone(),
+                text::settings::LOCAL_SCORES,
+                self.runs_note.as_ref().map(|note| text::said(note).into()),
                 h_flex().child(
                     Button::new("data-clear-runs")
                         .outline()
                         .icon(icon("eraser"))
-                        .label("Clear local scores")
+                        .label(text::settings::CLEAR_LOCAL_SCORES)
                         .on_click(
                             cx.listener(|this, _, window, cx| this.ask_clear_runs(window, cx)),
                         ),
@@ -505,15 +511,18 @@ impl SettingsPage {
                 palette,
             )
             .row(
-                "Settings backup",
-                self.exports.backup_note.clone(),
+                text::settings::SETTINGS_BACKUP,
+                self.exports
+                    .backup_note
+                    .as_ref()
+                    .map(|note| text::said(note).into()),
                 h_flex()
                     .gap(space::S)
                     .child(
                         Button::new("data-back-up-settings")
                             .outline()
                             .icon(icon("download"))
-                            .label("Back up settings")
+                            .label(text::settings::BACK_UP_SETTINGS)
                             .on_click(
                                 cx.listener(|this, _, window, cx| {
                                     this.back_up_settings(window, cx)
@@ -524,7 +533,7 @@ impl SettingsPage {
                         Button::new("data-restore-settings")
                             .outline()
                             .icon(icon("upload"))
-                            .label("Restore settings")
+                            .label(text::settings::RESTORE_SETTINGS)
                             .on_click(
                                 cx.listener(|this, _, window, cx| {
                                     this.restore_settings(window, cx)
@@ -535,31 +544,30 @@ impl SettingsPage {
                 palette,
             )
             .row(
-                "Delete all data",
-                Some(
-                    "Signs out of Lichess and ChatGPT, removes KChess's key from the keychain and deletes everything here".into(),
-                ),
+                text::settings::DELETE_ALL_DATA,
+                Some(text::settings::SIGNS_OUT_OF_LICHESS_AND_CHATGPT.into()),
                 h_flex().child(
                     Button::new("data-delete-all")
                         .outline()
                         .danger()
                         .icon(icon("trash-2"))
-                        .label("Delete all data")
+                        .label(text::settings::DELETE_ALL_DATA)
                         .on_click(|_, window, cx| Self::ask_delete_all_data(window, cx)),
                 ),
                 None,
                 palette,
             )
             .row(
-                "Diagnostics",
-                Some(self.exports.diagnostics_note.clone().unwrap_or_else(|| {
-                    "Exports logs without tokens, games or account databases".into()
-                })),
+                text::settings::DIAGNOSTICS,
+                Some(self.exports.diagnostics_note.as_ref().map_or_else(
+                    || text::settings::EXPORTS_LOGS_WITHOUT_TOKENS_GAMES_OR.into(),
+                    |note| text::said(note).into(),
+                )),
                 h_flex().child(
                     Button::new("data-diagnostics")
                         .outline()
                         .icon(icon("download"))
-                        .label("Export diagnostics")
+                        .label(text::settings::EXPORT_DIAGNOSTICS)
                         .loading(self.exports.exporting)
                         .on_click(cx.listener(|this, _, _, cx| this.export_diagnostics(cx))),
                 ),
@@ -572,8 +580,8 @@ impl SettingsPage {
 
 #[derive(Default)]
 pub(crate) struct Exports {
-    pub(crate) diagnostics_note: Option<SharedString>,
-    pub(crate) backup_note: Option<SharedString>,
+    pub(crate) diagnostics_note: Option<Said>,
+    pub(crate) backup_note: Option<Said>,
     backup_task: Option<Task<()>>,
     exporting: bool,
 }

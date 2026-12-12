@@ -26,6 +26,11 @@ icu_locale_core = "2"
 icu_plurals = "2"
 icu_time = "2"
 fixed_decimal = "0.7"
+# The interface's words, as Fluent messages with CLDR plurals, from the catalog compiled in
+# (`src/text.rs`, docs/adr/0087-fluent-message-catalog-and-pseudo-locale.md).
+fluent-bundle = "0.16"
+fluent-syntax = "0.12"
+unic-langid = "0.9"
 kchess-hack = { version = "0.1", path = "../kchess-hack" }
 
 # KDE's animation setting, under the user's config folder (`motion.rs`).

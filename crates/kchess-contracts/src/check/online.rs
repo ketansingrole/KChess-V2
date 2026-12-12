@@ -16,8 +16,8 @@ use crate::types::{
 };
 
 /// Some text, every rejection of it `msg`.
-fn text_or(value: Value, msg: &'static str) -> Result<String, Refusal> {
-    decode::<String>(value, plain).map_err(|_| msg.to_owned())
+fn text_or(value: Value, msg: crate::said::Said) -> Result<String, Refusal> {
+    decode::<String>(value, plain).map_err(|_| msg)
 }
 
 /// `n` is one of `options`, which the refusal lists.
@@ -67,7 +67,7 @@ impl TryFrom<Value> for FullFen {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const INVALID: &str = "Invalid position.";
+        const INVALID: crate::said::Said = crate::said::CHECK_INVALID_POSITION;
         let text = text_or(value, INVALID)?;
         fen(&text, Some(INVALID), Some(INVALID), "")?;
         Ok(FullFen(text))
@@ -78,7 +78,7 @@ impl TryFrom<Value> for TournamentId {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const INVALID: &str = "Invalid tournament.";
+        const INVALID: crate::said::Said = crate::said::CHECK_INVALID_TOURNAMENT;
         let text = text_or(value, INVALID)?;
         matches(&text, patterns::lichess_id, Some(INVALID), "", "")?;
         Ok(TournamentId(text))
@@ -89,7 +89,7 @@ impl TryFrom<Value> for TournamentPassword {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const INVALID: &str = "Invalid password.";
+        const INVALID: crate::said::Said = crate::said::CHECK_INVALID_PASSWORD;
         let text = text_or(value, INVALID)?;
         max_chars(&text, 100, Some(INVALID), "")?;
         Ok(TournamentPassword(text))
@@ -100,10 +100,10 @@ impl TryFrom<Value> for ChatText {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        let text = text_or(value, "Invalid message.")?;
+        let text = text_or(value, crate::said::CHECK_INVALID_MESSAGE)?;
         let text = js::trim(&text);
-        min_chars(text, 1, Some("Type a message first."), "")?;
-        let too_long = Some("Chat messages are limited to 140 characters.");
+        min_chars(text, 1, Some(crate::said::CHECK_TYPE_A_MESSAGE_FIRST), "")?;
+        let too_long = Some(crate::said::CHECK_CHAT_MESSAGES_ARE_LIMITED_TO_140_CHARACTERS);
         max_chars(text, 140, too_long, "")?;
         Ok(ChatText(text.to_owned()))
     }
@@ -124,7 +124,7 @@ impl TryFrom<Value> for VoiceAudio {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const INVALID: &str = "Invalid audio.";
+        const INVALID: crate::said::Said = crate::said::CHECK_INVALID_AUDIO;
         let audio = text_or(value, INVALID)?;
         let base64 = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'=');
         ensure(
@@ -148,7 +148,7 @@ impl TryFrom<Value> for PresenceUsers {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const INVALID: &str = "Invalid users.";
+        const INVALID: crate::said::Said = crate::said::CHECK_INVALID_USERS;
         let names: Vec<String> = decode(value, |keys| match keys {
             [] => Some(INVALID),
             _ => Some(USERNAME),
@@ -172,7 +172,7 @@ impl TryFrom<Value> for StreamUsers {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const INVALID: &str = "Invalid users.";
+        const INVALID: crate::said::Said = crate::said::CHECK_INVALID_USERS;
         let names: Vec<String> = decode(value, |keys| match keys {
             [] => Some(INVALID),
             _ => Some(USERNAME),
@@ -195,7 +195,7 @@ impl TryFrom<Value> for TvChannelKey {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const INVALID: &str = "Invalid TV channel.";
+        const INVALID: crate::said::Said = crate::said::CHECK_INVALID_TV_CHANNEL;
         let key = text_or(value, INVALID)?;
         let channels: Vec<&str> = TV_CHANNELS.iter().map(|(key, _)| *key).collect();
         one_of(&key, &channels, Some(INVALID), "")?;
@@ -213,8 +213,8 @@ impl TryFrom<Value> for VoiceGrammar {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const INVALID: &str = "Invalid voice grammar.";
-        let phrases: Vec<String> = decode(value, plain).map_err(|_| INVALID.to_owned())?;
+        const INVALID: crate::said::Said = crate::said::CHECK_INVALID_VOICE_GRAMMAR;
+        let phrases: Vec<String> = decode(value, plain).map_err(|_| INVALID.clone())?;
         within(phrases.len(), 1, 4096, Some(INVALID), "")?;
         for phrase in &phrases {
             max_chars(phrase, 200, Some(INVALID), "")?;
@@ -232,8 +232,8 @@ impl TryFrom<Value> for SampleRate {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const INVALID: &str = "Invalid sample rate.";
-        let rate: f64 = decode(value, plain).map_err(|_| INVALID.to_owned())?;
+        const INVALID: crate::said::Said = crate::said::CHECK_INVALID_SAMPLE_RATE;
+        let rate: f64 = decode(value, plain).map_err(|_| INVALID.clone())?;
         ensure(rate.is_finite(), Some(INVALID), "", || {
             "a finite number".into()
         })?;
@@ -262,7 +262,7 @@ impl TryFrom<Value> for WatchTarget {
 
 /// A game to watch among `channels`: a valid channel wins; otherwise a game id is checked.
 pub fn watch_target(value: Value, channels: &[&str]) -> Result<WatchTarget, Refusal> {
-    let invalid = || "Invalid game to watch.".to_string();
+    let invalid = || crate::said::CHECK_INVALID_GAME_TO_WATCH;
     if !is_object(&value) {
         return Err(invalid());
     }
@@ -273,7 +273,13 @@ pub fn watch_target(value: Value, channels: &[&str]) -> Result<WatchTarget, Refu
     }
     match value.get("gameId").and_then(Value::as_str) {
         Some(id) => {
-            matches(id, patterns::game_id, Some("Invalid game id."), "", "")?;
+            matches(
+                id,
+                patterns::game_id,
+                Some(crate::said::CHECK_INVALID_GAME_ID),
+                "",
+                "",
+            )?;
             Ok(WatchTarget(WatchTargetFields::Game(id.to_owned())))
         }
         None => Err(invalid()),
@@ -302,37 +308,54 @@ impl TryFrom<Value> for OnlineGameOptions {
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
         let sent: SentOnlineOptions = decode(value, |keys| match keys {
-            [] => Some("Invalid game options."),
-            ["minutes"] => Some("Invalid time control."),
-            ["increment"] => Some("Invalid increment."),
-            ["color"] => Some("Invalid colour."),
-            ["rated"] => Some("Invalid rated option."),
-            ["days"] => Some("Invalid days per move."),
-            ["variant"] => Some("Invalid variant."),
-            ["fen"] => Some("Invalid position."),
+            [] => Some(crate::said::CHECK_INVALID_GAME_OPTIONS),
+            ["minutes"] => Some(crate::said::CHECK_INVALID_TIME_CONTROL),
+            ["increment"] => Some(crate::said::CHECK_INVALID_INCREMENT),
+            ["color"] => Some(crate::said::CHECK_INVALID_COLOUR),
+            ["rated"] => Some(crate::said::CHECK_INVALID_RATED_OPTION),
+            ["days"] => Some(crate::said::CHECK_INVALID_DAYS_PER_MOVE),
+            ["variant"] => Some(crate::said::CHECK_INVALID_VARIANT),
+            ["fen"] => Some(crate::said::CHECK_INVALID_POSITION),
             ["account"] => Some(USERNAME),
-            ["target"] => Some("Invalid opponent."),
-            ["aiLevel"] => Some("Invalid computer level."),
+            ["target"] => Some(crate::said::CHECK_INVALID_OPPONENT),
+            ["aiLevel"] => Some(crate::said::CHECK_INVALID_COMPUTER_LEVEL),
             _ => None,
         })?;
-        within(sent.minutes, 1, 180, Some("Invalid time control."), "")?;
-        within(sent.increment, 0, 180, Some("Invalid increment."), "")?;
-        let color = Some("Invalid colour.");
-        one_of(&sent.color, CHALLENGE_COLORS, color, "")?;
+        within(
+            sent.minutes,
+            1,
+            180,
+            Some(crate::said::CHECK_INVALID_TIME_CONTROL),
+            "",
+        )?;
+        within(
+            sent.increment,
+            0,
+            180,
+            Some(crate::said::CHECK_INVALID_INCREMENT),
+            "",
+        )?;
+        let color = Some(crate::said::CHECK_INVALID_COLOUR);
+        one_of(&sent.color, CHALLENGE_COLORS, color.clone(), "")?;
         let color: ChallengeColor = picked(Value::String(sent.color), CHALLENGE_COLORS, color)?;
         if let Some(days) = sent.days {
-            let msg = Some("Invalid days per move.");
+            let msg = Some(crate::said::CHECK_INVALID_DAYS_PER_MOVE);
             one_of_numbers(days as f64, &CORRESPONDENCE_DAYS, msg, "")?;
         }
         let variant = match &sent.variant {
             Some(key) => {
-                one_of(key, VARIANTS, Some("Invalid variant."), "")?;
+                one_of(key, VARIANTS, Some(crate::said::CHECK_INVALID_VARIANT), "")?;
                 Variant::from_key(key)
             }
             None => None,
         };
         if let Some(position) = &sent.fen {
-            fen(position, None, Some("Invalid position."), "fen")?;
+            fen(
+                position,
+                None,
+                Some(crate::said::CHECK_INVALID_POSITION),
+                "fen",
+            )?;
         }
         let account = sent.account.as_deref().map(username).transpose()?;
         let target = match &sent.target {
@@ -345,12 +368,24 @@ impl TryFrom<Value> for OnlineGameOptions {
             None => None,
         };
         if let Some(level) = sent.ai_level {
-            within(level, 1, 8, Some("Invalid computer level."), "")?;
+            within(
+                level,
+                1,
+                8,
+                Some(crate::said::CHECK_INVALID_COMPUTER_LEVEL),
+                "",
+            )?;
             // The computer is the opponent: no player is challenged as well.
-            ensure(target.is_none(), Some("Invalid opponent."), "", String::new)?;
+            ensure(
+                target.is_none(),
+                Some(crate::said::CHECK_INVALID_OPPONENT),
+                "",
+                String::new,
+            )?;
         }
         // Both within 180: whole minutes and seconds.
-        let small = |n: u64| u32::try_from(n).map_err(|error| error.to_string());
+        let small =
+            |n: u64| u32::try_from(n).map_err(|error| crate::said::Said::data(error.to_string()));
         Ok(OnlineGameOptions(OnlineOptions {
             minutes: small(sent.minutes)?,
             increment: small(sent.increment)?,
@@ -373,7 +408,7 @@ pub struct OnlineGameOptions(OnlineOptions);
 impl OnlineGameOptions {
     pub fn new(options: OnlineOptions) -> Result<OnlineGameOptions, CoreError> {
         let sent = serde_json::to_value(options)
-            .map_err(|cause| CoreError::wrap("Could not check the game.", cause))?;
+            .map_err(|cause| CoreError::wrap(crate::said::COULD_NOT_CHECK_THE_GAME, cause))?;
         OnlineGameOptions::try_from(sent).map_err(CoreError::new)
     }
 
@@ -408,45 +443,51 @@ impl TryFrom<Value> for NewArena {
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
         let sent: SentArena = decode(value, |keys| match keys {
-            ["clockTime"] => Some("Invalid clock."),
-            ["clockIncrement"] => Some("Invalid increment."),
-            ["minutes"] => Some("Invalid duration."),
-            ["waitMinutes"] => Some("Invalid start."),
-            ["variant"] => Some("Invalid variant."),
+            ["clockTime"] => Some(crate::said::CHECK_INVALID_CLOCK),
+            ["clockIncrement"] => Some(crate::said::CHECK_INVALID_INCREMENT),
+            ["minutes"] => Some(crate::said::CHECK_INVALID_DURATION),
+            ["waitMinutes"] => Some(crate::said::CHECK_INVALID_START),
+            ["variant"] => Some(crate::said::CHECK_INVALID_VARIANT),
             _ => None,
         })?;
         let name = match &sent.name {
             Some(name) => {
                 let name = js::trim(name);
-                let too_long = Some("Arena names are limited to 30 characters.");
+                let too_long = Some(crate::said::CHECK_ARENA_NAMES_ARE_LIMITED_TO_30_CHARACTERS);
                 max_chars(name, 30, too_long, "name")?;
-                let punctuation = Some("Use letters, numbers and simple punctuation.");
+                let punctuation =
+                    Some(crate::said::CHECK_USE_LETTERS_NUMBERS_AND_SIMPLE_PUNCTUATION);
                 matches(name, patterns::arena_name, punctuation, "name", "")?;
                 Some(name.to_owned())
             }
             None => None,
         };
-        let clock = Some("Invalid clock.");
+        let clock = Some(crate::said::CHECK_INVALID_CLOCK);
         one_of_numbers(sent.clock_time, ARENA_CLOCK_MINUTES, clock, "clockTime")?;
-        let increment = Some("Invalid increment.");
+        let increment = Some(crate::said::CHECK_INVALID_INCREMENT);
         one_of_numbers(
             sent.clock_increment,
             ARENA_INCREMENTS,
             increment,
             "clockIncrement",
         )?;
-        let duration = Some("Invalid duration.");
+        let duration = Some(crate::said::CHECK_INVALID_DURATION);
         one_of_numbers(sent.minutes, ARENA_DURATIONS, duration, "minutes")?;
         if let Some(wait) = sent.wait_minutes {
-            let start = Some("Invalid start.");
+            let start = Some(crate::said::CHECK_INVALID_START);
             one_of_numbers(wait, ARENA_WAIT_MINUTES, start, "waitMinutes")?;
         }
         if let Some(start) = sent.start_date {
             let ok = start.is_finite() && start.fract() == 0.0 && start >= 0.0;
             ensure(ok, None, "startDate", || "a time in milliseconds".into())?;
         }
-        one_of(&sent.variant, VARIANTS, Some("Invalid variant."), "variant")?;
-        let variant = Variant::from_key(&sent.variant).ok_or("Invalid variant.")?;
+        one_of(
+            &sent.variant,
+            VARIANTS,
+            Some(crate::said::CHECK_INVALID_VARIANT),
+            "variant",
+        )?;
+        let variant = Variant::from_key(&sent.variant).ok_or(crate::said::CHECK_INVALID_VARIANT)?;
         if let Some(password) = &sent.password {
             max_chars(password, 60, None, "password")?;
         }
@@ -492,16 +533,16 @@ impl TryFrom<Value> for NewBulkPairing {
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
         let sent: SentBulkPairing = decode(value, |keys| match keys {
-            ["pairs", ..] => Some("Invalid pairings."),
-            ["clock", ..] => Some("Invalid clock."),
-            ["days"] => Some("Invalid days."),
-            ["variant"] => Some("Invalid variant."),
-            ["rules", ..] => Some("Invalid rule."),
+            ["pairs", ..] => Some(crate::said::CHECK_INVALID_PAIRINGS),
+            ["clock", ..] => Some(crate::said::CHECK_INVALID_CLOCK),
+            ["days"] => Some(crate::said::CHECK_INVALID_DAYS),
+            ["variant"] => Some(crate::said::CHECK_INVALID_VARIANT),
+            ["rules", ..] => Some(crate::said::CHECK_INVALID_RULE),
             _ => None,
         })?;
         ensure(
             (1..=500).contains(&sent.pairs.len()),
-            Some("Pair 1 to 500 games."),
+            Some(crate::said::CHECK_PAIR_1_TO_500_GAMES),
             "pairs",
             || "1 to 500 pairs".into(),
         )?;
@@ -512,7 +553,7 @@ impl TryFrom<Value> for NewBulkPairing {
             let black = username(&pair.black)?;
             ensure(
                 !white.eq_ignore_ascii_case(&black),
-                Some("A player can't play themselves."),
+                Some(crate::said::CHECK_A_PLAYER_CANT_PLAY_THEMSELVES),
                 "pairs",
                 || "two players".into(),
             )?;
@@ -523,7 +564,7 @@ impl TryFrom<Value> for NewBulkPairing {
                 // Correspondence games may pair a player more than once.
                 ensure(
                     !twice || sent.days.is_some(),
-                    Some("Each player plays one game."),
+                    Some(crate::said::CHECK_EACH_PLAYER_PLAYS_ONE_GAME),
                     "pairs",
                     || "each player once".into(),
                 )?;
@@ -534,20 +575,25 @@ impl TryFrom<Value> for NewBulkPairing {
         match (sent.clock, sent.days) {
             (Some(clock), None) => ensure(
                 clock.limit <= 10_800 && clock.increment <= 60 && clock.limit + clock.increment > 0,
-                Some("Invalid clock."),
+                Some(crate::said::CHECK_INVALID_CLOCK),
                 "clock",
                 || "a clock".into(),
             )?,
             (None, Some(days)) => one_of_numbers(
                 f64::from(days),
                 &CORRESPONDENCE_DAYS,
-                Some("Invalid days."),
+                Some(crate::said::CHECK_INVALID_DAYS),
                 "days",
             )?,
-            _ => return Err("Choose a clock or days per move.".into()),
+            _ => return Err(crate::said::CHECK_CHOOSE_A_CLOCK_OR_DAYS_PER_MOVE),
         }
-        one_of(&sent.variant, VARIANTS, Some("Invalid variant."), "variant")?;
-        let variant = Variant::from_key(&sent.variant).ok_or("Invalid variant.")?;
+        one_of(
+            &sent.variant,
+            VARIANTS,
+            Some(crate::said::CHECK_INVALID_VARIANT),
+            "variant",
+        )?;
+        let variant = Variant::from_key(&sent.variant).ok_or(crate::said::CHECK_INVALID_VARIANT)?;
         if let Some(fen) = &sent.fen {
             Fen::try_from(Value::String(fen.clone()))?;
         }
@@ -560,7 +606,7 @@ impl TryFrom<Value> for NewBulkPairing {
             max_chars(message, 400, None, "message")?;
             ensure(
                 message.contains("{game}") || message == "{noMessage}",
-                Some("The message needs {game}, where the game's link goes."),
+                Some(crate::said::CHECK_THE_MESSAGE_NEEDS_GAME_WHERE_THE_GAMES_LINK),
                 "message",
                 || "{game}".into(),
             )?;

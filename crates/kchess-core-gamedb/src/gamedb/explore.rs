@@ -26,7 +26,7 @@ const BATCH: usize = 1024;
 const BROAD_SHARE: f64 = 0.05;
 const STRETCHES_PER_CORE: i64 = 4;
 const REPLAYED: &str = "g.id, g.fen, g.moves, g.result, g.rating, g.date_key";
-const STOPPED: &str = "The lookup stopped.";
+const STOPPED: kchess_contracts::said::Said = kchess_contracts::said::THE_LOOKUP_STOPPED;
 
 fn filter_query(database: &str, options: &LookupOptionsFields) -> Option<GameDbQueryFields> {
     let year = |value: &Option<String>| {
@@ -275,9 +275,9 @@ fn replay<T: Tally>(batch: &Batch, target: &Target) -> T {
 fn read_game(row: &rusqlite::Row<'_>, batch: &mut Batch) -> Result<()> {
     let start = batch.moves.len();
     let moves = row.get_ref(2).sql()?.as_blob();
-    batch.moves.extend_from_slice(
-        moves.map_err(|e| CoreError::caused_by("A game's moves could not be read.", e))?,
-    );
+    batch.moves.extend_from_slice(moves.map_err(|e| {
+        CoreError::caused_by(kchess_contracts::said::A_GAMES_MOVES_COULD_NOT_BE_READ, e)
+    })?);
     batch.games.push(Game {
         id: row.get(0).sql()?,
         fen: row.get(1).sql()?,
@@ -538,7 +538,7 @@ fn in_file_order<T: Tally>(
         for reader in readers {
             let part = reader
                 .join()
-                .map_err(|_| CoreError::new("The lookup failed."))??;
+                .map_err(|_| CoreError::new(kchess_contracts::said::THE_LOOKUP_FAILED))??;
             counted.extend(part);
         }
         Ok(counted)
@@ -643,7 +643,9 @@ fn reached_at(
     stop: &AtomicBool,
 ) -> Result<Vec<Reached>> {
     let Some(pos) = query.position.as_deref().and_then(rules::standard_from_fen) else {
-        return Err(CoreError::new("That position is not legal."));
+        return Err(CoreError::new(
+            kchess_contracts::said::THAT_POSITION_IS_NOT_LEGAL,
+        ));
     };
     let depth = index_depth(db)?;
     let mut games: Vec<Reached> = if tree::moves(db, gamedb::position_key(&pos))?.is_empty() {
@@ -762,7 +764,9 @@ pub(crate) fn lookup(
     stop: &AtomicBool,
 ) -> Result<SavedLookup> {
     let Some(pos) = rules::standard_from_fen(fen) else {
-        return Err(CoreError::new("That position is not legal."));
+        return Err(CoreError::new(
+            kchess_contracts::said::THAT_POSITION_IS_NOT_LEGAL,
+        ));
     };
     let found = found(db, filter_query(database, options).as_ref(), &pos, stop)?;
     let played: Vec<(Stats, Move, String)> = found

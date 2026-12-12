@@ -4,12 +4,13 @@
 use kchess_contracts::types::SettingsFields;
 
 use super::Section;
+use kchess_ui::text;
 
 pub struct Toggle {
     /// The switch's element id.
     pub id: &'static str,
-    pub title: &'static str,
-    pub hint: Option<&'static str>,
+    pub title: text::Message,
+    pub hint: Option<text::Message>,
     pub section: Section,
     pub on: fn(&SettingsFields) -> bool,
     pub set: fn(&mut SettingsFields, bool),
@@ -21,7 +22,7 @@ pub struct Toggle {
 /// Pick has one, its icon and other words for it.
 pub struct Quick {
     pub id: &'static str,
-    pub label: Option<&'static str>,
+    pub label: Option<text::Message>,
     pub icon: &'static str,
     pub keywords: &'static str,
     /// A setting of the page in view (Zen mode), offered among its commands too where it applies,
@@ -30,7 +31,7 @@ pub struct Quick {
 }
 
 impl Toggle {
-    pub fn label(&self) -> &'static str {
+    pub fn label(&self) -> text::Message {
         self.quick
             .as_ref()
             .and_then(|quick| quick.label)
@@ -47,7 +48,7 @@ pub(crate) fn toggle(id: &str) -> &'static Toggle {
 }
 
 /// The titles of a category's toggles, which find it in Quick Pick.
-pub(crate) fn titles(section: Section) -> impl Iterator<Item = &'static str> {
+pub(crate) fn titles(section: Section) -> impl Iterator<Item = text::Message> {
     TOGGLES
         .iter()
         .filter(move |toggle| toggle.section == section)
@@ -67,7 +68,7 @@ const fn quick(id: &'static str, icon: &'static str, keywords: &'static str) -> 
 pub static TOGGLES: [Toggle; 37] = [
     Toggle {
         id: "legal-moves",
-        title: "Show possible moves",
+        title: text::settings::SHOW_POSSIBLE_MOVES,
         hint: None,
         section: Section::Gameplay,
         on: |s| s.frontend.show_legal_moves,
@@ -76,7 +77,7 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "highlight-moves",
-        title: "Highlight the last move and check",
+        title: text::settings::HIGHLIGHT_THE_LAST_MOVE_AND_CHECK,
         hint: None,
         section: Section::Gameplay,
         on: |s| s.frontend.highlight_moves,
@@ -85,8 +86,8 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "premove",
-        title: "Premoves",
-        hint: Some("Plays your queued move automatically when legal"),
+        title: text::settings::PREMOVES,
+        hint: Some(text::settings::PLAYS_YOUR_QUEUED_MOVE_AUTOMATICALLY_WHEN),
         section: Section::Gameplay,
         on: |s| s.frontend.premove,
         set: |s, on| s.frontend.premove = on,
@@ -94,8 +95,8 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "premove-queue",
-        title: "Several premoves in a row",
-        hint: Some("Each premove adds to the line and plays on its turn; Lichess keeps one"),
+        title: text::settings::SEVERAL_PREMOVES_IN_A_ROW,
+        hint: Some(text::settings::EACH_PREMOVE_ADDS_TO_THE_LINE),
         section: Section::Gameplay,
         on: |s| s.frontend.premove_queue,
         set: |s, on| s.frontend.premove_queue = on,
@@ -103,8 +104,8 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "reduce-motion",
-        title: "Reduce motion",
-        hint: Some("Pieces and panels appear at rest; off, KChess follows the system's setting"),
+        title: text::settings::REDUCE_MOTION,
+        hint: Some(text::settings::PIECES_AND_PANELS_APPEAR_AT_REST),
         section: Section::Appearance,
         on: |s| s.frontend.reduce_motion,
         set: |s, on| s.frontend.reduce_motion = on,
@@ -112,7 +113,7 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "confirm-move",
-        title: "Confirm correspondence moves",
+        title: text::settings::CONFIRM_CORRESPONDENCE_MOVES,
         hint: None,
         section: Section::Gameplay,
         on: |s| s.frontend.confirm_correspondence,
@@ -121,8 +122,8 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "confirm-every-move",
-        title: "Confirm every online move",
-        hint: Some("Each move waits for Confirm or Return before it is sent"),
+        title: text::settings::CONFIRM_EVERY_ONLINE_MOVE,
+        hint: Some(text::settings::EACH_MOVE_WAITS_FOR_CONFIRM_OR),
         section: Section::Gameplay,
         on: |s| s.frontend.confirm_every_move,
         set: |s, on| s.frontend.confirm_every_move = on,
@@ -130,7 +131,7 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "opening-names",
-        title: "Show opening names",
+        title: text::settings::SHOW_OPENING_NAMES,
         hint: None,
         section: Section::Gameplay,
         on: |s| s.frontend.show_opening_name,
@@ -139,8 +140,8 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "blindfold",
-        title: "Blindfold",
-        hint: Some("Hide pieces while playing"),
+        title: text::settings::BLINDFOLD,
+        hint: Some(text::settings::HIDE_PIECES_WHILE_PLAYING),
         section: Section::Gameplay,
         on: |s| s.frontend.blindfold,
         set: |s, on| s.frontend.blindfold = on,
@@ -148,8 +149,8 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "zen-mode",
-        title: "Zen mode",
-        hint: Some("Board and game controls only · Z to toggle"),
+        title: text::settings::ZEN_MODE,
+        hint: Some(text::settings::BOARD_AND_GAME_CONTROLS_ONLY_Z),
         section: Section::Gameplay,
         on: |s| s.frontend.zen_mode,
         set: |s, on| s.frontend.zen_mode = on,
@@ -163,7 +164,7 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "puzzle-next",
-        title: "Next puzzle after solving",
+        title: text::settings::NEXT_PUZZLE_AFTER_SOLVING,
         hint: None,
         section: Section::Gameplay,
         on: |s| s.frontend.puzzle_auto_next,
@@ -172,8 +173,8 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "swipe-navigation",
-        title: "Two-finger swipe",
-        hint: Some("Go back and forward with a horizontal swipe"),
+        title: text::settings::TWO_FINGER_SWIPE,
+        hint: Some(text::settings::GO_BACK_AND_FORWARD_WITH_A),
         section: Section::Gestures,
         on: |s| s.frontend.swipe_navigation,
         set: |s, on| s.frontend.swipe_navigation = on,
@@ -181,8 +182,8 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "swipe-indicator",
-        title: "Swipe feedback",
-        hint: Some("Show an edge hint that follows the swipe"),
+        title: text::settings::SWIPE_FEEDBACK,
+        hint: Some(text::settings::SHOW_AN_EDGE_HINT_THAT_FOLLOWS),
         section: Section::Gestures,
         on: |s| s.frontend.swipe_indicator,
         set: |s, on| s.frontend.swipe_indicator = on,
@@ -190,7 +191,7 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "receive-challenges",
-        title: "Receive challenges",
+        title: text::settings::RECEIVE_CHALLENGES,
         hint: None,
         section: Section::Online,
         on: |s| s.core.receive_challenges,
@@ -199,7 +200,7 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "online-chat",
-        title: "Game chat",
+        title: text::settings::GAME_CHAT,
         hint: None,
         section: Section::Online,
         on: |s| s.core.online_chat,
@@ -208,8 +209,8 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "cloud-eval",
-        title: "Lichess cloud evaluation",
-        hint: Some("Sends analysed positions to Lichess. Paused during your online games."),
+        title: text::settings::LICHESS_CLOUD_EVALUATION,
+        hint: Some(text::settings::SENDS_ANALYSED_POSITIONS_TO_LICHESS_PAUSED),
         section: Section::Analysis,
         on: |s| s.core.cloud_eval,
         set: |s, on| s.core.cloud_eval = on,
@@ -217,14 +218,14 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "sound",
-        title: "Game sounds",
+        title: text::settings::GAME_SOUNDS,
         hint: None,
         section: Section::Sound,
         on: |s| s.frontend.sound_enabled,
         set: |s, on| s.frontend.sound_enabled = on,
         quick: Some(Quick {
             id: "soundEnabled",
-            label: Some("Sound"),
+            label: Some(text::settings::SOUND),
             icon: "volume-2",
             keywords: "mute audio",
             page_key: None,
@@ -232,14 +233,14 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "notifications",
-        title: "Desktop notifications",
+        title: text::settings::DESKTOP_NOTIFICATIONS,
         hint: None,
         section: Section::Notifications,
         on: |s| s.frontend.notifications_enabled,
         set: |s, on| s.frontend.notifications_enabled = on,
         quick: Some(Quick {
             id: "notificationsEnabled",
-            label: Some("Notifications"),
+            label: Some(text::settings::NOTIFICATIONS),
             icon: "bell",
             keywords: "alerts",
             page_key: None,
@@ -248,15 +249,15 @@ pub static TOGGLES: [Toggle; 37] = [
     Toggle {
         id: "show-tray",
         title: if cfg!(target_os = "macos") {
-            "Show in menu bar"
+            text::settings::SHOW_IN_MENU_BAR
         } else {
-            "Show in system tray"
+            text::settings::SHOW_IN_SYSTEM_TRAY
         },
         // Windows and Linux have nothing else to show KChess runs without its window.
         hint: if cfg!(target_os = "macos") {
             None
         } else {
-            Some("When off, closing the window quits KChess")
+            Some(text::settings::WHEN_OFF_CLOSING_THE_WINDOW_QUITS)
         },
         section: Section::Notifications,
         on: |s| s.frontend.show_tray_icon,
@@ -265,8 +266,8 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "open-at-login",
-        title: "Open KChess when you log in",
-        hint: Some("Without a window when it keeps running in the background"),
+        title: text::settings::OPEN_KCHESS_WHEN_YOU_LOG_IN,
+        hint: Some(text::settings::WITHOUT_A_WINDOW_WHEN_IT_KEEPS),
         section: Section::Notifications,
         on: |s| s.frontend.open_at_login,
         set: |s, on| s.frontend.open_at_login = on,
@@ -274,7 +275,7 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "notify-active",
-        title: "While I'm using KChess",
+        title: text::settings::WHILE_IM_USING_KCHESS,
         hint: None,
         section: Section::Notifications,
         on: |s| s.frontend.notify_active,
@@ -283,7 +284,7 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "notify-background",
-        title: "While KChess is in the background",
+        title: text::settings::WHILE_KCHESS_IS_IN_THE_BACKGROUND,
         hint: None,
         section: Section::Notifications,
         on: |s| s.frontend.notify_background,
@@ -292,7 +293,7 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "notify-opponent",
-        title: "Opponent moves",
+        title: text::settings::OPPONENT_MOVES,
         hint: None,
         section: Section::Notifications,
         on: |s| s.frontend.notify_opponent_move,
@@ -301,7 +302,7 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "notify-low-time",
-        title: "Low on time",
+        title: text::settings::LOW_ON_TIME,
         hint: None,
         section: Section::Notifications,
         on: |s| s.frontend.notify_low_time,
@@ -310,7 +311,7 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "notify-games",
-        title: "Game start and result",
+        title: text::settings::GAME_START_AND_RESULT,
         hint: None,
         section: Section::Notifications,
         on: |s| s.frontend.notify_game_events,
@@ -319,7 +320,7 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "notify-computer",
-        title: "Computer moves",
+        title: text::settings::COMPUTER_MOVES,
         hint: None,
         section: Section::Notifications,
         on: |s| s.frontend.notify_computer_move,
@@ -328,7 +329,7 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "notify-challenges",
-        title: "Challenges",
+        title: text::settings::CHALLENGES,
         hint: None,
         section: Section::Notifications,
         on: |s| s.frontend.notify_challenges,
@@ -337,7 +338,7 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "notify-following",
-        title: "Following starts a game",
+        title: text::settings::FOLLOWING_STARTS_A_GAME,
         hint: None,
         section: Section::Notifications,
         on: |s| s.frontend.notify_following,
@@ -346,8 +347,8 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "notify-sound",
-        title: "System sound",
-        hint: Some("For system notifications"),
+        title: text::settings::SYSTEM_SOUND,
+        hint: Some(text::settings::FOR_SYSTEM_NOTIFICATIONS),
         section: Section::Notifications,
         on: |s| s.frontend.notify_sound,
         set: |s, on| s.frontend.notify_sound = on,
@@ -355,8 +356,8 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "voice-confirm",
-        title: "Confirm spoken moves",
-        hint: Some("Say “confirm” before playing the move"),
+        title: text::settings::CONFIRM_SPOKEN_MOVES,
+        hint: Some(text::settings::SAY_CONFIRM_BEFORE_PLAYING_THE_MOVE),
         section: Section::Voice,
         on: |s| s.frontend.voice_confirm_moves,
         set: |s, on| s.frontend.voice_confirm_moves = on,
@@ -364,8 +365,8 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "voice-push-to-talk",
-        title: "Hold to speak",
-        hint: Some("Hold Space or the on-screen button"),
+        title: text::settings::HOLD_TO_SPEAK,
+        hint: Some(text::settings::HOLD_SPACE_OR_THE_ON_SCREEN),
         section: Section::Voice,
         on: |s| s.frontend.voice_push_to_talk,
         set: |s, on| s.frontend.voice_push_to_talk = on,
@@ -373,8 +374,8 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "voice-history",
-        title: "Keep voice history",
-        hint: Some("Saves recognised text on this device; no audio"),
+        title: text::settings::KEEP_VOICE_HISTORY,
+        hint: Some(text::settings::SAVES_RECOGNISED_TEXT_ON_THIS_DEVICE),
         section: Section::Voice,
         on: |s| s.core.voice_history,
         set: |s, on| s.core.voice_history = on,
@@ -382,8 +383,8 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "review-battery",
-        title: "Also on battery power",
-        hint: Some("Uses more power; reviews otherwise wait for a charger"),
+        title: text::settings::ALSO_ON_BATTERY_POWER,
+        hint: Some(text::settings::USES_MORE_POWER_REVIEWS_OTHERWISE_WAIT),
         section: Section::Engine,
         on: |s| s.core.review_on_battery,
         set: |s, on| s.core.review_on_battery = on,
@@ -391,8 +392,8 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "update-auto-check",
-        title: "Automatically check for updates",
-        hint: Some("On startup and every six hours"),
+        title: text::settings::AUTOMATICALLY_CHECK_FOR_UPDATES,
+        hint: Some(text::settings::ON_STARTUP_AND_EVERY_SIX_HOURS),
         section: Section::Updates,
         on: |s| s.frontend.update_auto_check,
         set: |s, on| s.frontend.update_auto_check = on,
@@ -400,8 +401,8 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "update-auto-download",
-        title: "Download updates in the background",
-        hint: Some("Turning this off does not cancel an ongoing download"),
+        title: text::settings::DOWNLOAD_UPDATES_IN_THE_BACKGROUND,
+        hint: Some(text::settings::TURNING_THIS_OFF_DOES_NOT_CANCEL),
         section: Section::Updates,
         on: |s| s.frontend.update_auto_download,
         set: |s, on| s.frontend.update_auto_download = on,
@@ -409,8 +410,8 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "update-install-on-quit",
-        title: "Install updates when I quit",
-        hint: Some("KChess will not quit or restart automatically"),
+        title: text::settings::INSTALL_UPDATES_WHEN_I_QUIT,
+        hint: Some(text::settings::KCHESS_WILL_NOT_QUIT_OR_RESTART),
         section: Section::Updates,
         on: |s| s.frontend.update_install_on_quit,
         set: |s, on| s.frontend.update_install_on_quit = on,
@@ -418,7 +419,7 @@ pub static TOGGLES: [Toggle; 37] = [
     },
     Toggle {
         id: "update-show-notes",
-        title: "Show what's new with updates",
+        title: text::settings::SHOW_WHATS_NEW_WITH_UPDATES,
         hint: None,
         section: Section::Updates,
         on: |s| s.frontend.update_show_notes,

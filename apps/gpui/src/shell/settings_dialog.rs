@@ -3,10 +3,13 @@
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::sidebar::{SidebarItem as _, SidebarMenu};
-use gpui_kit::component::{ActiveTheme as _, Collapsible as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Collapsible as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui_nav::size_class::SizeClass;
 
 use super::{NavBlock, TOPBAR_HEIGHT, Workspace, nav_item, page_style};
@@ -105,15 +108,15 @@ impl Workspace {
         let shown = self.shown_section(cx);
         let title = match pane {
             Pane::SectionAlone => shown.label(),
-            Pane::Both | Pane::ListAlone => "Settings",
+            Pane::Both | Pane::ListAlone => text::PAGE_SETTINGS.as_str(),
         };
         let back = (pane == Pane::SectionAlone).then(|| {
             Button::new("settings-categories")
                 .ghost()
                 .small()
                 .icon(icon("chevron-left"))
-                .label("Settings")
-                .accessibility_label("All settings")
+                .label(text::PAGE_SETTINGS)
+                .accessibility_label(text::app::ALL_SETTINGS)
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.sections.listing = true;
                     this.sections.scroll_to(this.shown_section(cx));
@@ -152,8 +155,8 @@ impl Workspace {
                     .small()
                     .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("x"))
-                    .accessibility_label("Close settings")
-                    .tooltip("Close (Esc)")
+                    .accessibility_label(text::app::CLOSE_SETTINGS)
+                    .tooltip(text::app::CLOSE_ESC)
                     .on_click(close),
             )
     }
@@ -177,8 +180,8 @@ impl Workspace {
             .id("settings-backdrop")
             .absolute()
             .top(TOPBAR_HEIGHT)
-            .left_0()
-            .right_0()
+            .inset_start_0()
+            .inset_end_0()
             .bottom_0()
             .occlude()
             .bg(overlay)
@@ -200,7 +203,7 @@ impl Workspace {
                     .id("settings-dialog")
                     .test_support()
                     .role(Role::Dialog)
-                    .aria_label("Settings")
+                    .aria_label(text::PAGE_SETTINGS)
                     .w(width)
                     .h(height)
                     .rounded(crate::theme::radii::BOX)
@@ -240,11 +243,11 @@ impl Workspace {
             .when(pane == Pane::Both, |list| {
                 list.w(SECTIONS_WIDTH)
                     .flex_none()
-                    .border_r_1()
+                    .border_end_1()
                     .border_color(palette.border)
             })
             .when(pane == Pane::ListAlone, |list| {
-                list.flex_1().rounded_br(inner_corner())
+                list.flex_1().rounded_bottom_end(inner_corner())
             })
             .overflow_y_scroll()
             .track_scroll(&self.sections.scroll)
@@ -254,7 +257,7 @@ impl Workspace {
             .bg(cx.theme().tokens.sidebar)
             // GPUI clips the dialog to a rectangle, not its rounded
             // one: the sidebar's fill takes the corner, inside the border.
-            .rounded_bl(inner_corner())
+            .rounded_bottom_start(inner_corner())
             .children(blocks);
         let page = div()
             .flex_1()

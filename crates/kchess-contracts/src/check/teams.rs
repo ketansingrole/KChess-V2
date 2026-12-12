@@ -17,12 +17,12 @@ impl TryFrom<Value> for TeamQuery {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        let text: String = decode(value, |_| Some("Invalid search."))?;
+        let text: String = decode(value, |_| Some(crate::said::CHECK_INVALID_SEARCH))?;
         let text = js::trim(&text);
         max_chars(
             text,
             100,
-            Some("Searches are limited to 100 characters."),
+            Some(crate::said::CHECK_SEARCHES_ARE_LIMITED_TO_100_CHARACTERS),
             "",
         )?;
         Ok(TeamQuery(text.to_owned()))
@@ -39,18 +39,18 @@ impl TryFrom<Value> for TeamJoinMessage {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        let text: String = decode(value, |_| Some("Invalid message."))?;
+        let text: String = decode(value, |_| Some(crate::said::CHECK_INVALID_MESSAGE))?;
         let text = js::trim(&text);
         min_chars(
             text,
             30,
-            Some("Tell the leaders a little more: at least 30 characters."),
+            Some(crate::said::CHECK_TELL_THE_LEADERS_A_LITTLE_MORE_AT_LEAST),
             "",
         )?;
         max_chars(
             text,
             2000,
-            Some("Requests are limited to 2,000 characters."),
+            Some(crate::said::CHECK_REQUESTS_ARE_LIMITED_TO_2_000_CHARACTERS),
             "",
         )?;
         Ok(TeamJoinMessage(text.to_owned()))
@@ -66,8 +66,8 @@ impl TryFrom<Value> for TeamPassword {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        let text: String = decode(value, |_| Some("Invalid password."))?;
-        max_chars(&text, 100, Some("Invalid password."), "")?;
+        let text: String = decode(value, |_| Some(crate::said::CHECK_INVALID_PASSWORD))?;
+        max_chars(&text, 100, Some(crate::said::CHECK_INVALID_PASSWORD), "")?;
         Ok(TeamPassword(text))
     }
 }

@@ -5,6 +5,7 @@ use super::*;
 use kchess_contracts::check::RacerId;
 use kchess_contracts::types::PuzzleRace;
 use kchess_ui::space;
+use kchess_ui::text;
 
 pub(crate) struct RaceResults {
     id: String,
@@ -87,7 +88,7 @@ impl Render for RaceResults {
         let Some(race) = &self.race else {
             return body.child(widgets::loading_rows(
                 "puzzle-race-loading",
-                "Loading…",
+                text::puzzles::LOADING,
                 4,
                 &palette,
             ));
@@ -125,23 +126,25 @@ impl Render for RaceResults {
                 .gap(space::S)
                 .items_center()
                 .child(widgets::hint(
-                    format!(
-                        "{} puzzles{}",
-                        race.puzzles,
-                        if running { " · racing now" } else { "" }
-                    ),
+                    if running {
+                        text::puzzles::puzzles_racing_now(text::puzzles_count(text::Count::from(
+                            race.puzzles,
+                        )))
+                    } else {
+                        text::puzzles_count(text::Count::from(race.puzzles))
+                    },
                     &palette,
                 ))
                 .when(running, |line| {
                     line.child(
                         widgets::text_button("puzzle-race-refresh")
-                            .label("Refresh")
+                            .label(text::puzzles::REFRESH)
                             .on_click(cx.listener(|this, _, _, cx| this.load(cx))),
                     )
                 }),
         )
         .when(rows.is_empty(), |body| {
-            body.child(widgets::hint("Nobody raced", &palette))
+            body.child(widgets::hint(text::puzzles::NOBODY_RACED, &palette))
         })
         .children(
             widgets::standings_rows_linked(

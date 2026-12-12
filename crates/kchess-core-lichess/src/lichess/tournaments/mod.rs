@@ -446,11 +446,14 @@ struct RawArenaVerdict {
     verdict: Loose<String>,
 }
 
-fn compatibility(clock: &TournamentClock, variant: &Named<Variant>) -> (bool, Option<String>) {
+fn compatibility(
+    clock: &TournamentClock,
+    variant: &Named<Variant>,
+) -> (bool, Option<kchess_contracts::said::Said>) {
     if variant.played().is_none() {
         return (
             false,
-            Some(format!("KChess cannot show {variant} games yet.")),
+            Some(kchess_contracts::said::kchess_cannot_show_variant_games_yet(variant.to_string())),
         );
     }
     let minutes = clock.limit.as_f64().unwrap_or(0.0) / 60.0;
@@ -458,10 +461,7 @@ fn compatibility(clock: &TournamentClock, variant: &Named<Variant>) -> (bool, Op
     if !kchess_domain::records::time_control::can_board_seek(minutes, increment) {
         return (
             false,
-            Some(
-                "Lichess lets third-party apps play only Rapid and Classical tournament games (this is faster)."
-                    .into(),
-            ),
+            Some(kchess_contracts::said::LICHESS_LETS_APPS_PLAY_ONLY_RAPID_AND_CLASSICAL),
         );
     }
     (true, None)

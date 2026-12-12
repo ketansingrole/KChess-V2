@@ -25,6 +25,7 @@ pub mod chart;
 pub mod contrast;
 pub mod dates;
 pub mod dialog_size;
+pub mod direction;
 pub mod gallery;
 pub mod keys;
 pub mod locale;
@@ -32,7 +33,9 @@ pub mod motion;
 pub mod name_dialog;
 pub mod notice;
 pub mod quick_pick;
+pub mod relabel;
 pub mod space;
+pub mod text;
 pub mod text_scale;
 pub mod theme;
 pub mod widgets;
@@ -52,7 +55,7 @@ impl Global for Logger {}
 /// finds every `icon("…")` in the app's sources and this crate's, and every string literal that
 /// is a name in its `ICONS`, so a name kept in a table is written there as a literal.
 pub fn icon(name: &'static str) -> Icon {
-    Icon::empty().path(format!("icons/{name}.svg"))
+    Icon::empty().path(format!("icons/{}.svg", direction::mirrored_icon_name(name)))
 }
 
 /// Run `f` on `cx`'s view with the window it is drawn in, as soon as the update under way ends:

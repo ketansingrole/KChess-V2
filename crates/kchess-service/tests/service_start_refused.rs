@@ -34,7 +34,7 @@ fn hold_profile(profile: &Path) -> File {
 
 fn failure(started: Result<impl Sized, ConnectError>) -> String {
     match started {
-        Err(ConnectError::Failed(message)) => message,
+        Err(ConnectError::Failed(message)) => message.english(),
         Err(other) => panic!("another failure: {other:?}"),
         Ok(_) => panic!("the core started"),
     }

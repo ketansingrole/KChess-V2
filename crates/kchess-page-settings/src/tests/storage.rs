@@ -22,7 +22,7 @@ fn clearing_local_scores_asks_first(cx: &mut gpui_kit::TestAppContext) {
             .app
             .cx()
             .update(|cx| page.read(cx).runs_note.clone())
-            .map(|note| note.to_string())
+            .map(|note| kchess_ui::text::said(&note))
     };
     settings.click("data-clear-runs");
     settings.cancel();

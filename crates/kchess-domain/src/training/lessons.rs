@@ -632,6 +632,30 @@ pub fn hint<S: AsRef<str>>(fen: &str, task: &Task, moves: &[S]) -> Result<Option
 pub const LESSON_GROUPS: [&str; 3] = ["The basics", "Tactics", "Advanced tactics"];
 pub const ENDGAME_GROUPS: [&str; 3] = ["Checkmates", "Pawn endgames", "Rook endgames"];
 
+const LESSON_TITLES: [crate::said::Said; 3] = [
+    crate::said::LESSONS_THE_BASICS,
+    crate::said::LESSONS_TACTICS,
+    crate::said::LESSONS_ADVANCED_TACTICS,
+];
+
+const ENDGAME_TITLES: [crate::said::Said; 3] = [
+    crate::said::LESSONS_CHECKMATES,
+    crate::said::LESSONS_PAWN_ENDGAMES,
+    crate::said::LESSONS_ROOK_ENDGAMES,
+];
+
+pub fn group_title(group: &str) -> crate::said::Said {
+    LESSON_GROUPS
+        .iter()
+        .zip(&LESSON_TITLES)
+        .chain(ENDGAME_GROUPS.iter().zip(&ENDGAME_TITLES))
+        .find(|(key, _)| **key == group)
+        .map_or_else(
+            || crate::said::Said::data(group),
+            |(_, title)| title.clone(),
+        )
+}
+
 fn known_group(group: &str) -> bool {
     LESSON_GROUPS.contains(&group) || ENDGAME_GROUPS.contains(&group)
 }

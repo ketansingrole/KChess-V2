@@ -40,7 +40,8 @@ impl Core {
     }
 }
 
-const NO_LONGER_OPEN: &str = "That challenge is no longer open.";
+const NO_LONGER_OPEN: kchess_contracts::said::Said =
+    kchess_contracts::said::THAT_CHALLENGE_IS_NO_LONGER_OPEN;
 
 impl OnlineApi for Core {
     async fn start_online(&self, options: OnlineGameOptions) -> Result<StartResult> {
@@ -129,8 +130,7 @@ impl OnlineApi for Core {
         {
             let problem = challenge
                 .problem
-                .as_deref()
-                .unwrap_or("Only challenges sent to you can be accepted.");
+                .unwrap_or(kchess_contracts::said::ONLY_CHALLENGES_SENT_TO_YOU_CAN_BE);
             return Err(CoreError::new(problem));
         }
         let accepted = self.services.online().accept_challenge(&challenge).await;
@@ -140,7 +140,9 @@ impl OnlineApi for Core {
     async fn decline_challenge(&self, id: GameId, reason: DeclineReason) -> Result<()> {
         let challenge = self.known_challenge(id.as_str())?;
         if challenge.direction != kchess_contracts::types::ChallengeDirection::In {
-            return Err(CoreError::new("Withdraw your own challenge instead."));
+            return Err(CoreError::new(
+                kchess_contracts::said::WITHDRAW_YOUR_OWN_CHALLENGE_INSTEAD,
+            ));
         }
         let declined = self
             .services
@@ -153,7 +155,9 @@ impl OnlineApi for Core {
     async fn cancel_challenge(&self, id: GameId) -> Result<()> {
         let challenge = self.known_challenge(id.as_str())?;
         if challenge.direction != kchess_contracts::types::ChallengeDirection::Out {
-            return Err(CoreError::new("Decline a challenge sent to you instead."));
+            return Err(CoreError::new(
+                kchess_contracts::said::DECLINE_A_CHALLENGE_SENT_TO_YOU_INSTEAD,
+            ));
         }
         let withdrawn = self.services.online().withdraw_challenge(&challenge).await;
         self.answered(id.as_str(), withdrawn)
@@ -171,7 +175,9 @@ impl OnlineApi for Core {
                 .into_iter()
                 .next()
                 .ok_or_else(|| {
-                    CoreError::new("Connect your Lichess account in Settings › Accounts first.")
+                    CoreError::new(
+                        kchess_contracts::said::CONNECT_YOUR_LICHESS_ACCOUNT_IN_SETTINGS_ACCOUNTS,
+                    )
                 })?,
         };
         let lichess = self.services.lichess();

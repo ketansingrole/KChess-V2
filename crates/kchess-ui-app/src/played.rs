@@ -6,6 +6,7 @@ use kchess_contracts::Level;
 use kchess_contracts::calls;
 use kchess_contracts::check::{ArchivedGame, LibraryId, SessionBase};
 use kchess_contracts::types::{Library, PlayedGame, ProfileArea, SessionDocument, SessionKind};
+use kchess_ui::text;
 
 use crate::core::{Answer, AppCore, Reads};
 use crate::quit::{BoxedSave, Saved};
@@ -51,7 +52,11 @@ pub fn init(library: &Library, cx: &mut App) {
         outcomes,
         read: std::collections::BTreeMap::new(),
     };
-    let writes = Writer::start(saving, "The game history is closed", cx);
+    let writes = Writer::start(
+        saving,
+        text::services::THE_GAME_HISTORY_IS_CLOSED.as_str(),
+        cx,
+    );
     let entity = cx.new(|_| PlayedGames {
         games,
         revision: 0,
@@ -156,7 +161,7 @@ impl Store for Saving {
             }
         }
         match self.refused.first() {
-            Some((_, cause)) => Err(format!("A game could not be saved: {cause}")),
+            Some((_, cause)) => Err(text::services::a_game_could_not_be_saved(cause)),
             None => Ok(()),
         }
     }

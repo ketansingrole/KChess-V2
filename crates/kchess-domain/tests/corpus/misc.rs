@@ -27,7 +27,8 @@ const DOCUMENTS: &[&str] = &[
 /// it normalized, as JSON. It reads the argument as JSON carries it: `undefined` properties left
 /// out, NaN, the infinities and binary data as `null`.
 fn typed<T: serde::de::DeserializeOwned + serde::Serialize>(value: Option<Value>) -> Out {
-    let checked = check::check::<T>(value.unwrap_or(Value::Null))?;
+    let checked =
+        check::check::<T>(value.unwrap_or(Value::Null)).map_err(|cause| cause.english())?;
     serde_json::to_value(checked)
         .map(kchess_domain::js::integral)
         .map_err(|error| error.to_string())
@@ -154,7 +155,7 @@ fn sent_session(kind: SessionKind, sent: Value) -> Out {
 
 fn answer(method: &str, values: Vec<Option<Value>>) -> Out {
     let arg = |i: usize| values.get(i).cloned().flatten().unwrap_or(Value::Null);
-    let kind = || check::check::<SessionKind>(arg(0));
+    let kind = || check::check::<SessionKind>(arg(0)).map_err(|cause| cause.english());
     match method {
         "validateCoreArguments" => match (arg(0), arg(1)) {
             (Value::String(name), Value::Array(list)) => {
@@ -184,7 +185,7 @@ fn answer(method: &str, values: Vec<Option<Value>>) -> Out {
         "assertWatchTarget" => {
             let channels: Vec<String> = serde_json::from_value(arg(1)).unwrap_or_default();
             let channels: Vec<&str> = channels.iter().map(String::as_str).collect();
-            let target = check::watch_target(arg(0), &channels)?;
+            let target = check::watch_target(arg(0), &channels).map_err(|cause| cause.english())?;
             serde_json::to_value(target).map_err(|error| error.to_string())
         }
         _ => match validator(method) {

@@ -22,7 +22,9 @@ impl GameDbService {
         if let edit::Selection::Search(query) = &selection
             && query.database != id
         {
-            return Err(CoreError::new("That search is of another database."));
+            return Err(CoreError::new(
+                kchess_contracts::said::THAT_SEARCH_IS_OF_ANOTHER_DATABASE,
+            ));
         }
         let stop = StopOnDrop(Arc::new(AtomicBool::new(false)));
         let stopped = Arc::clone(&stop.0);
@@ -41,17 +43,25 @@ impl GameDbService {
     ) -> Result<GameDbSaved> {
         let (id, target) = match into {
             edit::Into::Existing(id) => {
-                own::refuse(&id, "Your games holds only your own games.")?;
+                own::refuse(
+                    &id,
+                    kchess_contracts::said::YOUR_GAMES_HOLDS_ONLY_YOUR_OWN_GAMES,
+                )?;
                 let file = self.inner.file(&id);
                 if !file.is_file() {
-                    return Err(CoreError::new("That database is not on this computer."));
+                    return Err(CoreError::new(
+                        kchess_contracts::said::THAT_DATABASE_IS_NOT_ON_THIS_COMPUTER,
+                    ));
                 }
                 (id, import::Target::Existing { file })
             }
             edit::Into::New(name) => {
                 let id = new_id(&name);
                 std::fs::create_dir_all(&self.inner.dir).map_err(|e| {
-                    CoreError::caused_by("Could not create the databases folder.", e)
+                    CoreError::caused_by(
+                        kchess_contracts::said::COULD_NOT_CREATE_THE_DATABASES_FOLDER,
+                        e,
+                    )
                 })?;
                 let target = self
                     .inner
@@ -77,7 +87,9 @@ impl GameDbService {
             };
             let count = import::read_into(input, &target, &dir, FEW_ROWS, &mut reporter)?;
             if count.games == 0 {
-                return Err(CoreError::new("No game could be read from that PGN."));
+                return Err(CoreError::new(
+                    kchess_contracts::said::NO_GAME_COULD_BE_READ_FROM_THAT,
+                ));
             }
             if let import::Target::New { file, .. } = &target {
                 crate::store::restrict_database(file, reporter.host.as_ref(), "gamedb");
@@ -93,7 +105,7 @@ impl GameDbService {
             Ok((count, game as u64))
         })
         .await
-        .map_err(|_| CoreError::new("The game could not be saved. Try again."))
+        .map_err(|_| CoreError::new(kchess_contracts::said::THE_GAME_COULD_NOT_BE_SAVED_TRY))
         .and_then(|outcome| outcome);
         let (count, game) = match outcome {
             Ok(saved) => saved,
@@ -103,11 +115,9 @@ impl GameDbService {
             }
         };
         self.inner.listed.forget();
-        let database = self
-            .inner
-            .info(id)
-            .await?
-            .ok_or_else(|| CoreError::new("The database could not be read after saving."))?;
+        let database = self.inner.info(id).await?.ok_or_else(|| {
+            CoreError::new(kchess_contracts::said::THE_DATABASE_COULD_NOT_BE_READ_AFTER_2)
+        })?;
         guard.end = Some(progress(Phase::Done, id, count, None));
         Ok(GameDbSaved { database, game })
     }
@@ -132,7 +142,10 @@ impl GameDbService {
     }
 
     async fn delete_games_inner(&self, id: &str, selection: edit::Selection) -> Result<u64> {
-        own::refuse(id, "Your games follows the games you sync and play.")?;
+        own::refuse(
+            id,
+            kchess_contracts::said::YOUR_GAMES_FOLLOWS_THE_GAMES_YOU_SYNC_2,
+        )?;
         let mut guard = self.claim(id)?;
         let running = Arc::clone(&guard.running);
         let ids = match self.selected(id, selection).await {
@@ -154,7 +167,7 @@ impl GameDbService {
             edit::remove(&file, &dir, &ids, TREE_ROWS, &mut reporter).map(|removed| (removed, kept))
         })
         .await
-        .map_err(|_| CoreError::new("The games could not be deleted. Try again."))
+        .map_err(|_| CoreError::new(kchess_contracts::said::THE_GAMES_COULD_NOT_BE_DELETED_TRY))
         .and_then(|outcome| outcome);
         match outcome {
             Ok((removed, kept)) => {
@@ -178,7 +191,9 @@ impl GameDbService {
     pub async fn restore_deleted(&self, id: &str) -> Result<GameDbImported> {
         let kept = lock(&self.inner.deleted).remove(id);
         let Some(kept) = kept else {
-            return Err(CoreError::new("Those games can no longer be put back."));
+            return Err(CoreError::new(
+                kchess_contracts::said::THOSE_GAMES_CAN_NO_LONGER_BE_PUT,
+            ));
         };
         let path = kept.to_string_lossy().into_owned();
         let result = self
@@ -207,15 +222,20 @@ impl GameDbService {
 
     /// Gives the games of each of `names` in database `id` the name `into`.
     pub async fn merge_names(&self, id: &str, into: String, names: Vec<String>) -> Result<u64> {
-        own::refuse(id, "Your games names the players as their accounts do.")?;
+        own::refuse(
+            id,
+            kchess_contracts::said::YOUR_GAMES_NAMES_THE_PLAYERS_AS_THEIR,
+        )?;
         let file = self.inner.file(id);
         if !file.is_file() {
-            return Err(CoreError::new("That database is not on this computer."));
+            return Err(CoreError::new(
+                kchess_contracts::said::THAT_DATABASE_IS_NOT_ON_THIS_COMPUTER,
+            ));
         }
         let mut guard = self.claim(id)?;
         let result = tokio::task::spawn_blocking(move || names::merge(&file, &into, &names))
             .await
-            .map_err(|_| CoreError::new("The names could not be merged. Try again."))
+            .map_err(|_| CoreError::new(kchess_contracts::said::THE_NAMES_COULD_NOT_BE_MERGED_TRY))
             .and_then(|result| result);
         guard.end = Some(match &result {
             Ok(_) => progress(Phase::Done, id, import::Count::default(), None),
@@ -247,19 +267,24 @@ impl GameDbService {
         into: Option<String>,
         name: Option<String>,
     ) -> Result<GameDbImported> {
-        let source = self
-            .inner
-            .info(from)
-            .await?
-            .ok_or_else(|| CoreError::new("That database is not on this computer."))?;
+        let source = self.inner.info(from).await?.ok_or_else(|| {
+            CoreError::new(kchess_contracts::said::THAT_DATABASE_IS_NOT_ON_THIS_COMPUTER)
+        })?;
         let id = match &into {
             Some(into) if into == from => {
-                return Err(CoreError::new("Choose another database to copy them into."));
+                return Err(CoreError::new(
+                    kchess_contracts::said::CHOOSE_ANOTHER_DATABASE_TO_COPY_THEM_INTO,
+                ));
             }
             Some(into) => {
-                own::refuse(into, "Your games holds only your own games.")?;
+                own::refuse(
+                    into,
+                    kchess_contracts::said::YOUR_GAMES_HOLDS_ONLY_YOUR_OWN_GAMES,
+                )?;
                 if !self.inner.file(into).is_file() {
-                    return Err(CoreError::new("That database is not on this computer."));
+                    return Err(CoreError::new(
+                        kchess_contracts::said::THAT_DATABASE_IS_NOT_ON_THIS_COMPUTER,
+                    ));
                 }
                 into.clone()
             }
@@ -294,16 +319,18 @@ impl GameDbService {
                 .prefix(COPY_PREFIX)
                 .suffix(".pgn")
                 .tempfile_in(&dir)
-                .map_err(|cause| CoreError::caused_by("Could not copy the games.", cause))?;
+                .map_err(|cause| {
+                    CoreError::caused_by(kchess_contracts::said::COULD_NOT_COPY_THE_GAMES, cause)
+                })?;
             {
                 let db = schema::open_read(&from_file)?;
                 let cancelled = || reporter.cancel.is_cancelled();
                 let mut out = std::io::BufWriter::new(copy.as_file_mut());
                 edit::write_pgn(&db, &ids, &mut out, &cancelled)?;
             }
-            let file = copy
-                .reopen()
-                .map_err(|cause| CoreError::caused_by("Could not copy the games.", cause))?;
+            let file = copy.reopen().map_err(|cause| {
+                CoreError::caused_by(kchess_contracts::said::COULD_NOT_COPY_THE_GAMES, cause)
+            })?;
             let total_bytes = file.metadata().map_or(0, |meta| meta.len());
             let input = import::Input {
                 reader: file,
@@ -320,7 +347,7 @@ impl GameDbService {
             Ok(count)
         })
         .await
-        .map_err(|_| CoreError::new("The games could not be copied. Try again."))
+        .map_err(|_| CoreError::new(kchess_contracts::said::THE_GAMES_COULD_NOT_BE_COPIED_TRY))
         .and_then(|outcome| outcome);
         let count = match outcome {
             Ok(count) => count,
@@ -329,11 +356,9 @@ impl GameDbService {
                 return Err(error);
             }
         };
-        let database = self
-            .inner
-            .info(&id)
-            .await?
-            .ok_or_else(|| CoreError::new("The database could not be read after the copy."))?;
+        let database = self.inner.info(&id).await?.ok_or_else(|| {
+            CoreError::new(kchess_contracts::said::THE_DATABASE_COULD_NOT_BE_READ_AFTER_3)
+        })?;
         guard.end = Some(progress(Phase::Done, &id, count, None));
         Ok(GameDbImported {
             database,
@@ -359,15 +384,22 @@ impl GameDbService {
         let (file, profile) = (self.inner.file(id), self.inner.profile.clone());
         tokio::task::spawn_blocking(move || {
             let path = PathBuf::from(path);
-            let unwritable = |cause| CoreError::caused_by("Could not save the games there.", cause);
+            let unwritable = |cause| {
+                CoreError::caused_by(
+                    kchess_contracts::said::COULD_NOT_SAVE_THE_GAMES_THERE,
+                    cause,
+                )
+            };
             let folder = path.parent().ok_or_else(|| {
-                CoreError::new("Could not save the games there. Choose a file in a folder.")
+                CoreError::new(kchess_contracts::said::COULD_NOT_SAVE_THE_GAMES_THERE_CHOOSE)
             })?;
             let real = std::fs::canonicalize(folder).map_err(unwritable)?;
             if let Ok(profile) = std::fs::canonicalize(&profile)
                 && real.starts_with(&profile)
             {
-                return Err(CoreError::new("Save them outside KChess's own folder."));
+                return Err(CoreError::new(
+                    kchess_contracts::said::SAVE_THEM_OUTSIDE_KCHESSS_OWN_FOLDER,
+                ));
             }
             let mut out = tempfile::Builder::new()
                 .prefix(".kchess-export-")
@@ -379,12 +411,15 @@ impl GameDbService {
                 edit::write_pgn(&db, &ids, &mut writer, &|| false)?
             };
             out.persist(&path).map_err(|cause| {
-                CoreError::caused_by("Could not save the games there.", cause.error)
+                CoreError::caused_by(
+                    kchess_contracts::said::COULD_NOT_SAVE_THE_GAMES_THERE,
+                    cause.error,
+                )
             })?;
             Ok(written)
         })
         .await
-        .map_err(|_| CoreError::new("The games could not be saved. Try again."))?
+        .map_err(|_| CoreError::new(kchess_contracts::said::THE_GAMES_COULD_NOT_BE_SAVED_TRY))?
     }
 
     /// The games `selection` names from database `id` merged into one move tree
@@ -405,14 +440,12 @@ impl GameDbService {
         selection: edit::Selection,
     ) -> Result<(kchess_domain::tree::merge::Merged, String)> {
         use kchess_domain::tree::merge::Merger;
-        let info = self
-            .inner
-            .info(id)
-            .await?
-            .ok_or_else(|| CoreError::new("That database is not on this computer."))?;
+        let info = self.inner.info(id).await?.ok_or_else(|| {
+            CoreError::new(kchess_contracts::said::THAT_DATABASE_IS_NOT_ON_THIS_COMPUTER)
+        })?;
         let ids = self.selected(id, selection).await?;
         if ids.is_empty() {
-            return Err(CoreError::new("No games to merge."));
+            return Err(CoreError::new(kchess_contracts::said::NO_GAMES_TO_MERGE));
         }
         let lane = self.inner.reader(id)?;
         let merged = lane
@@ -432,9 +465,9 @@ impl GameDbService {
                         None => merger.unreadable(),
                     }
                 }
-                merger
-                    .finish()
-                    .ok_or_else(|| CoreError::new("None of these games could be merged."))
+                merger.finish().ok_or_else(|| {
+                    CoreError::new(kchess_contracts::said::NONE_OF_THESE_GAMES_COULD_BE_MERGED)
+                })
             })
             .await?;
         Ok((merged, info.name))
