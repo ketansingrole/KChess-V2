@@ -34,6 +34,10 @@ as the core wrote it, also after crossing as text.
   and the corpus names no one's folders; a call that still names a folder of this machine inside
   a longer text is left out.
 
+The command runs the workspace's tests with `--no-fail-fast` and the app's, and a suite that fails
+does not stop it: a test that fails still recorded the calls it made, so the corpus is written from
+what ran.
+
 Recording is a test aid and never fails a call: with `KCHESS_RECORD_CALLS` unset, or its folder or
 file not made, it is off (`record::on` is false); a line that cannot be written is dropped. Each
 process appends to a file of its own in the folder, named by its process id, so the suites'

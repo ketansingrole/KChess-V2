@@ -1,16 +1,9 @@
-//! A ChatGPT plan from sign-in to an explanation, over a local fixture of OpenAI: the browser's
-//! trip back, sealed tokens, the model and effort sent, a reply outside the facts thrown away,
-//! the saved answer, a spent allowance, a live game, and disconnecting.
-
 use std::sync::Arc;
 
 use crate::fixtures::Recording;
 use kchess_core::{Config, Core};
 use serde_json::json;
 
-/// 2026-11-11: a connection document this release could not read was taken for no connection,
-/// and the next choice of model wrote a fresh one over it, losing the sign-in. It is refused and
-/// kept as it is.
 #[tokio::test(flavor = "multi_thread")]
 async fn an_unreadable_connection_is_kept_rather_than_replaced() {
     let dir = tempfile::tempdir().unwrap();

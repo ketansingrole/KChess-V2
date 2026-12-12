@@ -1,8 +1,3 @@
-//! The core's services build side by side where neither needs the other.
-
-/// Core crates that never build another, each with why: what one needs of the other the core
-/// (`kchess-core`, over both) hands it as a trait or a closure, so the two build at once and an
-/// edit to one rebuilds nothing of the other.
 const APART: [(&str, &str, &str); 1] = [(
     "kchess-core-engine",
     "kchess-core-lichess",
@@ -11,8 +6,6 @@ const APART: [(&str, &str, &str); 1] = [(
      so they waited for it to build and rebuilt after every edit to it)",
 )];
 
-/// Each pair of `APART` whose first builds the second through the members it always depends on
-/// (not an optional dependency, a test's, or a build script's), as the path it takes.
 fn apart_crates_building_each_other(metadata: &serde_json::Value) -> Vec<String> {
     let packages = metadata["packages"].as_array().cloned().unwrap_or_default();
     let built: std::collections::HashMap<&str, Vec<&str>> = packages

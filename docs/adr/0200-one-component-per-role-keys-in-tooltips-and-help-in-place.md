@@ -49,7 +49,11 @@ do. A key with no action (the arrows on the board) is listed in Keyboard Shortcu
 
 **Targets.** An icon-only button is 28 px (`widgets::ICON_TARGET`) with its small icon, the HIG's
 default for a macOS control and inside Fluent's 32. A reveal button inside a text field stays
-24 px: the field is the target around it.
+24 px: the field is the target around it. `widgets::secret_input` draws that button itself, a small
+ghost button as the field's suffix with a `small_icon_button` allowance, because the kit's own
+`mask_toggle` draws an extra-small text button, too small a target. The field starts masked
+(`InputState::masked(true)`) and the button is out of the tab order. Moving to the kit's toggle
+needs it to draw a target of full size.
 
 **Context menus.** A sidebar row's menu opens its page, its help article, and hides or shows the
 sidebar. GPUI Kit's sidebar keeps one Tab stop and moves a focused row inside it with the arrows,
@@ -88,3 +92,4 @@ kit takes the sidebar patch (`vendor/gpui-component/KCHESS-PATCH.md`) until it d
 - `tooling/xtask/src/boundaries/look.rs`: `still_loaders`, `every_loader_in_the_app_is_the_turning_spinner`
 - `crates/kchess-ui/src/gallery.rs`: `samples`, `Gallery`, `Sample`
 - `apps/gpui/src/gallery.rs`
+- `crates/kchess-ui/src/widgets/inputs.rs`: `secret_input`

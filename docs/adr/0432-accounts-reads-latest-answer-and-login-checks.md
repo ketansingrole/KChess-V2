@@ -63,6 +63,10 @@ at once, answered by the core on its own threads in any order.
   state reads the accounts holding the new one.
 - `Accounts::follow` calls its `done` only after the update that adopted the add's answer
   (`window.defer`), so a caller that reads the accounts on hearing it sees the player followed.
+- `Accounts::add_chesscom` calls its `done` with whether the list of Chess.com players grew, however
+  the add's sync went: a failure is said in a message, and the player stays added, as the core
+  keeps it ([0011](0011-kchess-core-chesscom-removal-wins.md)). A caller takes `true` to mean the
+  player is listed, not that their games were read.
 - After a sign-out or removal, the account chosen for play is kept while it is still connected,
   else the first connected one, and written back to `ViewPreference::OnlineAccount`.
 - A sign-out (not the removal of a tracked player) starts the pages afresh so nothing kept for the
@@ -89,3 +93,4 @@ let two run at once from this entity.
   `Accounts::answered`, `Accounts::refresh`,
   `tests::a_sync_sent_before_a_follow_leaves_the_player_followed`
 - `crates/kchess-ui-app/src/accounts/players.rs`: `Accounts::follow`
+- `crates/kchess-ui-app/src/accounts/chesscom.rs`: `Accounts::add_chesscom`

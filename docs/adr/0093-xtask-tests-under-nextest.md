@@ -8,7 +8,8 @@ cargo-nextest runs every test in its own process and every test binary at once, 
 against 19 s. The app's tests are one binary, so nextest gains no parallelism there, and each test
 in its own process starts GPUI afresh: its 546 tests took 60 s under `cargo test` and 74 s under
 nextest. The workspace has no doctests (`boundaries` refuses a doc-comment code block), and
-`cargo test --doc` compiled every library again to run nothing.
+`cargo test --doc` compiled every library again to run nothing, 34 s of CI's check job (measured
+2026-11-10).
 
 ## Decision
 Tests run under nextest when it is installed (CI installs it; `.config/nextest.toml` holds its
@@ -16,9 +17,11 @@ profiles), else under `cargo test`; the app's always run under `cargo test`. Doc
 
 ## Consequences
 A change that makes the app's tests several binaries, or GPUI cheap to start, should measure
-nextest for the app again. A doctest would never run.
+nextest for the app again. A doctest would never run, so an example is written as a `#[test]`
+instead.
 
 ## Where
 - `tooling/xtask/src/check.rs`: `nextest`
 - `tooling/xtask/src/check.rs`: `test_commands`
 - `tooling/xtask/src/check.rs`: `tests`
+- `tooling/xtask/src/boundaries/doctests.rs`: `no_doc_comment_holds_a_doctest`

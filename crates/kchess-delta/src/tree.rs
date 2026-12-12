@@ -1,11 +1,8 @@
-//! A release's program files in memory, as the release tooling compares them.
-
 use std::collections::BTreeMap;
 use std::path::Path;
 
 use crate::{Error, Result};
 
-/// A file, link or folder of a [`Tree`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Node {
     File { data: Vec<u8>, executable: bool },
@@ -13,7 +10,6 @@ pub enum Node {
     Dir,
 }
 
-/// Program files by `/`-separated path.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Tree(BTreeMap<String, Node>);
 
@@ -42,14 +38,12 @@ impl Tree {
         self.0.is_empty()
     }
 
-    /// Everything under `root`, but what `skip` names (by path).
     pub fn read(root: &Path, skip: impl Fn(&str) -> bool) -> Result<Tree> {
         let mut tree = Tree::new();
         read_into(&mut tree, root, "", &skip)?;
         Ok(tree)
     }
 
-    /// The part of the tree under `prefix` (`KChess.app`), with the prefix taken off its paths.
     pub fn under(&self, prefix: &str) -> Tree {
         let start = format!("{prefix}/");
         Tree(
@@ -111,7 +105,6 @@ fn read_into(
     Ok(())
 }
 
-/// Whether a file's mode lets it run (there is no mode on Windows: never).
 fn is_executable(meta: &std::fs::Metadata) -> bool {
     #[cfg(unix)]
     {

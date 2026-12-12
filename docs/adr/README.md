@@ -741,6 +741,7 @@ the old one's status `Superseded by NNNN`.
 | [0735](0735-zstd-decodes-every-frame.md) | Zstandard streams are decoded over ruzstd, frame by frame, with checksums verified |
 | [0736](0736-gpui-dock-icon-set-at-runtime.md) | The macOS Dock icon is set at runtime, and other systems take it from the package |
 | [0737](0737-gpui-profile-test-data-dir.md) | A test's profile is a thread-local, not KCHESS_USER_DATA_DIR |
+| [0738](0738-the-engines-never-build-the-lichess-client.md) | The engines never build the Lichess client: `kchess-core` hands them what they need of it |
 | [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

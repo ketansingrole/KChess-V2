@@ -34,13 +34,26 @@ Electron takeover was removed: `Capabilities::decrypt` refuses it and asks to re
 account, while the profile's own logins still open. Without the profile's credentials, a `kcs1:`
 login is refused as saved by another KChess rather than sent to the host.
 
+Starting a core on a fresh profile asks the host nothing of `secrets.*`: only an import of an
+earlier release's tokens (`import::seal_legacy_logins`, run by `Core::ensure_migrated`) has a
+reason to ask, and reads wait until a sign-in or that import needs them. A host that is asked waits
+on the OS store, which on macOS can wait on a prompt, so a startup that asked would wait out the
+capability deadline (`DEADLINE`, 30 s) and fail on the request it made. The startup test checks
+what was asked of the host, never how long startup took: a time limit failed on a loaded Windows
+runner whose startup asked nothing (2026-11-14).
+
 ## Consequences
 The service name, the account format, the id file and the `kcs1:` prefix are on users' machines:
 changing one makes every saved login unreadable. A new `KeyStore` must keep "no key" apart from
-"could not read".
+"could not read". New startup work must not read the secret store.
 
 ## Where
 - `crates/kchess-core-base/src/secrets.rs`: `Credentials`, `KeyStore`, `SystemKeys`, `FileKeys`, `SEALED`, `SERVICE`, `ID_FILE`, `TEST_KEY_FILE`, `write_private`
 - `crates/kchess-core-base/src/capabilities.rs`: `Capabilities::decrypt`
 - `crates/kchess-core/src/core.rs`: `Credentials::for_profile`
 - `crates/kchess-core-base/src/capabilities.rs`: `Capabilities::decrypt`, `blocking`
+- `crates/kchess-core/tests/core/core_startup.rs`:
+  `a_fresh_profile_starts_without_asking_the_secret_store`
+- `crates/kchess-core/src/facade.rs`: `Core::ensure_migrated`
+- `crates/kchess-core-store/src/store/import.rs`: `seal_legacy_logins`
+- `crates/kchess-core-base/src/capabilities.rs`: `DEADLINE`
