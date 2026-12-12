@@ -6,8 +6,8 @@ Status: Accepted. Recorded from code comments, 2026-12-10.
 A real-time Lichess game may be running when KChess starts or its core restarts, and the core
 cannot know until Lichess has answered whether one was left running. The core holds its own lock
 on engine help: it says what help it lends (`online:assistance` reports, the `assistanceStatus`
-call), and it keeps help locked as it starts, until a check for a game in progress answers. When
-a check fails, nothing else in the core asks again.
+call), and it keeps help locked as it starts, until a check for a game in progress answers. A check can fail for a moment (Lichess or the
+network unreachable), and help stays locked until one answers.
 
 The core's automatic game reviews are held by the same lock. The flag the online state hook
 keeps (`Core::busy`) starts clear, so a core whose first call never checked for a live game (a
@@ -51,8 +51,15 @@ known.
 ## Decision
 The online state keeps the help the core last reported (`OnlineState::assistance`), starting
 locked (`Assistance::Unverified`), and treats the core's lock as the one that counts, not its own
-phase. After a failed check it schedules its own retry, and the network's return or a page's
-Check again triggers one at once. The explorer remembers a refused lookup (`Refused`) and makes
+phase. The core retries a check that failed for now on its own
+(`OnlineSession::resume_until_answered`, `recheck_later`): it waits `RECHECK` (15 seconds,
+doubling up to 5 minutes, for as long as it takes), and asks at once when the network returns
+(`Connectivity::back_online`). It stops once a check answers, a game is on the board or a
+newer check is asked for (`stop_rechecking`), and a check that fails for good (a login refused)
+is not retried. What a retry finds reaches the app as `online:rechecked`
+(`CoreEvent::OnlineRechecked`), which the online state takes as the answer to its check; the
+app itself never retries. A page's Check again asks at once, replacing the core's pending
+retry. The explorer remembers a refused lookup (`Refused`) and makes
 it again once help is lent (`PositionExplorer::look_again`).
 
 The core's reviews ask `Core::engines_blocked`, which is blocked when either that flag or the
@@ -116,11 +123,16 @@ makes the lookup it held back.
 
 ## Consequences
 The app must never unlock help on its own reading of the game's phase alone. A change to the
-check must keep a failed check retried by the app, or help stays locked for good.
+check must keep a check that failed for now retried by the core (`resume_until_answered`), and
+the app must keep adopting `online:rechecked`, or help stays locked for good.
 
 ## Where
-- `crates/kchess-page-online/src/state/mod.rs`: `OnlineState::assistance`, `resume_quietly`, `init`
-- `crates/kchess-page-online/src/state/assistance.rs`: `OnlineState::assistance_allowed`, `OnlineState::pause`, `OnlineState::read_assistance`, `check_again`
+- `crates/kchess-page-online/src/state/mod.rs`: `OnlineState::assistance`, `resume_quietly`, `init`, `OnlineState::checked` (takes `CoreEvent::OnlineRechecked`)
+- `crates/kchess-page-online/src/state/assistance.rs`: `OnlineState::pause`, `check_again`
+- `crates/kchess-core-lichess/src/lichess/online/session/sessions.rs`: `OnlineSession::resume_until_answered`, `stop_rechecking`, `recheck_wanted`, `recheck_later`
+- `crates/kchess-core-lichess/src/lichess/online/session.rs`: `RECHECK`
+- `crates/kchess-core/src/facade/online.rs`: `resume_online` (`ResumeOnline` goes through `resume_until_answered`)
+- `crates/kchess-core-lichess/tests/lichess/lichess_online.rs`: `a_check_that_fails_for_now_is_tried_again_by_the_core_after_a_growing_wait`, `a_check_that_fails_for_now_is_tried_again_once_the_network_returns`, `a_check_asked_for_again_replaces_the_cores_own`
 - `crates/kchess-core/src/core.rs`: `Core::review_bridge`, `Core::engines_blocked`
 - `crates/kchess-ui-board/src/testing.rs`: `follow_assistance`
 - `crates/kchess-core-lichess/src/lichess/online/state.rs`: `State::elsewhere`, `State::elsewhere_changes`, `State::finished`, `State::found_elsewhere`, `State::accounts_unchecked`, `State::watch_established`, `State::watch_refused`, `State::arenas`, `reports_live_game`, `StateHook`
