@@ -9,12 +9,14 @@ use crate::WatchPage;
 use crate::theme::{Palette, radii};
 use crate::widgets::Pressable as _;
 use crate::widgets::{self, KeyboardFocus as _};
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{BroadcastSection, BroadcastSummary};
+use kchess_ui::direction::h_flex;
 use kchess_ui::icon;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::icon_size;
@@ -26,13 +28,21 @@ impl WatchPage {
     fn directory_sections(&self, searching: bool) -> Vec<Section> {
         let broadcasts = &self.broadcasts;
         if searching {
-            vec![(None, "Search results", broadcasts.results.clone())]
+            vec![(
+                None,
+                text::watch::SEARCH_RESULTS,
+                broadcasts.results.clone(),
+            )]
         } else if broadcasts.directory.filter == Filter::Mine {
             let mine = broadcasts.directory.mine();
             if mine.is_empty() {
                 Vec::new()
             } else {
-                vec![(Some(BroadcastSection::Past), "Your broadcasts", mine)]
+                vec![(
+                    Some(BroadcastSection::Past),
+                    text::watch::YOUR_BROADCASTS,
+                    mine,
+                )]
             }
         } else {
             let list = match broadcasts.directory.filter {
@@ -41,9 +51,9 @@ impl WatchPage {
             }
             .unwrap_or_default();
             [
-                (BroadcastSection::Active, "Live now"),
-                (BroadcastSection::Upcoming, "Coming up"),
-                (BroadcastSection::Past, "Recently finished"),
+                (BroadcastSection::Active, text::watch::LIVE_NOW),
+                (BroadcastSection::Upcoming, text::watch::COMING_UP),
+                (BroadcastSection::Past, text::watch::RECENTLY_FINISHED),
             ]
             .into_iter()
             .map(|(key, title)| {
@@ -68,7 +78,11 @@ impl WatchPage {
             .justify_between()
             .flex_wrap()
             .gap(space::M)
-            .child(div().text_heading().child("Tournament broadcasts"))
+            .child(
+                div()
+                    .text_heading()
+                    .child(text::watch::TOURNAMENT_BROADCASTS),
+            )
             .child(
                 h_flex()
                     .gap(space::S)
@@ -77,20 +91,20 @@ impl WatchPage {
                     })
                     .child(div().w(px(300.)).child(widgets::search_input(
                         &broadcasts.query,
-                        "Search broadcasts",
+                        text::watch::SEARCH_BROADCASTS,
                     ))),
             )
     }
 
     /// Why the last round alert could not be set, until the next one is.
     fn alert_error(&self, palette: &Palette) -> Option<AnyElement> {
-        self.broadcasts.alert_error.clone().map(|error| {
+        self.broadcasts.alert_error.as_ref().map(|error| {
             div()
                 .id("broadcast-alert-error")
                 .test_support()
                 .text_size(font::BODY)
                 .text_color(palette.error)
-                .child(error)
+                .child(text::said(error))
                 .into_any_element()
         })
     }
@@ -127,14 +141,18 @@ impl WatchPage {
                 !searching
                     && broadcasts.directory.filter != Filter::Top
                     && broadcasts.directory.busy(),
-                |body| body.child(widgets::loading("Reading the broadcasts…", palette)),
+                |body| {
+                    body.child(widgets::loading(
+                        text::watch::READING_THE_BROADCASTS,
+                        palette,
+                    ))
+                },
             )
             .when_some(
                 broadcasts
                     .directory
                     .error()
-                    .filter(|_| !searching && broadcasts.directory.filter != Filter::Top)
-                    .cloned(),
+                    .filter(|_| !searching && broadcasts.directory.filter != Filter::Top),
                 |body, error| {
                     let filter = broadcasts.directory.filter;
                     body.child(widgets::retry_line(
@@ -149,7 +167,7 @@ impl WatchPage {
                 !searching && broadcasts.directory.filter == Filter::Mine,
                 |body| body.children(self.mine_notice(cx, palette)),
             )
-            .children(broadcasts.searching.error().cloned().map(|error| {
+            .children(broadcasts.searching.error().map(|error| {
                 div()
                     .text_size(font::BODY)
                     .text_color(palette.error)
@@ -168,7 +186,7 @@ impl WatchPage {
                 |body| {
                     body.child(widgets::retry_line(
                         "broadcasts-retry",
-                        broadcasts.loading.error().cloned().unwrap_or_default(),
+                        broadcasts.loading.error().unwrap_or_default(),
                         palette.error,
                         cx.listener(|this, _, _, cx| this.broadcasts.load(cx)),
                     ))

@@ -124,14 +124,16 @@ pub(crate) const INDEXES: &str = "
   CREATE INDEX IF NOT EXISTS games_import ON games (import_id);";
 
 pub(crate) fn migrate(db: &Connection) -> Result<()> {
-    sql::migrate(db, MIGRATIONS, NEWER)
+    sql::migrate(db, MIGRATIONS, &NEWER)
 }
 
-const NEWER: &str = "This database was written by a newer KChess. Update KChess to open it.";
+const NEWER: kchess_contracts::said::Said =
+    kchess_contracts::said::THIS_DATABASE_WAS_WRITTEN_BY_A_NEWER;
 
 fn opened(path: &Path, flags: OpenFlags) -> Result<Connection> {
-    let db = Connection::open_with_flags(path, flags)
-        .map_err(|e| CoreError::caused_by("Could not open the game database.", e))?;
+    let db = Connection::open_with_flags(path, flags).map_err(|e| {
+        CoreError::caused_by(kchess_contracts::said::COULD_NOT_OPEN_THE_GAME_DATABASE, e)
+    })?;
     db.execute_batch("PRAGMA busy_timeout = 5000;").sql()?;
     Ok(db)
 }
@@ -241,8 +243,12 @@ fn player_column(db: &Connection) -> Result<&'static str> {
 }
 
 pub(crate) fn set_player(db: &Connection, player: &PlayerGames) -> Result<()> {
-    let text = serde_json::to_string(player)
-        .map_err(|e| CoreError::caused_by("Could not record the player's download.", e))?;
+    let text = serde_json::to_string(player).map_err(|e| {
+        CoreError::caused_by(
+            kchess_contracts::said::COULD_NOT_RECORD_THE_PLAYERS_DOWNLOAD,
+            e,
+        )
+    })?;
     db.execute("UPDATE meta SET player = ?1 WHERE id = 1", [text])
         .sql()?;
     Ok(())

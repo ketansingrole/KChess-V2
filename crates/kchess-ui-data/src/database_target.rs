@@ -14,7 +14,9 @@ use gpui_kit::*;
 use kchess_contracts::types::{DatabaseInfo, DatabaseSource, Study};
 use kchess_domain::library::MAX_CHAPTERS;
 use kchess_ui::dialog_size::DialogSize;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
+use kchess_ui::text;
 
 use crate::widgets::Choice;
 use kchess_ui::theme::Palette;
@@ -25,7 +27,7 @@ const NEW: &str = "";
 /// The databases games may go into: not `except` (the one they come from), and not Your games,
 /// which holds only your own.
 pub fn targets(databases: &[DatabaseInfo], except: Option<&str>) -> Vec<Choice> {
-    std::iter::once(Choice::new(NEW, "New database"))
+    std::iter::once(Choice::new(NEW, text::data::NEW_DATABASE))
         .chain(
             databases
                 .iter()
@@ -38,7 +40,7 @@ pub fn targets(databases: &[DatabaseInfo], except: Option<&str>) -> Vec<Choice> 
 
 /// The studies games may go into as a new chapter: a new one, or one with room for a chapter.
 pub fn study_targets(studies: &[Study]) -> Vec<Choice> {
-    std::iter::once(Choice::new(NEW, "New study"))
+    std::iter::once(Choice::new(NEW, text::data::NEW_STUDY))
         .chain(
             studies
                 .iter()
@@ -92,28 +94,31 @@ pub fn open(
 /// Asks where the `chosen` games (`count` of them) of `from` go, then copies them there.
 pub fn copy(from: DatabaseInfo, chosen: Chosen, count: u64, window: &mut Window, cx: &mut App) {
     let ask = Ask {
-        title: "Copy to a database",
+        title: text::data::COPY_TO_A_DATABASE.as_str(),
         choices: targets(
             cx.global::<GameDbHandle>().0.read(cx).databases(cx),
             Some(&from.id),
         ),
-        kind: "Database",
+        kind: text::PAGE_DATABASE_SHORT.as_str(),
         first: None,
         name: from.name.clone(),
-        confirm: format!(
-            "Copy {}",
-            widgets::format_counted(count as f64, "game", "games")
-        ),
+        confirm: text::data::copy(text::games_count(text::Count::of(count as f64))),
         glyph: "copy",
     };
     open(ask, window, cx, move |into, name, window, cx| {
         let (from, chosen) = (from.id.clone(), chosen.clone());
-        crate::game_db::with_room(None, "Copy anyway", window, cx, move |_, cx| {
-            let db = cx.global::<GameDbHandle>().0.clone();
-            db.update(cx, |db, cx| {
-                db.copy_games(from.clone(), chosen.clone(), into.clone(), name.clone(), cx)
-            });
-        });
+        crate::game_db::with_room(
+            None,
+            text::data::COPY_ANYWAY.as_str(),
+            window,
+            cx,
+            move |_, cx| {
+                let db = cx.global::<GameDbHandle>().0.clone();
+                db.update(cx, |db, cx| {
+                    db.copy_games(from.clone(), chosen.clone(), into.clone(), name.clone(), cx)
+                });
+            },
+        );
     });
 }
 
@@ -139,7 +144,7 @@ impl TargetDialog {
         target.update(cx, |state, cx| state.set_selected_value(&first, window, cx));
         let name = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("Name")
+                .placeholder_in_language(text::NAME, window, cx)
                 .default_value(ask.name.clone())
         });
         let subscriptions = vec![
@@ -192,7 +197,7 @@ impl Render for TargetDialog {
             .gap(space::M)
             .child(Select::new(&self.target).accessibility_label(self.ask.kind))
             .when(self.into.is_none(), |dialog| {
-                dialog.child(Input::new(&self.name).aria_label("Name"))
+                dialog.child(Input::new(&self.name).aria_label(text::NAME))
             })
             .child(widgets::dialog_footer(
                 None,
@@ -200,7 +205,7 @@ impl Render for TargetDialog {
                 [
                     Button::new("target-cancel")
                         .ghost()
-                        .label("Cancel")
+                        .label(text::CANCEL)
                         .on_click(|_, window, cx| window.close_dialog(cx))
                         .into_any_element(),
                     Button::new("target-confirm")

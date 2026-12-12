@@ -12,7 +12,7 @@ macro_rules! union {
             $($(#[$variant_meta])* $variant = $wire),+
         });
     };
-    ($(#[$meta:meta])* $name:ident refused $refused:literal {
+    ($(#[$meta:meta])* $name:ident refused $refused:path {
         $($(#[$variant_meta:meta])* $variant:ident = $wire:literal),+ $(,)?
     }) => {
         $crate::union!(@declare [] $(#[$meta])* $name {
@@ -92,7 +92,7 @@ macro_rules! wire_enum {
         /// The wire values of the union, in declaration order.
         pub const $konst: &[&str] = &[$($wire),+];
     };
-    ($(#[$meta:meta])* $name:ident, $konst:ident refused $($refused:literal)? {
+    ($(#[$meta:meta])* $name:ident, $konst:ident refused $($refused:path)? {
         $($(#[$variant_meta:meta])* $variant:ident = $wire:literal),+ $(,)?
     }) => {
         $crate::union!($(#[$meta])* $name refused $($refused)? { $($(#[$variant_meta])* $variant = $wire),+ });

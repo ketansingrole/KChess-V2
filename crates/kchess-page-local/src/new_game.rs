@@ -3,6 +3,7 @@
 use super::*;
 use crate::game::new_game::{self, Choices, number960};
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 /// Starts the game the form chose, from its setup and clock.
@@ -33,7 +34,7 @@ impl NewGame {
             .iter()
             .position(|variant| *variant == current_variant)
             .unwrap_or(0);
-        let variant = new_game::variant_select(Variant::ALL.iter().copied(), row, window, cx);
+        let variant = new_game::variant_select(|| Variant::ALL.iter().copied(), row, window, cx);
         let current_number = chess960_number(current);
         let number = cx.new(|cx| {
             let mut input = InputState::new(window, cx);
@@ -141,12 +142,12 @@ fn own_start(current: &Setup) -> Option<String> {
 
 /// Why the FEN typed cannot start a game of `variant`; nothing for Chess960 (a number chooses
 /// its start) or an empty field (the usual start).
-fn fen_problem(variant: Variant, fen: &str) -> Option<&'static str> {
+fn fen_problem(variant: Variant, fen: &str) -> Option<String> {
     let text = fen.trim();
     if variant == Variant::Chess960 || text.is_empty() {
         return None;
     }
-    crate::game::setup_problem(variant, text)
+    crate::game::setup_problem(variant, text).map(|problem| kchess_ui::text::said(&problem))
 }
 
 /// The start the form has chosen from its variant, Chess960 number and FEN as typed, or `None`
@@ -203,7 +204,7 @@ impl NewGame {
             &self.number,
             self.number960(cx)
                 .is_none()
-                .then(|| "Enter a number from 0 to 959".into()),
+                .then(|| text::local::ENTER_A_NUMBER_FROM_0_TO.into()),
             cx.listener(|this, _, window, cx| {
                 if new_game::draw_number(&this.number, window, cx) {
                     cx.notify();
@@ -220,8 +221,8 @@ impl NewGame {
             .items_start()
             .child(
                 widgets::field(
-                    "Clock",
-                    Select::new(&self.clock).accessibility_label("Clock"),
+                    text::local::CLOCK.as_str(),
+                    Select::new(&self.clock).accessibility_label(text::local::CLOCK),
                     None,
                     palette,
                 )
@@ -229,9 +230,9 @@ impl NewGame {
             )
             .child(
                 widgets::field(
-                    "Black's minutes (odds)",
+                    text::local::BLACKS_MINUTES_ODDS.as_str(),
                     Input::new(&self.odds)
-                        .aria_label("Black's minutes (odds)")
+                        .aria_label(text::local::BLACKS_MINUTES_ODDS)
                         .disabled(no_clock),
                     None,
                     palette,
@@ -240,7 +241,7 @@ impl NewGame {
                     div()
                         .text_size(font::BODY)
                         .text_color(palette.text_muted)
-                        .child("Leave empty for equal time"),
+                        .child(text::local::LEAVE_EMPTY_FOR_EQUAL_TIME),
                 )
                 .flex_1(),
             )
@@ -251,7 +252,7 @@ impl Render for NewGame {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         let variant = self.chosen_variant(cx);
-        let hint = Some(variant.hint().to_string());
+        let hint = Some(text::variant_hint(variant).as_str().to_string());
         let setup = self.setup(cx);
         let no_clock = self
             .clock
@@ -274,7 +275,7 @@ impl Render for NewGame {
             .child(self.render_clock_fields(no_clock, &palette))
             .child(new_game::actions(
                 "cancel-local",
-                ("start-local", "Start"),
+                ("start-local", text::local::START.as_str()),
                 setup.is_none(),
                 cx.listener(|this, _, window, cx| {
                     let Some(setup) = this.setup(cx) else {

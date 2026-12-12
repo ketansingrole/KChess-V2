@@ -1,13 +1,15 @@
 use crate::loading::Epoch;
 use kchess_ui::space;
+use kchess_ui::text;
 use std::time::Duration;
 
 use gpui_kit::base::TestSupportExt as _;
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::v_flex;
 use gpui_kit::*;
 use kchess_contracts::types::{Puzzle, PuzzleWrongMove};
 use kchess_domain::trainer::puzzle_session::Detail;
 use kchess_domain::variant::Setup;
+use kchess_ui::direction::h_flex;
 use shakmaty::Color;
 
 use crate::board::{Arrow, BoardEvent, BoardState, ChessBoard};
@@ -533,18 +535,18 @@ impl PuzzleBoard {
             Offer::new(
                 PuzzleCommand::Next,
                 over,
-                "Next puzzle",
-                "Finish this puzzle first",
+                text::board::NEXT_PUZZLE.as_str(),
+                text::board::FINISH_THIS_PUZZLE_FIRST.as_str(),
             ),
             Offer::new(
                 PuzzleCommand::Hint,
                 playing,
                 if self.hinted {
-                    "Hint hidden"
+                    text::board::HINT_HIDDEN.as_str()
                 } else {
-                    "Hint shown"
+                    text::board::HINT_SHOWN.as_str()
                 },
-                "No hint now",
+                text::board::NO_HINT_NOW.as_str(),
             ),
         ]
     }
@@ -572,7 +574,7 @@ impl PuzzleBoard {
         let (over, playing) = (self.over(), self.playing());
         let turn = Turn {
             taking: playing,
-            idle: (self.next && over).then_some("Say “next” for the next puzzle"),
+            idle: (self.next && over).then_some(text::board::SAY_NEXT_FOR_THE_NEXT_PUZZLE.as_str()),
             immediate: false,
         };
         let offers = self.voice_offers();
@@ -627,9 +629,9 @@ impl Render for PuzzleBoard {
             BoardBar {
                 id: "puzzle-voice",
                 hint: if self.next {
-                    "Say “E four”, “hint” or “next”"
+                    text::board::SAY_E_FOUR_HINT_OR_NEXT.as_str()
                 } else {
-                    "Say “E four” or “Knight F three”"
+                    text::board::SAY_E_FOUR_OR_KNIGHT_F.as_str()
                 },
                 active: listening,
                 listening,

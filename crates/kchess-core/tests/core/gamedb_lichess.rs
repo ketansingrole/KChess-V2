@@ -173,7 +173,7 @@ async fn a_month_keeps_only_its_strong_games_and_the_next_call_brings_another_mo
     assert!(
         progress
             .iter()
-            .any(|p| p["phase"] == "downloading" && p["message"] == "2026-10"),
+            .any(|p| p["phase"] == "downloading" && p["month"] == "2026-10"),
         "{progress:?}"
     );
     assert_eq!(progress.last().expect("reported")["phase"], "done");

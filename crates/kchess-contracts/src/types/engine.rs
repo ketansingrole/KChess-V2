@@ -185,5 +185,5 @@ pub struct AnalysisUpdate {
     pub reason: Option<AnalysisReason>,
     pub engine: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
+    pub error: Option<crate::said::Said>,
 }

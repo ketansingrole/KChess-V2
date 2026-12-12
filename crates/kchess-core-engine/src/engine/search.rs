@@ -26,7 +26,8 @@ use kchess_domain::training::engine_levels::{self, EngineLevelInfo};
 use kchess_domain::training::guess::Eval;
 use kchess_domain::training::uci_info::parse_info;
 
-pub const SUPERSEDED: &str = "Engine search superseded.";
+pub const SUPERSEDED: kchess_contracts::said::Said =
+    kchess_contracts::said::ENGINE_SEARCH_SUPERSEDED;
 const INITIAL_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const WARM_IDLE: Duration = Duration::from_secs(120);
 
@@ -228,7 +229,9 @@ impl Search {
         });
         let (moves, options) = match checked {
             Ok(checked) => checked,
-            Err(refusal) => return Box::pin(ready(Err(CoreError::new(refusal)))),
+            Err(refusal) => {
+                return Box::pin(ready(Err(CoreError::new(refusal))));
+            }
         };
         self.search_with_settings(moves, strength, options, ready(Ok(configured.to_string())))
     }
@@ -344,7 +347,8 @@ fn prepare(
 ) -> Result<Request> {
     let chess960 = options.chess960 == Some(true);
     let start = options.fen.as_deref().unwrap_or(INITIAL_FEN);
-    let invalid = || CoreError::new("Invalid computer position or move history.");
+    let invalid =
+        || CoreError::new(kchess_contracts::said::INVALID_COMPUTER_POSITION_OR_MOVE_HISTORY);
     let fairy = options
         .variant
         .filter(|variant| variant.fairy_name().is_some());
@@ -490,7 +494,9 @@ async fn human_search(
         .or_else(|| response.split_whitespace().nth(1).map(str::to_string));
     match mv {
         Some(mv) if !mv.is_empty() && mv != "(none)" && mv != "0000" => Ok(mv),
-        _ => Err(CoreError::new("Stockfish found no legal move.")),
+        _ => Err(CoreError::new(
+            kchess_contracts::said::STOCKFISH_FOUND_NO_LEGAL_MOVE,
+        )),
     }
 }
 
@@ -570,7 +576,9 @@ async fn search_under_lease(
                 *lock(&best_line_score)
             },
         }),
-        _ => Err(CoreError::new("Stockfish found no legal move.")),
+        _ => Err(CoreError::new(
+            kchess_contracts::said::STOCKFISH_FOUND_NO_LEGAL_MOVE,
+        )),
     }
 }
 

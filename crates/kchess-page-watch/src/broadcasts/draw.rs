@@ -12,13 +12,16 @@ use crate::widgets::{self, KeyboardFocus as _, Side, Tone};
 use crate::{WatchPage, label, origin_of, player_of};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::select::Select;
-use gpui_kit::component::{Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::BroadcastGame;
 use kchess_domain::training::clock::format_clock;
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::icon;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::font::TextRole as _;
 use kchess_ui_board::analysis::Opening;
@@ -41,7 +44,7 @@ impl WatchPage {
                     Button::new("broadcast-back")
                         .ghost()
                         .icon(icon("arrow-left"))
-                        .accessibility_label("All broadcasts")
+                        .accessibility_label(text::watch::ALL_BROADCASTS)
                         .on_click(cx.listener(|this, _, _, cx| this.leave_tour(cx))),
                 )
                 .child(
@@ -58,7 +61,7 @@ impl WatchPage {
                     bar.child(
                         widgets::labelled_switch(
                             "broadcast-grid-evaluations",
-                            "Evaluation bars",
+                            text::watch::EVALUATION_BARS,
                             crate::prefs::get(cx)
                                 .broadcast_grid_evaluations
                                 .unwrap_or(true),
@@ -78,11 +81,11 @@ impl WatchPage {
                     div().w(px(190.)).child(
                         Select::new(&self.broadcasts.round_select)
                             .small()
-                            .accessibility_label("Round")
+                            .accessibility_label(text::watch::ROUND)
                             .placeholder(if rounds > 0 {
-                                "Choose a round"
+                                text::watch::CHOOSE_A_ROUND
                             } else {
-                                "No rounds yet"
+                                text::watch::NO_ROUNDS_YET
                             }),
                     ),
                 )
@@ -161,7 +164,7 @@ impl WatchPage {
                     .text_size(font::SMALL)
                     .text_color(palette.text_muted)
                     .child(if ongoing {
-                        "Live".to_string()
+                        text::watch::LIVE.to_string()
                     } else {
                         result.to_string()
                     })
@@ -208,7 +211,10 @@ impl WatchPage {
             .gap(space::M)
             .child(tab_bar)
             .when(self.broadcasts.ended && games.is_empty(), |body| {
-                body.child(widgets::hint("No games in this round yet", palette))
+                body.child(widgets::hint(
+                    text::watch::NO_GAMES_IN_THIS_ROUND_YET,
+                    palette,
+                ))
             })
             .children({
                 let mut cells = cells.into_iter().peekable();
@@ -257,7 +263,7 @@ impl WatchPage {
             .w(board_size + bar_room)
             .flex_none()
             .gap(widgets::STACK_GAP)
-            .child(div().pl(bar_room).child(line(!orientation)))
+            .child(div().pad_start(bar_room).child(line(!orientation)))
             .child(
                 h_flex()
                     .h(board_size)
@@ -266,7 +272,7 @@ impl WatchPage {
                     .gap(space::S)
                     .map(|row| match eval_bar {
                         Some(bar) => row.child(bar),
-                        None => row.pl(bar_room),
+                        None => row.pad_start(bar_room),
                     })
                     .child(
                         div()
@@ -274,7 +280,7 @@ impl WatchPage {
                             .child(crate::board::cached(&broadcasts.board)),
                     ),
             )
-            .child(div().pl(bar_room).child(line(orientation)));
+            .child(div().pad_start(bar_room).child(line(orientation)));
         let board_column = crate::game::surface::wheel(board_column, cx);
         let sans = view::sans(&setup, &moves);
         let select = select_ply(cx.entity().downgrade());
@@ -301,7 +307,7 @@ impl WatchPage {
                     shown: ply,
                     first: view::first_move(&setup),
                 },
-                "No moves yet".into(),
+                text::watch::NO_MOVES_YET.into(),
                 select.clone(),
                 crate::notation::figurine(cx),
                 palette,
@@ -362,12 +368,18 @@ fn cell_eval(
     (line, unavailable): (Option<kchess_contracts::types::EngineLine>, bool),
 ) -> impl IntoElement + use<> {
     let (text, tip) = match (&line, unavailable) {
-        (_, true) => ("—".to_string(), "Evaluation unavailable".to_string()),
+        (_, true) => (
+            "—".to_string(),
+            text::watch::EVALUATION_UNAVAILABLE.to_string(),
+        ),
         (Some(line), _) => (
             format_eval(Some(line)),
-            format!("Stockfish · depth {}", line.depth),
+            text::watch::stockfish_depth(&line.depth),
         ),
-        (None, _) => (format_eval(None), "Waiting for evaluation".to_string()),
+        (None, _) => (
+            format_eval(None),
+            text::watch::WAITING_FOR_EVALUATION.to_string(),
+        ),
     };
     div()
         .id(("broadcast-cell-eval", index))
@@ -434,14 +446,14 @@ fn game_actions(
             Button::new("broadcast-all")
                 .outline()
                 .icon(icon("layout-grid"))
-                .label("All boards")
+                .label(text::watch::ALL_BOARDS)
                 .on_click(cx.listener(|this, _, _, cx| this.all_boards(cx))),
         )
         .child(
             Button::new("broadcast-analyse")
                 .outline()
                 .icon(icon("microscope"))
-                .label("Analyse")
+                .label(text::watch::ANALYSE)
                 .on_click(move |_, window, cx| {
                     analyse_board(pgn.clone(), ply, orientation, origin.clone(), window, cx)
                 }),

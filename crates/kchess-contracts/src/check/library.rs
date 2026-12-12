@@ -33,7 +33,7 @@ impl TryFrom<Value> for Side {
         let name: String = picked(value, &["white", "black"], None)?;
         color::from_name(&name)
             .map(Side)
-            .ok_or_else(|| "invalid value, expected one of white, black".into())
+            .ok_or_else(|| crate::said::check_invalid_value("one of white, black"))
     }
 }
 
@@ -83,7 +83,7 @@ impl TryFrom<Value> for ArchivedGame {
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
         if !is_object(&value) {
-            return Err("This game cannot be saved.".into());
+            return Err(crate::said::CHECK_THIS_GAME_CANNOT_BE_SAVED);
         }
         Ok(ArchivedGame(value))
     }
@@ -116,7 +116,7 @@ impl TryFrom<Value> for RepertoireLine {
     fn try_from(value: Value) -> Result<Self, Refusal> {
         let line: String = decode(value, plain)?;
         if !repetition::valid_line(&line) {
-            return Err("A repertoire line must be its UCI moves.".into());
+            return Err(crate::said::CHECK_A_REPERTOIRE_LINE_MUST_BE_ITS_UCI_MOVES);
         }
         Ok(RepertoireLine(line))
     }
@@ -132,7 +132,7 @@ impl TryFrom<Value> for MissCounts {
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
         ensure(is_object(&value), None, "", || "an object".into())?;
-        const COUNT: &str = "a miss count must be a positive number";
+        const COUNT: crate::said::Said = crate::said::CHECK_A_MISS_COUNT_MUST_BE_A_POSITIVE_NUMBER;
         let counts: Keyed<f64> = decode(value, |_| Some(COUNT))?;
         for (_, count) in counts.iter() {
             ensure(
@@ -158,11 +158,12 @@ impl TryFrom<Value> for crate::types::ViewPreference {
             .is_some_and(|key| crate::types::VIEW_PREFERENCE_KEYS.contains(&key));
         ensure(
             named,
-            Some("Invalid view preference name."),
+            Some(crate::said::CHECK_INVALID_VIEW_PREFERENCE_NAME),
             "",
             String::new,
         )?;
-        crate::types::ViewPreference::deserialize(value).map_err(|error| format!("value: {error}"))
+        crate::types::ViewPreference::deserialize(value)
+            .map_err(|error| crate::check::serde_refusal("value", error))
     }
 }
 
@@ -397,7 +398,7 @@ fn offline(value: Value) -> Result<StudyCommandFields, Refusal> {
         .modified
         .is_some_and(|at| !(at.is_finite() && at >= 0.))
     {
-        return Err("modified must be a time in milliseconds".into());
+        return Err(crate::said::CHECK_MODIFIED_MUST_BE_A_TIME_IN_MILLISECONDS);
     }
     Ok(StudyCommandFields::Offline {
         account: sent.account,
@@ -415,7 +416,7 @@ impl TryFrom<Value> for StudyCommand {
     fn try_from(value: Value) -> Result<Self, Refusal> {
         if !is_object(&value) {
             let error = decode::<SentSave>(value, plain).err();
-            return Err(error.unwrap_or_else(|| "invalid type, expected an object".into()));
+            return Err(error.unwrap_or(crate::said::CHECK_INVALID_TYPE_EXPECTED_AN_OBJECT));
         }
         // Commands newer than the recorded ones (Undo's restore, moving a chapter): told apart
         // before them, so their answers (an unknown command lists theirs) stay as recorded.
@@ -425,7 +426,7 @@ impl TryFrom<Value> for StudyCommand {
             _ => {}
         }
         let op: StudyOp = decoder::decode_property(value.get("op").cloned())
-            .map_err(|error| format!("op: {error}"))?;
+            .map_err(|error| crate::check::serde_refusal("op", error))?;
         Ok(StudyCommand(match op {
             StudyOp::Save => {
                 let sent: SentSave = decode(value, plain)?;
@@ -499,9 +500,11 @@ impl TryFrom<Value> for StudyCommand {
             }
             // Read as a stored study is: every chapter's PGN valid, a broken cloud link dropped.
             StudyOp::Restore => {
-                let study = value.get("study").ok_or("missing field `study`")?;
+                let study = value
+                    .get("study")
+                    .ok_or(crate::said::CHECK_MISSING_FIELD_STUDY)?;
                 let study = kchess_domain::library::decode_study(study)
-                    .ok_or("That study cannot be restored.")?;
+                    .ok_or(crate::said::CHECK_THAT_STUDY_CANNOT_BE_RESTORED)?;
                 StudyCommandFields::Restore { study }
             }
         }))

@@ -181,9 +181,9 @@ pub struct StructureRecord {
     pub record: GameRecord,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 pub struct BandRecord {
-    pub label: String,
+    pub label: crate::said::Said,
     pub record: GameRecord,
 }
 

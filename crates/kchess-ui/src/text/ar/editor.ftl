@@ -1,0 +1,41 @@
+# العربية (ar). مسودة مترجمة آلياً بانتظار مراجعة متحدث أصلي.
+# Arabic, machine-drafted: a draft awaiting native review.
+
+editor-move-pieces = تحريك القطع
+editor-remove-pieces = إزالة القطع
+editor-say-white-knight-f-three-remove = قل «حصان أبيض F ثلاثة» أو «أزل E أربعة» أو «أفرغ الرقعة»
+editor-side-to-move = صاحب الدور
+editor-needs-the-king-on-its-back = يحتاج إلى الملك في صفّه الخلفي وإلى رخّ في تلك الجهة
+editor-castling = التبييت
+editor-copy-fen = نسخ FEN
+editor-analyse-this-position = تحليل هذا الوضع
+editor-play-stockfish = اللعب ضد Stockfish
+editor-play-a-friend-here = اللعب ضد صديق هنا
+editor-set-the-board = ترتيب الرقعة
+editor-search-positions = البحث في الأوضاع
+editor-not-a-legal-position-yet = ليس وضعاً قانونياً بعد
+editor-check-the-marked-squares = تحقّق من المربعات المعلَّمة
+editor-picture-was-from-blacks-side = كانت الصورة من جهة الأسود
+editor-picture-was-from-whites-side = كانت الصورة من جهة الأبيض
+editor-variant = النوع
+editor-choose-a-variant = اختيار نوع
+editor-en-passant = الأخذ بالتجاوز
+editor-white-o-o = الأبيض O-O
+editor-white-o-o-o = الأبيض O-O-O
+editor-black-o-o = الأسود O-O
+editor-black-o-o-o = الأسود O-O-O
+editor-starting-position = وضع البداية
+editor-empty-board = رقعة فارغة
+editor-not-a-legal-position = ليس وضعاً قانونياً في { $label }
+editor-that-is-not-a-valid-fen = هذا ليس FEN صالحاً
+editor-none = لا شيء
+editor-fen-copied = نُسخ FEN
+editor-clear-board = إفراغ الرقعة
+editor-on = { $role } { $color } على { $to_uppercase }
+editor-cleared = أُفرغ { $to_uppercase }
+editor-board-cleared = أُفرغت الرقعة
+editor-to-move = دور { $color }
+editor-board-flipped = قُلبت الرقعة
+editor-cant-analyse-yet = لا يمكن التحليل بعد: { $problem }
+editor-didnt-catch-that-try-white-knight = لم أفهم ذلك. جرّب «حصان أبيض F ثلاثة».
+editor-heard-try-white-knight-f-three = سمعت «{ $text }». جرّب «حصان أبيض F ثلاثة» أو «أزل E أربعة» أو «أفرغ الرقعة».

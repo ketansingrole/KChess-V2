@@ -567,3 +567,10 @@ the old one's status `Superseded by NNNN`.
 | [0575](0575-xtask-reads-and-writes-deb.md) | The release tooling writes and reads `.deb` packages itself, root-owned, with xz program files |
 | [0576](0576-two-finger-swipe-between-pages.md) | A two-finger swipe goes back or forward a page, decided by the trackpad's touch phases |
 | [0577](0577-uci-info-lines-read-without-panicking.md) | A UCI `info` line is read without panicking, and only an exact score with a PV is taken |
+| [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
+| [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
+| [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |
+| [0903](0903-pages-relabel-themselves-when-the-language-changes.md) | Pages relabel themselves when the language changes |
+| [0904](0904-core-messages-carry-ids.md) | Core messages carry ids the app words |
+| [0905](0905-domain-sentences-and-kept-failures-are-said.md) | kchess-domain's sentences and the pages' kept failures are `Said` |
+| [0906](0906-argument-check-refusals-are-said.md) | The contracts' argument-check refusals are `Said` |

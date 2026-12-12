@@ -2,6 +2,7 @@
 //! sees the board (up is toward the opponent), Enter or Space presses the square under it as a
 //! click does, and Escape lets go. Each square is named for a screen reader ("e4, white
 //! knight"), and the cursor's square is the one it reads.
+use kchess_ui::text;
 
 use shakmaty::{Color, File, Piece, Rank, Role, Square};
 
@@ -9,11 +10,11 @@ use shakmaty::{Color, File, Piece, Rank, Role, Square};
 pub(super) const CONTEXT: &str = kchess_ui::keys::BOARD_CONTEXT;
 
 /// The promotion picker's pieces, in the order it shows them from the last rank (lila's).
-pub(super) const PROMOTION: [(Role, &str); 4] = [
-    (Role::Queen, "Queen"),
-    (Role::Knight, "Knight"),
-    (Role::Rook, "Rook"),
-    (Role::Bishop, "Bishop"),
+pub(super) const PROMOTION: [(Role, kchess_ui::text::Message); 4] = [
+    (Role::Queen, text::board::QUEEN),
+    (Role::Knight, text::board::KNIGHT),
+    (Role::Rook, text::board::ROOK),
+    (Role::Bishop, text::board::BISHOP),
 ];
 
 /// Where an arrow key takes the cursor from `square`, on a board seen from `orientation`'s side;
@@ -64,17 +65,19 @@ pub(super) fn square_name(
         match piece {
             Some(piece) => {
                 name.push_str(if piece.color == Color::White {
-                    "white "
+                    text::board::WHITE.as_str()
                 } else {
-                    "black "
+                    text::board::BLACK.as_str()
                 });
-                name.push_str(kchess_domain::material::name(piece.role));
+                name.push_str(
+                    text::piece_named(kchess_domain::material::name(piece.role)).as_str(),
+                );
             }
             None => name.push_str("empty"),
         }
     }
     if target {
-        name.push_str(", legal move");
+        name.push_str(text::board::LEGAL_MOVE.as_str());
     }
     name
 }

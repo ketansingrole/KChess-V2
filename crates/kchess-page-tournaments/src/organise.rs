@@ -4,15 +4,18 @@
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
 use gpui_kit::component::select::{Select, SelectState};
-use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{Bounded, TeamIds, TournamentId, Username};
 use kchess_contracts::types::{Reply, TournamentDetail, TournamentStatus, TournamentSystem};
 use kchess_ui::dialog_size::DialogSize;
+use kchess_ui::direction::h_flex;
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
+use kchess_ui::text;
 
 use super::{Action, TournamentsPage};
 use kchess_ui::icon;
@@ -82,14 +85,26 @@ impl TournamentsPage {
                 .flex_wrap()
                 .children(actions.into_iter().map(|action| {
                     let (id, label, glyph) = match action {
-                        Action::Download => ("tournament-download", "Download games", "download"),
-                        Action::SaveTrf => ("tournament-trf", "Save TRF", "file-text"),
-                        Action::Edit => ("tournament-edit", "Edit", "pencil"),
-                        Action::TeamBattle => ("tournament-teams", "Teams", "people-team"),
-                        Action::NextRound => {
-                            ("tournament-next-round", "Next round", "skip-forward")
+                        Action::Download => (
+                            "tournament-download",
+                            text::tournaments::DOWNLOAD_GAMES,
+                            "download",
+                        ),
+                        Action::SaveTrf => {
+                            ("tournament-trf", text::tournaments::SAVE_TRF, "file-text")
                         }
-                        _ => ("tournament-end", "Cancel event", "circle-x"),
+                        Action::Edit => ("tournament-edit", text::tournaments::EDIT, "pencil"),
+                        Action::TeamBattle => ("tournament-teams", text::PAGE_TEAMS, "people-team"),
+                        Action::NextRound => (
+                            "tournament-next-round",
+                            text::tournaments::NEXT_ROUND,
+                            "skip-forward",
+                        ),
+                        _ => (
+                            "tournament-end",
+                            text::tournaments::CANCEL_EVENT,
+                            "circle-x",
+                        ),
                     };
                     let busy = match action {
                         Action::Download => downloading,
@@ -104,10 +119,7 @@ impl TournamentsPage {
                         .icon(icon(glyph))
                         .label(label)
                         .when(action == Action::SaveTrf, |button| {
-                            button.tooltip(
-                                "A Tournament Report File: the results as FIDE rating officers \
-                                 read them",
-                            )
+                            button.tooltip(text::tournaments::A_TOURNAMENT_REPORT_FILE_THE_RESULTS)
                         })
                         .loading(busy)
                         .disabled(busy)
@@ -129,15 +141,15 @@ impl TournamentsPage {
         };
         let (system, id) = (detail.summary.system, detail.summary.id.clone());
         let ask = kchess_ui_data::database_target::Ask {
-            title: "Download games",
+            title: text::tournaments::DOWNLOAD_GAMES.as_str(),
             choices: kchess_ui_data::database_target::targets(
                 cx.global::<GameDbHandle>().0.read(cx).databases(cx),
                 None,
             ),
-            kind: "Database",
+            kind: text::PAGE_DATABASE_SHORT.as_str(),
             first: None,
             name: detail.summary.name.clone(),
-            confirm: "Download".to_string(),
+            confirm: text::tournaments::DOWNLOAD.to_string(),
             glyph: "download",
         };
         // The picker closes itself before handing over the choice.
@@ -182,11 +194,14 @@ impl TournamentsPage {
                 this.saving_trf = false;
                 match saved {
                     Some(Ok(path)) => window.push_notice(
-                        kchess_ui_board::export::saved_notice("Saved the TRF", path),
+                        kchess_ui_board::export::saved_notice(
+                            text::tournaments::SAVED_THE_TRF,
+                            path,
+                        ),
                         cx,
                     ),
                     Some(Err(cause)) => kchess_ui_app::notifications::error(
-                        Some("Could not save the TRF"),
+                        Some(text::tournaments::COULD_NOT_SAVE_THE_TRF.as_str()),
                         cause,
                         window,
                         cx,
@@ -243,7 +258,7 @@ impl TournamentsPage {
         let view = cx.new(|cx| TeamBattleForm::new(account, id, &battle, page, window, cx));
         widgets::open_dialog(window, cx, move |dialog, _, _| {
             dialog
-                .title("Teams")
+                .title(text::PAGE_TEAMS)
                 .w(DialogSize::Small)
                 .child(view.clone())
         });
@@ -259,7 +274,7 @@ impl TournamentsPage {
         let view = cx.new(|cx| NextRound::new(account, id, page, window, cx));
         widgets::open_dialog(window, cx, move |dialog, _, _| {
             dialog
-                .title("Next round")
+                .title(text::tournaments::NEXT_ROUND)
                 .w(DialogSize::Small)
                 .child(view.clone())
         });
@@ -276,9 +291,12 @@ impl TournamentsPage {
             window,
             cx,
             gpui_kit::component::button::ButtonVariant::Danger,
-            format!("Cancel {}?", summary.name),
-            "It ends for every player now, and cannot be started again.",
-            ("Cancel event", "Keep event"),
+            text::tournaments::cancel(&summary.name),
+            text::tournaments::IT_ENDS_FOR_EVERY_PLAYER_NOW,
+            (
+                text::tournaments::CANCEL_EVENT,
+                text::tournaments::KEEP_EVENT,
+            ),
             move |window, cx| {
                 let call = calls::build(|| {
                     Ok(calls::TerminateTournament {
@@ -290,7 +308,7 @@ impl TournamentsPage {
                 page.update(cx, |page, cx| {
                     page.act(
                         call,
-                        Some(format!("Cancelled {}", summary.name)),
+                        Some(text::tournaments::cancelled(&summary.name)),
                         window,
                         cx,
                     )
@@ -420,31 +438,29 @@ impl Render for TeamBattleForm {
         v_flex()
             .gap(space::M)
             .child(widgets::field(
-                "Team ids",
-                Textarea::new(&self.teams).aria_label("Team ids"),
+                text::tournaments::TEAM_IDS.as_str(),
+                Textarea::new(&self.teams).aria_label(text::tournaments::TEAM_IDS),
                 None,
                 &palette,
             ))
             .child(widgets::field(
-                "Leaders who score",
-                Select::new(&self.leaders).accessibility_label("Leaders who score"),
+                text::tournaments::LEADERS_WHO_SCORE.as_str(),
+                Select::new(&self.leaders)
+                    .accessibility_label(text::tournaments::LEADERS_WHO_SCORE),
                 None,
                 &palette,
             ))
             .when(self.saving.needs_reconnect(), |form| {
                 form.child(widgets::reconnect_banner(
                     "team-battle-reconnect",
-                    format!(
-                        "Connect @{} again to allow organising tournaments",
-                        self.account
-                    ),
+                    text::tournaments::connect_again_to_allow_organising_tournaments(&self.account),
                     true,
                 ))
             })
             .child(dialog_buttons(
                 "team-battle",
-                ("Save", "check"),
-                self.saving.error().cloned(),
+                (text::tournaments::SAVE.as_str(), "check"),
+                self.saving.error(),
                 self.saving.busy(),
                 false,
                 cx.listener(|this, _, window, cx| this.submit(window, cx)),
@@ -469,7 +485,7 @@ pub(super) fn dialog_buttons(
         [
             Button::new((id, 1usize))
                 .ghost()
-                .label("Cancel")
+                .label(text::CANCEL)
                 .on_click(|_, window, cx| window.close_dialog(cx))
                 .into_any_element(),
             Button::new((id, 2usize))
@@ -506,7 +522,7 @@ impl NextRound {
         let next_hour = super::create::next_round_hour(&jiff::ZonedDateTime::now());
         let at = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("YYYY-MM-DD HH:MM")
+                .placeholder_in_language(text::tournaments::YYYY_MM_DD_HH_MM, window, cx)
                 .default_value(next_hour)
         });
         let subscriptions = vec![cx.observe(&at, |_, _, cx| cx.notify())];
@@ -567,30 +583,27 @@ impl Render for NextRound {
         let problem = self
             .date(cx)
             .is_none()
-            .then_some(SharedString::new_static("Pick a time in the future"));
+            .then_some(text::tournaments::PICK_A_TIME_IN_THE_FUTURE.text());
         let invalid = problem.is_some();
         v_flex()
             .gap(space::M)
             .child(widgets::field(
-                "Starts",
-                Input::new(&self.at).aria_label("Next round starts"),
+                text::tournaments::STARTS.as_str(),
+                Input::new(&self.at).aria_label(text::tournaments::NEXT_ROUND_STARTS),
                 problem,
                 &palette,
             ))
             .when(self.saving.needs_reconnect(), |form| {
                 form.child(widgets::reconnect_banner(
                     "next-round-reconnect",
-                    format!(
-                        "Connect @{} again to allow organising tournaments",
-                        self.account
-                    ),
+                    text::tournaments::connect_again_to_allow_organising_tournaments(&self.account),
                     true,
                 ))
             })
             .child(dialog_buttons(
                 "next-round",
-                ("Schedule", "check"),
-                self.saving.error().cloned(),
+                (text::tournaments::SCHEDULE.as_str(), "check"),
+                self.saving.error(),
                 self.saving.busy(),
                 invalid,
                 cx.listener(|this, _, window, cx| this.submit(window, cx)),

@@ -1,9 +1,11 @@
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 use super::SettingsPage;
@@ -57,7 +59,7 @@ impl Measured {
 }
 
 pub(crate) fn headline(total: u64) -> String {
-    format!("KChess uses {}", format_bytes(total as f64))
+    text::settings::kchess_uses(format_bytes(total as f64))
 }
 
 pub(crate) fn largest_first<T>(mut rows: Vec<(u64, T)>) -> Vec<(u64, T)> {
@@ -79,17 +81,17 @@ pub(crate) enum Kind {
 }
 
 impl Kind {
-    pub(crate) fn title(self) -> &'static str {
+    pub(crate) fn title(self) -> kchess_ui::text::Message {
         match self {
-            Kind::App => "KChess app",
-            Kind::Leftovers => "Files from earlier versions",
-            Kind::Own => "Your games and studies",
-            Kind::Engine => "Stockfish",
-            Kind::Puzzles => "Puzzles",
-            Kind::Databases => "Game databases",
-            Kind::Tablebases => "Endgame tablebases",
-            Kind::Speech => "Voice input",
-            Kind::Other => "Logs and other files",
+            Kind::App => text::settings::KCHESS_APP,
+            Kind::Leftovers => text::settings::FILES_FROM_EARLIER_VERSIONS,
+            Kind::Own => text::settings::YOUR_GAMES_AND_STUDIES,
+            Kind::Engine => text::settings::STOCKFISH,
+            Kind::Puzzles => text::PAGE_PUZZLES,
+            Kind::Databases => text::settings::GAME_DATABASES,
+            Kind::Tablebases => text::settings::ENDGAME_TABLEBASES,
+            Kind::Speech => text::settings::VOICE_INPUT,
+            Kind::Other => text::settings::LOGS_AND_OTHER_FILES,
         }
     }
 
@@ -236,14 +238,19 @@ impl SettingsPage {
             Kind::Leftovers.title(),
             format_bytes(bytes as f64),
         )
-        .error("storage-leftovers-error", self.leftovers_error.clone())
+        .error(
+            "storage-leftovers-error",
+            self.leftovers_error
+                .as_ref()
+                .map(|error| text::said(error).into()),
+        )
         .action(
             Button::new("storage-leftovers-remove")
                 .outline()
                 .small()
                 .icon(icon("trash-2"))
-                .label("Clean up")
-                .accessibility_label("Clean up files from earlier versions")
+                .label(text::settings::CLEAN_UP)
+                .accessibility_label(text::settings::CLEAN_UP_FILES_FROM_EARLIER_VERSIONS)
                 .loading(busy)
                 .disabled(busy)
                 .on_click(cx.listener(|this, _, window, cx| this.ask_remove_leftovers(window, cx))),
@@ -255,9 +262,9 @@ impl SettingsPage {
         widgets::confirm_danger(
             window,
             cx,
-            "Clean up files from earlier versions?",
-            "KChess no longer uses them.",
-            "Clean up",
+            text::settings::CLEAN_UP_FILES_FROM_EARLIER_VERSIONS_2,
+            text::settings::KCHESS_NO_LONGER_USES_THEM,
+            text::settings::CLEAN_UP,
             move |_, cx| {
                 this.update(cx, |this, cx| this.remove_leftovers(cx)).ok();
             },
@@ -275,7 +282,7 @@ impl SettingsPage {
                 this.leftovers_busy = false;
                 if let Err(cause) = removed {
                     this.leftovers_error =
-                        Some(kchess_ui_app::loading::failure("leftovers", &cause).into());
+                        Some(kchess_ui_app::loading::failed("leftovers", &cause));
                 }
                 this.refresh_free_space(cx);
                 cx.notify();
@@ -292,14 +299,14 @@ impl SettingsPage {
     fn downloads_card(&self, offered: Vec<DownloadRow>, palette: &Palette) -> Option<Div> {
         let free = self
             .free_space
-            .map(|free| format!("{} free on this disk", format_bytes(free as f64)));
+            .map(|free| text::settings::free_on_this_disk(format_bytes(free as f64)));
         (!offered.is_empty()).then(|| {
             widgets::card(palette)
                 .gap(space::XS)
                 .child(
                     v_flex()
                         .gap(space::XXS)
-                        .child(widgets::heading("Downloads", palette))
+                        .child(widgets::heading(text::settings::DOWNLOADS, palette))
                         .children(free.map(|free| {
                             div()
                                 .id("storage-free")
@@ -407,17 +414,17 @@ impl SettingsPage {
             DownloadRow::new(
                 "storage-databases",
                 icon("database"),
-                "Game databases",
+                text::settings::GAME_DATABASES,
                 detail,
             )
         };
         if count == 0 {
-            return row("Broadcast, engine and players' games to search".into()).action(
+            return row(text::settings::BROADCAST_ENGINE_AND_PLAYERS_GAMES_TO.into()).action(
                 Button::new("storage-databases-open")
                     .outline()
                     .small()
                     .icon(icon("download"))
-                    .label("Get games")
+                    .label(text::settings::GET_GAMES)
                     .on_click(|_, window, cx| {
                         kchess_ui_nav::shell::open(Page::Database, window, cx)
                     }),
@@ -426,7 +433,7 @@ impl SettingsPage {
         let bytes = crate::game_db::total_bytes(db.databases(cx));
         row(format!(
             "{} · {}",
-            widgets::format_counted(count as f64, "database", "databases"),
+            text::settings::databases_count(text::Count::of(count as f64)),
             format_bytes(bytes as f64)
         ))
         .action(
@@ -434,7 +441,7 @@ impl SettingsPage {
                 .outline()
                 .small()
                 .icon(icon("hard-drive"))
-                .label("Manage")
+                .label(text::settings::MANAGE)
                 .on_click(|_, window, cx| {
                     kchess_ui_nav::link::follow(
                         kchess_ui_nav::link::Link::ManageDatabases,
@@ -453,18 +460,23 @@ impl SettingsPage {
         }
         let busy = self.engine_busy;
         let detail = if busy {
-            "Working…".to_string()
+            text::settings::WORKING.to_string()
         } else if managed.installed {
             let version = managed
                 .version
                 .as_ref()
-                .map(|version| format!("Version {version} · "))
+                .map(text::settings::version_2)
                 .unwrap_or_default();
             format!("{version}{}", format_bytes(managed.bytes as f64))
         } else {
-            "Official native build".to_string()
+            text::settings::OFFICIAL_NATIVE_BUILD.to_string()
         };
-        let mut row = DownloadRow::new("storage-engine", icon("cpu"), "Stockfish", detail);
+        let mut row = DownloadRow::new(
+            "storage-engine",
+            icon("cpu"),
+            text::settings::STOCKFISH,
+            detail,
+        );
         if busy {
             row = row.progress(None);
         }
@@ -476,9 +488,9 @@ impl SettingsPage {
                         .small()
                         .icon(icon("download"))
                         .label(if managed.installed {
-                            "Update"
+                            text::settings::UPDATE
                         } else {
-                            "Download"
+                            text::settings::DOWNLOAD
                         })
                         .loading(busy)
                         .disabled(busy)
@@ -494,8 +506,8 @@ impl SettingsPage {
                     .small()
                     .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("trash-2"))
-                    .accessibility_label("Delete Stockfish")
-                    .tooltip("Delete Stockfish")
+                    .accessibility_label(text::settings::DELETE_STOCKFISH)
+                    .tooltip(text::settings::DELETE_STOCKFISH)
                     .disabled(busy)
                     .on_click(
                         cx.listener(|this, _, window, cx| this.ask_delete_engine(window, cx)),

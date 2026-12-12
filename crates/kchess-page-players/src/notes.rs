@@ -4,7 +4,9 @@ use super::*;
 use kchess_contracts::check::NoteText;
 use kchess_contracts::types::PlayerNote;
 use kchess_ui::dialog_size::DialogSize;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 impl PlayersPage {
@@ -39,7 +41,7 @@ impl PlayersPage {
         let field = dialog.read(cx).text.clone();
         widgets::open_dialog(window, cx, move |modal, _, _| {
             modal
-                .title("Add note")
+                .title(text::players::ADD_NOTE)
                 .w(DialogSize::Small)
                 .child(dialog.clone())
         });
@@ -62,13 +64,13 @@ impl PlayersPage {
             h_flex()
                 .justify_between()
                 .items_center()
-                .child(widgets::heading("Notes", palette))
+                .child(widgets::heading(text::players::NOTES, palette))
                 .child(
                     Button::new("players-note-add")
                         .small()
                         .ghost()
                         .icon(icon("plus"))
-                        .label("Add note")
+                        .label(text::players::ADD_NOTE)
                         .disabled(self.notes.is_none())
                         .on_click(cx.listener(|this, _, window, cx| this.open_note(window, cx))),
                 ),
@@ -76,7 +78,7 @@ impl PlayersPage {
         if self.notes_loading.needs_reconnect() {
             return Some(card.child(widgets::reconnect_banner(
                 "players-notes-reconnect",
-                format!("Connect @{account} again to allow notes"),
+                text::players::connect_again_to_allow_notes(&account),
                 false,
             )));
         }
@@ -91,13 +93,13 @@ impl PlayersPage {
         let Some(notes) = &self.notes else {
             return Some(card.child(widgets::loading_rows(
                 "players-notes-loading",
-                "Loading…",
+                text::players::LOADING,
                 2,
                 palette,
             )));
         };
         if notes.is_empty() {
-            return Some(card.child(widgets::hint("Only you see notes", palette)));
+            return Some(card.child(widgets::hint(text::players::ONLY_YOU_SEE_NOTES, palette)));
         }
         let now = kchess_games::now_ms() as f64;
         Some(card.children(notes.iter().enumerate().map(|(index, note)| {
@@ -155,10 +157,11 @@ impl NoteDialog {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> NoteDialog {
+        let about = username.clone();
         let text = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .rows(4)
-                .placeholder(format!("A note about @{username}"))
+                .placeholder_in_language(move || text::players::a_note_about(&about), window, cx)
         });
         let subscriptions = vec![cx.observe(&text, |_, _, cx| cx.notify())];
         NoteDialog {
@@ -217,27 +220,26 @@ impl Render for NoteDialog {
             .when(self.saving.needs_reconnect(), |dialog| {
                 dialog.child(widgets::reconnect_banner(
                     "players-note-reconnect",
-                    format!("Connect @{} again to allow notes", self.account),
+                    text::players::connect_again_to_allow_notes(&self.account),
                     true,
                 ))
             })
-            .child(Textarea::new(&self.text).aria_label("Note"))
+            .child(Textarea::new(&self.text).aria_label(text::players::NOTE))
             .child(widgets::dialog_footer(
                 self.saving
                     .error()
-                    .cloned()
                     .map(|error| ("players-note-error", error)),
                 None,
                 [
                     Button::new("players-note-cancel")
                         .ghost()
-                        .label("Cancel")
+                        .label(text::CANCEL)
                         .on_click(|_, window, cx| window.close_dialog(cx))
                         .into_any_element(),
                     Button::new("players-note-save")
                         .primary()
                         .icon(icon("check"))
-                        .label("Save")
+                        .label(text::players::SAVE)
                         .loading(self.saving.busy())
                         .disabled(empty)
                         .on_click(cx.listener(|this, _, window, cx| this.save(window, cx)))

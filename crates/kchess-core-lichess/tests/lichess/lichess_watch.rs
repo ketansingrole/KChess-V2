@@ -135,11 +135,11 @@ fn validates_watch_targets_and_broadcast_queries() {
     let target = |value: Value| check::<WatchTarget>(value);
     assert_eq!(
         target(json!({ "channel": "rapid" })),
-        WatchTarget::new(WatchTargetFields::Channel("rapid".into())).map_err(|e| e.message)
+        WatchTarget::new(WatchTargetFields::Channel("rapid".into())).map_err(|e| e.said)
     );
     assert_eq!(
         target(json!({ "gameId": "AbCd1234" })),
-        WatchTarget::new(WatchTargetFields::Game("AbCd1234".into())).map_err(|e| e.message)
+        WatchTarget::new(WatchTargetFields::Game("AbCd1234".into())).map_err(|e| e.said)
     );
     assert!(target(json!({ "channel": "../x" })).is_err());
     let query = |value: Option<Value>| check::<Option<BroadcastQuery>>(value.unwrap_or_default());

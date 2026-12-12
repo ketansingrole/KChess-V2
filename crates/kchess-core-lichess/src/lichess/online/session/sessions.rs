@@ -56,19 +56,18 @@ impl OnlineSession {
             if let Some(controller) = st.game_controller.take() {
                 controller.token.cancel();
             }
-            let report = if !st.protected_game.is_empty()
-                || (report_unverified && st.recovery_unverified)
-            {
-                Some((
-                    OnlinePhase::Disconnected,
-                    st.protected_game.clone(),
-                    Some("Reconnect to verify the current game before using engine assistance."),
-                ))
-            } else if leaving_correspondence {
-                Some((OnlinePhase::Idle, String::new(), None))
-            } else {
-                None
-            };
+            let report =
+                if !st.protected_game.is_empty() || (report_unverified && st.recovery_unverified) {
+                    Some((
+                        OnlinePhase::Disconnected,
+                        st.protected_game.clone(),
+                        Some(kchess_contracts::said::RECONNECT_TO_VERIFY_BEFORE_ASSISTANCE),
+                    ))
+                } else if leaving_correspondence {
+                    Some((OnlinePhase::Idle, String::new(), None))
+                } else {
+                    None
+                };
             let epoch = st.epoch;
             let account = st.current_account.clone();
             let phase_report =
@@ -84,7 +83,14 @@ impl OnlineSession {
         };
         self.sync_streams();
         if let Some((session, account, game, phase, message)) = phase_report {
-            self.emit_state(session, &account, &game, Lane::Game, phase, message);
+            self.emit_state(
+                session,
+                &account,
+                &game,
+                Lane::Game,
+                phase,
+                message.as_ref(),
+            );
         } else {
             self.refresh_assistance();
         }
@@ -142,7 +148,9 @@ impl OnlineSession {
             st.attaching_game.clear();
         }
         match outcome {
-            Err(_) if !current => Err(CoreError::aborted("Attachment cancelled.")),
+            Err(_) if !current => Err(CoreError::aborted(
+                kchess_contracts::said::ATTACHMENT_CANCELLED,
+            )),
             outcome => outcome,
         }
     }
@@ -154,7 +162,9 @@ impl OnlineSession {
     async fn attach_inner(&self, account: &str, id: &str, generation: u64) -> CoreResult<()> {
         let auth = self.login(account).await?;
         if !self.attachment_current(generation) {
-            return Err(CoreError::aborted("Attachment cancelled."));
+            return Err(CoreError::aborted(
+                kchess_contracts::said::ATTACHMENT_CANCELLED,
+            ));
         }
         let Some(auth) = auth else {
             return Err(crate::lichess::accounts::login_unavailable(account));
@@ -164,7 +174,7 @@ impl OnlineSession {
         }
         if self.st().realtime_live() {
             return Err(CoreError::new(
-                "Finish the game on the board before opening another.",
+                kchess_contracts::said::FINISH_THE_GAME_ON_THE_BOARD_BEFORE,
             ));
         }
         self.cancel_inner();
@@ -209,7 +219,7 @@ impl OnlineSession {
             &game,
             Lane::Game,
             OnlinePhase::Checking,
-            Some("Checking Lichess for an ongoing game…"),
+            Some(&kchess_contracts::said::CHECKING_LICHESS_FOR_AN_ONGOING_GAME),
         );
         let outcome = self.resume_body(attempt, &mut checking).await;
         match outcome {
@@ -240,7 +250,7 @@ impl OnlineSession {
                         &protected_game,
                         Lane::Game,
                         phase,
-                        Some(&cause.message),
+                        Some(&cause.said),
                     );
                 }
                 Err(cause)
@@ -301,7 +311,9 @@ impl OnlineSession {
                         if this.recheck_wanted(chain) {
                             this.resume().await
                         } else {
-                            Err(CoreError::aborted("Recovery cancelled."))
+                            Err(CoreError::aborted(
+                                kchess_contracts::said::RECOVERY_CANCELLED,
+                            ))
                         }
                     },
                 )
@@ -327,7 +339,9 @@ impl OnlineSession {
     ) -> CoreResult<Option<Resumed>> {
         let mut accounts: Vec<String> = self.inner.lichess.connected_accounts().await?;
         if attempt != self.st().resume_attempt {
-            return Err(CoreError::aborted("Recovery cancelled."));
+            return Err(CoreError::aborted(
+                kchess_contracts::said::RECOVERY_CANCELLED,
+            ));
         }
         let watched = accounts.clone();
         let protected_account = {
@@ -363,7 +377,9 @@ impl OnlineSession {
             }
         }
         if attempt != self.st().resume_attempt {
-            return Err(CoreError::aborted("Recovery cancelled."));
+            return Err(CoreError::aborted(
+                kchess_contracts::said::RECOVERY_CANCELLED,
+            ));
         }
         if let Some(error) = first_error {
             return Err(error);
@@ -379,7 +395,9 @@ impl OnlineSession {
             true
         });
         if !committed {
-            return Err(CoreError::aborted("Recovery cancelled."));
+            return Err(CoreError::aborted(
+                kchess_contracts::said::RECOVERY_CANCELLED,
+            ));
         }
         let (session, account) = {
             let mut st = self.st();
@@ -429,7 +447,9 @@ impl OnlineSession {
     ) -> CoreResult<Option<Resumed>> {
         let auth = self.login(account).await?;
         if attempt != self.st().resume_attempt {
-            return Err(CoreError::aborted("Recovery cancelled."));
+            return Err(CoreError::aborted(
+                kchess_contracts::said::RECOVERY_CANCELLED,
+            ));
         }
         let Some(auth) = auth else {
             checking.auth_required = true;
@@ -443,7 +463,7 @@ impl OnlineSession {
                 &game,
                 Lane::Game,
                 OnlinePhase::AuthRequired,
-                Some("Lichess login is unavailable. Reconnect in Settings › Accounts."),
+                Some(&kchess_contracts::said::LICHESS_LOGIN_IS_UNAVAILABLE_RECONNECT),
             );
             return Err(crate::lichess::accounts::login_unavailable(account));
         };
@@ -456,7 +476,7 @@ impl OnlineSession {
             .await?;
         let Some(NowPlaying { now_playing }) = playing.0 else {
             return Err(CoreError::new(
-                "Lichess returned an invalid ongoing-game response.",
+                kchess_contracts::said::LICHESS_RETURNED_AN_INVALID_ONGOING_GAME_RESPONSE,
             ));
         };
         let id = now_playing
@@ -473,7 +493,9 @@ impl OnlineSession {
                 .map(str::to_string),
         );
         if attempt != self.st().resume_attempt {
-            return Err(CoreError::aborted("Recovery cancelled."));
+            return Err(CoreError::aborted(
+                kchess_contracts::said::RECOVERY_CANCELLED,
+            ));
         }
         let Some(id) = id else {
             return Ok(None);
@@ -537,7 +559,7 @@ impl OnlineSession {
                     .await?;
                 let Some(NowPlaying { now_playing }) = playing.0 else {
                     return Err(CoreError::new(
-                        "Lichess returned an invalid ongoing-game response.",
+                        kchess_contracts::said::LICHESS_RETURNED_AN_INVALID_ONGOING_GAME_RESPONSE,
                     ));
                 };
                 for game in &now_playing {
@@ -591,7 +613,7 @@ impl OnlineSession {
             }
             if st.realtime_live() {
                 return Err(CoreError::new(
-                    "Finish the live game on the board before opening another.",
+                    kchess_contracts::said::FINISH_THE_LIVE_GAME_ON_THE_BOARD,
                 ));
             }
             if !st.protected_game.is_empty()
@@ -599,7 +621,7 @@ impl OnlineSession {
                 && st.protected_game != st.live_id()
             {
                 return Err(CoreError::new(
-                    "Reconnect to your current game before opening another.",
+                    kchess_contracts::said::RECONNECT_TO_YOUR_CURRENT_GAME_BEFORE_OPENING,
                 ));
             }
         }

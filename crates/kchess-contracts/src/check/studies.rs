@@ -46,8 +46,8 @@ impl TryFrom<Value> for ChapterName {
 /// The messages of a move list as sent: the list's own, and `Invalid move.` for an item.
 pub(crate) fn move_list_messages(keys: &[&str]) -> Msg {
     match keys {
-        [] => Some("Invalid move list."),
-        _ => Some("Invalid move."),
+        [] => Some(crate::said::CHECK_INVALID_MOVE_LIST),
+        _ => Some(crate::said::CHECK_INVALID_MOVE),
     }
 }
 
@@ -56,7 +56,12 @@ pub(crate) fn move_list(moves: &[String]) -> Result<(), Refusal> {
     for played in moves {
         uci(played)?;
     }
-    max_items(moves, MAX_MOVES, Some("Invalid move list."), "")
+    max_items(
+        moves,
+        MAX_MOVES,
+        Some(crate::said::CHECK_INVALID_MOVE_LIST),
+        "",
+    )
 }
 
 /// A line of UCI moves.
@@ -74,8 +79,8 @@ impl TryFrom<Value> for Moves {
     }
 }
 
-const STUDY_SYNC: &str = "Invalid study synchronization.";
-const STUDY_TEXT: &str = "The study is empty or too large to upload.";
+const STUDY_SYNC: crate::said::Said = crate::said::CHECK_INVALID_STUDY_SYNCHRONIZATION;
+const STUDY_TEXT: crate::said::Said = crate::said::CHECK_THE_STUDY_IS_EMPTY_OR_TOO_LARGE_TO;
 
 /// The upload as sent: every field checked for its own message.
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -92,19 +97,25 @@ impl TryFrom<Value> for StudySyncRequest {
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
         if !is_object(&value) {
-            return Err(STUDY_SYNC.into());
+            return Err(STUDY_SYNC);
         }
         let sent: SentSync = decode(value, |keys| match keys {
             ["account"] => Some(USERNAME),
-            ["studyId"] => Some("Invalid id."),
+            ["studyId"] => Some(crate::said::CHECK_INVALID_ID),
             ["baseline" | "pgn"] => Some(STUDY_TEXT),
             _ => Some(STUDY_SYNC),
         })?;
         let account = sent.account.as_deref().ok_or(USERNAME)?;
         let account = js::trim(account);
         matches(account, patterns::username, Some(USERNAME), "", "")?;
-        let study_id = sent.study_id.ok_or("Invalid id.")?;
-        matches(&study_id, patterns::lichess_id, Some("Invalid id."), "", "")?;
+        let study_id = sent.study_id.ok_or(crate::said::CHECK_INVALID_ID)?;
+        matches(
+            &study_id,
+            patterns::lichess_id,
+            Some(crate::said::CHECK_INVALID_ID),
+            "",
+            "",
+        )?;
         let usable = |text: &Option<String>| {
             text.as_deref()
                 .is_some_and(|t| !js::trim(t).is_empty() && js::utf16_len(t) <= 500_000)

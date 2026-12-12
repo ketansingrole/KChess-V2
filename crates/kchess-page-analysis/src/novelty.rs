@@ -9,6 +9,7 @@ use kchess_contracts::ErrorKind;
 use kchess_contracts::check::{DatabaseId, Fen, GameDbGameId, Moves, PlayerName};
 use kchess_contracts::types::DatabaseSource;
 use kchess_contracts::types::GameDbNovelty;
+use kchess_ui::text;
 
 /// The line settles before it is looked up: a game played out move by move asks once.
 const NOVELTY_DELAY: Duration = Duration::from_millis(500);
@@ -24,17 +25,16 @@ pub(super) struct Novelty {
 /// What the N's tooltip says of the games before it.
 pub(super) fn describe(novelty: &GameDbNovelty) -> String {
     if novelty.games == 0 {
-        return "Novelty: the games in your databases stopped here".to_string();
+        return text::analysis::NOVELTY_THE_GAMES_IN_YOUR_DATABASES.to_string();
     }
     let played: Vec<String> = novelty
         .played
         .iter()
         .map(|played| format!("{} ({})", played.san, played.games))
         .collect();
-    format!(
-        "Novelty: new to your databases. {} reached this position and played {}",
-        crate::widgets::format_counted(novelty.games as f64, "game", "games"),
-        played.join(", ")
+    text::analysis::novelty_new_to_your_databases_reached(
+        text::games_count(text::Count::of(novelty.games as f64)),
+        played.join(", "),
     )
 }
 

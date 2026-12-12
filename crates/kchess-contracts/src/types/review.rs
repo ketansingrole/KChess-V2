@@ -40,7 +40,7 @@ pub struct ReviewCurrent {
 #[serde(rename_all = "camelCase")]
 pub struct ReviewFailure {
     pub key: String,
-    pub message: String,
+    pub message: crate::said::Said,
 }
 
 /// Whether the core lends engine, review and explorer help now, and why not. Reported on

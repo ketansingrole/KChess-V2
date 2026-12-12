@@ -299,7 +299,10 @@ pub(crate) fn stored(db: &Connection, id: u64) -> Result<Option<Stored>> {
 /// The game `id`'s PGN, written again from what the database keeps of it.
 pub(crate) fn pgn(db: &Connection, id: u64) -> Result<String> {
     let Some(stored) = stored(db, id)? else {
-        return Err(CoreError::new("That game is not in this database."));
+        return Err(CoreError::new(
+            kchess_contracts::said::THAT_GAME_IS_NOT_IN_THIS_DATABASE,
+        ));
     };
-    gamedb::pgn_of(&stored).ok_or_else(|| CoreError::new("This game could not be read."))
+    gamedb::pgn_of(&stored)
+        .ok_or_else(|| CoreError::new(kchess_contracts::said::THIS_GAME_COULD_NOT_BE_READ))
 }

@@ -262,7 +262,7 @@ impl Lichess {
 }
 
 fn sync_cancelled() -> CoreError {
-    CoreError::new("Sync was cancelled.")
+    CoreError::new(kchess_contracts::said::SYNC_WAS_CANCELLED)
 }
 
 const ANALYSIS_SETTLED_MS: i64 = 86_400_000;

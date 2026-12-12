@@ -11,7 +11,9 @@
 
 use kchess_hack as _;
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
+use kchess_ui::text;
 
 use kchess_contracts::calls::{self, CoreCall};
 use kchess_contracts::check::{
@@ -29,9 +31,10 @@ use std::time::{Duration, Instant};
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::component::{Disableable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::direction::h_flex;
 
 use kchess_ui::icon;
 use kchess_ui::theme::Palette;
@@ -89,15 +92,8 @@ fn battle_team(detail: &TournamentDetail, chosen: usize) -> Option<String> {
 
 fn system_about(system: TournamentSystem) -> &'static str {
     match system {
-        TournamentSystem::Arena => {
-            "Arena: play as many games as you can before the clock runs out. You are paired again \
-             as soon as a game ends. A win scores 2, a draw 1, and two wins in a row start a \
-             streak that doubles them."
-        }
-        TournamentSystem::Swiss => {
-            "Swiss: a set number of rounds. Each round everyone plays one game, against someone \
-             on a similar score. A win scores 1, a draw half a point."
-        }
+        TournamentSystem::Arena => text::tournaments::ARENA_PLAY_AS_MANY_GAMES_AS.as_str(),
+        TournamentSystem::Swiss => text::tournaments::SWISS_A_SET_NUMBER_OF_ROUNDS.as_str(),
     }
 }
 
@@ -114,11 +110,11 @@ struct Open {
     id: String,
     detail: Option<TournamentDetail>,
     received: Instant,
-    error: Option<SharedString>,
+    error: Option<kchess_contracts::said::Said>,
     page: usize,
     epoch: Epoch,
     results: Option<Vec<TournamentStanding>>,
-    results_error: Option<SharedString>,
+    results_error: Option<kchess_contracts::said::Said>,
     results_reads: Epoch,
     teams: Option<Vec<TeamStanding>>,
     teams_reads: Epoch,
@@ -203,7 +199,7 @@ impl TournamentsPage {
         let password = cx.new(|cx| {
             InputState::new(window, cx)
                 .masked(true)
-                .placeholder("Entry code (if any)")
+                .placeholder_in_language(text::tournaments::ENTRY_CODE_IF_ANY, window, cx)
         });
         let accounts = kchess_ui_app::accounts::handle(cx);
         let databases = cx
@@ -222,10 +218,9 @@ impl TournamentsPage {
                     } = event
                     {
                         window.push_notice(
-                            kchess_ui::notice::Notice::success(format!(
-                                "{} saved to {}",
-                                widgets::format_counted(*added as f64, "game", "games"),
-                                database.name
+                            kchess_ui::notice::Notice::success(text::tournaments::saved_to(
+                                text::games_count(text::Count::of(*added as f64)),
+                                &database.name,
                             )),
                             cx,
                         );
@@ -438,8 +433,7 @@ impl TournamentsPage {
                         results = open.shows_results() && open.results.is_none();
                     }
                     Err(cause) => {
-                        open.error =
-                            Some(kchess_ui_app::loading::failure("tournaments", &cause).into())
+                        open.error = Some(kchess_ui_app::loading::failed("tournaments", &cause))
                     }
                 }
                 this.show_featured(cx);
@@ -504,7 +498,7 @@ impl TournamentsPage {
                     Ok(results) => open.results = Some(results),
                     Err(cause) => {
                         open.results_error =
-                            Some(kchess_ui_app::loading::failure("tournaments", &cause).into())
+                            Some(kchess_ui_app::loading::failed("tournaments", &cause))
                     }
                 }
                 cx.notify();
@@ -582,15 +576,9 @@ impl TournamentsPage {
         self.act(
             join,
             Some(if summary.system == TournamentSystem::Arena {
-                format!(
-                    "Joined {}. Games open here automatically when you are paired.",
-                    summary.name
-                )
+                text::tournaments::joined_games_open_here_automatically_when(&summary.name)
             } else {
-                format!(
-                    "Joined {}. Each round's game opens here automatically.",
-                    summary.name
-                )
+                text::tournaments::joined_each_rounds_game_opens_here(&summary.name)
             }),
             window,
             cx,
@@ -665,9 +653,12 @@ impl TournamentsPage {
         kchess_ui_board::widgets::ask_connect(
             window,
             cx,
-            "Connect Lichess to join",
-            "Connect your Lichess account to join or create tournaments.",
-            ("Connect Lichess", "Keep browsing"),
+            text::tournaments::CONNECT_LICHESS_TO_JOIN,
+            text::tournaments::CONNECT_YOUR_LICHESS_ACCOUNT_TO_JOIN,
+            (
+                text::CONNECT_LICHESS,
+                text::tournaments::KEEP_BROWSING.as_str(),
+            ),
         );
     }
 
@@ -759,13 +750,13 @@ impl TournamentsPage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        window.push_notice(format!("Created {}", created.name), cx);
+        window.push_notice(text::tournaments::created(&created.name), cx);
         self.refresh(cx);
         self.show_event(created.system.as_str(), &created.id, cx);
     }
 
     fn edited(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        window.push_notice("Saved", cx);
+        window.push_notice(text::tournaments::SAVED, cx);
         self.load_event(cx);
     }
 
@@ -777,7 +768,7 @@ impl TournamentsPage {
         Some(
             widgets::reconnect_banner(
                 "tournaments-reconnect",
-                format!("Connect @{account} again to allow joining and creating tournaments"),
+                text::tournaments::connect_again_to_allow_joining_and(&account),
                 false,
             )
             .into_any_element(),
@@ -803,6 +794,7 @@ impl TournamentsPage {
             .ok();
         };
         h_flex()
+            .flex_wrap()
             .gap(space::S)
             .items_center()
             .when(!showing_event && !failed, |row| {
@@ -810,25 +802,25 @@ impl TournamentsPage {
                     Button::new("tournaments-refresh")
                         .outline()
                         .icon(icon("refresh-cw"))
-                        .label("Refresh")
+                        .label(text::tournaments::REFRESH)
                         .loading(self.loading.busy())
                         .disabled(self.loading.busy())
                         .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
                 )
             })
             .when(!showing_event, |row| {
-                row.child(widgets::pills(
+                row.child(div().flex_none().child(widgets::pills(
                     "tournaments-filter",
                     vec![
                         Pill {
                             icon: None,
-                            label: "Playable here".into(),
+                            label: text::tournaments::PLAYABLE_HERE.into(),
                             badge: None,
                             disabled: false,
                         },
                         Pill {
                             icon: None,
-                            label: "All".into(),
+                            label: text::tournaments::ALL.into(),
                             badge: None,
                             disabled: false,
                         },
@@ -837,14 +829,14 @@ impl TournamentsPage {
                     choose,
                     true,
                     palette,
-                ))
+                )))
             })
             .when(self.leads_teams(), |row| {
                 row.child(
                     Button::new("tournaments-create-swiss")
                         .outline()
                         .icon(icon("plus"))
-                        .label("Create Swiss")
+                        .label(text::tournaments::CREATE_SWISS)
                         .on_click(
                             cx.listener(|this, _, window, cx| this.start_create_swiss(window, cx)),
                         ),
@@ -855,7 +847,7 @@ impl TournamentsPage {
                     Button::new("tournaments-pairings")
                         .outline()
                         .icon(icon("users"))
-                        .label("Bulk pairings")
+                        .label(text::tournaments::BULK_PAIRINGS)
                         .on_click(
                             cx.listener(|this, _, window, cx| this.open_pairings(window, cx)),
                         ),
@@ -865,7 +857,7 @@ impl TournamentsPage {
                 Button::new("tournaments-create")
                     .primary()
                     .icon(icon("plus"))
-                    .label("Create arena")
+                    .label(text::tournaments::CREATE_ARENA)
                     .on_click(cx.listener(|this, _, window, cx| this.start_create(window, cx))),
             )
     }
@@ -926,38 +918,88 @@ impl kchess_ui_nav::page::PageAction for Action {
     fn info(&self) -> kchess_ui_nav::page::ActionInfo {
         use kchess_ui_nav::page::ActionInfo;
         let (id, label, glyph, keywords) = match self {
-            Action::Refresh => ("refresh", "Refresh", "refresh-cw", "reload schedule"),
-            Action::Create => ("create", "Create arena", "plus", "new tournament host"),
-            Action::Back => ("back", "All tournaments", "arrow-left", "schedule list"),
-            Action::Join => ("join", "Join", "log-in", "enter tournament"),
-            Action::Game => ("game", "Go to your game", "swords", "play pairing"),
-            Action::Pause => ("pause", "Pause", "pause", "leave arena"),
-            Action::Withdraw => ("withdraw", "Withdraw", "log-out", "leave tournament"),
+            Action::Refresh => (
+                "refresh",
+                text::tournaments::REFRESH,
+                "refresh-cw",
+                "reload schedule",
+            ),
+            Action::Create => (
+                "create",
+                text::tournaments::CREATE_ARENA,
+                "plus",
+                "new tournament host",
+            ),
+            Action::Back => (
+                "back",
+                text::tournaments::ALL_TOURNAMENTS,
+                "arrow-left",
+                "schedule list",
+            ),
+            Action::Join => (
+                "join",
+                text::tournaments::JOIN,
+                "log-in",
+                "enter tournament",
+            ),
+            Action::Game => (
+                "game",
+                text::tournaments::GO_TO_YOUR_GAME,
+                "swords",
+                "play pairing",
+            ),
+            Action::Pause => ("pause", text::tournaments::PAUSE, "pause", "leave arena"),
+            Action::Withdraw => (
+                "withdraw",
+                text::tournaments::WITHDRAW,
+                "log-out",
+                "leave tournament",
+            ),
             Action::CreateSwiss => (
                 "create-swiss",
-                "Create Swiss",
+                text::tournaments::CREATE_SWISS,
                 "plus",
                 "new team tournament",
             ),
             Action::Download => (
                 "download",
-                "Download games",
+                text::tournaments::DOWNLOAD_GAMES,
                 "download",
                 "save games database",
             ),
-            Action::SaveTrf => ("trf", "Save TRF", "file-text", "fide report export"),
-            Action::Edit => ("edit", "Edit", "pencil", "change settings organise"),
-            Action::TeamBattle => ("teams", "Teams", "people-team", "team battle organise"),
+            Action::SaveTrf => (
+                "trf",
+                text::tournaments::SAVE_TRF,
+                "file-text",
+                "fide report export",
+            ),
+            Action::Edit => (
+                "edit",
+                text::tournaments::EDIT,
+                "pencil",
+                "change settings organise",
+            ),
+            Action::TeamBattle => (
+                "teams",
+                text::PAGE_TEAMS,
+                "people-team",
+                "team battle organise",
+            ),
             Action::NextRound => (
                 "next-round",
-                "Next round",
+                text::tournaments::NEXT_ROUND,
                 "skip-forward",
                 "schedule swiss round",
             ),
-            Action::End => ("end", "Cancel event", "circle-x", "terminate end organise"),
+            Action::End => (
+                "end",
+                text::tournaments::CANCEL_EVENT,
+                "circle-x",
+                "terminate end organise",
+            ),
             Action::Pairings => (
                 "pairings",
-                "Bulk pairings",
+                text::tournaments::BULK_PAIRINGS,
                 "users",
                 "schedule games between my accounts start clocks",
             ),

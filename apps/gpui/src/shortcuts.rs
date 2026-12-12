@@ -2,10 +2,12 @@
 //! app's, and the keys the boards take while no text field has them.
 
 use crate::theme::font;
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::v_flex;
 use gpui_kit::*;
 use kchess_ui::dialog_size::DialogSize;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
+use kchess_ui::text::{self, Message};
 
 use crate::theme::Palette;
 use kchess_ui::keys::keystroke;
@@ -13,46 +15,46 @@ use kchess_ui::keys::keystroke;
 pub(crate) use kchess_ui_nav::page::PageKey;
 
 /// A page's keys as the list's rows.
-fn rows<A>(keys: &[PageKey<A>]) -> impl Iterator<Item = (&'static str, String)> + '_ {
+fn rows<A>(keys: &[PageKey<A>]) -> impl Iterator<Item = (Message, String)> + '_ {
     keys.iter()
         .map(|entry| (entry.does, entry.shown.to_string()))
 }
 
 /// Each group's heading and its rows: what a key does, and the keys (space-separated chips). The
 /// app's keys read from their bindings; the boards' own keys are their pages'.
-pub(crate) fn groups(cx: &App) -> Vec<(&'static str, Vec<(&'static str, String)>)> {
+pub(crate) fn groups(cx: &App) -> Vec<(Message, Vec<(Message, String)>)> {
     use crate::menu::{self, *};
     use gpui_kit::component::input::{Copy, Paste, Redo, Undo};
 
     let keys = |action: &dyn Action| menu::keys(action, cx).unwrap_or_default();
     vec![
         (
-            "App",
+            text::app::APP,
             vec![
-                ("Search", keys(&Search)),
-                ("Search this page", keys(&Find)),
-                ("New game, study or analysis", keys(&New)),
-                ("Run a command", keys(&Commands)),
-                ("Open a copied game, FEN or link", keys(&Paste)),
-                ("Copy the board's game or position", keys(&Copy)),
-                ("Settings", keys(&OpenSettings)),
-                ("Back", keys(&GoBack)),
-                ("Forward", keys(&GoForward)),
+                (text::app::SEARCH_2, keys(&Search)),
+                (text::app::SEARCH_THIS_PAGE, keys(&Find)),
+                (text::app::NEW_GAME_STUDY_OR_ANALYSIS, keys(&New)),
+                (text::app::RUN_A_COMMAND_2, keys(&Commands)),
+                (text::app::OPEN_A_COPIED_GAME_FEN_OR, keys(&Paste)),
+                (text::app::COPY_THE_BOARDS_GAME_OR_POSITION, keys(&Copy)),
+                (text::PAGE_SETTINGS, keys(&OpenSettings)),
+                (text::GO_BACK, keys(&GoBack)),
+                (text::GO_FORWARD, keys(&GoForward)),
                 (
-                    "The sidebar's first nine pages",
+                    text::app::THE_SIDEBARS_FIRST_NINE_PAGES,
                     format!("{} … {}", keys(&GoToPage1), keys(&GoToPage9)),
                 ),
-                ("Show / hide the sidebar", keys(&ToggleSidebar)),
-                ("Notifications", keys(&ShowNotifications)),
-                ("Back to the list", keystroke("escape")),
+                (text::app::SHOW_HIDE_THE_SIDEBAR, keys(&ToggleSidebar)),
+                (text::app::NOTIFICATIONS, keys(&ShowNotifications)),
+                (text::app::BACK_TO_THE_LIST, keystroke("escape")),
                 (
-                    "Zoom in / out",
+                    text::app::ZOOM_IN_OUT,
                     format!("{} {}", keys(&ZoomIn), keys(&ZoomOut)),
                 ),
-                ("Actual size", keys(&ActualSize)),
-                ("KChess Help", keys(&crate::help::ShowHelp)),
+                (text::app::ACTUAL_SIZE_2, keys(&ActualSize)),
+                (text::app::KCHESS_HELP, keys(&crate::help::ShowHelp)),
                 (
-                    "Keyboard shortcuts",
+                    text::app::KEYBOARD_SHORTCUTS_2,
                     menu::all_keys(&ShowShortcuts, cx).join(" "),
                 ),
             ]
@@ -61,81 +63,78 @@ pub(crate) fn groups(cx: &App) -> Vec<(&'static str, Vec<(&'static str, String)>
             .collect(),
         ),
         (
-            "Boards",
+            text::app::BOARDS,
             vec![
-                ("Previous / next move", "← →".to_string()),
-                ("First / last move", "Home End".to_string()),
-                ("Flip board", keys(&FlipBoard)),
+                (text::app::PREVIOUS_NEXT_MOVE, "← →".to_string()),
+                (text::app::FIRST_LAST_MOVE, text::app::HOME_END.to_string()),
+                (text::FLIP_BOARD, keys(&FlipBoard)),
                 (
-                    "After Tab to the board: move, pick up or put down, let go",
+                    text::app::AFTER_TAB_TO_THE_BOARD_MOVE,
                     format!("← ↑ → ↓ {} {}", keystroke("enter"), keystroke("escape")),
                 ),
+                (text::app::TAKE_BACK_AGAINST_THE_COMPUTER_OR, keys(&Undo)),
                 (
-                    "Take back, against the computer or over the board",
-                    keys(&Undo),
+                    text::app::SWITCH_SIDES_AGAINST_THE_COMPUTER,
+                    "S".to_string(),
                 ),
-                ("Switch sides against the computer", "S".to_string()),
-                ("Zen mode", keys(&ToggleZen)),
-                ("Game sounds off / on", keys(&ToggleSound)),
-                (
-                    "Undo an edit, on the analysis board or in the editor",
-                    keys(&Undo),
-                ),
-                ("Redo, or play moves taken back again", keys(&Redo)),
+                (text::app::ZEN_MODE_2, keys(&ToggleZen)),
+                (text::app::GAME_SOUNDS_OFF_ON, keys(&ToggleSound)),
+                (text::app::UNDO_AN_EDIT_ON_THE_ANALYSIS, keys(&Undo)),
+                (text::app::REDO_OR_PLAY_MOVES_TAKEN_BACK, keys(&Redo)),
             ],
         ),
         (
-            "Analysis board",
+            text::PAGE_ANALYSIS,
             std::iter::once((
-                "Into / out of a variation",
+                text::app::INTO_OUT_OF_A_VARIATION,
                 format!("{} {}", keystroke("shift-right"), keystroke("shift-left")),
             ))
             .chain(rows(crate::pages::analysis::KEYS))
             .collect(),
         ),
         (
-            "Lichess games",
+            text::app::LICHESS_GAMES,
             vec![(
-                "Confirm / cancel a correspondence move",
+                text::app::CONFIRM_CANCEL_A_CORRESPONDENCE_MOVE,
                 format!("{} {}", keystroke("enter"), keystroke("escape")),
             )],
         ),
         (
-            "Puzzles",
+            text::PAGE_PUZZLES,
             rows(crate::pages::puzzles::KEYS)
                 .chain([
-                    ("Next puzzle, once one is over", keystroke("enter")),
+                    (text::app::NEXT_PUZZLE_ONCE_ONE_IS_OVER, keystroke("enter")),
                     (
-                        "Storm, Streak or Rush again, once a run is over",
+                        text::app::STORM_STREAK_OR_RUSH_AGAIN_ONCE,
                         keystroke("enter"),
                     ),
-                    ("Next due mistake, once one is solved", keystroke("enter")),
-                    ("Next lesson step, once one is done", keystroke("enter")),
+                    (text::app::NEXT_DUE_MISTAKE_ONCE_ONE_IS, keystroke("enter")),
+                    (text::app::NEXT_LESSON_STEP_ONCE_ONE_IS, keystroke("enter")),
                 ])
                 .collect(),
         ),
         (
-            "Chess clock",
+            text::app::CHESS_CLOCK,
             rows(crate::pages::local::CLOCK_KEYS).collect(),
         ),
         editor_keys(),
     ]
 }
 
-fn editor_keys() -> (&'static str, Vec<(&'static str, String)>) {
+fn editor_keys() -> (Message, Vec<(Message, String)>) {
     (
-        "Board editor",
+        text::PAGE_EDITOR,
         vec![
             (
-                "White's king, queen, rook, bishop, knight or pawn",
+                text::app::WHITES_KING_QUEEN_ROOK_BISHOP_KNIGHT,
                 "K Q R B N P".to_string(),
             ),
             (
-                "Black's",
+                text::app::BLACKS,
                 format!("{} … {}", keystroke("shift-k"), keystroke("shift-p")),
             ),
-            ("Eraser", "X".to_string()),
-            ("Pointer", keystroke("escape")),
+            (text::app::ERASER, "X".to_string()),
+            (text::app::POINTER, keystroke("escape")),
         ],
     )
 }
@@ -147,7 +146,7 @@ pub(crate) fn open(window: &mut Window, cx: &mut App) {
         // A short window scrolls the list rather than cut it off.
         let room = (window.viewport_size().height - px(180.)).max(px(160.));
         dialog
-            .title("Keyboard shortcuts")
+            .title(text::app::KEYBOARD_SHORTCUTS_2)
             .w(DialogSize::Small)
             .child(list(&palette, room, cx))
     });
@@ -181,7 +180,7 @@ fn list(palette: &Palette, height: Pixels, cx: &App) -> impl IntoElement {
         }))
 }
 
-fn menus_row(key_of: &dyn Fn(&dyn Action) -> String) -> (&'static str, String) {
+fn menus_row(key_of: &dyn Fn(&dyn Action) -> String) -> (text::Message, String) {
     use crate::menu::{
         OpenEditMenu, OpenFileMenu, OpenGoMenu, OpenHelpMenu, OpenViewMenu, OpenWindowMenu,
         ShowMenu,
@@ -196,5 +195,5 @@ fn menus_row(key_of: &dyn Fn(&dyn Action) -> String) -> (&'static str, String) {
         &OpenHelpMenu,
     ];
     let all: Vec<String> = menus.into_iter().map(key_of).collect();
-    ("The menus, or one by its letter", all.join(" "))
+    (text::app::THE_MENUS_OR_ONE_BY_ITS_LETTER, all.join(" "))
 }

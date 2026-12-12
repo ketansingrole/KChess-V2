@@ -148,9 +148,6 @@ fn english_nouns_take_english_forms_in_any_region() {
 fn without_the_system_the_formats_are_american() {
     assert_eq!(current().unwrap().locale(), &UNREAD);
     assert_eq!(count(1204), "1,204");
-    assert_eq!(counted(1, "game", "games"), "1 game");
-    assert_eq!(counted(2048, "game", "games"), "2,048 games");
-    assert_eq!(counted(0, "game", "games"), "0 games");
     assert_eq!(decimal(1.25, 1), "1.3");
 }
 

@@ -9,54 +9,87 @@ use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::*;
 use kchess_contracts::types::SettingsFields;
+use kchess_ui::text;
 use kchess_ui_app::settings::SettingKey;
 
 use super::{Section, SectionExt as _, TOGGLES, Toggle};
 use kchess_ui::icon;
 
 /// The stored settings that are not yes/no toggles (`TOGGLES`), named as their Settings rows.
-const OTHERS: [(SettingKey, &str, Section); 15] = [
-    (SettingKey::Appearance, "Appearance", Section::Themes),
-    (SettingKey::LightTheme, "Light mode theme", Section::Themes),
-    (SettingKey::DarkTheme, "Dark mode theme", Section::Themes),
-    (SettingKey::BoardTheme, "Board theme", Section::Appearance),
-    (SettingKey::PieceSet, "Piece set", Section::Appearance),
+const OTHERS: [(SettingKey, kchess_ui::text::Message, Section); 15] = [
+    (
+        SettingKey::Appearance,
+        text::settings::APPEARANCE,
+        Section::Themes,
+    ),
+    (
+        SettingKey::LightTheme,
+        text::settings::LIGHT_MODE_THEME,
+        Section::Themes,
+    ),
+    (
+        SettingKey::DarkTheme,
+        text::settings::DARK_MODE_THEME,
+        Section::Themes,
+    ),
+    (
+        SettingKey::BoardTheme,
+        text::settings::BOARD_THEME,
+        Section::Appearance,
+    ),
+    (
+        SettingKey::PieceSet,
+        text::settings::PIECE_SET,
+        Section::Appearance,
+    ),
     (
         SettingKey::PieceAnimation,
-        "Piece animation",
+        text::settings::PIECE_ANIMATION,
         Section::Appearance,
     ),
     (
         SettingKey::Coordinates,
-        "Board coordinates",
+        text::settings::BOARD_COORDINATES,
         Section::Appearance,
     ),
     (
         SettingKey::FigurineNotation,
-        "Piece notation",
+        text::settings::PIECE_NOTATION,
         Section::Appearance,
     ),
-    (SettingKey::SoundVolume, "Volume", Section::Sound),
-    (SettingKey::Promotion, "Pawn promotion", Section::Gameplay),
+    (
+        SettingKey::SoundVolume,
+        text::settings::VOLUME,
+        Section::Sound,
+    ),
+    (
+        SettingKey::Promotion,
+        text::settings::PAWN_PROMOTION,
+        Section::Gameplay,
+    ),
     (
         SettingKey::EngineLevels,
-        "Computer levels",
+        text::settings::COMPUTER_LEVELS,
         Section::Gameplay,
     ),
     (
         SettingKey::CorrespondencePoll,
-        "Check correspondence games",
+        text::settings::CHECK_CORRESPONDENCE_GAMES,
         Section::Online,
     ),
-    (SettingKey::EnginePath, "Engine", Section::Engine),
+    (
+        SettingKey::EnginePath,
+        text::settings::ENGINE,
+        Section::Engine,
+    ),
     (
         SettingKey::CloseAction,
-        "When you close the window",
+        text::settings::WHEN_YOU_CLOSE_THE_WINDOW,
         Section::Notifications,
     ),
     (
         SettingKey::ReviewAuto,
-        "Review my games automatically",
+        text::settings::REVIEW_MY_GAMES_AUTOMATICALLY,
         Section::Engine,
     ),
 ];
@@ -93,12 +126,12 @@ fn toggles() -> impl Iterator<Item = (&'static Toggle, Option<SettingKey>)> {
 pub fn name(key: SettingKey) -> Option<(&'static str, bool)> {
     toggles()
         .find(|(_, of)| *of == Some(key))
-        .map(|(toggle, _)| (toggle.label(), true))
+        .map(|(toggle, _)| (toggle.label().as_str(), true))
         .or_else(|| {
             OTHERS
                 .iter()
                 .find(|(other, _, _)| *other == key)
-                .map(|(_, name, _)| (*name, false))
+                .map(|(_, name, _)| (name.as_str(), false))
         })
 }
 
@@ -152,7 +185,11 @@ impl<'a> Reset<'a> {
         let on = toggle.on;
         let key = toggle_key(toggle.id)?;
         Some(Reset::new(key, settings, move |defaults| {
-            SharedString::new_static(if on(defaults) { "On" } else { "Off" })
+            SharedString::new_static(if on(defaults) {
+                text::settings::ON.as_str()
+            } else {
+                text::settings::OFF.as_str()
+            })
         }))
     }
 }
@@ -176,8 +213,8 @@ impl Shown {
         Some(
             crate::widgets::setting_reset_button(
                 SharedString::from(format!("reset-{}", key.stored_name())),
-                format!("Reset to default: {default}").into(),
-                format!("Reset {title} to default: {default}").into(),
+                text::settings::reset_to_default(&default).into(),
+                text::settings::reset_to_default_2(title, &default).into(),
                 move |_, _, cx| {
                     let (defaults, keys) = (DEFAULTS.clone(), [key]);
                     crate::settings::change(cx, move |settings| {
@@ -208,10 +245,9 @@ pub fn restore(section: Section, settings: &SettingsFields) -> Option<impl IntoE
             .ghost()
             .small()
             .icon(icon("rotate-ccw"))
-            .label("Restore defaults")
-            .accessibility_label(SharedString::from(format!(
-                "Restore {} defaults",
-                section.label()
+            .label(text::settings::RESTORE_DEFAULTS)
+            .accessibility_label(SharedString::from(text::settings::restore_defaults_2(
+                section.label(),
             )))
             .on_click(move |_, _, cx| {
                 let (defaults, keys) = (defaults.clone(), keys.clone());

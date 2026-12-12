@@ -30,13 +30,20 @@ const MARKER_FILE: &str = "model.json";
 const LEGACY_FILES: [&str; 2] = ["model.tar.gz", "model.tar.gz.json"];
 const LEGACY_ARCHIVE: &str = LEGACY_FILES[0];
 const LEGACY_MARKER: &str = LEGACY_FILES[1];
-const CHECKSUM_MESSAGE: &str = "Voice model checksum mismatch. Try downloading it again.";
-const INVALID_MESSAGE: &str = "Invalid voice model archive.";
-const STOPPED_MESSAGE: &str = "Voice model preparation stopped unexpectedly.";
-const CLOSING_MESSAGE: &str = "Voice input is closing.";
-const REPLACE: &str = "Could not replace the voice model.";
-const REMOVED_MESSAGE: &str = "The voice model was deleted.";
-const STILL_PREPARING: &str = "The voice model is still downloading.";
+const CHECKSUM_MESSAGE: kchess_contracts::said::Said =
+    kchess_contracts::said::VOICE_MODEL_CHECKSUM_MISMATCH_TRY_DOWNLOADING_IT;
+const INVALID_MESSAGE: kchess_contracts::said::Said =
+    kchess_contracts::said::INVALID_VOICE_MODEL_ARCHIVE;
+const STOPPED_MESSAGE: kchess_contracts::said::Said =
+    kchess_contracts::said::VOICE_MODEL_PREPARATION_STOPPED_UNEXPECTEDLY;
+const CLOSING_MESSAGE: kchess_contracts::said::Said =
+    kchess_contracts::said::VOICE_INPUT_IS_CLOSING;
+const REPLACE: kchess_contracts::said::Said =
+    kchess_contracts::said::COULD_NOT_REPLACE_THE_VOICE_MODEL;
+const REMOVED_MESSAGE: kchess_contracts::said::Said =
+    kchess_contracts::said::THE_VOICE_MODEL_WAS_DELETED;
+const STILL_PREPARING: kchess_contracts::said::Said =
+    kchess_contracts::said::THE_VOICE_MODEL_IS_STILL_DOWNLOADING;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct VoiceModel {
@@ -263,7 +270,8 @@ impl VoiceModelCache {
     }
 
     async fn remove(&self) -> Result<()> {
-        const WHY: &str = "Could not delete the voice model.";
+        const WHY: kchess_contracts::said::Said =
+            kchess_contracts::said::COULD_NOT_DELETE_THE_VOICE_MODEL;
         remove_if_present(&self.marker_path(), WHY).await?;
         for legacy in LEGACY_FILES {
             remove_if_present(&self.inner.directory.join(legacy), WHY).await?;
@@ -318,9 +326,18 @@ impl VoiceModelCache {
     async fn check(&self) -> Result<Option<u64>> {
         let text = tokio::fs::read_to_string(self.marker_path())
             .await
-            .map_err(|cause| CoreError::caused_by("Could not check the voice model.", cause))?;
-        let marker: Marker = serde_json::from_str(&text)
-            .map_err(|cause| CoreError::caused_by("Could not check the voice model.", cause))?;
+            .map_err(|cause| {
+                CoreError::caused_by(
+                    kchess_contracts::said::COULD_NOT_CHECK_THE_VOICE_MODEL,
+                    cause,
+                )
+            })?;
+        let marker: Marker = serde_json::from_str(&text).map_err(|cause| {
+            CoreError::caused_by(
+                kchess_contracts::said::COULD_NOT_CHECK_THE_VOICE_MODEL,
+                cause,
+            )
+        })?;
         if marker.source != self.inner.model.sha256 || marker.files.is_empty() {
             return Ok(None);
         }
@@ -364,15 +381,27 @@ impl VoiceModelCache {
         let directory = self.inner.directory.clone();
         tokio::fs::create_dir_all(&directory)
             .await
-            .map_err(|cause| CoreError::caused_by("Could not create the voice folder.", cause))?;
+            .map_err(|cause| {
+                CoreError::caused_by(
+                    kchess_contracts::said::COULD_NOT_CREATE_THE_VOICE_FOLDER,
+                    cause,
+                )
+            })?;
         let staging = tempfile::Builder::new()
             .prefix(".prepare-")
             .tempdir_in(&directory)
-            .map_err(|cause| CoreError::caused_by("Could not create a staging folder.", cause))?;
+            .map_err(|cause| {
+                CoreError::caused_by(
+                    kchess_contracts::said::COULD_NOT_CREATE_A_STAGING_FOLDER,
+                    cause,
+                )
+            })?;
         match self.stage(staging.path()).await {
             Ok(()) => Ok(self.path()),
             Err(cause) => {
-                let error = CoreError::new(format!("Voice input isn't ready. {}", cause.message));
+                let error = CoreError::new(kchess_contracts::said::voice_input_isnt_ready(
+                    cause.message.clone(),
+                ));
                 Err(match &cause.detail {
                     Some(detail) => error.with_detail(detail),
                     None => error,
@@ -411,18 +440,33 @@ impl VoiceModelCache {
             remove_if_present(&self.inner.directory.join(legacy), REPLACE).await?;
         }
         remove_dir_if_present(&path, REPLACE).await?;
-        tokio::fs::rename(&prepared, &path)
-            .await
-            .map_err(|cause| CoreError::caused_by("Could not publish the voice model.", cause))?;
+        tokio::fs::rename(&prepared, &path).await.map_err(|cause| {
+            CoreError::caused_by(
+                kchess_contracts::said::COULD_NOT_PUBLISH_THE_VOICE_MODEL,
+                cause,
+            )
+        })?;
         let ready = staging.join("ready.json");
-        let text = serde_json::to_vec(&marker)
-            .map_err(|cause| CoreError::caused_by("Could not record the voice model.", cause))?;
-        tokio::fs::write(&ready, text)
-            .await
-            .map_err(|cause| CoreError::caused_by("Could not record the voice model.", cause))?;
+        let text = serde_json::to_vec(&marker).map_err(|cause| {
+            CoreError::caused_by(
+                kchess_contracts::said::COULD_NOT_RECORD_THE_VOICE_MODEL,
+                cause,
+            )
+        })?;
+        tokio::fs::write(&ready, text).await.map_err(|cause| {
+            CoreError::caused_by(
+                kchess_contracts::said::COULD_NOT_RECORD_THE_VOICE_MODEL,
+                cause,
+            )
+        })?;
         tokio::fs::rename(&ready, &marker_file)
             .await
-            .map_err(|cause| CoreError::caused_by("Could not record the voice model.", cause))
+            .map_err(|cause| {
+                CoreError::caused_by(
+                    kchess_contracts::said::COULD_NOT_RECORD_THE_VOICE_MODEL,
+                    cause,
+                )
+            })
     }
 
     async fn migrate(&self, staging: &Path) -> Option<Marker> {
@@ -461,13 +505,21 @@ impl VoiceModelCache {
             Archive::File(source) => {
                 let length = tokio::fs::metadata(source)
                     .await
-                    .map_err(|cause| CoreError::caused_by("Voice model is unavailable.", cause))?
+                    .map_err(|cause| {
+                        CoreError::caused_by(
+                            kchess_contracts::said::VOICE_MODEL_IS_UNAVAILABLE,
+                            cause,
+                        )
+                    })?
                     .len();
                 if length > MAX_DOWNLOAD_BYTES {
                     return Err(WORDING.too_large());
                 }
                 tokio::fs::copy(source, zip).await.map_err(|cause| {
-                    CoreError::caused_by("Could not stage the voice model.", cause)
+                    CoreError::caused_by(
+                        kchess_contracts::said::COULD_NOT_STAGE_THE_VOICE_MODEL,
+                        cause,
+                    )
                 })?;
                 self.report(Progress {
                     phase: Phase::Downloading,
@@ -500,27 +552,36 @@ impl VoiceModelCache {
             &WORDING,
         )
         .await?;
-        let mut file = tokio::fs::File::create(zip)
-            .await
-            .map_err(|cause| CoreError::caused_by("Could not stage the voice model.", cause))?;
+        let mut file = tokio::fs::File::create(zip).await.map_err(|cause| {
+            CoreError::caused_by(
+                kchess_contracts::said::COULD_NOT_STAGE_THE_VOICE_MODEL,
+                cause,
+            )
+        })?;
         loop {
             let chunk = tokio::select! {
                 chunk = body.next() => chunk?,
                 () = closing.cancelled() => return Err(CoreError::new(CLOSING_MESSAGE)),
             };
             let Some(chunk) = chunk else { break };
-            file.write_all(&chunk)
-                .await
-                .map_err(|cause| CoreError::caused_by("Could not stage the voice model.", cause))?;
+            file.write_all(&chunk).await.map_err(|cause| {
+                CoreError::caused_by(
+                    kchess_contracts::said::COULD_NOT_STAGE_THE_VOICE_MODEL,
+                    cause,
+                )
+            })?;
             self.report(Progress {
                 phase: Phase::Downloading,
                 received: body.received(),
                 total: body.total(),
             });
         }
-        file.flush()
-            .await
-            .map_err(|cause| CoreError::caused_by("Could not stage the voice model.", cause))?;
+        file.flush().await.map_err(|cause| {
+            CoreError::caused_by(
+                kchess_contracts::said::COULD_NOT_STAGE_THE_VOICE_MODEL,
+                cause,
+            )
+        })?;
         Ok(body.received())
     }
 
@@ -537,7 +598,7 @@ impl VoiceModelCache {
                 Err(_) => {
                     cancel.cancel();
                     let _ = work.await;
-                    Err(CoreError::new("Voice model preparation timed out."))
+                    Err(CoreError::new(kchess_contracts::said::VOICE_MODEL_PREPARATION_TIMED_OUT))
                 }
             },
             () = self.inner.closing.cancelled() => {
@@ -566,7 +627,7 @@ fn busy(progress: Option<Progress>) -> Status {
     }
 }
 
-async fn remove_if_present(path: &Path, why: &str) -> Result<()> {
+async fn remove_if_present(path: &Path, why: kchess_contracts::said::Said) -> Result<()> {
     match tokio::fs::remove_file(path).await {
         Ok(()) => Ok(()),
         Err(cause) if cause.kind() == io::ErrorKind::NotFound => Ok(()),
@@ -574,7 +635,7 @@ async fn remove_if_present(path: &Path, why: &str) -> Result<()> {
     }
 }
 
-async fn remove_dir_if_present(path: &Path, why: &str) -> Result<()> {
+async fn remove_dir_if_present(path: &Path, why: kchess_contracts::said::Said) -> Result<()> {
     match tokio::fs::remove_dir_all(path).await {
         Ok(()) => Ok(()),
         Err(cause) if cause.kind() == io::ErrorKind::NotFound => Ok(()),
@@ -594,13 +655,17 @@ fn verify(folder: &Path, marker: &Marker) -> Result<Option<u64>> {
             Err(cause) if cause.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(cause) => {
                 return Err(CoreError::caused_by(
-                    "Could not check the voice model.",
+                    kchess_contracts::said::COULD_NOT_CHECK_THE_VOICE_MODEL,
                     cause,
                 ));
             }
         }
-        let digest = kchess_delta::file_digest(&path)
-            .map_err(|cause| CoreError::caused_by("Could not check the voice model.", cause))?;
+        let digest = kchess_delta::file_digest(&path).map_err(|cause| {
+            CoreError::caused_by(
+                kchess_contracts::said::COULD_NOT_CHECK_THE_VOICE_MODEL,
+                cause,
+            )
+        })?;
         if digest != file.sha256 {
             return Ok(None);
         }
@@ -639,9 +704,9 @@ fn describe(folder: &Path) -> io::Result<Vec<MarkerFile>> {
     Ok(files)
 }
 
-const WORDING: download::Wording = download::Wording {
-    what: "the voice model",
-    from: "Alpha Cephei",
+static WORDING: download::Wording = download::Wording {
+    what: kchess_contracts::said::THE_VOICE_MODEL,
+    from: kchess_contracts::said::ALPHA_CEPHEI,
 };
 
 fn build(
@@ -650,15 +715,23 @@ fn build(
     model: &VoiceModel,
     cancel: &CancellationToken,
 ) -> Result<Marker> {
-    let digest = kchess_delta::file_digest(zip)
-        .map_err(|cause| CoreError::caused_by("Could not read the voice model archive.", cause))?;
+    let digest = kchess_delta::file_digest(zip).map_err(|cause| {
+        CoreError::caused_by(
+            kchess_contracts::said::COULD_NOT_READ_THE_VOICE_MODEL_ARCHIVE,
+            cause,
+        )
+    })?;
     if digest != model.sha256 {
         return Err(CoreError::new(CHECKSUM_MESSAGE));
     }
     let extracted = staging.join("unpacked");
     extract(zip, &extracted, &model.name, cancel)?;
-    let files = describe(&extracted.join(&model.name))
-        .map_err(|cause| CoreError::caused_by("Could not record the voice model.", cause))?;
+    let files = describe(&extracted.join(&model.name)).map_err(|cause| {
+        CoreError::caused_by(
+            kchess_contracts::said::COULD_NOT_RECORD_THE_VOICE_MODEL,
+            cause,
+        )
+    })?;
     Ok(Marker {
         source: model.sha256.clone(),
         files,
@@ -671,8 +744,12 @@ fn unpack_legacy(archive: &Path, staging: &Path, model: &VoiceModel) -> Result<M
     unpack(archive, &extracted, &model.name, None, |file, to| {
         archive::unpack_tar(reader(file), to)
     })?;
-    let files = describe(&extracted.join(&model.name))
-        .map_err(|cause| CoreError::caused_by("Could not record the voice model.", cause))?;
+    let files = describe(&extracted.join(&model.name)).map_err(|cause| {
+        CoreError::caused_by(
+            kchess_contracts::said::COULD_NOT_RECORD_THE_VOICE_MODEL,
+            cause,
+        )
+    })?;
     Ok(Marker {
         source: model.sha256.clone(),
         files,
@@ -692,10 +769,18 @@ fn unpack(
     cancel: Option<&CancellationToken>,
     unpack: impl FnOnce(File, &archive::Unpack) -> std::result::Result<usize, Refusal>,
 ) -> Result<()> {
-    fs::create_dir_all(root)
-        .map_err(|cause| CoreError::caused_by("Could not unpack the voice model.", cause))?;
-    let file = File::open(source)
-        .map_err(|cause| CoreError::caused_by("Could not read the voice model archive.", cause))?;
+    fs::create_dir_all(root).map_err(|cause| {
+        CoreError::caused_by(
+            kchess_contracts::said::COULD_NOT_UNPACK_THE_VOICE_MODEL,
+            cause,
+        )
+    })?;
+    let file = File::open(source).map_err(|cause| {
+        CoreError::caused_by(
+            kchess_contracts::said::COULD_NOT_READ_THE_VOICE_MODEL_ARCHIVE,
+            cause,
+        )
+    })?;
     let folder = format!("{name}/");
     let to = archive::Unpack {
         root,
@@ -704,13 +789,15 @@ fn unpack(
         cancel,
     };
     match unpack(file, &to) {
-        Ok(0) => Err(CoreError::new("Voice model archive is empty.")),
+        Ok(0) => Err(CoreError::new(
+            kchess_contracts::said::VOICE_MODEL_ARCHIVE_IS_EMPTY,
+        )),
         Ok(_) => Ok(()),
-        Err(Refusal::Cancelled) => {
-            Err(CoreError::aborted("Voice model preparation was cancelled."))
-        }
+        Err(Refusal::Cancelled) => Err(CoreError::aborted(
+            kchess_contracts::said::VOICE_MODEL_PREPARATION_WAS_CANCELLED,
+        )),
         Err(Refusal::Io(cause)) => Err(CoreError::caused_by(
-            "Could not unpack the voice model.",
+            kchess_contracts::said::COULD_NOT_UNPACK_THE_VOICE_MODEL,
             cause,
         )),
         Err(_) => Err(CoreError::new(INVALID_MESSAGE)),

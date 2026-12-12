@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use gpui_kit::{App, Global, PromptLevel};
 use kchess_contracts::Level;
+use kchess_ui::text;
 
 use crate::core::AppCore;
 
@@ -101,7 +102,7 @@ pub fn prepare_quit(
                 Waited::Saved(saved) => saved,
                 Waited::Unanswered(save) => {
                     unanswered = Some(save);
-                    Err("Saving is taking longer than expected".to_string())
+                    Err(text::services::SAVING_IS_TAKING_LONGER_THAN_EXPECTED.to_string())
                 }
             };
             let Err(cause) = saved else {
@@ -124,9 +125,9 @@ pub fn prepare_quit(
                     .update(cx, |_, window, cx| {
                         window.prompt(
                             PromptLevel::Warning,
-                            "Some changes could not be saved",
+                            text::services::SOME_CHANGES_COULD_NOT_BE_SAVED.as_str(),
                             Some(&cause),
-                            &["Try again", without, "Cancel"],
+                            &[text::TRY_AGAIN.as_str(), without, text::CANCEL.as_str()],
                             cx,
                         )
                     })

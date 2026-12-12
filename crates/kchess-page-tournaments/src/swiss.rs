@@ -4,7 +4,7 @@
 use futures::FutureExt as _;
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
 use gpui_kit::component::select::Select;
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::CoreError;
@@ -13,7 +13,9 @@ use kchess_contracts::calls;
 use kchess_contracts::check::{SWISS_CLOCK_SECONDS, TeamId, TournamentId, Username};
 use kchess_contracts::types::{NewSwiss, NewSwissFields, TournamentDetail, TournamentTeam};
 use kchess_ui::dialog_size::DialogSize;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
+use kchess_ui::text;
 
 use super::TournamentsPage;
 use super::form::{self, Choices};
@@ -37,21 +39,20 @@ const WAITS: [i64; 12] = [
 ];
 
 fn clock_label(seconds: u32) -> String {
-    format!(
-        "{} min",
-        kchess_ui_board::widgets::clock_minutes(f64::from(seconds) / 60.)
-    )
+    text::tournaments::min_3(kchess_ui_board::widgets::clock_minutes(
+        f64::from(seconds) / 60.,
+    ))
 }
 
 fn wait_label(seconds: i64) -> String {
     match seconds {
-        AUTOMATIC => "Automatic".into(),
-        BY_HAND => "Start each round by hand".into(),
-        s if s < 60 => format!("{s} s"),
-        s if s < 3600 => format!("{} min", s / 60),
-        s if s < 86_400 => format!("{} h", s / 3600),
-        s if s < 604_800 => format!("{} days", s / 86_400).replace("1 days", "1 day"),
-        _ => "1 week".into(),
+        AUTOMATIC => text::tournaments::AUTOMATIC.into(),
+        BY_HAND => text::tournaments::START_EACH_ROUND_BY_HAND.into(),
+        s if s < 60 => text::tournaments::wait_seconds(s),
+        s if s < 3600 => text::tournaments::wait_minutes(s / 60),
+        s if s < 86_400 => text::tournaments::wait_hours(s / 3600),
+        s if s < 604_800 => text::tournaments::wait_days(text::Count::of((s / 86_400) as f64)),
+        _ => text::tournaments::N1_WEEK.into(),
     }
 }
 
@@ -94,7 +95,7 @@ impl SwissForm {
         let view = cx.new(|cx| SwissForm::new(account, teams, page, None, window, cx));
         widgets::open_dialog(window, cx, move |dialog, _, _| {
             dialog
-                .title("Create a Swiss event")
+                .title(text::tournaments::CREATE_A_SWISS_EVENT)
                 .w(DialogSize::Medium)
                 .child(view.clone())
         });
@@ -111,7 +112,7 @@ impl SwissForm {
         let view = cx.new(|cx| SwissForm::new(account, Vec::new(), page, Some(detail), window, cx));
         widgets::open_dialog(window, cx, move |dialog, _, _| {
             dialog
-                .title("Edit Swiss")
+                .title(text::tournaments::EDIT_SWISS)
                 .w(DialogSize::Medium)
                 .child(view.clone())
         });
@@ -230,7 +231,7 @@ impl SwissForm {
 
     fn start_problem(&self, cx: &App) -> Option<SharedString> {
         (!self.started && self.start(cx).is_none())
-            .then_some(SharedString::new_static("Pick a start time in the future"))
+            .then_some(text::tournaments::PICK_A_START_TIME_IN_THE.text())
     }
 
     fn swiss(&self, cx: &App) -> Result<NewSwiss, CoreError> {
@@ -300,8 +301,8 @@ impl SwissForm {
             .gap(space::L)
             .child(
                 widgets::field(
-                    "Variant",
-                    Select::new(&self.variant).accessibility_label("Variant"),
+                    text::tournaments::VARIANT.as_str(),
+                    Select::new(&self.variant).accessibility_label(text::tournaments::VARIANT),
                     None,
                     palette,
                 )
@@ -310,8 +311,8 @@ impl SwissForm {
             .when(!started, |row| {
                 row.child(
                     widgets::field(
-                        "Start time",
-                        Input::new(&self.start_at).aria_label("Start time"),
+                        text::tournaments::START_TIME.as_str(),
+                        Input::new(&self.start_at).aria_label(text::tournaments::START_TIME),
                         problem,
                         palette,
                     )
@@ -332,56 +333,56 @@ impl Render for SwissForm {
             .gap(space::M)
             .when(creating, |form| {
                 form.child(widgets::field(
-                    "Team",
-                    Select::new(&self.team).accessibility_label("Team"),
+                    text::tournaments::TEAM.as_str(),
+                    Select::new(&self.team).accessibility_label(text::tournaments::TEAM),
                     None,
                     &palette,
                 ))
             })
             .child(widgets::field(
-                "Name",
-                Input::new(&self.name).aria_label("Name"),
+                text::NAME.as_str(),
+                Input::new(&self.name).aria_label(text::NAME),
                 None,
                 &palette,
             ))
             .child(pair(
                 widgets::field(
-                    "Clock",
-                    Select::new(&self.clock).accessibility_label("Clock"),
+                    text::tournaments::CLOCK.as_str(),
+                    Select::new(&self.clock).accessibility_label(text::tournaments::CLOCK),
                     None,
                     &palette,
                 ),
                 widgets::field(
-                    "Increment",
-                    Select::new(&self.increment).accessibility_label("Increment"),
+                    text::tournaments::INCREMENT.as_str(),
+                    Select::new(&self.increment).accessibility_label(text::tournaments::INCREMENT),
                     None,
                     &palette,
                 ),
             ))
             .child(pair(
                 widgets::field(
-                    "Rounds",
-                    Select::new(&self.rounds).accessibility_label("Rounds"),
+                    text::tournaments::ROUNDS_2.as_str(),
+                    Select::new(&self.rounds).accessibility_label(text::tournaments::ROUNDS_2),
                     None,
                     &palette,
                 ),
                 widgets::field(
-                    "Between rounds",
-                    Select::new(&self.wait).accessibility_label("Between rounds"),
+                    text::tournaments::BETWEEN_ROUNDS.as_str(),
+                    Select::new(&self.wait).accessibility_label(text::tournaments::BETWEEN_ROUNDS),
                     None,
                     &palette,
                 ),
             ))
             .child(self.render_variant_start(problem, &palette))
             .child(widgets::field(
-                "Entry code",
-                widgets::secret_input(&self.password, "Entry code", cx),
+                text::tournaments::ENTRY_CODE.as_str(),
+                widgets::secret_input(&self.password, text::tournaments::ENTRY_CODE, cx),
                 None,
                 &palette,
             ))
             .child(widgets::field(
-                "Description",
-                Textarea::new(&self.description).aria_label("Description"),
+                text::tournaments::DESCRIPTION.as_str(),
+                Textarea::new(&self.description).aria_label(text::tournaments::DESCRIPTION),
                 None,
                 &palette,
             ))
@@ -397,11 +398,11 @@ impl Render for SwissForm {
             .child(super::organise::dialog_buttons(
                 "swiss",
                 if creating {
-                    ("Create Swiss", "plus")
+                    (text::tournaments::CREATE_SWISS.as_str(), "plus")
                 } else {
-                    ("Save", "check")
+                    (text::tournaments::SAVE.as_str(), "check")
                 },
-                self.saving.error().cloned(),
+                self.saving.error(),
                 self.saving.busy(),
                 invalid,
                 cx.listener(|this, _, window, cx| this.submit(window, cx)),

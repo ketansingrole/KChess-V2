@@ -5,6 +5,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::*;
 use kchess_ui::notice::Notice;
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::text;
 
 use kchess_contracts::calls;
 use kchess_contracts::check::{GameId, LichessId, StudyId};
@@ -92,7 +93,7 @@ pub(crate) fn replace_read(
             .small()
             .outline()
             .danger()
-            .label("Don't save")
+            .label(text::analysis::DONT_SAVE)
             .on_click(move |_, window, cx| {
                 window.close_dialog(cx);
                 discard_run(&*discard_load, window, cx);
@@ -100,7 +101,7 @@ pub(crate) fn replace_read(
         let keep = Button::new("replace-analysis-cancel")
             .small()
             .outline()
-            .label("Cancel")
+            .label(text::CANCEL)
             .on_click(|_, window, cx| window.close_dialog(cx));
         let (save_run, save_load) = (run.clone(), load.clone());
         let saving = {
@@ -113,17 +114,14 @@ pub(crate) fn replace_read(
         let save = Button::new("replace-analysis-save")
             .small()
             .primary()
-            .label("Save as study")
+            .label(text::analysis::SAVE_AS_STUDY)
             .on_click(move |_, window, cx| {
                 window.close_dialog(cx);
                 saving(window, cx);
             });
         dialog
-            .title("Save the analysis first?")
-            .description(
-                "The analysis board has moves that are not saved as a study. Save them as a new \
-                 study, or replace them.",
-            )
+            .title(text::analysis::SAVE_THE_ANALYSIS_FIRST)
+            .description(text::analysis::THE_ANALYSIS_BOARD_HAS_MOVES_THAT)
             .on_ok(move |_, window, cx| {
                 on_enter(window, cx);
                 true
@@ -156,7 +154,7 @@ fn save_then(
         cx.global::<crate::studies::StudyHandle>()
             .0
             .read(cx)
-            .fresh_name("Untitled study")
+            .fresh_name(text::analysis::UNTITLED_STUDY.as_str())
     });
     let saved = analysis.update(cx, |analysis, cx| analysis.save_as_study(name.clone(), cx));
     window
@@ -164,12 +162,15 @@ fn save_then(
             let saved = saved.await;
             cx.update(|window, cx| match saved {
                 Ok(_) => {
-                    window.push_notice(Notice::success(format!("Saved as the study “{name}”")), cx);
+                    window.push_notice(
+                        Notice::success(text::analysis::saved_as_the_study(&name)),
+                        cx,
+                    );
                     run(&*load, window, cx);
                 }
                 Err(cause) => kchess_ui_app::notifications::error(
-                    Some("Could not save the analysis"),
-                    cause,
+                    Some(text::analysis::COULD_NOT_SAVE_THE_ANALYSIS.as_str()),
+                    text::said(&cause),
                     window,
                     cx,
                 ),
@@ -283,9 +284,8 @@ fn open_exported_at(
             (Err(cause), Some(id)) if cause.kind == Some(ErrorKind::NotFound) => {
                 Err(Unfetched::Challenge(id))
             }
-            (Err(cause), _) => Err(Unfetched::Message(format!(
-                "Could not open the game: {}",
-                kchess_ui_app::loading::failure("analysis", &cause)
+            (Err(cause), _) => Err(Unfetched::Message(text::analysis::could_not_open_the_game(
+                kchess_ui_app::loading::failure("analysis", &cause),
             ))),
         }
     };
@@ -305,9 +305,8 @@ pub fn open_study(study: &str, chapter: &str, window: &mut Window, cx: &mut App)
             Ok(found) => Some(found.pgn),
             Err(_) if !cx.update(|_, cx| is_latest_open(turn, cx)).unwrap_or(false) => return,
             Err(cause) => {
-                let message = format!(
-                    "Could not open the study: {}",
-                    kchess_ui_app::loading::failure("analysis", &cause)
+                let message = text::analysis::could_not_open_the_study(
+                    kchess_ui_app::loading::failure("analysis", &cause),
                 );
                 cx.update(|window, cx| window.push_notice(message, cx)).ok();
                 return;
@@ -316,7 +315,9 @@ pub fn open_study(study: &str, chapter: &str, window: &mut Window, cx: &mut App)
         cx.update(|window, cx| {
             let orientation = pgn.as_deref().and_then(crate::game::pgn_orientation);
             let pgn = async move {
-                pgn.ok_or_else(|| Unfetched::Message("That study could not be read".into()))
+                pgn.ok_or_else(|| {
+                    Unfetched::Message(text::analysis::THAT_STUDY_COULD_NOT_BE_READ.into())
+                })
             };
             let opening = Opening {
                 orientation,
@@ -358,7 +359,7 @@ fn open_fetched(
 
 fn show_fetched(pgn: String, opening: Opening, window: &mut Window, cx: &mut App) {
     if !crate::game::pgn_analysable(&pgn) || crate::game::tree::TreeNode::from_pgn(&pgn).is_none() {
-        window.push_notice("The analysis board cannot open this game", cx);
+        window.push_notice(text::analysis::THE_ANALYSIS_BOARD_CANNOT_OPEN_THIS, cx);
         return;
     }
     crate::replace(window, cx, move |analysis, _, cx| {
@@ -388,10 +389,9 @@ pub fn open_synced(id: &str, window: &mut Window, cx: &mut App) {
             }
             Ok(_) => not_synced(window, cx),
             Err(cause) => window.push_notice(
-                format!(
-                    "Could not open the game: {}",
-                    kchess_ui_app::loading::failure("analysis", &cause)
-                ),
+                text::analysis::could_not_open_the_game(kchess_ui_app::loading::failure(
+                    "analysis", &cause,
+                )),
                 cx,
             ),
         })
@@ -401,19 +401,24 @@ pub fn open_synced(id: &str, window: &mut Window, cx: &mut App) {
 }
 
 fn not_synced(window: &mut Window, cx: &mut App) {
-    let note = Notice::new().message("That game isn't in your synced Chess.com games");
+    let note = Notice::new().message(text::analysis::THAT_GAME_ISNT_IN_YOUR_SYNCED);
     let note = if crate::accounts::handle(cx).read(cx).chesscom().is_empty() {
         crate::widgets::action_notification(
             note,
             "chesscom-link-add",
-            "Add player",
+            text::analysis::ADD_PLAYER.as_str(),
             |window, cx| kchess_ui_nav::shell::open_settings(Section::Accounts, window, cx),
         )
     } else {
-        crate::widgets::action_notification(note, "chesscom-link-sync", "Sync", |window, cx| {
-            crate::accounts::handle(cx)
-                .update(cx, |accounts, cx| accounts.sync_chesscom(None, window, cx))
-        })
+        crate::widgets::action_notification(
+            note,
+            "chesscom-link-sync",
+            text::analysis::SYNC.as_str(),
+            |window, cx| {
+                crate::accounts::handle(cx)
+                    .update(cx, |accounts, cx| accounts.sync_chesscom(None, window, cx))
+            },
+        )
     };
     window.push_notice(note, cx);
 }
@@ -431,7 +436,7 @@ fn open_library_study(id: String, window: &mut Window, cx: &mut App) {
             move |analysis, window, cx| match analysis.open_study(&id, None, cx) {
                 Ok(()) => true,
                 Err(cause) => {
-                    kchess_ui_app::notifications::error(None, cause, window, cx);
+                    kchess_ui_app::notifications::error(None, text::said(&cause), window, cx);
                     false
                 }
             },
@@ -466,7 +471,7 @@ fn open_study_line(
                     true
                 }
                 Err(cause) => {
-                    kchess_ui_app::notifications::error(None, cause, window, cx);
+                    kchess_ui_app::notifications::error(None, text::said(&cause), window, cx);
                     false
                 }
             },
@@ -487,7 +492,7 @@ fn new_study(name: String, window: &mut Window, cx: &mut App) {
                         &format!("Could not save study: {cause}"),
                     );
                     cx.update(|window, cx| {
-                        kchess_ui_app::notifications::error(None, cause, window, cx)
+                        kchess_ui_app::notifications::error(None, text::said(&cause), window, cx)
                     })
                     .ok();
                 }
@@ -525,8 +530,8 @@ impl AnalysisBoard for Board {
                 let opened = analysis.open_pgn(&pgn, opening.clone(), cx);
                 if !opened && unreadable {
                     kchess_ui_app::notifications::error(
-                        Some("Could not open the game"),
-                        "That game could not be read",
+                        Some(text::analysis::COULD_NOT_OPEN_THE_GAME_2.as_str()),
+                        text::analysis::THAT_GAME_COULD_NOT_BE_READ,
                         window,
                         cx,
                     );
@@ -578,7 +583,7 @@ impl AnalysisBoard for Board {
         Some(Shown {
             study_id: board.study_id().to_string(),
             pgn: board.pgn(),
-            event: board.header("Event"),
+            event: board.header(kchess_domain::pgn::tag::EVENT),
         })
     }
 

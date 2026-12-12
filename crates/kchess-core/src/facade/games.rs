@@ -71,7 +71,10 @@ impl GamesApi for Core {
             .spawn_blocking(move || insights::replay(rows.as_deref(), tables.as_deref()))
             .await
             .map_err(|cause| {
-                CoreError::caused_by("Could not replay your games for insights.", cause)
+                CoreError::caused_by(
+                    kchess_contracts::said::COULD_NOT_REPLAY_YOUR_GAMES_FOR_INSIGHTS,
+                    cause,
+                )
             })??;
         self.database.cache().remember_insights(
             read.stamp,

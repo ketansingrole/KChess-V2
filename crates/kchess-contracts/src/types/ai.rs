@@ -2,7 +2,7 @@
 
 use super::*;
 
-wire_enum!(#[doc = "How hard the model thinks; `auto` leaves it to the model."] AiEffort, AI_EFFORTS refused "Invalid effort." {
+wire_enum!(#[doc = "How hard the model thinks; `auto` leaves it to the model."] AiEffort, AI_EFFORTS refused crate::said::CHECK_INVALID_EFFORT {
     Auto = "auto",
     Low = "low",
     Medium = "medium",

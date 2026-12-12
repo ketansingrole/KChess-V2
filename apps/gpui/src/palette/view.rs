@@ -2,6 +2,7 @@
 
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
+use kchess_ui::text;
 
 use super::command::{Command, Group};
 use super::made::{Made, Pasted, make};
@@ -33,20 +34,21 @@ impl Global for PaletteHandle {}
 
 fn placeholder(mode: Mode, open: bool) -> &'static str {
     if !open {
-        return "Search";
+        return text::app::SEARCH_2.as_str();
     }
     match mode {
-        Mode::All => "Search pages and commands (type ? for help)",
-        Mode::Commands => "Type a command",
-        Mode::Players => "Search players you follow, or type a Lichess username",
-        Mode::Settings => "Search settings",
-        Mode::Help => "Search help",
+        Mode::All => text::app::SEARCH_PAGES_AND_COMMANDS_TYPE_FOR.as_str(),
+        Mode::Commands => text::app::TYPE_A_COMMAND.as_str(),
+        Mode::Players => text::app::SEARCH_PLAYERS_YOU_FOLLOW_OR_TYPE.as_str(),
+        Mode::Settings => text::app::SEARCH_SETTINGS.as_str(),
+        Mode::Help => text::app::SEARCH_HELP.as_str(),
     }
 }
 
 impl CommandPalette {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> CommandPalette {
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Search"));
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder(text::app::SEARCH_2));
+        kchess_ui::relabel::on_change(window, cx, Self::refresh);
         let subscriptions = vec![cx.subscribe_in(
             &input,
             window,

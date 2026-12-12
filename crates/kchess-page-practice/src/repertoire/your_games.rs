@@ -12,6 +12,7 @@ use kchess_contracts::check::{DatabaseId, Side};
 use kchess_contracts::error::CoreError;
 use kchess_contracts::types::{GameDbRepertoireGames, GameDbRepertoireGap};
 use kchess_ui::dialog_size::DialogSize;
+use kchess_ui::text;
 use shakmaty::Color;
 
 use super::check::{
@@ -40,33 +41,34 @@ fn percent(points: f64, decided: u64) -> Option<String> {
 /// Why `gap` is listed: whose move it was, how its games went, the repertoire's move instead when
 /// it was yours or that it has none when it was not, and when it was last played.
 pub(crate) fn reason(gap: &GameDbRepertoireGap, step: &Step, whose: &Whose) -> String {
-    let games = widgets::format_counted(gap.games as f64, "game", "games");
+    let games = text::games_count(text::Count::of(gap.games as f64));
     let decided = gap.won + gap.drawn + gap.lost;
     let mut parts = Vec::new();
     match whose {
         Whose::Yours => {
             parts.push(if gap.yours {
-                format!("You played it in {games}")
+                text::practice::you_played_it_in(&games)
             } else {
-                format!("Played against you in {games}")
+                text::practice::played_against_you_in(&games)
             });
             let points = gap.won as f64 + gap.drawn as f64 / 2.;
-            parts.extend(percent(points, decided).map(|score| format!("You scored {score}")));
+            parts.extend(percent(points, decided).map(|score| text::practice::you_scored(&score)));
         }
         Whose::Player { name, .. } => {
-            parts.push(format!("{name} played it in {games}"));
+            parts.push(text::practice::played_it_in(name, &games));
             // The results are the repertoire's side's: theirs the other way round.
             let points = gap.lost as f64 + gap.drawn as f64 / 2.;
-            parts.extend(percent(points, decided).map(|score| format!("{name} scored {score}")));
+            parts
+                .extend(percent(points, decided).map(|score| text::practice::scored(name, &score)));
         }
     }
     if gap.yours {
         let prepared: Vec<&str> = step.moves.iter().map(|(_, san, _)| san.as_str()).collect();
-        parts.push(format!("Repertoire: {}", prepared.join(", ")));
+        parts.push(text::practice::repertoire_2(prepared.join(", ")));
     } else if !gap.prepared {
-        parts.push("No answer in the repertoire".to_string());
+        parts.push(text::practice::NO_ANSWER_IN_THE_REPERTOIRE.to_string());
     }
-    parts.extend(gap.last.as_ref().map(|date| format!("Last\u{a0}{date}")));
+    parts.extend(gap.last.as_ref().map(text::practice::last));
     parts.join(" · ")
 }
 
@@ -80,8 +82,8 @@ pub(crate) fn open(
     cx: &mut App,
 ) {
     let title: SharedString = match &whose {
-        Whose::Yours => SharedString::new_static("Check against your games"),
-        Whose::Player { name, .. } => format!("Check against {name}").into(),
+        Whose::Yours => text::practice::CHECK_AGAINST_YOUR_GAMES.text(),
+        Whose::Player { name, .. } => text::practice::check_against(name).into(),
     };
     let view = cx.new(|cx| YourGamesCheck::new(steps, target, color, whose, cx));
     widgets::open_dialog(window, cx, move |dialog, _, _| {
@@ -150,45 +152,41 @@ impl YourGamesCheck {
     fn summary(&self, answer: &GameDbRepertoireGames) -> String {
         let side = |color: Color| {
             if color == Color::White {
-                "White"
+                text::SIDE_WHITE
             } else {
-                "Black"
+                text::SIDE_BLACK
             }
         };
         match &self.whose {
             Whose::Yours => {
                 let side = side(self.color);
                 if answer.games == 0 {
-                    return format!("None of your games as {side}");
+                    return text::practice::none_of_your_games_as(side);
                 }
                 let left: u64 = answer.gaps.iter().map(|gap| gap.games).sum();
                 [
-                    format!(
-                        "{} as {side}",
-                        widgets::format_counted(answer.games as f64, "game", "games")
+                    text::practice::as_3(
+                        text::games_count(text::Count::of(answer.games as f64)),
+                        side,
                     ),
-                    format!("{} in the repertoire", answer.reached),
-                    widgets::format_counted(left as f64, "left it", "left it"),
+                    text::practice::in_the_repertoire(answer.reached),
+                    text::practice::left_it(text::Count(left)),
                 ]
                 .join(" · ")
             }
             Whose::Player { name, .. } => {
                 let side = side(!self.color);
                 if answer.games == 0 {
-                    return format!("None of {name}'s games as {side}");
+                    return text::practice::none_of_s_games_as(name, side);
                 }
                 let unanswered = answer.gaps.iter().filter(|gap| !gap.prepared).count();
                 [
-                    format!(
-                        "{} as {side}",
-                        widgets::format_counted(answer.games as f64, "game", "games")
+                    text::practice::as_3(
+                        text::games_count(text::Count::of(answer.games as f64)),
+                        side,
                     ),
-                    format!("{} in the repertoire", answer.reached),
-                    widgets::format_counted(
-                        unanswered as f64,
-                        "move without an answer",
-                        "moves without an answer",
-                    ),
+                    text::practice::in_the_repertoire(answer.reached),
+                    text::practice::moves_without_an_answer(text::Count::from(unanswered)),
                 ]
                 .join(" · ")
             }
@@ -201,8 +199,8 @@ impl Render for YourGamesCheck {
         let palette = *cx.global::<Palette>();
         let Some(answer) = &self.answer else {
             let waiting = match &self.whose {
-                Whose::Yours => SharedString::new_static("Going through your games…"),
-                Whose::Player { name, .. } => format!("Going through {name}'s games…").into(),
+                Whose::Yours => text::practice::GOING_THROUGH_YOUR_GAMES.text(),
+                Whose::Player { name, .. } => text::practice::going_through_s_games(name).into(),
             };
             return pending(&self.loading, waiting, &palette);
         };

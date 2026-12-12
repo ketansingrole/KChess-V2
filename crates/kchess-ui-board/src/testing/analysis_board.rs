@@ -149,7 +149,7 @@ impl From<Open> for Opened {
 struct Kept {
     opened: RefCell<Vec<Opened>>,
     shown: RefCell<Option<Shown>>,
-    saving: RefCell<Option<Result<(), String>>>,
+    saving: RefCell<Option<Result<(), kchess_contracts::said::Said>>>,
     saves: Cell<usize>,
 }
 
@@ -179,7 +179,7 @@ impl RecordingBoard {
 
     /// Saving from now on answers `answer`; `None` when the board has not been made, so has
     /// nothing to save.
-    pub fn save_with(&self, answer: Option<Result<(), String>>) {
+    pub fn save_with(&self, answer: Option<Result<(), kchess_contracts::said::Said>>) {
         *self.0.saving.borrow_mut() = answer;
     }
 

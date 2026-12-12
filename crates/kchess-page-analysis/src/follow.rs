@@ -14,6 +14,7 @@ use crate::studies::StudyHandle;
 use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::component::select::SelectEvent;
 use gpui_kit::*;
+use kchess_ui::text;
 use kchess_ui_explorer::{ExplorerEvent, PositionExplorer};
 
 impl AnalysisPage {
@@ -161,7 +162,7 @@ impl AnalysisPage {
         self.engine_changed(cx);
         let page = cx.entity().downgrade();
         crate::setting_notice::offer(
-            "Engine lines changed",
+            text::analysis::ENGINE_LINES_CHANGED,
             move |window, cx| {
                 page.update(cx, |page, cx| page.set_lines(before, window, cx))
                     .ok();

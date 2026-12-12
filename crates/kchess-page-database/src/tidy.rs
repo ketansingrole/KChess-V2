@@ -3,17 +3,19 @@
 //! wrote, so a search for the player finds all their games.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseId, PlayerName, PlayerNames};
 use kchess_contracts::types::{DatabaseInfo, GameDbName, GameDbNameGroup};
 use kchess_ui::dialog_size::DialogSize;
+use kchess_ui::direction::h_flex;
 use kchess_ui::icon;
 use kchess_ui::notice::Notice;
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
+use kchess_ui::text;
 
 use crate::core::AppCore;
 use crate::game_db::GameDbHandle;
@@ -32,10 +34,10 @@ pub(crate) fn remove_duplicates(info: DatabaseInfo, window: &mut Window, cx: &mu
         .spawn(cx, async move |cx| {
             let count = count.await;
             cx.update(|window, cx| match count {
-                Ok(0) => window.push_notice(Notice::info("No duplicate games"), cx),
+                Ok(0) => window.push_notice(Notice::info(text::database::NO_DUPLICATE_GAMES), cx),
                 Ok(count) => ask_remove(info, count, window, cx),
                 Err(cause) => kchess_ui_app::notifications::error(
-                    Some("Could not look for duplicates"),
+                    Some(text::database::COULD_NOT_LOOK_FOR_DUPLICATES.as_str()),
                     loading::failure("database", &cause),
                     window,
                     cx,
@@ -47,18 +49,21 @@ pub(crate) fn remove_duplicates(info: DatabaseInfo, window: &mut Window, cx: &mu
 }
 
 fn ask_remove(info: DatabaseInfo, count: u64, window: &mut Window, cx: &mut App) {
-    let title = format!(
-        "Remove {}?",
-        widgets::format_counted(count as f64, "duplicate", "duplicates")
+    let title = text::database::remove(text::database::duplicates_count(text::Count::of(
+        count as f64,
+    )));
+    let description = text::database::games_with_the_same_players_date(&info.name);
+    widgets::confirm_danger(
+        window,
+        cx,
+        title,
+        description,
+        text::database::REMOVE_2,
+        move |_, cx| {
+            let db = cx.global::<GameDbHandle>().0.clone();
+            db.update(cx, |db, cx| db.remove_duplicates(info.id.clone(), cx));
+        },
     );
-    let description = format!(
-        "Games with the same players, date, result and moves. The first of each stays in {}.",
-        info.name
-    );
-    widgets::confirm_danger(window, cx, title, description, "Remove", move |_, cx| {
-        let db = cx.global::<GameDbHandle>().0.clone();
-        db.update(cx, |db, cx| db.remove_duplicates(info.id.clone(), cx));
-    });
 }
 
 /// Lists the names of `info`'s database that look like one player's, to merge.
@@ -66,7 +71,7 @@ pub(crate) fn merge_names(info: DatabaseInfo, window: &mut Window, cx: &mut App)
     let dialog = cx.new(|cx| NamesDialog::new(info, cx));
     widgets::open_dialog(window, cx, move |dialog_box, _, _| {
         dialog_box
-            .title("Merge player names")
+            .title(text::database::MERGE_PLAYER_NAMES_2)
             .w(DialogSize::Medium)
             .child(dialog.clone())
     });
@@ -100,7 +105,7 @@ pub(crate) struct NamesDialog {
     loading: Loading,
     /// A merge runs: nothing else is merged until it ends.
     merging: bool,
-    error: Option<SharedString>,
+    error: Option<kchess_contracts::said::Said>,
 }
 
 impl NamesDialog {
@@ -176,7 +181,7 @@ impl NamesDialog {
                                 false
                             }
                             Err(cause) => {
-                                this.error = Some(loading::failure("database", &cause).into());
+                                this.error = Some(loading::failed("database", &cause));
                                 true
                             }
                         };
@@ -246,8 +251,8 @@ impl NamesDialog {
                 Button::new(("names-merge", index))
                     .outline()
                     .small()
-                    .label("Merge")
-                    .accessibility_label(format!("Merge into {kept}"))
+                    .label(text::database::MERGE)
+                    .accessibility_label(text::database::merge_into(&kept))
                     .disabled(self.merging)
                     .on_click(cx.listener(move |this, _, _, cx| this.merge(vec![index], cx))),
             )
@@ -258,7 +263,7 @@ impl Render for NamesDialog {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         let body = if self.loading.busy() {
-            widgets::loading("Finding names…", &palette).into_any_element()
+            widgets::loading(text::database::FINDING_NAMES, &palette).into_any_element()
         } else if let Some(error) = self.loading.error() {
             div()
                 .text_color(palette.error)
@@ -267,8 +272,8 @@ impl Render for NamesDialog {
         } else if self.groups.is_empty() {
             widgets::empty_state(
                 icon("users"),
-                "No names to merge",
-                "Every player in this database is spelt one way.",
+                text::database::NO_NAMES_TO_MERGE,
+                text::database::EVERY_PLAYER_IN_THIS_DATABASE_IS,
                 &palette,
             )
             .py(space::XL)
@@ -286,7 +291,7 @@ impl Render for NamesDialog {
             v_flex()
                 .gap(space::S)
                 .child(widgets::caption(
-                    "The chosen name replaces the others in every game.",
+                    text::database::THE_CHOSEN_NAME_REPLACES_THE_OTHERS,
                     &palette,
                 ))
                 .child(
@@ -303,18 +308,20 @@ impl Render for NamesDialog {
             .gap(space::M)
             .child(body)
             .child(widgets::dialog_footer(
-                self.error.clone().map(|error| ("names-error", error)),
+                self.error
+                    .as_ref()
+                    .map(|error| ("names-error", text::said(error).into())),
                 None,
                 [
                     Button::new("names-done")
                         .ghost()
-                        .label("Done")
+                        .label(text::database::DONE)
                         .on_click(|_, window, cx| window.close_dialog(cx))
                         .into_any_element(),
                     Button::new("names-merge-all")
                         .primary()
                         .icon(icon("users"))
-                        .label("Merge all")
+                        .label(text::database::MERGE_ALL)
                         .loading(self.merging)
                         .disabled(self.merging || all < 2)
                         .on_click(

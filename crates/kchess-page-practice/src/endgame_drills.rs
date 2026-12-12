@@ -4,13 +4,15 @@
 
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Icon, Sizable as _, h_flex};
+use gpui_kit::component::{Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Level;
 use kchess_contracts::types::RunKind;
 use kchess_domain::training::endgames::{self, EndgameGoal, Status};
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui_app::runs::Records;
 use shakmaty::Color;
 
@@ -29,9 +31,15 @@ use kchess_domain::voice::PuzzleCommand;
 use kchess_ui::icon;
 use kchess_ui_nav::play_layout::{PANEL_MAX, PANEL_MIN};
 
-pub(crate) const GROUPS: [&str; 3] = ["Basic mates", "Pawn endings", "Rook endings"];
+pub(crate) type Group = (&'static str, text::Message);
 
-use kchess_domain::training::endgames::san_from;
+pub(crate) const GROUPS: [Group; 3] = [
+    (group::BASIC_MATES, text::practice::BASIC_MATES),
+    (group::PAWN_ENDINGS, text::practice::PAWN_ENDINGS),
+    (group::ROOK_ENDINGS, text::practice::ROOK_ENDINGS),
+];
+
+use kchess_domain::training::endgames::{group, san_from};
 
 /// A drill's actions, as its buttons offer them.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -45,7 +53,7 @@ pub enum DrillAction {
 pub struct EndgameDrills {
     /// The drills listed, each in one of `groups`.
     set: Vec<Drill>,
-    groups: Vec<&'static str>,
+    groups: Vec<Group>,
     drill: Drill,
     moves: Vec<String>,
     hint: Option<String>,
@@ -117,7 +125,10 @@ impl PlaysOut for EndgameDrills {
         let setup = self.setup();
         let turn = Turn {
             taking: self.your_turn(),
-            idle: self.status().over.then_some("Say “retry” to play it again"),
+            idle: self
+                .status()
+                .over
+                .then_some(text::practice::SAY_RETRY_TO_PLAY_IT_AGAIN.as_str()),
             immediate: false,
         };
         let offers = self.voice_offers();
@@ -153,7 +164,7 @@ impl EndgameDrills {
     /// `set`, listed under `groups` in that order: the endgames of your games, say. Not empty.
     pub(crate) fn of(
         set: Vec<Drill>,
-        groups: Vec<&'static str>,
+        groups: Vec<Group>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> EndgameDrills {
@@ -202,7 +213,7 @@ impl EndgameDrills {
             Status {
                 over: false,
                 success: None,
-                title: String::new(),
+                title: kchess_domain::said::Said::data(String::new()),
                 detail: None,
                 turn: "",
                 fen: String::new(),
@@ -285,14 +296,14 @@ impl EndgameDrills {
             Offer::new(
                 PuzzleCommand::Hint,
                 actions.contains(&DrillAction::Hint),
-                "Hint shown",
-                "No hint now",
+                text::practice::HINT_SHOWN.as_str(),
+                text::practice::NO_HINT_NOW.as_str(),
             ),
             Offer::new(
                 PuzzleCommand::Retry,
                 actions.contains(&DrillAction::Restart),
-                "Drill restarted",
-                "Nothing to restart",
+                text::practice::DRILL_RESTARTED.as_str(),
+                text::practice::NOTHING_TO_RESTART.as_str(),
             ),
         ]
     }
@@ -433,9 +444,9 @@ impl Render for EndgameDrills {
                 format!(
                     "{} {}",
                     if self.drill.goal == EndgameGoal::Win {
-                        "Checkmate within 50 moves."
+                        text::practice::CHECKMATE_WITHIN_50_MOVES
                     } else {
-                        "Hold the draw."
+                        text::practice::HOLD_THE_DRAW
                     },
                     self.drill.idea
                 ),
@@ -456,11 +467,7 @@ impl Render for EndgameDrills {
             .child(self.render_actions((over, thinking, your_turn), cx))
             .when(!self.moves.is_empty(), |panel| {
                 panel.child(widgets::hint(
-                    format!(
-                        "{} moves · {}",
-                        self.moves.len().div_ceil(2),
-                        sans.join(" ")
-                    ),
+                    text::practice::moves(self.moves.len().div_ceil(2), sans.join(" ")),
                     &palette,
                 ))
             })
@@ -476,7 +483,10 @@ impl Render for EndgameDrills {
             ));
         let voice = voice_bar(
             &self.play.voice,
-            ("drill-voice", "Say “E four”, “hint” or “retry”"),
+            (
+                "drill-voice",
+                text::practice::SAY_E_FOUR_HINT_OR_RETRY.as_str(),
+            ),
             self.voice_listening(),
             offered_grammar(&self.voice_offers()),
             cx,
@@ -510,7 +520,7 @@ impl EndgameDrills {
         let over = status.over;
         let success = status.success == Some(true);
         if missing {
-            engine_missing("to use the drills")
+            engine_missing(text::practice::TO_USE_THE_DRILLS.as_str())
         } else if over {
             (
                 if success { Tone::Win } else { Tone::Loss },
@@ -519,22 +529,22 @@ impl EndgameDrills {
                 } else {
                     icon("flag")
                 },
-                status.title.clone(),
-                status.detail.map(str::to_string),
+                text::said(&status.title),
+                status.detail.as_ref().map(text::said),
             )
         } else if thinking {
             (
                 Tone::Plain,
                 icon("cpu"),
-                "Stockfish is thinking…".to_string(),
+                text::practice::STOCKFISH_IS_THINKING.to_string(),
                 None,
             )
         } else {
             (
                 Tone::Plain,
                 icon("mouse-pointer-click"),
-                status.title.clone(),
-                status.detail.map(str::to_string),
+                text::said(&status.title),
+                status.detail.as_ref().map(text::said),
             )
         }
     }
@@ -543,12 +553,12 @@ impl EndgameDrills {
     fn training_groups(&self) -> Vec<(Option<&'static str>, Vec<TrainingItem>)> {
         self.groups
             .iter()
-            .map(|label| {
+            .map(|(key, label)| {
                 (
-                    Some(*label),
+                    Some(label.as_str()),
                     self.set
                         .iter()
-                        .filter(|drill| drill.group == *label)
+                        .filter(|drill| drill.group == *key)
                         .map(|drill| TrainingItem {
                             id: drill.id.clone(),
                             title: drill.title.clone(),
@@ -579,7 +589,7 @@ impl EndgameDrills {
                             .small()
                             .size(kchess_ui::widgets::ICON_TARGET)
                             .icon(icon("chevron-left"))
-                            .accessibility_label("All courses")
+                            .accessibility_label(text::practice::ALL_COURSES)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.engine.cancel(cx);
                                 cx.emit(TrainerEvent::Back);
@@ -613,7 +623,7 @@ impl EndgameDrills {
                     .when(over, |button| button.primary())
                     .when(!over, |button| button.outline())
                     .icon(icon("rotate-ccw"))
-                    .label("Restart")
+                    .label(text::practice::RESTART)
                     .on_click(cx.listener(|this, _, _, cx| this.restart(None, cx))),
             )
     }
@@ -656,7 +666,7 @@ mod tests {
         });
         crate::engine_move::testing::script_first_legal_moves(&script);
         let page = app.with_window(|window, cx| {
-            cx.new(|cx| EndgameDrills::of(vec![drill()], vec!["Basic mates"], window, cx))
+            cx.new(|cx| EndgameDrills::of(vec![drill()], vec![super::GROUPS[0]], window, cx))
         });
         app.cx().run_until_parked();
         app.with_window(|_, cx| {

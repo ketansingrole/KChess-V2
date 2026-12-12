@@ -18,7 +18,7 @@ use kchess_domain::gamedb::patterns::{self, Material, Placement, Structure};
 use kchess_domain::gamedb::{self};
 use kchess_domain::perf::Speed;
 
-const STOPPED: &str = "The search stopped.";
+const STOPPED: kchess_contracts::said::Said = kchess_contracts::said::THE_SEARCH_STOPPED;
 /// The games a worker reads between looks at whether to stop.
 const BATCH: usize = 256;
 
@@ -41,15 +41,14 @@ struct Wanted {
 impl Wanted {
     fn of(query: &GameDbQueryFields) -> Result<Wanted> {
         let material = match query.material.as_deref() {
-            Some(text) => Some(
-                Material::parse(text)
-                    .ok_or_else(|| CoreError::new("That material is not one a game can have."))?,
-            ),
+            Some(text) => Some(Material::parse(text).ok_or_else(|| {
+                CoreError::new(kchess_contracts::said::THAT_MATERIAL_IS_NOT_ONE_A_GAME)
+            })?),
             None => None,
         };
         let pieces = match query.pieces.as_deref() {
             Some(text) => Some(Placement::parse(text).ok_or_else(|| {
-                CoreError::new("Write the pieces as each side's, like Nd5 vs e6.")
+                CoreError::new(kchess_contracts::said::WRITE_THE_PIECES_AS_EACH_SIDES_LIKE)
             })?),
             None => None,
         };
@@ -151,9 +150,9 @@ pub(crate) fn kept(
             running
                 .into_iter()
                 .map(|worker| {
-                    worker
-                        .join()
-                        .unwrap_or_else(|_| Err(CoreError::new("The search failed.")))
+                    worker.join().unwrap_or_else(|_| {
+                        Err(CoreError::new(kchess_contracts::said::THE_SEARCH_FAILED))
+                    })
                 })
                 .collect()
         }),

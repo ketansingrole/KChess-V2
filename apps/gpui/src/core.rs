@@ -1,6 +1,7 @@
 //! Opening the profile's core (`kchess_ui_app::core` holds it, `docs/shared-core.md`) and answering
 //! its host requests on the UI thread, which owns the window and the browser (`answer_host`).
 
+use kchess_ui::text;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -32,27 +33,34 @@ pub(crate) fn test_switches(cx: &App) -> Option<&TestSwitches> {
 /// What the person reads when another KChess release has this profile open
 /// (`docs/shared-core.md`, "Version check").
 fn refusal(error: &ConnectError) -> String {
-    let ConnectError::Refused { clients, .. } = error else {
-        return error.to_string();
+    let ConnectError::Refused {
+        clients, message, ..
+    } = error
+    else {
+        return in_words(error);
     };
     let ours = kchess_client::protocol::release();
     let Some(other) = clients.first() else {
-        return error.to_string();
+        return text::said(message);
     };
     let app = match other.kind.as_str() {
         "gpui" => "GPUI",
         kind => kind,
     };
     if kchess_delta::Version::parse(&other.release) > kchess_delta::Version::parse(&ours) {
-        format!(
-            "KChess {} ({app}) is open on this profile. Update this app to {} to use them together.",
-            other.release, other.release
-        )
+        text::app::kchess_is_open_on_this_profile(&other.release, app, &other.release)
     } else {
-        format!(
-            "KChess {} ({app}) is open on this profile. Update it to {ours}, or quit it, to open this app.",
-            other.release
-        )
+        text::app::kchess_is_open_on_this_profile_2(&other.release, app, &ours)
+    }
+}
+
+fn in_words(error: &ConnectError) -> String {
+    match error {
+        ConnectError::NotRunning => {
+            text::said(&kchess_contracts::said::NO_KCHESS_CORE_RUNS_FOR_THIS_PROFILE)
+        }
+        ConnectError::Refused { message, .. } => text::said(message),
+        ConnectError::Failed(said) => text::said(said),
     }
 }
 
@@ -87,18 +95,14 @@ fn mode(layout: Result<Mode, String>, service_beside: bool, embeds: bool) -> Res
 }
 
 /// What a development run that asked for a core in this process reads from a build without one.
-const NOT_EMBEDDED: &str = "`KCHESS_CORE_MODE=embedded` needs a build with \
-                            `--features embedded-core`; this one runs its core in the service.";
+const NOT_EMBEDDED: kchess_ui::text::Message = text::app::KCHESS_CORE_MODE_EMBEDDED_NEEDS_A;
 
 /// What the person reads when the core service is missing beside the app.
 fn no_service() -> String {
     if kchess_host::dev_overrides() {
-        "The KChess core service is missing beside the app. Start the app with `cargo xtask app`, \
-         or build the service with the same profile (`cargo build -p kchess-service`, with \
-         `--release` for a release build)."
-            .into()
+        text::app::THE_KCHESS_CORE_SERVICE_IS_MISSING.into()
     } else {
-        "The KChess core service is missing beside the app. Install KChess again.".into()
+        text::app::THE_KCHESS_CORE_SERVICE_IS_MISSING_2.into()
     }
 }
 
@@ -115,7 +119,7 @@ fn open(
     String,
 > {
     let runtime =
-        kchess_client::core_runtime().map_err(|e| format!("The core could not start: {e}"))?;
+        kchess_client::core_runtime().map_err(|e| text::app::the_core_could_not_start(&e))?;
     let options = kchess_client::Options {
         config,
         hello: Hello {
@@ -229,7 +233,7 @@ fn answer_host(ask: HostAsk, cx: &mut App) {
             crate::background::show_window(None, cx);
             HostReply::done()
         }
-        request => HostReply::Error(format!("Unknown host capability {}", request.kind())),
+        request => HostReply::Error(text::app::unknown_host_capability(request.kind())),
     };
     let delivery = cx.global::<AppCore>().bridge.reply(ask.id, reply);
     cx.background_executor()

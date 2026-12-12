@@ -7,6 +7,7 @@ use super::*;
 use kchess_contracts::check::{ChesscomUsername, check};
 use kchess_contracts::types::{ChesscomPlayer, ChesscomRating, ChesscomSpeed};
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 /// The sites a player is looked up on, in the order offered.
@@ -14,7 +15,7 @@ pub(super) const SITES: [GameSite; 2] = [GameSite::Lichess, GameSite::Chesscom];
 
 pub(super) fn site_label(site: GameSite) -> &'static str {
     match site {
-        GameSite::Lichess => "Lichess",
+        GameSite::Lichess => text::NAV_LICHESS.as_str(),
         GameSite::Chesscom => "Chess.com",
     }
 }
@@ -22,8 +23,8 @@ pub(super) fn site_label(site: GameSite) -> &'static str {
 /// The field's name on `site`.
 pub(super) fn field_label(site: GameSite) -> &'static str {
     match site {
-        GameSite::Lichess => "Lichess username",
-        GameSite::Chesscom => "Chess.com username",
+        GameSite::Lichess => text::players::LICHESS_USERNAME.as_str(),
+        GameSite::Chesscom => text::players::CHESS_COM_USERNAME.as_str(),
     }
 }
 
@@ -79,7 +80,7 @@ impl PlayersPage {
             Ok(username) => username,
             Err(refusal) => {
                 self.profile_loading.refuse(if name.is_empty() {
-                    "Enter a Chess.com username".to_string()
+                    text::players::ENTER_A_CHESS_COM_USERNAME.into()
                 } else {
                     refusal
                 });
@@ -127,7 +128,12 @@ impl PlayersPage {
             .map_or(ChesscomSpeed::Blitz, |rating| rating.speed);
         let items: Vec<Choice> = speeds
             .iter()
-            .map(|rating| Choice::new(rating.speed.as_str(), rating.speed.label()))
+            .map(|rating| {
+                Choice::new(
+                    rating.speed.as_str(),
+                    text::speed_text(rating.speed.label()),
+                )
+            })
             .collect();
         let chosen = SharedString::new_static(self.chesscom_speed.as_str());
         self.perf_select.update(cx, |select, cx| {
@@ -171,21 +177,21 @@ impl PlayersPage {
         palette: &Palette,
     ) -> impl IntoElement + use<> {
         let games: i64 = player.ratings.iter().map(ChesscomRating::games).sum();
-        let mut line = format!("{} games", widgets::format_count(games as f64));
+        let mut line = text::players::games(widgets::format_count(games as f64));
         if let Some(joined) = player.joined_at {
-            line.push_str(&format!(" · joined {}", local_date(joined as f64)));
+            line.push_str(&text::players::joined(local_date(joined as f64)));
         }
         if let Some(seen) = player.seen_at {
-            line.push_str(&format!(" · seen {}", local_date(seen as f64)));
+            line.push_str(&text::players::seen(local_date(seen as f64)));
         }
-        let ratings: Vec<(&'static str, String)> = played_speeds(player)
+        let ratings: Vec<(text::Message, String)> = played_speeds(player)
             .into_iter()
             .map(|rating| {
                 let mut value = rating.rating.to_string();
                 if let Some(best) = rating.best {
-                    value.push_str(&format!(" · best {best}"));
+                    value.push_str(&text::players::best(best));
                 }
-                (rating.speed.label(), value)
+                (text::speed_named(rating.speed.label()), value)
             })
             .collect();
         widgets::card(palette)
@@ -206,11 +212,11 @@ impl PlayersPage {
                     .map(|name| div().text_size(font::BODY).child(name)),
             )
             .child(if ratings.is_empty() {
-                widgets::hint("No rated games yet", palette).into_any_element()
+                widgets::hint(text::players::NO_RATED_GAMES_YET, palette).into_any_element()
             } else {
                 v_flex()
                     .gap(space::XS)
-                    .child(widgets::heading("Ratings", palette))
+                    .child(widgets::heading(text::RATINGS, palette))
                     .child(detail_rows(ratings, palette))
                     .into_any_element()
             })
@@ -225,23 +231,23 @@ impl PlayersPage {
         else {
             return self
                 .record_frame(None, palette)
-                .child(widgets::hint("No rated games yet", palette));
+                .child(widgets::hint(text::players::NO_RATED_GAMES_YET, palette));
         };
         let parts = rating
             .deviation
             .map(|deviation| vec![format!("± {deviation}")])
             .unwrap_or_default();
         let count = |value: i64| value as f64;
-        let mut rows = vec![("Games", widgets::format_count(count(rating.games())))];
+        let mut rows = vec![(text::GAMES, widgets::format_count(count(rating.games())))];
         if let Some(best) = rating.best {
-            rows.push(("Best", dated(best, rating.best_at)));
+            rows.push((text::players::BEST_2, dated(best, rating.best_at)));
         }
         if let Some(at) = rating.rated_at {
-            rows.push(("Last rated game", local_date(at as f64)));
+            rows.push((text::players::LAST_RATED_GAME, local_date(at as f64)));
         }
         self.record_frame(Some((rating.rating.to_string(), parts)), palette)
             .child(widgets::result_row(
-                "Results",
+                text::players::RESULTS,
                 None,
                 (count(rating.win), count(rating.draw), count(rating.loss)),
                 palette,

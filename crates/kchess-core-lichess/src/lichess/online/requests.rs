@@ -41,7 +41,8 @@ impl StreamRequest {
 }
 
 pub(crate) type Emitter = Arc<dyn Fn(Value) + Send + Sync>;
-pub(crate) type Quiet = Arc<dyn Fn(OnlinePhase, Option<&str>) + Send + Sync>;
+pub(crate) type Quiet =
+    Arc<dyn Fn(OnlinePhase, Option<&kchess_contracts::said::Said>) + Send + Sync>;
 
 /// How one `listen` runs (`ListenOptions`), with the session facts it captured at the start.
 #[derive(Clone)]
@@ -56,7 +57,7 @@ pub(crate) struct Listen {
     pub(crate) account: String,
     pub(crate) game_id: String,
     /// What the player is told when Lichess refuses the request (the seek's rules).
-    pub(crate) refused: Option<&'static str>,
+    pub(crate) refused: Option<&'static kchess_contracts::said::Said>,
     /// The account's challenges come on this stream, with its login: each time it opens, the
     /// inbox is brought up to date from Lichess's listing. A reconnect replays only the
     /// challenges still open, so one withdrawn or answered while the stream was down stayed in

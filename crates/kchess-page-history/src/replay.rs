@@ -4,11 +4,12 @@
 //! its own toolbar (History's games, a database's) and keeps what goes around it: closing, the
 //! previous and next game.
 
-use gpui_kit::component::h_flex;
 use gpui_kit::component::v_flex;
 use gpui_kit::*;
 use kchess_domain::variant::Setup;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
+use kchess_ui::text;
 use shakmaty::{Color, Position as _};
 
 use crate::widgets::{self, Side};
@@ -142,7 +143,7 @@ impl GameReplay {
                 shown: self.ply,
                 first: view::first_move(&self.setup),
             },
-            "No moves to review".into(),
+            text::history::NO_MOVES_TO_REVIEW.into(),
             select,
             notation::figurine(cx),
             palette,
@@ -229,9 +230,9 @@ impl Render for GameReplay {
             .min_w(PANEL_MIN)
             .max_w(PANEL_MAX)
             .child(widgets::section_title(
-                "Moves",
+                text::history::MOVES.as_str(),
                 (!self.moves.is_empty())
-                    .then(|| widgets::format_counted(count as f64, "move", "moves")),
+                    .then(|| text::history::moves_count(text::Count::of(count as f64))),
                 &palette,
             ))
             .child(div().flex_1().min_h(px(120.)).child(self.moves_list(

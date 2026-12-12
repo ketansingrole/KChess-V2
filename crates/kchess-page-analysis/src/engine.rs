@@ -7,6 +7,7 @@ use kchess_contracts::types::{
     AnalysisReason, AnalysisRequestFields, EngineLine, LichessEngineChoice,
 };
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 use kchess_ui_app::log::ResultExt as _;
@@ -268,7 +269,7 @@ impl AnalysisPage {
                             "analysis",
                             &format!("cloud evaluation failed: {}", cause.message),
                         );
-                        this.cloud_error = Some(cause.message);
+                        this.cloud_error = Some(cause.said);
                     }
                 }
                 this.redraw(cx);
@@ -360,10 +361,10 @@ impl AnalysisPage {
             Some(true) => {}
         }
         if let Some(error) = &self.search.error {
-            return error.clone();
+            return text::said(error);
         }
         if !Self::engine_on(cx) {
-            return "Engine off".into();
+            return text::analysis::ENGINE_OFF.into();
         }
         if let Some(over) = game_over(self.position().as_ref()) {
             return over.into();
@@ -410,8 +411,8 @@ impl AnalysisPage {
                     .small()
                     .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("settings-2"))
-                    .tooltip("Engine settings")
-                    .accessibility_label("Engine settings"),
+                    .tooltip(text::analysis::ENGINE_SETTINGS)
+                    .accessibility_label(text::analysis::ENGINE_SETTINGS),
             )
             .content(move |_, _, cx| engine_settings(&page, &lines_choice, cx));
         let status = self.engine_status(cx);
@@ -421,7 +422,7 @@ impl AnalysisPage {
                     .large()
                     .checked(engine_on)
                     .disabled(!self.analysis_ready() || !allowed)
-                    .accessibility_label("Engine analysis")
+                    .accessibility_label(text::analysis::ENGINE_ANALYSIS)
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_engine(cx)))
                     .into_any_element(),
                 score: score.into(),
@@ -454,7 +455,9 @@ impl AnalysisPage {
                             orientation: self.orientation,
                             lines: &lines,
                             pending: if using_cloud { 0 } else { prefs_lines(cx) },
-                            ended: over.map(|_| "Nothing to analyse"),
+                            ended: over
+                                .map(|_| text::analysis::NOTHING_TO_ANALYSE)
+                                .map(kchess_ui::text::Message::as_str),
                         },
                         std::rc::Rc::new(move |pv: &[String], at, _: &mut Window, cx: &mut App| {
                             if !threat {
@@ -491,13 +494,12 @@ impl AnalysisPage {
                     .unwrap_or_default();
                 h_flex()
                     .gap(space::XS)
-                    .child(widgets::spoken(format!(
-                        "Lichess cloud: {} at depth {} ·",
+                    .child(widgets::spoken(text::analysis::lichess_cloud_at_depth(
                         format_eval(Some(best)),
                         self.cloud
                             .as_ref()
                             .map(|cloud| cloud.depth)
-                            .unwrap_or_default()
+                            .unwrap_or_default(),
                     )))
                     .child(
                         div()
@@ -505,20 +507,21 @@ impl AnalysisPage {
                             .test_support()
                             .role(Role::Button)
                             .keyboard_focus(palette.primary)
-                            .aria_label(format!("Play {first}"))
+                            .aria_label(text::analysis::play(&first))
                             .underline()
                             .cursor_pointer()
                             .on_click(cx.listener(move |this, _, _, cx| this.play_line(&pv, 0, cx)))
-                            .child(format!("play {first}")),
+                            .child(text::analysis::play_2(&first)),
                     )
                     .into_any_element()
             }
             None => widgets::spoken(if self.cloud_busy {
-                "Asking Lichess cloud…".to_string()
+                text::analysis::ASKING_LICHESS_CLOUD.to_string()
             } else {
                 self.cloud_error
-                    .clone()
-                    .unwrap_or_else(|| "Lichess cloud has no evaluation of this position".into())
+                    .as_ref()
+                    .map(text::said)
+                    .unwrap_or_else(|| text::analysis::LICHESS_CLOUD_HAS_NO_EVALUATION_OF.into())
             })
             .into_any_element(),
         };
@@ -557,54 +560,56 @@ fn engine_settings(
         .w(px(260.))
         .gap(space::M)
         .p(space::XS)
-        .children(
-            engine_choice(page, cx)
-                .map(|choice| crate::widgets::setting_row(described("Engine", None), choice)),
-        )
+        .children(engine_choice(page, cx).map(|choice| {
+            crate::widgets::setting_row(described(text::analysis::ENGINE.as_str(), None), choice)
+        }))
         .child(crate::widgets::setting_row(
-            described("Infinite analysis", Some("Keep searching past depth 26")),
+            described(
+                text::analysis::INFINITE_ANALYSIS.as_str(),
+                Some(text::analysis::KEEP_SEARCHING_PAST_DEPTH_26.as_str()),
+            ),
             infinite_switch(on_infinite.clone(), infinite, engine_on),
         ))
         .child(crate::widgets::setting_row(
-            described("Show engine arrows", None),
+            described(text::analysis::SHOW_ENGINE_ARROWS.as_str(), None),
             arrows_switch(on_arrows.clone(), arrows, engine_on),
         ))
         .child(crate::widgets::setting_row(
             described(
-                "Show threat",
-                Some("The opponent's best move if it were their turn (X)"),
+                text::analysis::SHOW_THREAT.as_str(),
+                Some(text::analysis::THE_OPPONENTS_BEST_MOVE_IF_IT.as_str()),
             ),
             Switch::new("threat")
                 .large()
                 .checked(threat)
                 .disabled(!engine_on)
-                .accessibility_label("Show threat")
+                .accessibility_label(text::analysis::SHOW_THREAT)
                 .on_click(move |_, _, cx| {
                     on_threat.update(cx, |page, cx| page.toggle_threat(cx)).ok();
                 }),
         ))
         .child(crate::widgets::setting_row(
             described(
-                "Lichess cloud evaluation",
-                Some("Sends positions to Lichess"),
+                text::analysis::LICHESS_CLOUD_EVALUATION.as_str(),
+                Some(text::analysis::SENDS_POSITIONS_TO_LICHESS.as_str()),
             ),
             Switch::new("cloud")
                 .large()
                 .checked(cloud_on)
                 .disabled(!allowed)
-                .accessibility_label("Lichess cloud evaluation")
+                .accessibility_label(text::analysis::LICHESS_CLOUD_EVALUATION)
                 .on_click(|on, _, cx| {
                     let on = *on;
                     crate::settings::change(cx, move |s| s.core.cloud_eval = on);
                 }),
         ))
         .child(crate::widgets::setting_row(
-            described("Engine lines", None),
+            described(text::analysis::ENGINE_LINES.as_str(), None),
             div().w(px(112.)).child(
                 Select::new(lines_choice)
                     .small()
                     .disabled(!engine_on && !cloud_on)
-                    .accessibility_label("Engine lines"),
+                    .accessibility_label(text::analysis::ENGINE_LINES),
             ),
         ))
 }
@@ -614,7 +619,7 @@ fn infinite_switch(page: WeakEntity<AnalysisPage>, infinite: bool, engine_on: bo
         .large()
         .checked(infinite)
         .disabled(!engine_on)
-        .accessibility_label("Infinite analysis")
+        .accessibility_label(text::analysis::INFINITE_ANALYSIS)
         .on_click(move |on, window, cx| {
             let on = *on;
             let set = {
@@ -626,7 +631,7 @@ fn infinite_switch(page: WeakEntity<AnalysisPage>, infinite: bool, engine_on: bo
             };
             set(on, cx);
             crate::setting_notice::offer(
-                crate::setting_notice::switched("Infinite analysis", on),
+                crate::setting_notice::switched(text::analysis::INFINITE_ANALYSIS.as_str(), on),
                 move |_, cx| set(!on, cx),
                 window,
                 cx,
@@ -639,7 +644,7 @@ fn arrows_switch(page: WeakEntity<AnalysisPage>, arrows: bool, engine_on: bool) 
         .large()
         .checked(arrows)
         .disabled(!engine_on)
-        .accessibility_label("Show engine arrows")
+        .accessibility_label(text::analysis::SHOW_ENGINE_ARROWS)
         .on_click(move |on, window, cx| {
             let on = *on;
             let set = {
@@ -651,7 +656,7 @@ fn arrows_switch(page: WeakEntity<AnalysisPage>, arrows: bool, engine_on: bool) 
             };
             set(on, cx);
             crate::setting_notice::offer(
-                crate::setting_notice::switched("Engine arrows", on),
+                crate::setting_notice::switched(text::analysis::ENGINE_ARROWS.as_str(), on),
                 move |_, cx| set(!on, cx),
                 window,
                 cx,
@@ -664,7 +669,9 @@ fn setup_stockfish(palette: &Palette) -> AnyElement {
         .gap(space::S_NUDGE)
         .text_size(font::SMALL)
         .text_color(palette.text_muted)
-        .child(kchess_ui_nav::engine_setup::detail("to see evaluations"))
+        .child(kchess_ui_nav::engine_setup::detail(
+            text::analysis::TO_SEE_EVALUATIONS.as_str(),
+        ))
         .child(kchess_ui_nav::engine_setup::actions("engine-setup", None))
         .into_any_element()
 }
@@ -680,36 +687,33 @@ impl AnalysisPage {
 }
 
 fn cloud_status(depth: u64, knodes: u64) -> String {
-    format!(
-        "Lichess cloud · depth {depth} · {}M nodes",
-        (knodes as f64 / 1000.).round()
-    )
+    text::analysis::lichess_cloud_depth_m_nodes(depth, &((knodes as f64 / 1000.).round()))
 }
 
 fn search_status(threat: bool, update: Option<&AnalysisUpdate>, infinite: bool) -> String {
-    let threat = if threat { "Threat · " } else { "" };
-    let Some(update) = update else {
-        return format!("{threat}Starting…");
+    let threat = if threat {
+        text::analysis::THREAT
+    } else {
+        kchess_ui::text::Message::verbatim("")
     };
-    let depth = format!(
-        "Depth {}{}",
-        update.depth,
-        if infinite { "" } else { "/26" }
-    );
+    let Some(update) = update else {
+        return text::analysis::starting(threat);
+    };
+    let depth = text::analysis::depth(&update.depth, if infinite { "" } else { "/26" });
     let nps = update.nps.unwrap_or_default();
     let speed = if nps >= 1e6 {
-        format!(" · {:.1}M nodes/s", nps / 1e6)
+        text::analysis::m_nodes_s(kchess_ui::locale::decimal(nps / 1e6, 1))
     } else if nps > 0. {
-        format!(" · {}k nodes/s", (nps / 1000.).round())
+        text::analysis::k_nodes_s(&((nps / 1000.).round()))
     } else {
         String::new()
     };
     let tail = if update.reason == Some(AnalysisReason::Interrupted) {
-        " · Interrupted — retry or change position"
+        text::analysis::INTERRUPTED_RETRY_OR_CHANGE_POSITION
     } else if update.done {
-        ""
+        text::Message::verbatim("")
     } else {
-        "…"
+        text::Message::verbatim("…")
     };
     format!("{threat}{depth}{speed}{tail}")
 }
@@ -741,7 +745,7 @@ fn engine_choice(page: &WeakEntity<AnalysisPage>, cx: &App) -> Option<AnyElement
         .cloned();
     let label: SharedString = current
         .as_ref()
-        .map_or(SharedString::new_static("This computer"), |registered| {
+        .map_or(text::analysis::THIS_COMPUTER.text(), |registered| {
             registered.engine.name.clone().into()
         });
     let page = page.clone();
@@ -750,7 +754,7 @@ fn engine_choice(page: &WeakEntity<AnalysisPage>, cx: &App) -> Option<AnyElement
             .outline()
             .small()
             .label(label.clone())
-            .accessibility_label(SharedString::from(format!("Engine: {label}")))
+            .accessibility_label(SharedString::from(text::analysis::engine_2(&label)))
             .dropdown_menu(move |menu, _, _| {
                 let pick = |choice: Option<LichessEngineChoice>| {
                     let page = page.clone();
@@ -764,7 +768,7 @@ fn engine_choice(page: &WeakEntity<AnalysisPage>, cx: &App) -> Option<AnyElement
                     }
                 };
                 let menu = menu.item(
-                    PopupMenuItem::new("This computer")
+                    PopupMenuItem::new(text::analysis::THIS_COMPUTER)
                         .checked(current.is_none())
                         .on_click(pick(None)),
                 );

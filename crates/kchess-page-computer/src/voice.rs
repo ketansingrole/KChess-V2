@@ -2,6 +2,7 @@
 //! does.
 
 use super::*;
+use kchess_ui::text;
 
 impl ComputerPage {
     /// Spoken moves are taken on your turn; commands whenever Stockfish is there to play.
@@ -33,11 +34,11 @@ impl ComputerPage {
     /// What voice input says while no move is taken.
     fn voice_idle(&self) -> &'static str {
         if self.game.result().is_some() {
-            "The game is over. Say “new game” to play again."
+            text::computer::THE_GAME_IS_OVER_SAY_NEW.as_str()
         } else if self.ply() != self.moves().len() {
-            "Go to the last move to keep playing"
+            text::computer::GO_TO_THE_LAST_MOVE_TO.as_str()
         } else {
-            "Wait for Stockfish, then say your move"
+            text::computer::WAIT_FOR_STOCKFISH_THEN_SAY_YOUR.as_str()
         }
     }
 
@@ -47,6 +48,11 @@ impl ComputerPage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        use kchess_ui::text::computer::{
+            CANCELLED, DONE, EXPECTED_CONFIRM_OR_CANCEL, RESIGN_THIS_GAME_SAY_CONFIRM_OR,
+            SAY_CONFIRM_OR_CANCEL, START_A_NEW_GAME_SAY_CONFIRM,
+            SWITCH_SIDES_AND_RESTART_SAY_CONFIRM, TOOK_BACK_YOUR_LAST_MOVE,
+        };
         let setup = self
             .position_at(self.moves().len())
             .map(|position| Setup {
@@ -60,11 +66,6 @@ impl ComputerPage {
         let mut run: Option<Deferred> = None;
         let Some(action) = ({
             let command = |text: &str| -> Option<kchess_ui_board::voice::moves::Reply> {
-                let reply = |said: &str, feedback: &str| kchess_ui_board::voice::moves::Reply {
-                    said: said.into(),
-                    feedback: feedback.into(),
-                    understood: true,
-                };
                 if let Some(question) = asked {
                     let answer = kchess_ui_board::voice::moves::spoken_move(text, &setup);
                     return Some(match answer {
@@ -74,7 +75,7 @@ impl ComputerPage {
                                 window.close_dialog(cx);
                                 this.answer(question, window, cx);
                             }));
-                            reply("confirm", "Done")
+                            reply(said::CONFIRM, DONE)
                         }
                         kchess_domain::voice::SpokenMove::Cancel => {
                             run = Some(Box::new(|this, window, cx| {
@@ -82,11 +83,11 @@ impl ComputerPage {
                                 window.close_dialog(cx);
                                 cx.notify();
                             }));
-                            reply("cancel", "Cancelled")
+                            reply(said::CANCEL, CANCELLED)
                         }
                         _ => kchess_ui_board::voice::moves::Reply {
-                            said: "expected confirm or cancel".into(),
-                            feedback: "Say “confirm” or “cancel”".into(),
+                            said: EXPECTED_CONFIRM_OR_CANCEL.into(),
+                            feedback: SAY_CONFIRM_OR_CANCEL.into(),
                             understood: false,
                         },
                     });
@@ -99,22 +100,22 @@ impl ComputerPage {
                                 this.takeback(cx);
                             }
                         }));
-                        ("take back", None, "Took back your last move")
+                        (said::TAKE_BACK, None, TOOK_BACK_YOUR_LAST_MOVE)
                     }
                     GameCommand::NewGame => (
-                        "new game",
+                        said::NEW_GAME,
                         Some(Question::NewGame),
-                        "Start a new game? Say “confirm” or “cancel”.",
+                        START_A_NEW_GAME_SAY_CONFIRM,
                     ),
                     GameCommand::Resign => (
-                        "resign",
+                        said::RESIGN,
                         Some(Question::Resign),
-                        "Resign this game? Say “confirm” or “cancel”.",
+                        RESIGN_THIS_GAME_SAY_CONFIRM_OR,
                     ),
                     GameCommand::Flip => (
-                        "switch sides",
+                        said::SWITCH_SIDES,
                         Some(Question::SwitchSides),
-                        "Switch sides and restart? Say “confirm” or “cancel”.",
+                        SWITCH_SIDES_AND_RESTART_SAY_CONFIRM,
                     ),
                 };
                 if let Some(question) = question {
@@ -146,4 +147,23 @@ impl ComputerPage {
         }
         cx.notify();
     }
+}
+
+fn reply(said: text::Message, feedback: text::Message) -> kchess_ui_board::voice::moves::Reply {
+    kchess_ui_board::voice::moves::Reply {
+        said: said.into(),
+        feedback: feedback.into(),
+        understood: true,
+    }
+}
+
+mod said {
+    use kchess_ui::text::Message;
+
+    pub(super) const CONFIRM: Message = Message::verbatim("confirm");
+    pub(super) const CANCEL: Message = Message::verbatim("cancel");
+    pub(super) const TAKE_BACK: Message = Message::verbatim("take back");
+    pub(super) const NEW_GAME: Message = Message::verbatim("new game");
+    pub(super) const RESIGN: Message = Message::verbatim("resign");
+    pub(super) const SWITCH_SIDES: Message = Message::verbatim("switch sides");
 }

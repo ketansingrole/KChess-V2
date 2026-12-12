@@ -1,5 +1,6 @@
 use kchess_contracts::calls;
 use kchess_contracts::check::{SampleRate, VoiceAudio, VoiceGrammar};
+use kchess_ui::text;
 use kchess_ui_app::log::ResultExt as _;
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -170,9 +171,11 @@ fn progress_of(event: &crate::core::CoreEvent) -> Option<model::Progress> {
     }
 }
 
-pub fn download_model(cx: &App) -> impl Future<Output = Result<(), String>> + 'static + use<> {
+pub fn download_model(
+    cx: &App,
+) -> impl Future<Output = Result<(), kchess_contracts::said::Said>> + 'static + use<> {
     let install = cx.global::<AppCore>().request(calls::VoiceModelInstall {});
-    async move { install.await.map(|_| ()).map_err(|cause| cause.message) }
+    async move { install.await.map(|_| ()).map_err(|cause| cause.said) }
 }
 
 const NOISE_MARKER: &str = "[unk]";
@@ -330,7 +333,7 @@ impl Voice {
 
     fn open(&mut self, cx: &mut Context<Self>) {
         self.state = State::Loading;
-        self.preparing = "Preparing voice input…".into();
+        self.preparing = text::audio::PREPARING_VOICE_INPUT.into();
         cx.notify();
         let (progress, mut progress_updates) =
             futures::channel::mpsc::unbounded::<model::Progress>();
@@ -349,14 +352,17 @@ impl Voice {
                         this.update(&mut cx, |this, cx| {
                             this.preparing = match update.phase {
                                 model::Phase::Downloading => match update.total {
-                                    Some(total) if total > 0 => format!(
-                                        "Downloading voice model · {}%…",
-                                        (update.received * 100 / total).min(100)
-                                    ),
-                                    _ => "Downloading voice model · about 40 MB…".into(),
+                                    Some(total) if total > 0 => {
+                                        text::audio::downloading_voice_model(
+                                            (update.received * 100 / total).min(100),
+                                        )
+                                    }
+                                    _ => text::audio::DOWNLOADING_VOICE_MODEL_ABOUT_40_MB.into(),
                                 },
-                                model::Phase::Preparing => "Preparing voice model…".into(),
-                                model::Phase::Checking => "Loading voice model…".into(),
+                                model::Phase::Preparing => {
+                                    text::audio::PREPARING_VOICE_MODEL.into()
+                                }
+                                model::Phase::Checking => text::audio::LOADING_VOICE_MODEL.into(),
                             };
                             cx.notify();
                         })
@@ -380,8 +386,7 @@ impl Voice {
                         cx,
                     ),
                     None => this.fail(
-                        "The voice model could not download. Connect to the internet and try again."
-                            .into(),
+                        text::audio::THE_VOICE_MODEL_COULD_NOT_DOWNLOAD.into(),
                         ErrorKind::Model,
                         cx,
                     ),

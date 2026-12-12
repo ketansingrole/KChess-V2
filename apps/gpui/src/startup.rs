@@ -7,6 +7,7 @@ use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::*;
 use kchess_contracts::types::{CustomThemeReport, Library, Settings};
 use kchess_ui::space;
+use kchess_ui::text;
 
 use crate::core::AppCore;
 use crate::theme::font::TextRole as _;
@@ -14,6 +15,7 @@ use kchess_contracts::{CoreError, calls};
 
 pub(crate) fn init(cx: &mut App) {
     gpui_kit::init(cx);
+    kchess_ui::direction::follow_language(cx);
     crate::pages::register_pages(cx);
     crate::menu::init(cx);
     crate::help::init(cx);
@@ -149,7 +151,11 @@ impl Render for StartupScreen {
             .gap(space::M)
             .p(space::XXL)
             .child(img("icon-splash.png").size(px(72.)))
-            .child(div().text_heading().child("KChess could not start"))
+            .child(
+                div()
+                    .text_heading()
+                    .child(text::app::KCHESS_COULD_NOT_START),
+            )
             .child(
                 div()
                     .max_w(px(420.))
@@ -192,14 +198,21 @@ mod tests {
             Ok((json!("settings"), json!("library")))
         );
         let failed = read(
-            Err::<(), _>(CoreError::new("The settings file is locked")),
+            Err::<(), _>(CoreError::new(kchess_contracts::said::Said::data(
+                "The settings file is locked",
+            ))),
             || Ok(Value::Null),
         );
         assert_eq!(
             failed.map_err(|e| e.message),
             Err("The settings file is locked".into())
         );
-        assert!(read(Ok(()), || Err::<(), _>(CoreError::new("x"))).is_err());
+        assert!(
+            read(Ok(()), || Err::<(), _>(CoreError::new(
+                kchess_contracts::said::Said::data("x")
+            )))
+            .is_err()
+        );
     }
 
     #[gpui_kit::test]

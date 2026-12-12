@@ -88,7 +88,10 @@ fn reply(arg: &Map<String, Value>) -> Result<Reply, String> {
         let kind = message
             .contains("Download the puzzle database")
             .then_some(ErrorKind::NoPuzzleDatabase);
-        return Ok(Err(Failure { message, kind }));
+        return Ok(Err(Failure {
+            message: kchess_domain::said::Said::data(message),
+            kind,
+        }));
     }
     let ok = outcome.get("ok").unwrap_or(&Value::Null);
     let number = |value: Option<&Value>| value.and_then(Value::as_f64);

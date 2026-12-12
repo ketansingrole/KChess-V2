@@ -3,12 +3,15 @@
 
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::{Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, v_flex};
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseId, GameDbGameId};
 use kchess_contracts::types::{GameDbQuery, GameDbQueryFields, GameDbRow};
+use kchess_ui::direction::h_flex;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use shakmaty::Color;
 
@@ -39,7 +42,7 @@ pub(crate) struct DatabaseFinder {
     opening: Option<usize>,
     open_epoch: Epoch,
     /// Why the game picked could not be fetched.
-    open_error: Option<SharedString>,
+    open_error: Option<kchess_contracts::said::Said>,
     /// The list's scroll, kept to it rather than shared with the page's.
     scroll: widgets::NestedScroll,
     _subscriptions: Vec<Subscription>,
@@ -50,7 +53,9 @@ impl EventEmitter<Found> for DatabaseFinder {}
 impl DatabaseFinder {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> DatabaseFinder {
         let select = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
-        let player = cx.new(|cx| InputState::new(window, cx).placeholder("Player"));
+        let player = cx.new(|cx| {
+            InputState::new(window, cx).placeholder_in_language(text::practice::PLAYER, window, cx)
+        });
         let databases = cx.global::<GameDbHandle>().0.clone();
         let subscriptions = vec![
             cx.subscribe(&select, |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
@@ -189,8 +194,7 @@ impl DatabaseFinder {
                         cx.emit(Found::Game { pgn, side });
                     }
                     Err(cause) => {
-                        this.open_error =
-                            Some(kchess_ui_app::loading::failure("guess", &cause).into())
+                        this.open_error = Some(kchess_ui_app::loading::failed("guess", &cause))
                     }
                 }
                 cx.notify();
@@ -226,7 +230,7 @@ impl Render for DatabaseFinder {
                 div().w(px(220.)).flex_none().child(
                     Select::new(&self.select)
                         .small()
-                        .accessibility_label("Database"),
+                        .accessibility_label(text::PAGE_DATABASE_SHORT),
                 ),
             )
             .child(
@@ -234,9 +238,13 @@ impl Render for DatabaseFinder {
                     .flex_1()
                     .min_w_0()
                     .max_w(px(320.))
-                    .child(widgets::search_input(&self.player, "Player").small()),
+                    .child(widgets::search_input(&self.player, text::practice::PLAYER).small()),
             );
-        let error = self.loading.error().or(self.open_error.as_ref()).cloned();
+        let error = self.loading.error().or_else(|| {
+            self.open_error
+                .as_ref()
+                .map(|error| text::said(error).into())
+        });
         // What the list holds right now: its games, or the line said in their place.
         let body: AnyElement = if let Some(error) = error {
             div()
@@ -253,15 +261,15 @@ impl Render for DatabaseFinder {
         } else if self.loading.busy() && self.games.is_empty() {
             div()
                 .px(space::M)
-                .child(widgets::loading("Loading…", &palette))
+                .child(widgets::loading(text::practice::LOADING, &palette))
                 .into_any_element()
         } else if self.games.is_empty() {
             div()
                 .px(space::M)
                 .child(widgets::hint(
                     match self.typed(cx) {
-                        Some(player) => format!("No games by {player}"),
-                        None => "No games yet".to_string(),
+                        Some(player) => text::practice::no_games_by(&player),
+                        None => text::NO_GAMES_YET.to_string(),
                     },
                     &palette,
                 ))
@@ -289,7 +297,10 @@ impl Render for DatabaseFinder {
             .id("guess-databases")
             .test_support()
             .gap(space::M)
-            .child(widgets::heading("From your databases", &palette))
+            .child(widgets::heading(
+                text::practice::FROM_YOUR_DATABASES,
+                &palette,
+            ))
             .child(filters)
             .child(game_db_list::head(narrow, &palette))
             // One height whatever it holds, so the games arriving (or a search's answer) move

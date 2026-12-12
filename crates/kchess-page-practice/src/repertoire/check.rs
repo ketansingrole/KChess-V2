@@ -1,12 +1,13 @@
 use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use std::collections::HashMap;
 
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{WindowExt as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
@@ -15,6 +16,7 @@ use kchess_contracts::types::{
     GameDbRepertoireCheck, GameDbRepertoireMove, GameDbVerdict, RepertoireStep, StudyChapter,
 };
 use kchess_domain::training::repertoire_check::{Counts, ENOUGH};
+use kchess_ui::direction::h_flex;
 use kchess_ui::icon;
 use kchess_ui_board::analysis::{self, Open};
 use shakmaty::Color;
@@ -111,17 +113,11 @@ pub(crate) fn reason(
     played: &GameDbRepertoireMove,
 ) -> Option<String> {
     let white = kchess_domain::rules::fen_turn(&check.fen) == Color::White;
-    let games = |count: u64| widgets::format_counted(count as f64, "game", "games");
+    let games = |count: u64| text::games_count(text::Count::of(count as f64));
     let main = check.moves.iter().find(|other| other.verdict.is_none());
     let most_played = || {
-        main.map(|main| {
-            format!(
-                " · most played {} ({}%)",
-                main.san,
-                percent(main.games, check.games)
-            )
-        })
-        .unwrap_or_default()
+        main.map(|main| text::practice::most_played(&main.san, percent(main.games, check.games)))
+            .unwrap_or_default()
     };
     let score = |played: &GameDbRepertoireMove| {
         counts(played)
@@ -131,26 +127,23 @@ pub(crate) fn reason(
     };
     match played.verdict? {
         GameDbVerdict::Played => None,
-        GameDbVerdict::Unplayed => Some(format!(
-            "No game played it of {}{}",
+        GameDbVerdict::Unplayed => Some(text::practice::no_game_played_it_of(
             games(check.games),
-            most_played()
+            most_played(),
         )),
-        GameDbVerdict::Rare => Some(format!(
-            "{}% of {}{}",
+        GameDbVerdict::Rare => Some(text::practice::of(
             percent(played.games, check.games),
             games(check.games),
-            most_played()
+            most_played(),
         )),
         GameDbVerdict::Weaker => {
             let main = main?;
-            Some(format!(
-                "Scores {}% in {} · {} scores {}% in {}",
+            Some(text::practice::scores_in_scores_in(
                 score(played),
                 games(played.games),
-                main.san,
+                &main.san,
                 score(main),
-                games(main.games)
+                games(main.games),
             ))
         }
     }
@@ -160,7 +153,7 @@ pub(crate) fn open(steps: Vec<Step>, target: Target, window: &mut Window, cx: &m
     let view = cx.new(|cx| RepertoireCheck::new(steps, target, cx));
     widgets::open_dialog(window, cx, move |dialog, _, _| {
         dialog
-            .title(SharedString::new_static("Check against databases"))
+            .title(text::practice::CHECK_AGAINST_DATABASES.text())
             .w(DialogSize::Large)
             .child(view.clone())
     });
@@ -314,7 +307,7 @@ pub(crate) fn add_to_repertoire(
 }
 
 pub(crate) fn add_button(id: (&'static str, usize), san: &str) -> Button {
-    let label = format!("Add {san} to the repertoire");
+    let label = text::practice::add_to_the_repertoire(san);
     Button::new(id)
         .ghost()
         .small()
@@ -448,7 +441,7 @@ impl Render for RepertoireCheck {
         let Some(checks) = &self.checks else {
             return pending(
                 &self.loading,
-                SharedString::new_static("Checking your moves…"),
+                text::practice::CHECKING_YOUR_MOVES.text(),
                 &palette,
             );
         };
@@ -461,21 +454,12 @@ impl Render for RepertoireCheck {
             .sum();
         let listed = self.listed(checks);
         let summary = [
-            Some(widgets::format_counted(
-                moves as f64,
-                "move checked",
-                "moves checked",
-            )),
-            Some(widgets::format_counted(
-                listed.len() as f64,
-                "to look at",
-                "to look at",
-            )),
+            Some(text::practice::moves_checked(text::Count::from(moves))),
+            Some(text::practice::to_look_at(text::Count::from(listed.len()))),
             (unjudged > 0).then(|| {
-                format!(
-                    "{} with too few games to judge",
-                    widgets::format_counted(unjudged as f64, "move", "moves")
-                )
+                text::practice::with_too_few_games_to_judge(text::practice::moves_count(
+                    text::Count::of(unjudged as f64),
+                ))
             }),
         ]
         .into_iter()

@@ -5,11 +5,14 @@
 use crate::prefs::ViewPreference;
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::input::{Textarea, TextareaState};
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_domain::training::clock::format_clock;
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 
@@ -24,13 +27,13 @@ use crate::widgets::KeyboardFocus as _;
 use crate::widgets::Pressable as _;
 
 /// `MOVE_GLYPHS`: the annotations a move can carry, by NAG.
-pub(crate) const MOVE_GLYPHS: [(i64, &str, &str); 6] = [
-    (1, "!", "Good move"),
-    (2, "?", "Mistake"),
-    (3, "!!", "Brilliant move"),
-    (4, "??", "Blunder"),
-    (5, "!?", "Interesting move"),
-    (6, "?!", "Dubious move"),
+pub(crate) const MOVE_GLYPHS: [(i64, &str, text::Message); 6] = [
+    (1, "!", text::analysis::GOOD_MOVE),
+    (2, "?", text::analysis::MISTAKE),
+    (3, "!!", text::analysis::BRILLIANT_MOVE),
+    (4, "??", text::analysis::BLUNDER),
+    (5, "!?", text::analysis::INTERESTING_MOVE),
+    (6, "?!", text::analysis::DUBIOUS_MOVE),
 ];
 
 /// The NAGs with `nag` as the move's annotation (or none); `None` when nothing is left.
@@ -155,7 +158,7 @@ impl AnalysisPage {
     pub(super) fn render_notes(&self, cx: &mut Context<Self>, palette: &Palette) -> AnyElement {
         let node = self.node();
         let subject = if self.path.is_empty() {
-            "the starting position".to_string()
+            text::analysis::THE_STARTING_POSITION.to_string()
         } else {
             format!(
                 "{} {}",
@@ -185,13 +188,13 @@ impl AnalysisPage {
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(palette.text_muted)
                     .child(div().truncate().child(if self.path.is_empty() {
-                        "Starting position".to_string()
+                        text::analysis::STARTING_POSITION.to_string()
                     } else {
                         subject.clone()
                     }))
                     .children(clock.filter(|clock| !clock.is_empty()).map(|clock| {
                         div()
-                            .ml(space::XS)
+                            .margin_start(space::XS)
                             .font_weight(FontWeight::NORMAL)
                             .child(format!("· {clock}"))
                     })),
@@ -199,7 +202,10 @@ impl AnalysisPage {
             .children(glyphs);
         let body = if open {
             div()
-                .child(Textarea::new(&self.notes.field).aria_label(format!("Comment on {subject}")))
+                .child(
+                    Textarea::new(&self.notes.field)
+                        .aria_label(text::analysis::comment_on(&subject)),
+                )
                 .into_any_element()
         } else {
             add_comment_button(palette, cx).into_any_element()
@@ -214,7 +220,7 @@ impl AnalysisPage {
     /// One annotation glyph's toggle (`!`, `?`, …) for the selected move.
     fn glyph_button(
         &self,
-        (nag, glyph, label): (i64, &'static str, &'static str),
+        (nag, glyph, label): (i64, &'static str, text::Message),
         on: bool,
         palette: &Palette,
         cx: &Context<Self>,
@@ -253,7 +259,7 @@ impl AnalysisPage {
                     )
             })
             .tooltip(move |window, cx| {
-                gpui_kit::component::tooltip::Tooltip::new(label).build(window, cx)
+                gpui_kit::component::tooltip::Tooltip::new(label.text()).build(window, cx)
             })
             .on_click(cx.listener(move |this, _, _, cx| {
                 let path = this.path.clone();
@@ -270,7 +276,7 @@ fn add_comment_button(palette: &Palette, cx: &Context<AnalysisPage>) -> impl Int
         .test_support()
         .role(Role::Button)
         .keyboard_focus(palette.primary)
-        .aria_label("Add a comment")
+        .aria_label(text::analysis::ADD_A_COMMENT)
         .w_full()
         .gap(space::S)
         .px(space::M)
@@ -292,7 +298,7 @@ fn add_comment_button(palette: &Palette, cx: &Context<AnalysisPage>) -> impl Int
         )
         .on_click(cx.listener(|this, _, window, cx| this.focus_notes(window, cx)))
         .child(icon("message-square-plus").size(icon_size::SMALL))
-        .child("Add a comment")
+        .child(text::analysis::ADD_A_COMMENT)
         .child(div().flex_1())
         .child(
             div()

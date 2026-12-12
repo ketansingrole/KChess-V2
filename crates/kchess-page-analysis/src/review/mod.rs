@@ -6,6 +6,7 @@ mod render;
 
 use kchess_contracts::types::{Drill, Judgment, Named, StoredReview};
 use kchess_domain::review::{Classification, GameAnalysis};
+use kchess_ui::text;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -14,6 +15,7 @@ use shakmaty::Color;
 
 use crate::game::played::GameOrigin;
 pub(super) use chart::eval_chart;
+use kchess_contracts::said::Said;
 pub use kchess_ui_board::analysis::{Opening, classification_look, glyph_look};
 
 fn tried_nag(judgment: Judgment) -> i64 {
@@ -36,12 +38,12 @@ pub(super) fn tablebase_said(review: &StoredReview, index: usize, mover: Color) 
     let after = review.evals.get(index + 1)?.as_ref()?;
     let ours = |cp: Option<f64>| cp.map(|cp| if mover == Color::White { cp } else { -cp });
     let (was, now) = (ours(before.cp)?, ours(after.cp)?);
-    let (gave, keeps) = if was >= 1000. && now <= -1000. {
-        ("turns the win into a loss", "wins")
+    let said: fn(&str) -> String = if was >= 1000. && now <= -1000. {
+        |san| text::analysis::tablebase_turns_the_win_into_a_loss(san)
     } else if was >= 1000. && now < 1000. {
-        ("throws away the win", "wins")
+        |san| text::analysis::tablebase_throws_away_the_win(san)
     } else if was == 0. && now <= -1000. {
-        ("loses the drawn endgame", "holds the draw")
+        |san| text::analysis::tablebase_loses_the_drawn_endgame(san)
     } else {
         return None;
     };
@@ -58,7 +60,7 @@ pub(super) fn tablebase_said(review: &StoredReview, index: usize, mover: Color) 
     let best = kchess_domain::tree::pv_san(&review.fen, &line, line.len(), variant)
         .into_iter()
         .nth(index)?;
-    Some(format!("{gave} · {} {keeps} (tablebase)", best.san))
+    Some(said(&best.san))
 }
 
 #[derive(Clone)]
@@ -74,12 +76,12 @@ pub(crate) struct ReviewState {
     pub origin: Option<GameOrigin>,
     pub shown: String,
     looked_up: String,
-    pub request_error: Option<String>,
+    pub request_error: Option<Said>,
     requested: String,
     pub requests: crate::loading::Epoch,
     saved_mistakes: String,
     tried: HashSet<String>,
-    pub practice_feedback: Option<String>,
+    pub practice_feedback: Option<Said>,
     pub mistakes: Vec<Drill>,
     pub mistake_answers: crate::loading::Epoch,
     memo: RefCell<ReviewMemo>,

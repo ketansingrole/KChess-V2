@@ -7,9 +7,10 @@ use crate::assets::icon;
 use crate::pages::settings::SectionExt as _;
 use crate::pages::settings::{Quick, Section, Toggle};
 use crate::settings::SettingsHandle;
+use kchess_ui::text;
 
 fn on_off(on: bool) -> Option<String> {
-    Some(if on { "On" } else { "Off" }.into())
+    Some(if on { text::app::ON } else { text::app::OFF }.into())
 }
 
 /// A yes/no setting, as its Settings row names it.
@@ -45,14 +46,14 @@ pub(super) fn settings_commands(cx: &App) -> Vec<Command> {
         .map(|(appearance, label, glyph)| {
             Command::new(
                 format!("setting:appearance:{appearance:?}"),
-                format!("Appearance: {label}"),
+                text::app::appearance(label),
                 icon(glyph),
                 move |_, cx| {
                     crate::settings::change(cx, move |s| s.frontend.appearance = appearance)
                 },
             )
             .keywords("theme mode colour color scheme")
-            .hint((front.appearance == appearance).then_some("Current"))
+            .hint((front.appearance == appearance).then_some(text::app::CURRENT))
         })
         .collect();
     list.extend(toggles(false, cx));
@@ -60,12 +61,12 @@ pub(super) fn settings_commands(cx: &App) -> Vec<Command> {
         list.push(
             Command::new(
                 format!("setting:coordinates:{mode:?}"),
-                format!("Coordinates: {label}"),
+                text::app::coordinates(label),
                 icon("table-cell-center"),
                 move |_, cx| crate::settings::change(cx, move |s| s.frontend.coordinates = mode),
             )
             .keywords("board labels files ranks")
-            .hint((front.coordinates == mode).then_some("Current")),
+            .hint((front.coordinates == mode).then_some(text::app::CURRENT)),
         );
     }
     list.extend(looks(front));
@@ -73,7 +74,7 @@ pub(super) fn settings_commands(cx: &App) -> Vec<Command> {
         list.push(
             Command::new(
                 "app:check-updates",
-                "Check for updates",
+                text::app::CHECK_FOR_UPDATES,
                 icon("refresh-cw"),
                 |window, cx| {
                     let updates = cx.global::<crate::updates::UpdatesHandle>().0.clone();
@@ -93,7 +94,7 @@ pub(super) fn settings_commands(cx: &App) -> Vec<Command> {
                 move |window, cx| crate::shell::open_settings(section, window, cx),
             )
             .kind(Kind::Section)
-            .detail("Settings")
+            .detail(text::PAGE_SETTINGS)
             .hint(
                 (section == Section::Updates)
                     .then(|| crate::updates::client_version(&crate::updates::current_version())),
@@ -112,7 +113,7 @@ fn looks(front: &kchess_contracts::types::FrontendPreferences) -> Vec<Command> {
         let current = front.board_theme == id;
         Command::new(
             format!("setting:board:{id}"),
-            format!("Board: {}", board.name),
+            text::app::board(&board.name),
             icon("layout-grid"),
             move |_, cx| {
                 let id = id.clone();
@@ -120,14 +121,14 @@ fn looks(front: &kchess_contracts::types::FrontendPreferences) -> Vec<Command> {
             },
         )
         .keywords("board theme colours squares look")
-        .hint(current.then_some("Current"))
+        .hint(current.then_some(text::app::CURRENT))
     });
     let pieces = looks::piece_sets().iter().map(|set| {
         let id = set.id.clone();
         let current = front.piece_set == id;
         Command::new(
             format!("setting:pieces:{id}"),
-            format!("Pieces: {}", set.name),
+            text::app::pieces(&set.name),
             icon("chess-knight"),
             move |_, cx| {
                 let id = id.clone();
@@ -135,7 +136,7 @@ fn looks(front: &kchess_contracts::types::FrontendPreferences) -> Vec<Command> {
             },
         )
         .keywords("piece set style look")
-        .hint(current.then_some("Current"))
+        .hint(current.then_some(text::app::CURRENT))
     });
     boards.chain(pieces).collect()
 }
@@ -150,5 +151,6 @@ fn searched_rows(section: Section) -> Vec<&'static str> {
                 .iter()
                 .any(|toggle| toggle.title == *title && toggle.quick.is_some())
         })
+        .map(|title| title.as_str())
         .collect()
 }

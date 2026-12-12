@@ -1,5 +1,6 @@
 use super::*;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::chess;
 use kchess_ui::theme::font;
 
@@ -242,7 +243,7 @@ impl ChessBoard {
                         .id("promotion-choices")
                         .test_support()
                         .role(gpui_kit::Role::Dialog)
-                        .aria_label("Choose promotion piece")
+                        .aria_label(text::board::CHOOSE_PROMOTION_PIECE)
                         .absolute()
                         .inset_0()
                         .children(keyboard::PROMOTION.into_iter().enumerate().map(
@@ -251,7 +252,7 @@ impl ChessBoard {
                                 let lit = focused && index == marked;
                                 let group = SharedString::new_static(PROMOTION_GROUPS[index]);
                                 div()
-                                    .id(label)
+                                    .id(label.text())
                                     .test_support()
                                     .group(group.clone())
                                     .role(gpui_kit::Role::Button)
@@ -283,7 +284,7 @@ impl ChessBoard {
                                         cx.stop_propagation()
                                     })
                                     .tooltip(move |window, cx| {
-                                        Tooltip::new(label).build(window, cx)
+                                        Tooltip::new(label.text()).build(window, cx)
                                     })
                                     .on_click(
                                         cx.listener(move |this, _, _, cx| this.promote(role, cx)),
@@ -306,31 +307,36 @@ impl ChessBoard {
 
 fn spoken_summary(state: &BoardState) -> String {
     let to_move = if kchess_domain::rules::fen_turn(&state.fen).is_black() {
-        "Black to move"
+        text::board::BLACK_TO_MOVE
     } else {
-        "White to move"
+        text::board::WHITE_TO_MOVE
     };
     let mut parts = Vec::new();
     if let Some((from, to)) = state.last_move {
         let piece = (!state.blindfold)
             .then(|| board_of(&state.fen).piece_at(to))
             .flatten()
-            .map(|piece| format!("{} ", kchess_domain::material::name(piece.role)))
+            .map(|piece| {
+                format!(
+                    "{} ",
+                    text::piece_named(kchess_domain::material::name(piece.role)).as_str()
+                )
+            })
             .unwrap_or_default();
         let check = match (state.check, &state.badge) {
             (Some(king), Some(badge)) if badge.square == king && badge.glyph == "#" => {
-                ", checkmate"
+                text::board::CHECKMATE
             }
-            (Some(_), _) => ", check",
-            (None, _) => "",
+            (Some(_), _) => text::board::CHECK,
+            (None, _) => kchess_ui::text::Message::verbatim(""),
         };
-        parts.push(format!("Last move {piece}{from}–{to}{check}"));
+        parts.push(text::board::last_move(&piece, &from, &to, check));
     }
     parts.push(to_move.to_string());
     let mut told: Vec<(&str, Vec<String>)> = Vec::new();
     let shown = state
         .hint
-        .map(|square| ("Hint", square.to_string()))
+        .map(|square| (text::board::HINT.as_str(), square.to_string()))
         .into_iter()
         .chain(state.arrows.iter().filter_map(|arrow| {
             arrow
@@ -794,7 +800,7 @@ impl Render for ChessBoard {
             .when_some(description, |board, description| {
                 board
                     .role(gpui_kit::Role::Grid)
-                    .aria_label("Chess board")
+                    .aria_label(text::board::CHESS_BOARD)
                     .aria_description(description.clone())
                     .aria_row_count(8)
                     .aria_column_count(8)

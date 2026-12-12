@@ -16,29 +16,30 @@ use crate::types::{
     VoiceAttemptInputFields, VoiceUpdate, VoiceUpdateFields, VoiceWord,
 };
 
-const ATTEMPT: &str = "Invalid puzzle attempt.";
-const VOICE: &str = "Invalid voice entry.";
-const THEME: &str = "Invalid puzzle theme.";
+const ATTEMPT: crate::said::Said = crate::said::CHECK_INVALID_PUZZLE_ATTEMPT;
+const VOICE: crate::said::Said = crate::said::CHECK_INVALID_VOICE_ENTRY;
+const THEME: crate::said::Said = crate::said::CHECK_INVALID_PUZZLE_THEME;
 const MAX_SAFE: u64 = 9_007_199_254_740_991;
 
 fn angle(text: &str) -> Result<(), Refusal> {
     matches(text, patterns::puzzle_angle, Some(THEME), "", "")
 }
 
-fn local_day(text: &str, msg: &'static str) -> Result<(), Refusal> {
+fn local_day(text: &str, msg: crate::said::Said) -> Result<(), Refusal> {
     matches(text, patterns::local_day, Some(msg), "", "")
 }
 
 /// A whole number from `min` to `max`; any rejection is `msg`.
-fn integer(value: Value, min: u64, max: u64, msg: &'static str) -> Result<u64, Refusal> {
-    let n: u64 = decode(value, plain).map_err(|_| msg.to_owned())?;
+fn integer(value: Value, min: u64, max: u64, msg: crate::said::Said) -> Result<u64, Refusal> {
+    let n: u64 = decode(value, plain).map_err(|_| msg.clone())?;
     within(n, min, max, Some(msg), "")?;
     Ok(n)
 }
 
 /// A wire enum's value from text `one_of` already passed.
 fn wire<T: serde::de::DeserializeOwned>(text: String) -> Result<T, Refusal> {
-    serde_json::from_value(Value::String(text)).map_err(|error| error.to_string())
+    serde_json::from_value(Value::String(text))
+        .map_err(|error| crate::said::Said::data(error.to_string()))
 }
 
 /// Converts a checked whole number to the narrower type a field keeps.
@@ -57,7 +58,7 @@ impl TryFrom<Value> for PuzzleId {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const MSG: &str = "Invalid puzzle.";
+        const MSG: crate::said::Said = crate::said::CHECK_INVALID_PUZZLE;
         let text: String = decode(value, |_| Some(MSG))?;
         matches(&text, patterns::puzzle_id, Some(MSG), "", "")?;
         Ok(PuzzleId(text))
@@ -88,7 +89,7 @@ impl TryFrom<Value> for RacerId {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const MSG: &str = "Invalid puzzle race.";
+        const MSG: crate::said::Said = crate::said::CHECK_INVALID_PUZZLE_RACE;
         let text: String = decode(value, |_| Some(MSG))?;
         matches(&text, patterns::racer_id, Some(MSG), "", "")?;
         Ok(RacerId(text))
@@ -104,7 +105,7 @@ impl TryFrom<Value> for Days {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        integer(value, 1, 365, "Invalid number of days.").map(|n| Days(narrow(n)))
+        integer(value, 1, 365, crate::said::CHECK_INVALID_NUMBER_OF_DAYS).map(|n| Days(narrow(n)))
     }
 }
 
@@ -117,7 +118,8 @@ impl TryFrom<Value> for ActivityMax {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        integer(value, 1, 200, "Invalid number of puzzles.").map(|n| ActivityMax(narrow(n)))
+        integer(value, 1, 200, crate::said::CHECK_INVALID_NUMBER_OF_PUZZLES)
+            .map(|n| ActivityMax(narrow(n)))
     }
 }
 
@@ -135,23 +137,28 @@ impl TryFrom<Value> for PuzzleRequest {
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
         let sent: SentPuzzleRequest = decode(value, |keys| match keys {
-            ["account"] => Some("Invalid account."),
+            ["account"] => Some(crate::said::CHECK_INVALID_ACCOUNT),
             ["angle"] => Some(THEME),
-            ["difficulty"] => Some("Invalid difficulty."),
-            ["color"] => Some("Invalid colour."),
-            _ => Some("Invalid puzzle request."),
+            ["difficulty"] => Some(crate::said::CHECK_INVALID_DIFFICULTY),
+            ["color"] => Some(crate::said::CHECK_INVALID_COLOUR),
+            _ => Some(crate::said::CHECK_INVALID_PUZZLE_REQUEST),
         })?;
         let account = match sent.account.is_empty() {
             true => sent.account,
             false => username(&sent.account)?,
         };
         angle(&sent.angle)?;
-        let difficulty = Some("Invalid difficulty.");
+        let difficulty = Some(crate::said::CHECK_INVALID_DIFFICULTY);
         one_of(&sent.difficulty, PUZZLE_DIFFICULTIES, difficulty, "")?;
         let color = match sent.color {
             Some(name) => {
                 let side = color::from_name(&name);
-                ensure(side.is_some(), Some("Invalid colour."), "", String::new)?;
+                ensure(
+                    side.is_some(),
+                    Some(crate::said::CHECK_INVALID_COLOUR),
+                    "",
+                    String::new,
+                )?;
                 side
             }
             None => None,
@@ -182,12 +189,12 @@ impl TryFrom<Value> for PuzzleSolveRequest {
         let sent: SentPuzzleSolve = decode(value, |keys| match keys {
             ["account"] => Some(USERNAME),
             ["angle"] => Some(THEME),
-            ["id"] => Some("Invalid puzzle."),
-            _ => Some("Invalid puzzle result."),
+            ["id"] => Some(crate::said::CHECK_INVALID_PUZZLE),
+            _ => Some(crate::said::CHECK_INVALID_PUZZLE_RESULT),
         })?;
         let account = username(&sent.account)?;
         angle(&sent.angle)?;
-        let msg = Some("Invalid puzzle.");
+        let msg = Some(crate::said::CHECK_INVALID_PUZZLE);
         matches(&sent.id, patterns::puzzle_id, msg, "", "")?;
         Ok(PuzzleSolveRequest(PuzzleSolveRequestFields {
             account,
@@ -216,17 +223,29 @@ impl TryFrom<Value> for LocalPuzzleQuery {
     fn try_from(value: Value) -> Result<Self, Refusal> {
         let sent: SentLocalQuery = decode(value, |keys| match keys {
             ["theme"] => Some(THEME),
-            ["minRating" | "maxRating"] => Some("Invalid rating."),
-            ["count"] => Some("Invalid puzzle count."),
-            _ => Some("Invalid puzzle query."),
+            ["minRating" | "maxRating"] => Some(crate::said::CHECK_INVALID_RATING),
+            ["count"] => Some(crate::said::CHECK_INVALID_PUZZLE_COUNT),
+            _ => Some(crate::said::CHECK_INVALID_PUZZLE_QUERY),
         })?;
         if let Some(theme) = &sent.theme {
             angle(theme)?;
         }
         for rating in sent.min_rating.iter().chain(&sent.max_rating) {
-            within(*rating, 0, 4000, Some("Invalid rating."), "")?;
+            within(
+                *rating,
+                0,
+                4000,
+                Some(crate::said::CHECK_INVALID_RATING),
+                "",
+            )?;
         }
-        within(sent.count, 1, 300, Some("Invalid puzzle count."), "")?;
+        within(
+            sent.count,
+            1,
+            300,
+            Some(crate::said::CHECK_INVALID_PUZZLE_COUNT),
+            "",
+        )?;
         Ok(LocalPuzzleQuery(LocalPuzzleQueryFields {
             theme: sent.theme,
             min_rating: sent.min_rating.map(narrow),
@@ -249,13 +268,31 @@ impl TryFrom<Value> for LocalLadderQuery {
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
         let sent: SentLadderQuery = decode(value, |keys| match keys {
-            ["from" | "to"] => Some("Invalid rating."),
-            ["count"] => Some("Invalid puzzle count."),
-            _ => Some("Invalid puzzle query."),
+            ["from" | "to"] => Some(crate::said::CHECK_INVALID_RATING),
+            ["count"] => Some(crate::said::CHECK_INVALID_PUZZLE_COUNT),
+            _ => Some(crate::said::CHECK_INVALID_PUZZLE_QUERY),
         })?;
-        within(sent.from, 0, 4000, Some("Invalid rating."), "")?;
-        within(sent.to, 0, 4000, Some("Invalid rating."), "")?;
-        within(sent.count, 1, 300, Some("Invalid puzzle count."), "")?;
+        within(
+            sent.from,
+            0,
+            4000,
+            Some(crate::said::CHECK_INVALID_RATING),
+            "",
+        )?;
+        within(
+            sent.to,
+            0,
+            4000,
+            Some(crate::said::CHECK_INVALID_RATING),
+            "",
+        )?;
+        within(
+            sent.count,
+            1,
+            300,
+            Some(crate::said::CHECK_INVALID_PUZZLE_COUNT),
+            "",
+        )?;
         Ok(LocalLadderQuery(LocalLadderQueryFields {
             from: narrow(sent.from),
             to: narrow(sent.to),
@@ -308,9 +345,11 @@ impl TryFrom<Value> for PuzzleAttemptInput {
     fn try_from(value: Value) -> Result<Self, Refusal> {
         const MSG: Msg = Some(ATTEMPT);
         let sent: SentAttempt = decode(value, |keys| match keys {
-            ["puzzle", "lastMove"] | ["puzzle", "solution", "[]"] => Some("Invalid move."),
+            ["puzzle", "lastMove"] | ["puzzle", "solution", "[]"] => {
+                Some(crate::said::CHECK_INVALID_MOVE)
+            }
             ["puzzle", "themes", "[]"] => Some(THEME),
-            ["puzzle", "gameId"] => Some("Invalid game id."),
+            ["puzzle", "gameId"] => Some(crate::said::CHECK_INVALID_GAME_ID),
             _ => Some(ATTEMPT),
         })?;
         let puzzle = &sent.puzzle;
@@ -329,7 +368,13 @@ impl TryFrom<Value> for PuzzleAttemptInput {
             within(plays, 0, MAX_SAFE, MSG, "")?;
         }
         if let Some(id) = &puzzle.game_id {
-            matches(id, patterns::game_id, Some("Invalid game id."), "", "")?;
+            matches(
+                id,
+                patterns::game_id,
+                Some(crate::said::CHECK_INVALID_GAME_ID),
+                "",
+                "",
+            )?;
         }
         one_of(&sent.mode, PUZZLE_TRAIN_MODES, MSG, "")?;
         within(sent.found, 0, 32, MSG, "")?;
@@ -393,7 +438,7 @@ impl TryFrom<Value> for PuzzleProgressQuery {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const MSG: &str = "Invalid puzzle history query.";
+        const MSG: crate::said::Said = crate::said::CHECK_INVALID_PUZZLE_HISTORY_QUERY;
         let sent: SentProgressQuery = decode(value, |_| Some(MSG))?;
         local_day(&sent.today, MSG)?;
         within(sent.limit, 1, 500, Some(MSG), "")?;
@@ -420,23 +465,28 @@ impl TryFrom<Value> for RunInput {
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
         let sent: SentRun = decode(value, |keys| match keys {
-            ["kind"] => Some("Invalid kind of run."),
-            ["score"] => Some("Invalid score."),
+            ["kind"] => Some(crate::said::CHECK_INVALID_KIND_OF_RUN),
+            ["score"] => Some(crate::said::CHECK_INVALID_SCORE),
             ["detail", _] => None,
-            _ => Some("Invalid run."),
+            _ => Some(crate::said::CHECK_INVALID_RUN),
         })?;
-        one_of(&sent.kind, RUN_KINDS, Some("Invalid kind of run."), "")?;
-        let msg = Some("Invalid run.");
-        matches(&sent.variant, patterns::run_variant, msg, "", "")?;
+        one_of(
+            &sent.kind,
+            RUN_KINDS,
+            Some(crate::said::CHECK_INVALID_KIND_OF_RUN),
+            "",
+        )?;
+        let msg = Some(crate::said::CHECK_INVALID_RUN);
+        matches(&sent.variant, patterns::run_variant, msg.clone(), "", "")?;
         ensure(
             sent.score.is_finite(),
-            Some("Invalid score."),
+            Some(crate::said::CHECK_INVALID_SCORE),
             "",
             String::new,
         )?;
         within(sent.score, 0.0, 1_000_000.0, None, "score")?;
         for (key, value) in sent.detail.iter() {
-            matches(key, patterns::run_detail_key, msg, "", "")?;
+            matches(key, patterns::run_detail_key, msg.clone(), "", "")?;
             let path = format!("detail.{key}");
             match value {
                 RunDetailValue::Text(text) => max_chars(text, 80, None, &path)?,
@@ -480,7 +530,8 @@ impl TryFrom<Value> for VoiceLimit {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        integer(value, 1, 5000, "Invalid number of entries.").map(|n| VoiceLimit(narrow(n)))
+        integer(value, 1, 5000, crate::said::CHECK_INVALID_NUMBER_OF_ENTRIES)
+            .map(|n| VoiceLimit(narrow(n)))
     }
 }
 
@@ -534,7 +585,12 @@ impl TryFrom<Value> for VoiceAttemptInput {
             max_chars(expected, 20, None, "expected")?;
         }
         if let Some(position) = &sent.fen {
-            fen(position, None, Some("Invalid position."), "fen")?;
+            fen(
+                position,
+                None,
+                Some(crate::said::CHECK_INVALID_POSITION),
+                "fen",
+            )?;
         }
         if let Some(retry) = sent.retry_of {
             within(retry, 1, MAX_SAFE, Some(VOICE), "")?;

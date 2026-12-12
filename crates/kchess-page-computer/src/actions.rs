@@ -3,6 +3,7 @@
 
 use super::page::level_choices;
 use super::*;
+use kchess_ui::text;
 
 impl ComputerPage {
     /// Show the game's level in the picker (a resumed game, or one started from the options).
@@ -202,40 +203,40 @@ impl ComputerPage {
 
     fn ask_now(&mut self, question: Question, window: &mut Window, cx: &mut Context<Self>) {
         let other = if self.user_color() == Color::White {
-            "White"
+            text::SIDE_WHITE
         } else {
-            "Black"
+            text::SIDE_BLACK
         };
         let (title, description, label): (SharedString, SharedString, SharedString) = match question
         {
             Question::NewGame => (
-                "Start a new game?".into(),
-                "Your current game is still in progress and will be lost".into(),
-                "New game".into(),
+                text::computer::START_A_NEW_GAME.into(),
+                text::computer::YOUR_CURRENT_GAME_IS_STILL_IN.into(),
+                text::computer::NEW_GAME.into(),
             ),
             Question::Options => (
-                "Start a new game?".into(),
-                "Your computer game is still in progress and will be lost".into(),
-                "New game".into(),
+                text::computer::START_A_NEW_GAME.into(),
+                text::computer::YOUR_COMPUTER_GAME_IS_STILL_IN.into(),
+                text::computer::NEW_GAME.into(),
             ),
             Question::Resign => (
-                "Resign this game?".into(),
-                "Stockfish wins. The game stays on the board so you can go through it.".into(),
-                "Resign".into(),
+                text::computer::RESIGN_THIS_GAME.into(),
+                text::computer::STOCKFISH_WINS_THE_GAME_STAYS_ON.into(),
+                text::computer::RESIGN.into(),
             ),
             Question::SwitchSides => (
-                format!(
-                    "Play as {}?",
-                    if other == "White" { "Black" } else { "White" }
-                )
+                if other == text::SIDE_WHITE {
+                    text::computer::PLAY_AS_BLACK
+                } else {
+                    text::computer::PLAY_AS_WHITE
+                }
                 .into(),
                 if self.in_progress() {
-                    "Your current game is still in progress. Switching sides starts a new game."
-                        .into()
+                    text::computer::YOUR_CURRENT_GAME_IS_STILL_IN_2.into()
                 } else {
-                    "Switching sides starts a new game".into()
+                    text::computer::SWITCHING_SIDES_STARTS_A_NEW_GAME.into()
                 },
-                "New game".into(),
+                text::computer::NEW_GAME.into(),
             ),
         };
         let page = cx.entity().downgrade();
@@ -248,7 +249,7 @@ impl ComputerPage {
                 description,
                 ok: label,
                 variant: gpui_kit::component::button::ButtonVariant::Primary,
-                cancel: "Cancel".into(),
+                cancel: text::CANCEL.into(),
             },
             move |window, cx| {
                 page.update(cx, |page, cx| {
@@ -293,32 +294,45 @@ impl kchess_ui_nav::page::PageAction for Action {
     fn info(&self) -> kchess_ui_nav::page::ActionInfo {
         use kchess_ui_nav::page::{ActionInfo, ActionRole};
         match self {
-            Action::TakeBack => ActionInfo::new("computer:takeback", "Take back", "undo-2", "undo"),
-            Action::Redo => {
-                ActionInfo::new("computer:redo", "Redo moves", "redo-2", "again forward")
+            Action::TakeBack => ActionInfo::new(
+                "computer:takeback",
+                text::computer::TAKE_BACK,
+                "undo-2",
+                "undo",
+            ),
+            Action::Redo => ActionInfo::new(
+                "computer:redo",
+                text::computer::REDO_MOVES,
+                "redo-2",
+                "again forward",
+            ),
+            Action::Resign => {
+                ActionInfo::new("computer:resign", text::computer::RESIGN, "flag", "give up")
             }
-            Action::Resign => ActionInfo::new("computer:resign", "Resign", "flag", "give up"),
-            Action::NewGame => {
-                ActionInfo::new("computer:new-game", "New game", "rotate-ccw", "restart")
-                    .role(ActionRole::New)
-            }
+            Action::NewGame => ActionInfo::new(
+                "computer:new-game",
+                text::computer::NEW_GAME,
+                "rotate-ccw",
+                "restart",
+            )
+            .role(ActionRole::New),
             Action::SwitchSides => ActionInfo::new(
                 "computer:switch-sides",
-                "Switch sides",
+                text::computer::SWITCH_SIDES,
                 "repeat",
                 "colour color",
             ),
             Action::Flip => ActionInfo::flip("computer:flip"),
             Action::CopyPgn => ActionInfo::new(
                 "computer:copy-pgn",
-                "Copy PGN",
+                text::computer::COPY_PGN,
                 "copy",
                 "game moves clipboard",
             )
             .role(ActionRole::Copy),
             Action::Review => ActionInfo::new(
                 "computer:review",
-                "Review game",
+                text::computer::REVIEW_GAME,
                 "microscope",
                 "analyse analysis",
             ),

@@ -3,6 +3,7 @@ use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::component::{Selectable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::text;
 
 use crate::assets::icon;
 
@@ -141,7 +142,7 @@ impl PrimaryMenu {
             })
             .collect();
         let popup = PopupMenu::build(window, cx, move |menu, window, cx| {
-            let menu = menu.accessibility_label("Menu").min_w(px(200.));
+            let menu = menu.accessibility_label(text::app::MENU).min_w(px(200.));
             let menu = match focused.clone() {
                 Some(focused) => menu.action_context(focused),
                 None => menu,
@@ -311,9 +312,9 @@ impl Render for PrimaryMenu {
                         .small()
                         .size(kchess_ui::widgets::ICON_TARGET)
                         .icon(icon("ellipsis-vertical"))
-                        .accessibility_label("Menu")
+                        .accessibility_label(text::app::MENU)
                         .selected(open.is_some())
-                        .tooltip_with_action("Menu", &crate::menu::ShowMenu, None)
+                        .tooltip_with_action(text::app::MENU, &crate::menu::ShowMenu, None)
                         .on_click(cx.listener(|this, _, window, cx| this.toggle(window, cx))),
                 )
                 .when_some(open, |button, popup| {

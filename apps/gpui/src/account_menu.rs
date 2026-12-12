@@ -2,11 +2,12 @@
 
 use crate::theme::icon_size;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::h_flex;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
+use kchess_ui::text;
 
 use crate::assets::icon;
 use crate::theme::Palette;
@@ -43,7 +44,7 @@ pub(crate) fn menu_button(expanded: bool, cx: &App) -> AnyElement {
     let can_connect = crate::network::online(cx) && !accounts.busy;
     let (glyph, label) = match &active {
         Some(active) => (icon("user"), format!("@{active}")),
-        None => (icon("log-in"), "Connect Lichess".to_string()),
+        None => (icon("log-in"), text::CONNECT_LICHESS.to_string()),
     };
     let target = handle.downgrade();
     // A navigation row: the label between the icon and a dimmed up-down chevron; elevated while
@@ -72,7 +73,7 @@ pub(crate) fn menu_button(expanded: bool, cx: &App) -> AnyElement {
                 }),
         )
         .accessibility_label(match &active {
-            Some(_) => format!("{label} account menu"),
+            Some(_) => text::app::account_menu(&label),
             None => label.clone(),
         })
         // On the rail the icon stands alone: name the account as the footer's other buttons do.
@@ -115,9 +116,9 @@ fn account_items(
     menu = menu
         .item(
             PopupMenuItem::new(if active.is_none() {
-                "Connect Lichess account"
+                text::app::CONNECT_LICHESS_ACCOUNT
             } else {
-                "Connect another account"
+                text::app::CONNECT_ANOTHER_ACCOUNT
             })
             .icon(icon("user-plus"))
             .disabled(!can_connect)
@@ -127,21 +128,21 @@ fn account_items(
         )
         .separator()
         .item(
-            PopupMenuItem::new("What's new")
+            PopupMenuItem::new(text::app::WHATS_NEW)
                 .icon(icon("rocket"))
                 .on_click(|_, window, cx| crate::whats_new::open(window, cx)),
         )
         .item(
-            PopupMenuItem::new("Report a problem…")
+            PopupMenuItem::new(text::app::REPORT_A_PROBLEM_2)
                 .icon(icon("message-circle"))
                 .on_click(|_, window, cx| crate::report::open(window, cx)),
         );
     if let Some(active) = active {
         menu = menu.separator().item(
             PopupMenuItem::new(if several {
-                format!("Log out @{active}")
+                text::app::log_out(active)
             } else {
-                "Log out".into()
+                text::app::LOG_OUT_2.into()
             })
             .icon(icon("log-out"))
             .on_click(account_action(target, |accounts, window, cx| {
@@ -150,7 +151,7 @@ fn account_items(
         );
         if several {
             menu = menu.item(
-                PopupMenuItem::new("Log out all accounts")
+                PopupMenuItem::new(text::app::LOG_OUT_ALL_ACCOUNTS)
                     .icon(icon("log-out"))
                     .on_click(account_action(target, |accounts, window, cx| {
                         accounts.logout(true, window, cx)
@@ -169,7 +170,7 @@ fn account_pages(
     connected: &[String],
 ) -> PopupMenu {
     if connected.len() > 1 {
-        menu = menu.label("Play as");
+        menu = menu.label(text::app::PLAY_AS);
         for name in connected {
             let (name, target) = (name.clone(), target.clone());
             menu = menu.item(
@@ -186,12 +187,16 @@ fn account_pages(
     }
     let profile = active.clone();
     // The Settings button sits beside this one; the menu goes to its accounts.
-    menu =
-        menu.item(PopupMenuItem::new("Profile").icon(icon("user")).on_click(
-            move |_, window, cx| crate::pages::players::open_player(&profile, window, cx),
-        ))
+    menu = menu
         .item(
-            PopupMenuItem::new("Manage accounts")
+            PopupMenuItem::new(text::app::PROFILE)
+                .icon(icon("user"))
+                .on_click(move |_, window, cx| {
+                    crate::pages::players::open_player(&profile, window, cx)
+                }),
+        )
+        .item(
+            PopupMenuItem::new(text::app::MANAGE_ACCOUNTS)
                 .icon(icon("users"))
                 .on_click(|_, window, cx| {
                     crate::shell::open_settings(

@@ -2,6 +2,7 @@
 //! unfinished game resumed.
 
 use super::*;
+use kchess_ui::text;
 
 impl Steps for ComputerPage {
     fn steps(&self, _: &App) -> Option<(usize, usize)> {
@@ -35,7 +36,7 @@ impl Resumes for ComputerPage {
                         self.game = game;
                     }
                     Err(cause) => {
-                        self.log_warn(&format!("The saved game could not be read: {cause}"))
+                        self.log_warn(&text::computer::the_saved_game_could_not_be(&cause))
                     }
                 }
             }
@@ -93,7 +94,7 @@ impl ComputerPage {
         match self.game.opponent() {
             Opponent::Player(sparring) => sparring.player.into(),
             Opponent::People(band) => human::name(band).into(),
-            Opponent::Engine => SharedString::new_static("Stockfish"),
+            Opponent::Engine => text::computer::STOCKFISH.text(),
         }
     }
 
@@ -113,9 +114,10 @@ impl ComputerPage {
     /// Review the game on the analysis board, opened at the move being looked at, with the
     /// level Stockfish played at (or the people it played like).
     pub(crate) fn review_game(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let level = || format!("Stockfish ({})", engine_levels::label(self.game.level()));
+        let level =
+            || text::computer::stockfish_3(text::said(&engine_levels::label(self.game.level())));
         let engine = match self.game.opponent() {
-            Opponent::Player(sparring) => format!("{} as {}", level(), sparring.player),
+            Opponent::Player(sparring) => text::computer::as_text(level(), &sparring.player),
             Opponent::People(band) => human::name(band),
             Opponent::Engine => level(),
         };

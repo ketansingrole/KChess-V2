@@ -2,9 +2,10 @@
 //! detail, and score; the account's own row lit. A team battle's teams draw with it too. Arena, Swiss, team-battle and broadcast standings
 //! all draw with it, with `widgets::pager` for their pages.
 
-use gpui_kit::component::h_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::icon;
 use kchess_ui::space;
 use kchess_ui::theme::font;
@@ -107,7 +108,7 @@ pub fn standings_rows_linked<'a>(
             .child(
                 h_flex()
                     .w(px(48.))
-                    .justify_end()
+                    .justify_row_end()
                     .gap(space::XXS)
                     .font_weight(FontWeight::MEDIUM)
                     .when(row.hot, |score| {

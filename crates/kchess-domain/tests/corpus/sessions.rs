@@ -361,7 +361,9 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
             {
                 host.now = reads.now();
             }
-            let effects = game.start(Some(setup), Some(clock), &host)?;
+            let effects = game
+                .start(Some(setup), Some(clock), &host)
+                .map_err(|e| e.message())?;
             let fields = [
                 "setup", "clock", "moves", "ply", "resigned", "flagged", "times",
             ];
@@ -426,7 +428,7 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
                 .is_none_or(|clock| clock.white.checked().is_ok() && clock.black.checked().is_ok())
                 && Board::new(setup.clone(), Vec::new()).is_ok();
             let at = if legal { reads.now() } else { 0.0 };
-            game.start(setup, clock, at)?;
+            game.start(setup, clock, at).map_err(|e| e.message())?;
             Ok((Value::Null, false))
         }),
         "localResign" => local_step(args, |game, inputs, _| {
@@ -622,9 +624,17 @@ fn computer_view(inputs: &[Value], reads: &mut Reads) -> Result<Done, String> {
     {
         "over" => json!(game.over()),
         "winner" => json!(game.winner().map(color::name)),
-        "result" => to_value(&game.result()),
+        "result" => {
+            let verdict = game.result();
+            let mut value = to_value(&verdict);
+            if let Some(verdict) = &verdict {
+                value["title"] = json!(verdict.title.english());
+                value["detail"] = json!(verdict.detail.english());
+            }
+            value
+        }
         "running" => json!(game.running()),
-        "draw" => json!(game.draw()),
+        "draw" => json!(game.draw().map(kchess_domain::said::Said::english)),
         "remaining" => {
             let color = side(
                 query

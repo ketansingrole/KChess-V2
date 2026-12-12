@@ -1,0 +1,76 @@
+use super::{Argument, Count, Message, arguments, format};
+
+labels! {
+    NO_STREAK_NOW = "insights-no-streak-now";
+    SCORE = "insights-score";
+    STREAKS = "insights-streaks";
+    ACCURACY = "insights-accuracy";
+    NO_SAVED_ONLINE_GAMES_TO_EXPLORE = "insights-no-saved-online-games-to-explore";
+    INSIGHTS_FINDS_PATTERNS_IN_YOUR_SYNCED = "insights-insights-finds-patterns-in-your-synced";
+    FOLLOW_A_PLAYER = "insights-follow-a-player";
+    ANALYSE_A_PGN = "insights-analyse-a-pgn";
+    NO_FINISHED_GAMES_MATCH = "insights-no-finished-games-match";
+    SYNC_GAMES_FROM_HISTORY_OR_WIDEN = "insights-sync-games-from-history-or-widen";
+    OPEN_HISTORY = "insights-open-history";
+    LOADING_INSIGHTS = "insights-loading-insights";
+    WIDEN_THE_FILTERS_TO_INCLUDE_MORE = "insights-widen-the-filters-to-include-more";
+    ACCOUNT = "insights-account";
+    SPEED = "insights-speed";
+    PERIOD = "insights-period";
+    RATED_OR_CASUAL = "insights-rated-or-casual";
+    VARIANT = "insights-variant";
+    BY_CLOCK = "insights-by-clock";
+    SHORT_OF_TIME = "insights-short-of-time";
+    TIME_TO_SPARE = "insights-time-to-spare";
+    BY_COLOUR = "insights-by-colour";
+    BY_SPEED = "insights-by-speed";
+    BY_OPPONENT_RATING = "insights-by-opponent-rating";
+    BY_GAME_LENGTH = "insights-by-game-length";
+    BY_DAY = "insights-by-day";
+    BY_TIME_OF_DAY = "insights-by-time-of-day";
+    HOW_GAMES_ENDED = "insights-how-games-ended";
+    ALL_SPEEDS = "insights-all-speeds";
+    ALL_TIME = "insights-all-time";
+    LAST_30_DAYS = "insights-last-30-days";
+    LAST_90_DAYS = "insights-last-90-days";
+    LAST_YEAR = "insights-last-year";
+    RATED_AND_CASUAL = "insights-rated-and-casual";
+    RATED_ONLY = "insights-rated-only";
+    CASUAL_ONLY = "insights-casual-only";
+    STANDARD = "insights-standard";
+    BLUNDERS_PER_100_MOVES_SHORT_OF = "insights-blunders-per-100-moves-short-of";
+    OPENING = "insights-opening";
+    MIDDLEGAME = "insights-middlegame";
+    ENDGAME = "insights-endgame";
+    TIME_USE = "insights-time-use";
+    THEIR_PAWN_STRUCTURES = "insights-their-pawn-structures";
+    OPPONENTS_PAWN_STRUCTURES = "insights-opponents-pawn-structures";
+    YOUR_PAWN_STRUCTURES = "insights-your-pawn-structures";
+    TACTICS_YOU_MISS = "insights-tactics-you-miss";
+    GET_THE_TABLEBASES = "insights-get-the-tablebases";
+    ENDGAMES = "insights-endgames";
+    WON_ENDGAMES = "insights-won-endgames";
+    DRAWN_ENDGAMES = "insights-drawn-endgames";
+    NO_OPENING_HAS_TWO_SYNCED_GAMES = "insights-no-opening-has-two-synced-games";
+}
+
+messages! {
+    fn in_a_row_now(f64: impl Argument) = "insights-in-a-row-now";
+    fn in_a_row_now_2(current: impl Argument, current2: impl Argument) = "insights-in-a-row-now-2";
+    fn acpl(round: impl Argument) = "insights-acpl";
+    fn won_drawn_lost(win: impl Argument, draw: impl Argument, loss: impl Argument) = "insights-won-drawn-lost";
+    fn min_s(whole: impl Argument, whole2: impl Argument) = "insights-min-s";
+    fn with_time_to_spare(rate: impl Argument) = "insights-with-time-to-spare";
+    fn clock_at_move(at_move: impl Argument) = "insights-clock-at-move";
+    fn left(round: impl Argument) = "insights-left";
+    fn opponent(round: impl Argument) = "insights-opponent";
+    fn a_move(seconds: impl Argument) = "insights-a-move";
+    fn of_time(round: impl Argument, whose: impl Argument) = "insights-of-time";
+    fn times(moves: impl Argument) = "insights-times";
+    fn let_go(let_go: impl Argument) = "insights-let-go";
+    fn let_go_2(material: impl Argument, let_go: impl Argument) = "insights-let-go-2";
+    fn best_weakest_at_least_5_games(top: impl Argument, bottom: impl Argument) = "insights-best-weakest-at-least-5-games";
+    fn as_white(as_white: impl Argument) = "insights-as-white";
+    fn wins_count(count: Count) = "insights-wins-count";
+    fn games_with_clocks(count: Count) = "insights-games-with-clocks";
+}

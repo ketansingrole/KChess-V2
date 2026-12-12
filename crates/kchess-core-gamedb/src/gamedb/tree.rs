@@ -128,7 +128,10 @@ pub(crate) struct TreeBuilder {
 }
 
 fn io(error: std::io::Error) -> CoreError {
-    CoreError::caused_by("Could not write the opening tree.", error)
+    CoreError::caused_by(
+        kchess_contracts::said::COULD_NOT_WRITE_THE_OPENING_TREE,
+        error,
+    )
 }
 
 impl TreeBuilder {
@@ -210,7 +213,7 @@ impl TreeBuilder {
         let mut written = 0u64;
         self.merged(|key, mv, s| {
             if written.is_multiple_of(65_536) && cancelled() {
-                return Err(CoreError::new("Import cancelled."));
+                return Err(CoreError::new(kchess_contracts::said::IMPORT_CANCELLED));
             }
             written += 1;
             if !adding {

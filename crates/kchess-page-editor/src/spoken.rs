@@ -1,5 +1,6 @@
 use gpui_kit::*;
 use kchess_domain::voice::{self, EditorAction};
+use kchess_ui::text;
 use kchess_ui_audio::voice::{Attempt, VoiceEvent, VoiceOutcome, VoiceSource};
 use shakmaty::Color;
 
@@ -50,7 +51,13 @@ impl EditorPage {
             fen: fen.as_deref(),
         };
         kchess_ui_audio::voice::log(&attempt, None, cx);
-        let side = |color: &str| if color == "white" { "White" } else { "Black" };
+        let side = |color: &str| {
+            if color == "white" {
+                text::SIDE_WHITE
+            } else {
+                text::SIDE_BLACK
+            }
+        };
         let feedback = match action {
             Some(EditorAction::Place {
                 square,
@@ -59,19 +66,19 @@ impl EditorPage {
             }) => {
                 self.last_color = if color == "white" { "white" } else { "black" };
                 self.put_piece(&square, Some((color.as_str(), role)), cx);
-                format!("{} {role} on {}", side(&color), square.to_uppercase())
+                text::editor::on(side(&color), role, square.to_uppercase())
             }
             Some(EditorAction::Remove { square }) => {
                 self.put_piece(&square, None, cx);
-                format!("Cleared {}", square.to_uppercase())
+                text::editor::cleared(square.to_uppercase())
             }
             Some(EditorAction::Clear) => {
                 self.clear_board(cx);
-                "Board cleared".into()
+                text::editor::BOARD_CLEARED.into()
             }
             Some(EditorAction::Start) => {
                 self.start_position(cx);
-                "Starting position".into()
+                text::editor::STARTING_POSITION.into()
             }
             Some(EditorAction::Turn { color }) => {
                 self.set_turn(
@@ -82,24 +89,21 @@ impl EditorPage {
                     },
                     cx,
                 );
-                format!("{} to move", side(&color))
+                text::editor::to_move(side(&color))
             }
             Some(EditorAction::Flip) => {
                 self.flip(cx);
-                "Board flipped".into()
+                text::editor::BOARD_FLIPPED.into()
             }
             Some(EditorAction::Analyze) => match self.problem() {
-                Some(problem) => format!("Can't analyse yet: {problem}"),
+                Some(problem) => text::editor::cant_analyse_yet(&problem),
                 None => {
                     self.analyse(window, cx);
                     String::new()
                 }
             },
-            _ if heard.unclear => "Did not catch that. Try “white knight F three”.".into(),
-            _ => format!(
-                "Heard “{}”. Try “white knight F three”, “remove E four” or “clear board”.",
-                heard.text
-            ),
+            _ if heard.unclear => text::editor::DIDNT_CATCH_THAT_TRY_WHITE_KNIGHT.into(),
+            _ => text::editor::heard_try_white_knight_f_three(&heard.text),
         };
         self.voice.feedback = (!feedback.is_empty()).then(|| feedback.into());
         cx.notify();

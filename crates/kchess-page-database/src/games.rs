@@ -17,6 +17,7 @@ use kchess_contracts::types::{DatabaseSource, GameDbQueryFields, GameDbRow, Game
 use kchess_ui::icon;
 use kchess_ui::notice::Notice;
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::text;
 use kchess_ui_nav::link::Link;
 
 impl DatabasePage {
@@ -108,29 +109,27 @@ impl DatabasePage {
         };
         let (title, description) = match game {
             Some(game) => (
-                "Delete this game?".to_string(),
-                format!(
-                    "{} against {} is removed from {}.",
-                    game.white, game.black, info.name
-                ),
+                text::database::DELETE_THIS_GAME.to_string(),
+                text::database::against_is_removed_from(&game.white, &game.black, &info.name),
             ),
             None => (
-                format!(
-                    "Delete {}?",
-                    widgets::format_counted(count as f64, "game", "games")
-                ),
-                format!(
-                    "Every game this search finds is removed from {}.",
-                    info.name
-                ),
+                text::database::delete(text::games_count(text::Count::of(count as f64))),
+                text::database::every_game_this_search_finds_is(&info.name),
             ),
         };
-        widgets::confirm_danger(window, cx, title, description, "Delete", move |_, cx| {
-            let db = cx.global::<GameDbHandle>().0.clone();
-            db.update(cx, |db, cx| {
-                db.delete_games(info.id.clone(), chosen.clone(), cx)
-            });
-        });
+        widgets::confirm_danger(
+            window,
+            cx,
+            title,
+            description,
+            text::database::DELETE_2,
+            move |_, cx| {
+                let db = cx.global::<GameDbHandle>().0.clone();
+                db.update(cx, |db, cx| {
+                    db.delete_games(info.id.clone(), chosen.clone(), cx)
+                });
+            },
+        );
     }
 
     /// Copies the `chosen` games to a database picked in a dialog.
@@ -180,14 +179,13 @@ impl DatabasePage {
             };
             cx.update(|window, cx| match saved {
                 Ok(saved) => window.push_notice(
-                    Notice::success(format!(
-                        "{} saved",
-                        widgets::format_counted(saved as f64, "game", "games")
-                    )),
+                    Notice::success(text::database::saved(text::games_count(text::Count::of(
+                        saved as f64,
+                    )))),
                     cx,
                 ),
                 Err(cause) => kchess_ui_app::notifications::error(
-                    Some("Could not save the games"),
+                    Some(text::database::COULD_NOT_SAVE_THE_GAMES.as_str()),
                     cause,
                     window,
                     cx,
@@ -265,7 +263,7 @@ impl DatabasePage {
                     kchess_ui_nav::link::follow(link, window, cx)
                 }
                 Err(cause) => kchess_ui_app::notifications::error(
-                    Some("Could not open the game"),
+                    Some(text::database::COULD_NOT_OPEN_THE_GAME.as_str()),
                     loading::failure("database", &cause),
                     window,
                     cx,
@@ -326,7 +324,7 @@ impl GamesMenu {
         let menu = players.into_iter().fold(menu, |menu, name| {
             let page = self.page.clone();
             menu.item(
-                PopupMenuItem::new(format!("About {name}"))
+                PopupMenuItem::new(text::database::about(&name))
                     .icon(icon("user"))
                     .on_click(move |_, window, cx| {
                         let name = name.clone();
@@ -344,7 +342,7 @@ impl GamesMenu {
             Some((game, event)) => {
                 let page = self.page.clone();
                 menu.item(
-                    PopupMenuItem::new("Event table")
+                    PopupMenuItem::new(text::database::EVENT_TABLE)
                         .icon(icon("trophy"))
                         .on_click(move |_, window, cx| {
                             let event = event.clone();
@@ -360,7 +358,7 @@ impl GamesMenu {
             Some(game) => {
                 let page = self.page.clone();
                 menu.item(
-                    PopupMenuItem::new("Guess the move")
+                    PopupMenuItem::new(text::database::GUESS_THE_MOVE)
                         .icon(icon("target"))
                         .on_click(move |_, window, cx| {
                             page.update(cx, |page, cx| page.guess(&game, window, cx))
@@ -383,7 +381,7 @@ impl GamesMenu {
         let menu = self.game_items(menu);
         menu.when(!self.busy, |menu| {
             menu.item(
-                PopupMenuItem::new("Copy to database…")
+                PopupMenuItem::new(text::database::COPY_TO_DATABASE)
                     .icon(icon("copy"))
                     .on_click(move |_, window, cx| {
                         copy.page
@@ -395,7 +393,7 @@ impl GamesMenu {
             )
         })
         .item(
-            PopupMenuItem::new("Save as PGN…")
+            PopupMenuItem::new(text::database::SAVE_AS_PGN)
                 .icon(icon("download"))
                 .on_click(move |_, window, cx| {
                     export
@@ -409,7 +407,7 @@ impl GamesMenu {
         // Games found, as one chapter: one game alone has nothing to merge.
         .when(self.game.is_none(), |menu| {
             menu.item(
-                PopupMenuItem::new("Merge into a study…")
+                PopupMenuItem::new(text::database::MERGE_INTO_A_STUDY)
                     .icon(icon("book-plus"))
                     .on_click(move |_, window, cx| {
                         merge
@@ -424,9 +422,9 @@ impl GamesMenu {
         .when(!self.busy && self.editable, |menu| {
             menu.separator().item(
                 PopupMenuItem::new(if self.game.is_some() {
-                    "Delete game"
+                    text::database::DELETE_GAME
                 } else {
-                    "Delete these games…"
+                    text::database::DELETE_THESE_GAMES
                 })
                 .icon(icon("trash-2"))
                 .on_click(move |_, window, cx| {

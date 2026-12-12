@@ -2,7 +2,9 @@ mod buttons;
 mod drawn_through;
 mod dropped_failure;
 mod icon_per_label;
+mod literal_text;
 mod motion;
+mod physical_edge;
 mod render;
 mod unguarded_answer;
 mod unlogged_failure;
@@ -588,6 +590,22 @@ pub fn check(repo: &Path) -> Result {
             findings.retain(|finding| {
                 ![Theme::Color.name(), Theme::Shadow.name(), "raw_opacity"].contains(&finding.lint)
             });
+        }
+        if literal_text::migrated(path) {
+            let lines: Vec<&str> = text.lines().collect();
+            findings.extend(
+                literal_text::found(&file)
+                    .into_iter()
+                    .filter(|finding| !allowed(&lines, finding.line, finding.lint)),
+            );
+        }
+        if physical_edge::applies_to(path) {
+            let lines: Vec<&str> = text.lines().collect();
+            findings.extend(
+                physical_edge::found(&file)
+                    .into_iter()
+                    .filter(|finding| !allowed(&lines, finding.line, finding.lint)),
+            );
         }
         if path.contains(WIDGETS_DIR) {
             findings.retain(|finding| finding.lint != "hand_built_try_again");

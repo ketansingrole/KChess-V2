@@ -18,10 +18,12 @@ use crate::theme::font;
 use crate::theme::icon_size;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::{Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, WindowExt as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
+use kchess_ui::text;
 
 use crate::assets::icon;
 use crate::theme::Palette;
@@ -173,7 +175,7 @@ pub(crate) fn open(window: &mut Window, cx: &mut App) {
         let palette = *cx.global::<Palette>();
         let (width, room) = room(window, px(180.));
         dialog
-            .title("What's new")
+            .title(text::app::WHATS_NEW)
             .w(width)
             .child(list(&releases, &palette, room))
     });
@@ -183,7 +185,7 @@ pub(crate) fn open(window: &mut Window, cx: &mut App) {
 fn skip_box(cx: &App) -> Checkbox {
     Checkbox::new("whats-new-skip")
         .checked(!crate::settings::frontend(cx).update_show_notes)
-        .label("Don't show what's new with updates")
+        .label(text::app::DONT_SHOW_WHATS_NEW_WITH_UPDATES.text())
         .on_click(|checked, _, cx| {
             let show = !*checked;
             crate::settings::change(cx, move |s| s.frontend.update_show_notes = show);
@@ -204,11 +206,11 @@ pub(crate) fn open_after_update(releases: Vec<Release>, window: &mut Window, cx:
                 Button::new("whats-new-close")
                     .primary()
                     .small()
-                    .label("Close")
+                    .label(text::app::CLOSE)
                     .on_click(|_, window, cx| window.close_dialog(cx)),
             );
         dialog
-            .title("What's new")
+            .title(text::app::WHATS_NEW)
             .w(width)
             .child(list(&releases, &palette, room))
             .footer(footer)
@@ -241,7 +243,7 @@ pub(crate) fn open_before_update(
                 Button::new("whats-new-cancel")
                     .outline()
                     .small()
-                    .label("Cancel")
+                    .label(text::CANCEL)
                     .on_click(|_, window, cx| window.close_dialog(cx)),
             )
             .child(
@@ -249,7 +251,7 @@ pub(crate) fn open_before_update(
                     .small()
                     .when(cost.is_some(), |button| button.danger())
                     .when(cost.is_none(), |button| button.primary())
-                    .label("Restart and install")
+                    .label(text::app::RESTART_AND_INSTALL)
                     .on_click(move |_, window, cx| {
                         window.close_dialog(cx);
                         crate::prefs::set(cx, ViewPreference::WhatsNewSeen(Some(version.clone())));
@@ -257,7 +259,7 @@ pub(crate) fn open_before_update(
                     }),
             );
         dialog
-            .title("What's new")
+            .title(text::app::WHATS_NEW)
             .w(width)
             .child(
                 v_flex()
@@ -358,7 +360,7 @@ fn release_block(index: usize, release: &Release, palette: &Palette) -> impl Int
     let untitled = release.items.iter().filter(|item| item.kind.is_none());
     // "KChess 2026.11.9"; the unreleased notes a development build shows are "Unreleased".
     let name = match kchess_delta::Version::parse(&release.version) {
-        Some(_) => format!("KChess {}", release.version),
+        Some(_) => text::app::kchess_3(&release.version),
         None => release.version.clone(),
     };
     v_flex()
@@ -411,7 +413,7 @@ fn list(releases: &[Release], palette: &Palette, height: Pixels) -> impl IntoEle
                 div()
                     .text_size(font::BODY)
                     .text_color(palette.text_muted)
-                    .child("No release notes in this build"),
+                    .child(text::app::NO_RELEASE_NOTES_IN_THIS_BUILD),
             )
         })
         .children(

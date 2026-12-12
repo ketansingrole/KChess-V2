@@ -1,3 +1,5 @@
+use kchess_ui::relabel::Placeholder as _;
+use kchess_ui::text;
 use std::path::PathBuf;
 
 use gpui_kit::base::TestSupportExt as _;
@@ -34,7 +36,7 @@ pub(crate) fn open(window: &mut Window, cx: &mut App) {
     let problem = cx.new(|cx| {
         TextareaState::new(window, cx)
             .rows(6)
-            .placeholder("What happened, and what did you expect?")
+            .placeholder_in_language(text::app::WHAT_HAPPENED_AND_WHAT_DID_YOU, window, cx)
     });
     let focus = problem.read(cx).focus_handle(cx);
     let report = cx.new(|_| Report {
@@ -50,7 +52,7 @@ pub(crate) fn open(window: &mut Window, cx: &mut App) {
             None => Button::new("report-save")
                 .primary()
                 .icon(crate::assets::icon("file-text"))
-                .label("Save report…")
+                .label(text::app::SAVE_REPORT)
                 .loading(state.saving)
                 .on_click({
                     let report = report.clone();
@@ -59,7 +61,7 @@ pub(crate) fn open(window: &mut Window, cx: &mut App) {
             Some(_) => Button::new("report-open-issue")
                 .primary()
                 .icon(crate::assets::icon("external-link"))
-                .label("Open the issue page")
+                .label(text::app::OPEN_THE_ISSUE_PAGE)
                 .on_click({
                     let report = report.clone();
                     move |_, _, cx| {
@@ -70,7 +72,7 @@ pub(crate) fn open(window: &mut Window, cx: &mut App) {
         };
         let error = state.error.clone().map(|error| ("report-error", error));
         dialog
-            .title("Report a Problem")
+            .title(text::app::REPORT_A_PROBLEM_4)
             .w(px(520.))
             .child(report.clone())
             .footer(crate::widgets::dialog_footer(
@@ -79,9 +81,9 @@ pub(crate) fn open(window: &mut Window, cx: &mut App) {
                 [
                     Button::new("report-cancel")
                         .label(if state.saved.is_some() {
-                            "Done"
+                            text::app::DONE
                         } else {
-                            "Cancel"
+                            text::CANCEL
                         })
                         .on_click(|_, window, cx| window.close_dialog(cx))
                         .into_any_element(),
@@ -141,12 +143,10 @@ impl Report {
 impl Render for Report {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
-        let attached = format!(
-            "KChess {} on {} ({}), and its recent log. Tokens, passwords and email addresses are \
-             removed.",
+        let attached = text::app::kchess_on_and_its_recent_log(
             crate::updates::current_version(),
             platform_name(),
-            std::env::consts::ARCH
+            std::env::consts::ARCH,
         );
         v_flex()
             .id("report")
@@ -156,15 +156,15 @@ impl Render for Report {
                 div()
                     .text_size(font::BODY)
                     .text_color(palette.text_muted)
-                    .child("Say what you were doing when it went wrong. KChess saves this with what it knows about itself, for you to attach to your report."),
+                    .child(text::app::SAY_WHAT_YOU_WERE_DOING_WHEN),
             )
-            .child(Textarea::new(&self.problem).aria_label("What happened"))
+            .child(Textarea::new(&self.problem).aria_label(text::app::WHAT_HAPPENED))
             .child(
                 v_flex()
                     .gap(space::XXS)
                     .text_size(font::SMALL)
                     .text_color(palette.text_muted)
-                    .child(div().text_color(palette.text).child("Attached"))
+                    .child(div().text_color(palette.text).child(text::app::ATTACHED))
                     .child(attached),
             )
             .children(self.saved.as_ref().map(|path| {
@@ -173,10 +173,11 @@ impl Render for Report {
                     .test_support()
                     .text_size(font::BODY)
                     .text_color(palette.success)
-                    .child(format!(
-                        "Saved {}. Attach it to a new issue on the issue page.",
-                        path.file_name()
-                            .map_or_else(|| path.display().to_string(), |name| name.to_string_lossy().into_owned())
+                    .child(text::app::saved_attach_it_to_a_new(
+                        path.file_name().map_or_else(
+                            || path.display().to_string(),
+                            |name| name.to_string_lossy().into_owned(),
+                        ),
                     ))
             }))
     }
@@ -185,8 +186,8 @@ impl Render for Report {
 fn platform_name() -> &'static str {
     match std::env::consts::OS {
         "macos" => "macOS",
-        "windows" => "Windows",
-        "linux" => "Linux",
+        "windows" => text::app::WINDOWS.as_str(),
+        "linux" => text::app::LINUX.as_str(),
         other => other,
     }
 }
@@ -197,13 +198,12 @@ fn issue_address(problem: &str) -> String {
         .next()
         .map(|line| line.chars().take(80).collect::<String>())
         .filter(|line| !line.is_empty())
-        .unwrap_or_else(|| "A problem in KChess".to_string());
-    let body = format!(
-        "{}\n\nKChess {} on {} ({})\n\nThe diagnostics file saved by Report a Problem is attached.",
+        .unwrap_or_else(|| text::app::A_PROBLEM_IN_KCHESS.to_string());
+    let body = text::app::kchess_on_the_diagnostics_file_saved(
         kchess_host::redact(problem),
         crate::updates::current_version(),
         platform_name(),
-        std::env::consts::ARCH
+        std::env::consts::ARCH,
     );
     format!(
         "{}/new?title={}&body={}",

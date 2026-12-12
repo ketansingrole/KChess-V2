@@ -19,7 +19,8 @@ use kchess_contracts::types::{GamesUpdate, LiveGame, UsageKind};
 pub(crate) const REFRESH: Duration = Duration::from_secs(10);
 const MOST_BOARDS: usize = 100;
 
-const PANICKED: &str = "The games stopped after an internal error. Try again.";
+const PANICKED: kchess_contracts::said::Said =
+    kchess_contracts::said::THE_GAMES_STOPPED_AFTER_AN_INTERNAL_ERROR;
 
 struct Boards {
     stream_id: String,
@@ -106,7 +107,8 @@ impl GameStreams {
     }
 
     pub async fn add_boards(&self, session: u64, ids: Vec<String>) -> CoreResult<()> {
-        let closed = || CoreError::new("These boards are no longer being watched.");
+        let closed =
+            || CoreError::new(kchess_contracts::said::THESE_BOARDS_ARE_NO_LONGER_BEING_WATCHED);
         let (boards, token) = {
             let registry = lock(&self.registry);
             let running = registry.running.get(&session).ok_or_else(closed)?;
@@ -124,7 +126,7 @@ impl GameStreams {
             return Ok(());
         }
         if lock(&boards.ids).len() + new.len() > MOST_BOARDS {
-            return Err(CoreError::new("Too many games."));
+            return Err(CoreError::new(kchess_contracts::said::TOO_MANY_GAMES));
         }
         let mut opened = boards.opened.subscribe();
         tokio::select! {
@@ -209,7 +211,7 @@ impl GameStreams {
         session: u64,
         token: &CancellationToken,
         ended: Option<bool>,
-        error: Option<String>,
+        error: Option<kchess_contracts::said::Said>,
     ) {
         if token.is_cancelled() {
             return;
@@ -254,9 +256,9 @@ impl GameStreams {
                     &format!("{what}: {}", cause.message),
                 );
                 Some(if cause.message.is_empty() {
-                    "The games stopped. Try again.".to_string()
+                    kchess_contracts::said::THE_GAMES_STOPPED_TRY_AGAIN
                 } else {
-                    cause.message
+                    cause.said
                 })
             }
         };
@@ -291,7 +293,10 @@ impl GameStreams {
                     },
                     |line| {
                         let raw: Value = serde_json::from_str(line).map_err(|cause| {
-                            CoreError::caused_by("Lichess sent an unreadable game record.", cause)
+                            CoreError::caused_by(
+                                kchess_contracts::said::LICHESS_SENT_AN_UNREADABLE_GAME_RECORD,
+                                cause,
+                            )
                         })?;
                         let Some(game) = streamed_game(&raw) else {
                             return Ok(());
@@ -338,7 +343,10 @@ impl GameStreams {
                     },
                     |line| {
                         let raw: Value = serde_json::from_str(line).map_err(|cause| {
-                            CoreError::caused_by("Lichess sent an unreadable game record.", cause)
+                            CoreError::caused_by(
+                                kchess_contracts::said::LICHESS_SENT_AN_UNREADABLE_GAME_RECORD,
+                                cause,
+                            )
                         })?;
                         let Some(game) = streamed_game(&raw) else {
                             return Ok(());

@@ -1,7 +1,9 @@
 //! Rows of a settings section: a label, its hint and its control.
 
 use super::*;
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::font::TextRole as _;
 
@@ -92,7 +94,7 @@ pub fn view_toggles(cx: &App) -> impl IntoElement {
             toggle(
                 "blindfold",
                 icon("eye-off"),
-                "Blindfold: hide the pieces".into(),
+                text::board::BLINDFOLD_HIDE_THE_PIECES.into(),
                 blindfold,
             )
             .on_click(|_, _, cx| {
@@ -100,8 +102,8 @@ pub fn view_toggles(cx: &App) -> impl IntoElement {
             }),
         )
         .child(
-            toggle("zen", icon("maximize"), "Zen mode".into(), zen)
-                .tooltip_with_action("Zen mode", &crate::ToggleZen, None)
+            toggle("zen", icon("maximize"), text::board::ZEN_MODE_2.into(), zen)
+                .tooltip_with_action(text::board::ZEN_MODE_2, &crate::ToggleZen, None)
                 .on_click(|_, _, cx| {
                     crate::settings::change(cx, |s| s.frontend.zen_mode = !s.frontend.zen_mode)
                 }),
@@ -143,10 +145,12 @@ pub fn setting_info(
 pub fn setting_row(info: Div, control: impl IntoElement) -> Div {
     h_flex()
         .w_full()
+        .flex_wrap()
         .justify_between()
-        .gap(space::XXL)
+        .gap_x(space::XXL)
+        .gap_y(space::S)
         .child(info.flex_1())
-        .child(h_flex().flex_none().justify_end().child(control))
+        .child(h_flex().flex_none().justify_row_end().child(control))
 }
 
 /// A setting row that ends in its reset slot (`setting_reset`), as Settings' rows do.

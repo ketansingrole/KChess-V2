@@ -402,16 +402,16 @@ crate::wire_enum!(
 );
 
 impl MissedTactic {
-    pub const fn label(self) -> &'static str {
+    pub const fn label(self) -> crate::said::Said {
         match self {
-            MissedTactic::Hanging => "Pieces left hanging",
-            MissedTactic::AllowedFork => "Forks allowed",
-            MissedTactic::AllowedPin => "Pins allowed",
-            MissedTactic::AllowedMate => "Mates allowed",
-            MissedTactic::MissedCapture => "Free pieces missed",
-            MissedTactic::MissedFork => "Forks missed",
-            MissedTactic::MissedPin => "Pins missed",
-            MissedTactic::MissedMate => "Mates missed",
+            MissedTactic::Hanging => crate::said::PIECES_LEFT_HANGING,
+            MissedTactic::AllowedFork => crate::said::FORKS_ALLOWED,
+            MissedTactic::AllowedPin => crate::said::PINS_ALLOWED,
+            MissedTactic::AllowedMate => crate::said::MATES_ALLOWED,
+            MissedTactic::MissedCapture => crate::said::FREE_PIECES_MISSED,
+            MissedTactic::MissedFork => crate::said::FORKS_MISSED,
+            MissedTactic::MissedPin => crate::said::PINS_MISSED,
+            MissedTactic::MissedMate => crate::said::MATES_MISSED,
         }
     }
 
