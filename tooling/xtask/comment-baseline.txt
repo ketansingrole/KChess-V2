@@ -55,7 +55,7 @@ apps/gpui/src/palette/command.rs 20
 apps/gpui/src/palette/made.rs 24
 apps/gpui/src/palette/mod.rs 3
 apps/gpui/src/palette/pages.rs 8
-apps/gpui/src/palette/render.rs 15
+apps/gpui/src/palette/render.rs 14
 apps/gpui/src/palette/settings.rs 6
 apps/gpui/src/palette/view.rs 18
 apps/gpui/src/profile.rs 7

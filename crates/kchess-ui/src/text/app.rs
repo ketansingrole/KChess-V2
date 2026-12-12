@@ -142,10 +142,6 @@ labels! {
     CHANGE_A_SETTING = "app-change-a-setting";
     SEARCH_HELP = "app-search-help";
     SEARCH_PAGES_AND_COMMANDS = "app-search-pages-and-commands";
-    NAVIGATE = "app-navigate";
-    OPEN = "app-open";
-    ESC = "app-esc";
-    CLOSE_2 = "app-close-2";
     COMMANDS_2 = "app-commands-2";
     PLAYERS = "app-players";
     SETTINGS_3 = "app-settings-3";

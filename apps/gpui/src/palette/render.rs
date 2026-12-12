@@ -292,15 +292,17 @@ fn results_list(sections: Vec<AnyElement>, text: &str, palette: &Palette) -> Sta
         .children(sections)
 }
 
-/// The keys that move through the results, and the modes' prefixes.
-fn palette_footer(palette: &Palette) -> Div {
-    let hint = |keys: &'static str, label: &'static str| {
+fn palette_footer(palette: &Palette) -> impl IntoElement + use<> {
+    let hint = |key: &'static str, label: text::Message| {
         h_flex()
+            .flex_none()
             .gap(space::XS)
-            .child(kbd(keys, palette))
+            .child(kbd(key, palette))
             .child(label)
     };
     h_flex()
+        .id("palette-prefixes")
+        .test_support()
         .flex_none()
         .flex_wrap()
         .gap_x(space::M)
@@ -311,20 +313,9 @@ fn palette_footer(palette: &Palette) -> Div {
         .border_color(palette.border)
         .text_size(font::CAPTION)
         .text_color(palette.text_muted)
-        .child(hint("↑ ↓", text::app::NAVIGATE.as_str()))
-        .child(hint("↵", text::app::OPEN.as_str()))
-        .child(hint(text::app::ESC.as_str(), text::app::CLOSE_2.as_str()))
-        .child(
-            h_flex()
-                .margin_start(auto())
-                .gap(space::XS)
-                .child(kbd(">", palette))
-                .child(text::app::COMMANDS_2)
-                .child(kbd("@", palette))
-                .child(text::app::PLAYERS)
-                .child(kbd("#", palette))
-                .child(text::app::SETTINGS_3),
-        )
+        .child(hint(">", text::app::COMMANDS_2))
+        .child(hint("@", text::app::PLAYERS))
+        .child(hint("#", text::app::SETTINGS_3))
 }
 
 /// A shortcut's keys as chips.

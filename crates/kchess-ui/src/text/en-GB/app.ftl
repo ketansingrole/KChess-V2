@@ -223,10 +223,6 @@ app-search-help = Search help
 
 app-search-pages-and-commands = Search pages and commands
 app-no-results-for = No results for “{ $text }”
-app-navigate = navigate
-app-open = open
-app-esc = esc
-app-close-2 = close
 app-commands-2 = commands
 app-players = players
 app-settings-3 = settings
