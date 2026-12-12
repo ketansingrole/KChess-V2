@@ -265,7 +265,7 @@ fn measure(binary: &Path, scenario: &str, seconds: u64, engine: &Path) -> Result
     let profile = tempfile::tempdir().map_err(|e| format!("No temporary profile: {e}"))?;
     let out = profile.path().join("bench.json");
     let lichess = lichess_script(scenario)
-        .map(|script| kchess_standin::lichess::bench(script))
+        .map(kchess_standin::lichess::bench)
         .transpose()
         .map_err(|e| format!("No port for the stand-in Lichess: {e}"))?;
     let app = |bench: &str| {
