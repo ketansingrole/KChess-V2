@@ -454,16 +454,6 @@ impl HistoryPage {
                     .px(kchess_ui_nav::play_layout::side_padding(window))
                     .pt(kchess_ui_nav::play_layout::PAGE_TOP)
                     .child(
-                        Button::new("lichess-all-games")
-                            .ghost()
-                            .small()
-                            .icon(icon("arrow-left"))
-                            .label(text::history::ALL_GAMES)
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.close_lichess(window, cx)),
-                            ),
-                    )
-                    .child(
                         Button::new("lichess-previous-game")
                             .ghost()
                             .small()

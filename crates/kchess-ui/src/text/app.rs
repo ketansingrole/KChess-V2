@@ -33,6 +33,8 @@ labels! {
     CLOSE = "app-close";
     KCHESS_HELP = "app-kchess-help";
     ARTICLES = "app-articles";
+    OPENINGS_AND_BOOKS = "app-openings-and-books";
+    PLAYERS_AND_TEAMS = "app-players-and-teams";
     STARTING_KCHESS = "app-starting-kchess";
     ANSWER_THIS_CHALLENGE = "app-answer-this-challenge";
     OPEN_THIS_STUDY_CHAPTER_ON_THE = "app-open-this-study-chapter-on-the";
@@ -140,10 +142,6 @@ labels! {
     CHANGE_A_SETTING = "app-change-a-setting";
     SEARCH_HELP = "app-search-help";
     SEARCH_PAGES_AND_COMMANDS = "app-search-pages-and-commands";
-    NAVIGATE = "app-navigate";
-    OPEN = "app-open";
-    ESC = "app-esc";
-    CLOSE_2 = "app-close-2";
     COMMANDS_2 = "app-commands-2";
     PLAYERS = "app-players";
     SETTINGS_3 = "app-settings-3";
@@ -166,7 +164,7 @@ labels! {
     NEW_GAME_STUDY_OR_ANALYSIS = "app-new-game-study-or-analysis";
     OPEN_A_COPIED_GAME_FEN_OR = "app-open-a-copied-game-fen-or";
     COPY_THE_BOARDS_GAME_OR_POSITION = "app-copy-the-boards-game-or-position";
-    THE_SIDEBARS_FIRST_NINE_PAGES = "app-the-sidebars-first-nine-pages";
+    NUMBERED_SIDEBAR_PAGES = "app-numbered-sidebar-pages";
     SHOW_HIDE_THE_SIDEBAR = "app-show-hide-the-sidebar";
     BACK_TO_THE_LIST = "app-back-to-the-list";
     ZOOM_IN_OUT = "app-zoom-in-out";
@@ -246,8 +244,6 @@ labels! {
     WINDOWS = "app-windows";
     LINUX = "app-linux";
     A_PROBLEM_IN_KCHESS = "app-a-problem-in-kchess";
-    MORE_PAGES = "app-more-pages";
-    FEWER_PAGES = "app-fewer-pages";
     DOWNLOADING_STOCKFISH = "app-downloading-stockfish";
     THE_MENUS_OR_ONE_BY_ITS_LETTER = "app-the-menus-or-one-by-its-letter";
 }

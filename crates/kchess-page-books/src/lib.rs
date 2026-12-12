@@ -55,6 +55,7 @@ const ENGINE_MIN: Pixels = px(120.);
 pub struct BooksPage {
     focus: FocusHandle,
     book: Option<(PathBuf, Book)>,
+    redo: Option<PathBuf>,
     page: usize,
     list: ListState,
     drawn: HashMap<usize, DrawnPage>,
@@ -136,6 +137,7 @@ impl BooksPage {
         BooksPage {
             focus: cx.focus_handle(),
             book: None,
+            redo: None,
             page: 0,
             list,
             drawn: HashMap::new(),
@@ -287,10 +289,7 @@ impl Render for BooksPage {
                             .child(div().size_full().child(self.render_panel(&palette, cx))),
                     ),
             );
-        let toolbar = self
-            .book
-            .is_some()
-            .then(|| self.render_toolbar(&palette, cx));
+        let toolbar = self.book.is_some().then(|| self.render_toolbar(&palette));
         v_flex()
             .size_full()
             .track_focus(&self.focus)
@@ -311,6 +310,32 @@ impl PageView for BooksPage {
     const PAGE: kchess_ui_nav::page::Page = kchess_ui_nav::page::Page::Books;
 
     type Action = std::convert::Infallible;
+
+    fn can_step(&self, direction: kchess_ui_nav::swipe::Direction, _cx: &App) -> bool {
+        let open = self.book.is_some();
+        if direction < 0 {
+            open
+        } else {
+            !open && self.redo.is_some() && self.opening.is_none()
+        }
+    }
+
+    fn step(
+        &mut self,
+        direction: kchess_ui_nav::swipe::Direction,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.can_step(direction, cx) {
+            return;
+        }
+        if direction < 0 {
+            self.redo = self.book.as_ref().map(|(path, _)| path.clone());
+            self.close(window, cx);
+        } else if let Some(saved) = self.redo.take() {
+            self.open_listed(saved, window, cx);
+        }
+    }
 
     fn create(window: &mut Window, cx: &mut Context<Self>) -> Self {
         BooksPage::new(window, cx)

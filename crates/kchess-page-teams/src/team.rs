@@ -469,13 +469,6 @@ impl TeamsPage {
         cx: &mut Context<Self>,
         palette: &Palette,
     ) -> AnyElement {
-        let back = h_flex().child(
-            Button::new("teams-back")
-                .ghost()
-                .icon(icon("arrow-left"))
-                .label(text::teams::ALL_TEAMS)
-                .on_click(cx.listener(|this, _, _, cx| this.close_team(cx))),
-        );
         let account = Self::account(cx);
         let reconnect = self.view.needs_reconnect().then(|| {
             crate::widgets::reconnect_banner(
@@ -509,16 +502,11 @@ impl TeamsPage {
                     ))
                     .into_any_element(),
             };
-            return v_flex()
-                .gap(space::L)
-                .child(back)
-                .child(body)
-                .into_any_element();
+            return body;
         };
         let leader = leads(&team, account.as_deref());
         v_flex()
             .gap(space::L)
-            .child(back)
             .children(reconnect)
             .child(self.header_card(&team, account.as_deref(), leader, cx, palette))
             .when(leader, |view| view.child(self.requests_card(cx, palette)))

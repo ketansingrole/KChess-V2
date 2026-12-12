@@ -56,6 +56,7 @@ pub struct TeamsPage {
     updates_page: usize,
     updates_loading: Loading,
     view: TeamView,
+    redo: Option<String>,
     focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
@@ -187,6 +188,7 @@ impl TeamsPage {
             updates_page: 0,
             updates_loading: Loading::default(),
             view: TeamView::default(),
+            redo: None,
             focus: cx.focus_handle(),
             _subscriptions: subscriptions,
         }
@@ -288,6 +290,7 @@ impl TeamsPage {
     }
 
     pub(crate) fn show_team(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.redo = None;
         if self.view.id.as_deref() != Some(id) {
             self.view.reset(Some(id.to_string()));
         }
@@ -449,7 +452,7 @@ impl Render for TeamsPage {
             let search = widgets::search_input(&self.search, text::teams::SEARCH_TEAMS);
             v_flex()
                 .gap(space::L)
-                .child(kchess_ui_data::player_search::centred_search(search, None))
+                .child(kchess_ui_data::player_search::centred_search(search))
                 .children(self.mine_card(cx, &palette))
                 .children(self.updates_card(cx, &palette))
                 .child(self.found_card(cx, &palette))
@@ -485,6 +488,32 @@ impl PageView for TeamsPage {
     const PAGE: Page = Page::Teams;
 
     type Action = std::convert::Infallible;
+
+    fn can_step(&self, direction: kchess_ui_nav::swipe::Direction, _cx: &App) -> bool {
+        let open = self.view.id.is_some();
+        if direction < 0 {
+            open
+        } else {
+            !open && self.redo.is_some()
+        }
+    }
+
+    fn step(
+        &mut self,
+        direction: kchess_ui_nav::swipe::Direction,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.can_step(direction, cx) {
+            return;
+        }
+        if direction < 0 {
+            self.redo = self.view.id.clone();
+            self.close_team(cx);
+        } else if let Some(saved) = self.redo.take() {
+            self.show_team(&saved, cx);
+        }
+    }
 
     fn create(window: &mut Window, cx: &mut Context<Self>) -> Self {
         TeamsPage::new(window, cx)

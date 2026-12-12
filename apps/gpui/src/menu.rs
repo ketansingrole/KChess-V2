@@ -68,18 +68,19 @@ fn on_window(cx: &mut App, change: impl FnOnce(&mut Window, &mut App) + 'static)
 }
 
 pub(crate) fn numbered_pages() -> impl Iterator<Item = (crate::pages::Page, Box<dyn Action>)> {
-    let actions: [Box<dyn Action>; 9] = [
-        Box::new(GoToPage1),
-        Box::new(GoToPage2),
-        Box::new(GoToPage3),
-        Box::new(GoToPage4),
-        Box::new(GoToPage5),
-        Box::new(GoToPage6),
-        Box::new(GoToPage7),
-        Box::new(GoToPage8),
-        Box::new(GoToPage9),
+    use crate::pages::Page;
+    let destinations: [(Page, Box<dyn Action>); 9] = [
+        (Page::Dashboard, Box::new(GoToPage1)),
+        (Page::Computer, Box::new(GoToPage2)),
+        (Page::Local, Box::new(GoToPage3)),
+        (Page::Puzzles, Box::new(GoToPage4)),
+        (Page::Practice, Box::new(GoToPage5)),
+        (Page::Openings, Box::new(GoToPage6)),
+        (Page::Analysis, Box::new(GoToPage7)),
+        (Page::History, Box::new(GoToPage8)),
+        (Page::Studies, Box::new(GoToPage9)),
     ];
-    crate::pages::Page::in_sidebar_groups().zip(actions)
+    destinations.into_iter()
 }
 
 fn go_to_page(index: usize, cx: &mut App) {
@@ -555,6 +556,7 @@ fn view_menu(state: &MenuState) -> Menu {
 }
 
 fn go_menu(state: &MenuState) -> Menu {
+    let mut numbered: std::collections::HashMap<_, _> = numbered_pages().collect();
     Menu::new(text::app::GO).items(
         [
             MenuItem::action(text::GO_BACK, GoBack).disabled(!state.can_go_back),
@@ -562,24 +564,18 @@ fn go_menu(state: &MenuState) -> Menu {
             MenuItem::separator(),
         ]
         .into_iter()
-        .chain(numbered_pages().map(|(page, action)| MenuItem::Action {
-            name: page.info().label.into(),
-            action,
-            os_action: None,
-            checked: state.page == Some(page),
-            disabled: false,
-        }))
-        .chain(
-            crate::pages::Page::in_sidebar_groups()
-                .skip(numbered_pages().count())
-                .map(|page| go_item(page, state)),
-        )
-        .chain([MenuItem::separator()])
-        .chain(
-            crate::pages::Page::MORE
-                .into_iter()
-                .map(|page| go_item(page, state)),
-        ),
+        .chain(crate::pages::Page::in_sidebar().map(|page| {
+            let action = numbered
+                .remove(&page)
+                .unwrap_or_else(|| Box::new(GoTo(page)));
+            MenuItem::Action {
+                name: page.info().label.into(),
+                action,
+                os_action: None,
+                checked: state.page == Some(page),
+                disabled: false,
+            }
+        })),
     )
 }
 
@@ -594,16 +590,6 @@ mod go_to {
 }
 
 pub(crate) use go_to::GoTo;
-
-fn go_item(page: crate::pages::Page, state: &MenuState) -> MenuItem {
-    MenuItem::Action {
-        name: page.info().label.into(),
-        action: Box::new(GoTo(page)),
-        os_action: None,
-        checked: state.page == Some(page),
-        disabled: false,
-    }
-}
 
 #[cfg(test)]
 mod tests {

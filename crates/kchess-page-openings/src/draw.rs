@@ -614,27 +614,16 @@ impl OpeningsPage {
 }
 
 fn detail_head(cx: &Context<OpeningsPage>) -> Div {
-    h_flex()
-        .gap(space::S)
-        .child(
-            Button::new("all-openings")
-                .ghost()
-                .small()
-                .icon(icon("arrow-left"))
-                .label(text::openings::ALL_OPENINGS)
-                .on_click(cx.listener(|this, _, window, cx| this.show_line(None, window, cx))),
-        )
-        .child(div().flex_1())
-        .child(
-            Button::new("openings-flip")
-                .ghost()
-                .small()
-                .size(kchess_ui::widgets::ICON_TARGET)
-                .icon(icon("arrow-up-down"))
-                .tooltip_with_action(text::FLIP_BOARD, &kchess_ui_board::FlipBoard, None)
-                .accessibility_label(text::FLIP_BOARD)
-                .on_click(cx.listener(|this, _, _, cx| this.flip(cx))),
-        )
+    h_flex().gap(space::S).child(div().flex_1()).child(
+        Button::new("openings-flip")
+            .ghost()
+            .small()
+            .size(kchess_ui::widgets::ICON_TARGET)
+            .icon(icon("arrow-up-down"))
+            .tooltip_with_action(text::FLIP_BOARD, &kchess_ui_board::FlipBoard, None)
+            .accessibility_label(text::FLIP_BOARD)
+            .on_click(cx.listener(|this, _, _, cx| this.flip(cx))),
+    )
 }
 
 fn detail_actions(

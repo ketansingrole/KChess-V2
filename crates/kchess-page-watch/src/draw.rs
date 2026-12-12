@@ -78,15 +78,48 @@ impl Render for WatchPage {
         };
         // An open tournament's toolbar takes a row of its own under the tabs: beside them, the
         // five tabs left it too little room, and its menu was drawn under them.
+        let available = self.tab == Tab::Tv
+            && self.live.frame.as_ref().is_some_and(|frame| {
+                !self.games.more.is_empty()
+                    || frame
+                        .previous
+                        .as_ref()
+                        .is_some_and(|games| !games.is_empty())
+            });
+        let expanded = available && self.games.expanded;
         let header = v_flex()
             .gap(space::M)
-            .child(widgets::header_pills(
-                "watch-tabs",
-                Tab::pills(),
-                selected,
-                choose,
-                &palette,
-            ))
+            .child(
+                h_flex()
+                    .justify_between()
+                    .flex_wrap()
+                    .gap(space::S)
+                    .child(widgets::header_pills(
+                        "watch-tabs",
+                        Tab::pills(),
+                        selected,
+                        choose,
+                        &palette,
+                    ))
+                    .when(available, |row| {
+                        row.child(
+                            Button::new("watch-more-toggle")
+                                .ghost()
+                                .small()
+                                .aria_expanded(expanded)
+                                .icon(icon(if expanded {
+                                    "chevron-up"
+                                } else {
+                                    "chevron-down"
+                                }))
+                                .label(text::watch::MORE_GAMES)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.games.expanded = !this.games.expanded;
+                                    cx.notify();
+                                })),
+                        )
+                    }),
+            )
             .children(
                 (self.tab == Tab::Broadcasts)
                     .then(|| self.broadcasts_toolbar(cx, &palette))
@@ -101,7 +134,12 @@ impl Render for WatchPage {
             Tab::Boards => self.boards_body(window, cx, &palette),
             Tab::Broadcasts => self.broadcasts_body(window, cx, &palette),
         };
-        let more = self.more_games(cx, &palette);
+        let more = (expanded || self.games.more_load.error().is_some())
+            .then(|| self.more_games(cx, &palette))
+            .flatten();
+        let past = expanded
+            .then(|| self.live.past_games(cx, &palette))
+            .flatten();
         crate::game::surface::keys(div().id("watch-page"), &self.focus, cx)
             .on_key_down(cx.listener(Self::key))
             .size_full()
@@ -116,11 +154,9 @@ impl Render for WatchPage {
                     .pb(PAGE_BOTTOM)
                     .child(header)
                     .children(notices)
-                    .child(body)
                     .children(more)
-                    .when(self.tab == Tab::Tv, |page| {
-                        page.children(self.live.past_games(cx, &palette))
-                    }),
+                    .children(past)
+                    .child(body),
             )
     }
 }
