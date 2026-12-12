@@ -60,20 +60,18 @@ pub fn init(cx: &mut App) {
         cache: ReviewCache::default(),
         status: ReviewStatus::default(),
         status_events: 0,
-        _events: cx.subscribe(&events, |this, _, event: &ClientEvent, cx| {
-            match event {
-                ClientEvent::Event(CoreEvent::ReviewUpdate(update)) => {
-                    this.cache.remember(update.review.clone());
-                    cx.notify();
-                }
-                ClientEvent::Event(CoreEvent::ReviewStatus(status)) => {
-                    this.status_events += 1;
-                    this.status = status.clone();
-                    cx.notify();
-                }
-                ClientEvent::Reconnected => this.resynchronize(cx),
-                _ => {}
+        _events: cx.subscribe(&events, |this, _, event: &ClientEvent, cx| match event {
+            ClientEvent::Event(CoreEvent::ReviewUpdate(update)) => {
+                this.cache.remember(update.review.clone());
+                cx.notify();
             }
+            ClientEvent::Event(CoreEvent::ReviewStatus(status)) => {
+                this.status_events += 1;
+                this.status = status.clone();
+                cx.notify();
+            }
+            ClientEvent::Reconnected => this.resynchronize(cx),
+            _ => {}
         }),
     });
     store.update(cx, |store, cx| store.read_status(cx));
