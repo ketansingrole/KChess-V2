@@ -2,9 +2,15 @@
 //! core whether the model is installed and has the core download it, hearing its progress as
 //! `voicemodel:progress`. The model comes from a local zip through the test switches.
 
+use std::future::Future;
 use std::io::{Cursor, Write};
+use std::pin::Pin;
+use std::sync::{Arc, Mutex, mpsc};
+use std::task::Poll;
 
-use kchess_core::{Config, Core, TestSwitches, TestVoiceModel};
+use kchess_contracts::CoreEvent;
+use kchess_contracts::voice::Phase;
+use kchess_core::{Config, Core, Host, Level, TestSwitches, TestVoiceModel};
 use kchess_core_base::test_host::TestHost;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -151,7 +157,47 @@ async fn the_core_downloads_the_model_and_reports_its_progress() {
     core_elsewhere.close().await;
 }
 
-#[tokio::test]
+struct HeldAtCheck {
+    events: Arc<TestHost>,
+    release: Mutex<Option<mpsc::Receiver<()>>>,
+}
+
+impl HeldAtCheck {
+    fn new(events: Arc<TestHost>) -> (Arc<HeldAtCheck>, mpsc::Sender<()>) {
+        let (release, held) = mpsc::channel();
+        let host = Arc::new(HeldAtCheck {
+            events,
+            release: Mutex::new(Some(held)),
+        });
+        (host, release)
+    }
+}
+
+impl Host for HeldAtCheck {
+    fn log(&self, level: Level, scope: &str, message: &str) {
+        self.events.log(level, scope, message);
+    }
+
+    fn emit(&self, event: CoreEvent) {
+        let checking = matches!(
+            &event,
+            CoreEvent::VoiceModelProgress(progress) if progress.phase == Phase::Checking
+        );
+        self.events.emit(event);
+        if checking {
+            let held = self.release.lock().expect("release").take();
+            if let Some(held) = held {
+                let _ = held.recv();
+            }
+        }
+    }
+}
+
+fn poll_once<F: Future>(call: &mut Pin<&mut F>) -> impl Future<Output = Poll<F::Output>> {
+    std::future::poll_fn(move |cx| Poll::Ready(call.as_mut().poll(cx)))
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn every_client_hears_each_report_of_one_preparation_once() {
     let fixtures = tempfile::tempdir().expect("fixtures");
     let zip = model_zip();
@@ -163,18 +209,23 @@ async fn every_client_hears_each_report_of_one_preparation_once() {
         .collect();
     let profile = tempfile::tempdir().expect("profile");
     let events = TestHost::new();
-    let core = Core::open(
-        with_model(profile.path(), &archive, &digest),
-        events.clone(),
-    )
-    .expect("core");
+    let (host, release) = HeldAtCheck::new(events.clone());
+    let core = Core::open(with_model(profile.path(), &archive, &digest), host).expect("core");
 
-    let (first, second) = tokio::join!(
-        core.call("voiceModelInstall", vec![]),
-        core.call("voiceModelInstall", vec![])
-    );
+    let first = core.call("voiceModelInstall", vec![]);
+    let second = core.call("voiceModelInstall", vec![]);
+    tokio::pin!(first, second);
+    assert!(poll_once(&mut first).await.is_pending());
+    assert!(poll_once(&mut second).await.is_pending());
+    let after_both_turns = async {
+        let status = core.call("voiceModelStatus", vec![]).await.expect("status");
+        assert_eq!(status["busy"], json!(true), "{status}");
+        release.send(()).expect("release");
+    };
+    let (first, second, ()) = tokio::join!(first, second, after_both_turns);
     first.expect("install");
     second.expect("install");
+
     let checks = events
         .named("voicemodel:progress")
         .iter()
@@ -185,7 +236,7 @@ async fn every_client_hears_each_report_of_one_preparation_once() {
         .iter()
         .filter(|change| change["areas"] == json!(["voiceModel"]))
         .count();
-    assert!(preparations >= 1);
-    assert_eq!(checks, preparations);
+    assert_eq!(preparations, 1);
+    assert_eq!(checks, 1);
     core.close().await;
 }
