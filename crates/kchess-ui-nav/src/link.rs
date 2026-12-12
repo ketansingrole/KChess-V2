@@ -60,6 +60,13 @@ pub enum Link {
 }
 
 impl Link {
+    pub fn guess_moves_as_winner(pgn: String, winner: Option<Color>) -> Link {
+        Link::GuessMoves {
+            pgn,
+            side: Some(winner.unwrap_or(Color::White)),
+        }
+    }
+
     pub(crate) fn page(&self) -> Page {
         match self {
             Link::PlayedGame(_)
@@ -92,5 +99,21 @@ impl Link {
 pub fn follow(link: Link, window: &mut Window, cx: &mut App) {
     if let Some(shell) = crate::shell::current_shell(cx) {
         shell.follow(link, window, cx);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_game_is_guessed_as_its_winner_and_as_white_after_a_draw() {
+        let side = |winner| match Link::guess_moves_as_winner(String::new(), winner) {
+            Link::GuessMoves { side, .. } => side,
+            _ => None,
+        };
+        assert_eq!(side(Some(Color::Black)), Some(Color::Black));
+        assert_eq!(side(Some(Color::White)), Some(Color::White));
+        assert_eq!(side(None), Some(Color::White));
     }
 }

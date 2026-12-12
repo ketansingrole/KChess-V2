@@ -1,6 +1,3 @@
-//! What is done with the games found: opening one, a link's search, deleting, merging, copying or
-//! exporting them, and the menu that offers it.
-
 use super::{DatabasePage, event, manage, merge, open_game, report, store};
 use crate::core::AppCore;
 use crate::game_db::{Chosen, GameDbHandle};
@@ -12,7 +9,6 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::check::{DatabaseId, GameDbGameId, PgnSavePath};
-use kchess_contracts::types::GameResult;
 use kchess_contracts::types::{DatabaseSource, GameDbQueryFields, GameDbRow, GameDbStructure};
 use kchess_ui::icon;
 use kchess_ui::notice::Notice;
@@ -21,9 +17,6 @@ use kchess_ui::text;
 use kchess_ui_nav::link::Link;
 
 impl DatabasePage {
-    /// A player's database once their games are in: their games, the player's name as the
-    /// filter, so that a side splits them into their games with White and with Black.
-    /// Database `database`'s games, every filter cleared but the player's, `player`.
     pub(super) fn show_database(
         &mut self,
         database: String,
@@ -43,8 +36,6 @@ impl DatabasePage {
         self.reload(cx);
     }
 
-    /// Database `database`'s games of `player` that reach `structure`, every other filter
-    /// cleared, with More filters open to show it.
     pub(crate) fn show_structure(
         &mut self,
         database: String,
@@ -62,7 +53,6 @@ impl DatabasePage {
         self.reload(cx);
     }
 
-    /// The games that reached `fen`, every other filter cleared.
     pub(crate) fn show_position(
         &mut self,
         fen: String,
@@ -85,7 +75,6 @@ impl DatabasePage {
         }
     }
 
-    /// Every game the filters find, whatever its page.
     pub(super) fn found(&self, cx: &App) -> Option<Chosen> {
         let database = self.database.clone()?;
         Some(Chosen::Search(Box::new(GameDbQueryFields {
@@ -94,8 +83,6 @@ impl DatabasePage {
         })))
     }
 
-    /// Asks, then removes the `chosen` games (`count` of them, `game` when it is one) from the
-    /// database shown.
     fn ask_delete_games(
         &self,
         chosen: Chosen,
@@ -132,8 +119,6 @@ impl DatabasePage {
         );
     }
 
-    /// Copies the `chosen` games to a database picked in a dialog.
-    /// Merges the `chosen` games into a chapter of a study picked in a dialog.
     fn merge_games(&self, chosen: Chosen, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(info) = self.shown_database(cx).cloned() {
             merge::merge(info, chosen, window, cx);
@@ -146,8 +131,6 @@ impl DatabasePage {
         }
     }
 
-    /// Asks where, then saves the `chosen` games of the database shown as one PGN file named
-    /// `name` at first.
     fn export(&self, chosen: Chosen, name: String, window: &mut Window, cx: &mut Context<Self>) {
         let Some(database) = self.database.clone() else {
             return;
@@ -167,7 +150,6 @@ impl DatabasePage {
                             search,
                         })
                     });
-                    // The window closed while the place was asked: nothing was asked of the core.
                     let Ok(request) = cx.update(|_, cx| cx.global::<AppCore>().request(export))
                     else {
                         return;
@@ -196,7 +178,6 @@ impl DatabasePage {
         .detach();
     }
 
-    /// What may be done with `chosen` (`count` games, `game` when it is one).
     pub(super) fn games_menu(
         &self,
         chosen: Chosen,
@@ -204,7 +185,7 @@ impl DatabasePage {
         game: Option<GameDbRow>,
         cx: &mut Context<Self>,
     ) -> GamesMenu {
-        let name = match (&game, self.shown_database(cx)) {
+        let file_name = match (&game, self.shown_database(cx)) {
             (Some(game), _) => kchess_ui_board::export::game_file_name(&game.white, &game.black),
             (None, Some(info)) => kchess_ui_board::export::file_name(&info.name),
             (None, None) => "games".to_string(),
@@ -213,7 +194,7 @@ impl DatabasePage {
             chosen,
             count,
             game,
-            name,
+            file_name,
             busy: cx.global::<GameDbHandle>().0.read(cx).busy(cx),
             editable: self
                 .shown_database(cx)
@@ -222,7 +203,6 @@ impl DatabasePage {
         }
     }
 
-    /// The report on the player `name` of the database shown.
     fn event_table(
         &mut self,
         game: u64,
@@ -235,8 +215,6 @@ impl DatabasePage {
         }
     }
 
-    /// Guess game `row`'s moves on Practice, as the side that won (White after a draw), as the
-    /// explorer's master games are guessed.
     pub(super) fn guess(&mut self, row: &GameDbRow, window: &mut Window, cx: &mut Context<Self>) {
         let Some(database) = self.database.clone() else {
             return;
@@ -247,21 +225,15 @@ impl DatabasePage {
                 game: GameDbGameId::new(row.id)?,
             })
         }));
-        let side = if row.result == GameResult::BlackWins {
-            shakmaty::Color::Black
-        } else {
-            shakmaty::Color::White
-        };
+        let winner = row.result.winner();
         self.guessing = Some(cx.spawn_in(window, async move |_, cx| {
             let pgn = request.await;
             cx.update(|window, cx| match pgn {
-                Ok(pgn) => {
-                    let link = Link::GuessMoves {
-                        pgn,
-                        side: Some(side),
-                    };
-                    kchess_ui_nav::link::follow(link, window, cx)
-                }
+                Ok(pgn) => kchess_ui_nav::link::follow(
+                    Link::guess_moves_as_winner(pgn, winner),
+                    window,
+                    cx,
+                ),
                 Err(cause) => kchess_ui_app::notifications::error(
                     Some(text::database::COULD_NOT_OPEN_THE_GAME.as_str()),
                     loading::failure("database", &cause),
@@ -279,14 +251,12 @@ impl DatabasePage {
         }
     }
 
-    /// Asks for a new name for the database shown.
     pub(super) fn rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(info) = self.shown_database(cx).cloned() {
             manage::ask_rename(info, window, cx);
         }
     }
 
-    /// Asks, then deletes the database shown.
     pub(super) fn delete(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(info) = self.shown_database(cx).cloned() {
             manage::ask_delete(info, window, cx);
@@ -294,27 +264,19 @@ impl DatabasePage {
     }
 }
 
-/// A menu of what may be done with some games: for one, its players' and event's reports and
-/// guessing its moves; copy them, save them as PGN, merge a search's into a study, or delete them;
-/// from Your games only copy and save, and only save while an import runs.
 #[derive(Clone)]
 pub(super) struct GamesMenu {
     chosen: Chosen,
     count: u64,
-    /// The game, when the menu is one game's.
     game: Option<GameDbRow>,
-    /// The PGN file's name at first.
-    name: String,
+    file_name: String,
     busy: bool,
     editable: bool,
     page: WeakEntity<DatabasePage>,
 }
 
 impl GamesMenu {
-    /// One game's items: its players' and event's reports and guessing its moves, then a
-    /// separator; none for a search's games.
     fn game_items(&self, menu: PopupMenu) -> PopupMenu {
-        // A game's players, each with their report.
         let players: Vec<String> = self
             .game
             .iter()
@@ -353,7 +315,6 @@ impl GamesMenu {
             }
             None => menu,
         };
-        // A game with moves can be guessed through.
         let menu = match self.game.clone().filter(|game| game.plies > 0) {
             Some(game) => {
                 let page = self.page.clone();
@@ -399,12 +360,11 @@ impl GamesMenu {
                     export
                         .page
                         .update(cx, |page, cx| {
-                            page.export(export.chosen.clone(), export.name.clone(), window, cx)
+                            page.export(export.chosen.clone(), export.file_name.clone(), window, cx)
                         })
                         .ok();
                 }),
         )
-        // Games found, as one chapter: one game alone has nothing to merge.
         .when(self.game.is_none(), |menu| {
             menu.item(
                 PopupMenuItem::new(text::database::MERGE_INTO_A_STUDY)

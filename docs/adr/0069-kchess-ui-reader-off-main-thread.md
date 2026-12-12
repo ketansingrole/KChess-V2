@@ -14,3 +14,4 @@ A new caller of `picture::read_board_picture` or of anything in `book` must run 
 ## Where
 - `crates/kchess-ui-reader/src/picture.rs`: module
 - `crates/kchess-ui-reader/src/book.rs`: module
+- `apps/gpui/src/links.rs`: `open_picture`, `open_dropped_picture`

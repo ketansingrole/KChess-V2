@@ -27,6 +27,12 @@ changes the chapter's moves only, never the study's name: the stored name is kep
 window's rename stays. Undoing a removal carries what it brings back: a restored study is never
 stale, and a restored chapter is checked against the chapter the window showed, the study's first.
 
+A study save's base is a `ChapterPgn`, capped at `MAX_DOCUMENT` characters like the chapter itself.
+It was checked as a game's `PgnText`, capped at 500,000 characters, so every save of a larger
+chapter was refused, and the editor sent it again for ever. The test
+`a_save_may_be_based_on_a_large_chapter` holds it; `ChapterPgn` and `PgnText` share one check,
+`pgn_text_of_at_most`, and differ only in that cap.
+
 ## Consequences
 Every frontend save path must send what it was based on, and handle a conflict by reopening the
 latest. A comparison must stay on content as this release reads it, not on clocks.
@@ -36,6 +42,8 @@ latest. A comparison must stay on content as this release reads it, not on clock
 - `crates/kchess-core-store/src/store/studies.rs`: `check_based_on`, `STALE_STUDY`
 - `crates/kchess-ui-app/src/played.rs`: `Saving`, `Saving::send` (the app keeps each session
   kind's base, as read then as last saved, and sends it as `based_on`)
+- `crates/kchess-contracts/src/check/library.rs`: `SessionBase`, `ChapterPgn`
+- `crates/kchess-contracts/tests/core_api.rs`: test `a_save_may_be_based_on_a_large_chapter`
 - `apps/cli/src/play.rs`: `Session::based_on`, `Session::save_session`, `interactive` (`play`
   and `local` save their session and Game history entry in the core's library as the app does,
   so either can carry the game on; each session save names the session as read, or as last

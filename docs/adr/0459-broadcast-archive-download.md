@@ -11,6 +11,9 @@ file it read in binary mode with `*` before its name. Measured sizes: the larges
 31 MB (2026-08); `list.txt` and `sha256sums.txt` some 8 KB each (2026-11). On Windows a file
 still open elsewhere cannot be removed.
 
+The whole broadcast archive was some 770 MB to download (measured 2026-11); the Database page asks
+for that much room before installing it and names the size on its action.
+
 ## Decision
 - **Months by name.** Only a file's name is taken from `list.txt` (`archive_months`): every
   month is fetched from the archive's own address, never from a link the list gives. A month
@@ -45,3 +48,4 @@ archive's files would bring every month again.
 - `crates/kchess-core-gamedb/src/gamedb/tcec.rs`
 - `crates/kchess-core-gamedb/src/gamedb/lichess.rs`
 - `crates/kchess-core-gamedb/src/gamedb/mod.rs`: `Inner::sweep`
+- `crates/kchess-page-database/src/lib.rs`: `MASTERS_BYTES`, `MASTERS_LABEL`, `install_masters`

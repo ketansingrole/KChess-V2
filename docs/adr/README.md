@@ -594,6 +594,11 @@ the old one's status `Superseded by NNNN`.
 | [0588](0588-window-actions-run-after-dispatch.md) | An action on the window in front runs just after the dispatch that brought it |
 | [0589](0589-closing-a-window-saves-first-and-only-kchess-quits.md) | Closing a window saves first, and only KChess decides that closing the last one quits |
 | [0590](0590-title-bar-update-button.md) | The title bar's update button stays out of a real-time game and keeps its right edge still |
+| [0591](0591-study-commands-newer-than-the-rules-corpus.md) | Study commands added after the rules corpus was recorded are told apart before the recorded ones |
+| [0592](0592-database-guess-latest-game-wins.md) | The Database page opens only the game asked for last to guess its moves |
+| [0593](0593-app-follows-each-platforms-app-lifecycle.md) | The app opens no console on Windows and lives on without a window on macOS |
+| [0594](0594-app-models-start-in-dependency-order.md) | The app's models start in the order they read each other |
+| [0595](0595-tablebase-tables-opened-on-a-blocking-thread.md) | The offline tablebases are opened on a blocking thread |
 | [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

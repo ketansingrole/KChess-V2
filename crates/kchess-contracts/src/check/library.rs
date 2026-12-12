@@ -1,6 +1,3 @@
-//! The arguments of the library methods (studies, played games, drills, sessions, repertoire
-//! notes) and of the view preferences.
-
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -15,9 +12,6 @@ use crate::types::{
     ChapterInput, Keyed, RemoteStudy, StudyChapter, StudyCommand, StudyCommandFields,
 };
 
-/* ── Single values ── */
-
-/// A side of the board, as `"white"` or `"black"`.
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct Side(
@@ -37,15 +31,12 @@ impl TryFrom<Value> for Side {
     }
 }
 
-/// The session a save replaces, as the frontend last read or saved it (`session`, null when the
-/// profile had none): the core refuses a save over a session changed elsewhere since.
 #[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 pub struct SessionBase {
     pub session: Option<crate::types::SessionDocument>,
 }
 
 impl SessionBase {
-    /// The session last read or saved, to send.
     pub fn of(session: Option<&crate::types::SessionDocument>) -> SessionBase {
         SessionBase {
             session: session.cloned(),
@@ -66,13 +57,11 @@ impl TryFrom<Value> for SessionBase {
     }
 }
 
-/// A played game to save: an object, whose fields the core checks.
 #[derive(Serialize, Debug, Clone, PartialEq, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct ArchivedGame(Value);
 
 impl ArchivedGame {
-    /// A played game, to send.
     pub fn of(game: &kchess_domain::library::PlayedGame) -> ArchivedGame {
         ArchivedGame(serde_json::to_value(game).unwrap_or(Value::Null))
     }
@@ -89,7 +78,6 @@ impl TryFrom<Value> for ArchivedGame {
     }
 }
 
-/// A repertoire's key (`studyId:color`): 1 to 200 characters.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct RepertoireKey(String);
@@ -105,7 +93,6 @@ impl TryFrom<Value> for RepertoireKey {
     }
 }
 
-/// A repertoire line: its UCI moves, as the spaced-repetition schedule names lines.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct RepertoireLine(String);
@@ -122,7 +109,6 @@ impl TryFrom<Value> for RepertoireLine {
     }
 }
 
-/// A repertoire's missed positions to put back (Undo): how often each was missed.
 #[derive(Serialize, Debug, Clone, PartialEq, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct MissCounts(Keyed<f64>);
@@ -146,12 +132,10 @@ impl TryFrom<Value> for MissCounts {
     }
 }
 
-/// A view preference set or forgotten: one this release names, with a value of its type or null.
 impl TryFrom<Value> for crate::types::ViewPreference {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        // Read by serde_json itself, where a null value is the preference forgotten.
         let named = value
             .get("key")
             .and_then(Value::as_str)
@@ -167,13 +151,10 @@ impl TryFrom<Value> for crate::types::ViewPreference {
     }
 }
 
-/* ── Study commands ── */
-
 fn study_name(name: &str, path: &str) -> Result<(), Refusal> {
     max_chars(name, 200, None, path)
 }
 
-/// A local study or chapter id: 1 to 80 characters.
 fn local_id(id: &str, path: &str) -> Result<(), Refusal> {
     min_chars(id, 1, None, path)?;
     max_chars(id, 80, None, path)
@@ -183,7 +164,6 @@ fn study_pgn(pgn: &str, path: &str) -> Result<(), Refusal> {
     max_chars(pgn, MAX_DOCUMENT, None, path)
 }
 
-/// A study's or a chapter's name to give: 1 to 120 characters, trimmed, as a chapter keeps it.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct StudyName(String);
@@ -200,9 +180,6 @@ impl TryFrom<Value> for StudyName {
     }
 }
 
-/// A study chapter's PGN, as large as a chapter may be (`MAX_DOCUMENT`): what a save is based
-/// on. It was a game's `PgnText`, capped at 500,000 characters, so every save of a larger chapter
-/// was refused, and the editor tried it again for ever.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct ChapterPgn(String);
@@ -211,12 +188,7 @@ impl TryFrom<Value> for ChapterPgn {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        // A game's PGN checks but its size: some text, not all blank.
-        let text: String = decode(value, plain)?;
-        min_chars(&text, 1, None, "")?;
-        study_pgn(&text, "")?;
-        ensure(!text.trim().is_empty(), None, "", || "some text".into())?;
-        Ok(ChapterPgn(text))
+        pgn_text_of_at_most(value, MAX_DOCUMENT).map(ChapterPgn)
     }
 }
 
@@ -228,7 +200,6 @@ fn study_lichess_id(id: &str, path: &str) -> Result<(), Refusal> {
     matches(id, patterns::lichess_id, None, path, "a Lichess id")
 }
 
-/// 1 to `MAX_CHAPTERS` chapters, each with a name and a PGN.
 fn chapters(list: &[ChapterInput]) -> Result<(), Refusal> {
     for chapter in list {
         study_name(&chapter.name, "chapters.name")?;
@@ -240,11 +211,9 @@ fn chapters(list: &[ChapterInput]) -> Result<(), Refusal> {
     max_items(list, MAX_CHAPTERS, None, "chapters")
 }
 
-/// The commands whose answers the recorded suites hold, by their `op`: an unknown one lists
-/// these (the commands added since are told apart before them).
 #[derive(Deserialize, Clone, Copy, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase", expecting = "a study command")]
-enum StudyOp {
+enum RecordedStudyOp {
     Save,
     SaveChapters,
     AddChapter,
@@ -341,7 +310,6 @@ struct SentStudy {
     id: String,
 }
 
-/// Undo's restore of a removed chapter, at the index it had.
 fn restore_chapter(value: Value) -> Result<StudyCommandFields, Refusal> {
     let sent: SentRestoreChapter = decode(value, plain)?;
     local_id(&sent.id, "id")?;
@@ -355,7 +323,6 @@ fn restore_chapter(value: Value) -> Result<StudyCommandFields, Refusal> {
     })
 }
 
-/// Moving a chapter to another index of its study.
 fn move_chapter(value: Value) -> Result<StudyCommandFields, Refusal> {
     let sent: SentMoveChapter = decode(value, plain)?;
     local_id(&sent.id, "id")?;
@@ -367,7 +334,6 @@ fn move_chapter(value: Value) -> Result<StudyCommandFields, Refusal> {
     })
 }
 
-/// Marking a study a copy of a Lichess study, as downloaded (`baseline`).
 fn mark_cloud(value: Value) -> Result<StudyCommandFields, Refusal> {
     let sent: SentMarkCloud = decode(value, plain)?;
     local_id(&sent.id, "id")?;
@@ -387,7 +353,6 @@ fn mark_cloud(value: Value) -> Result<StudyCommandFields, Refusal> {
     })
 }
 
-/// Keeping a Lichess study as a local one.
 fn offline(value: Value) -> Result<StudyCommandFields, Refusal> {
     let sent: SentOffline = decode(value, plain)?;
     study_account(&sent.account)?;
@@ -408,8 +373,6 @@ fn offline(value: Value) -> Result<StudyCommandFields, Refusal> {
     })
 }
 
-/// One study command, chosen by its `op`, with the fields that command takes (others are
-/// dropped). A study to restore is passed on as it is; the core checks it.
 impl TryFrom<Value> for StudyCommand {
     type Error = Refusal;
 
@@ -418,17 +381,15 @@ impl TryFrom<Value> for StudyCommand {
             let error = decode::<SentSave>(value, plain).err();
             return Err(error.unwrap_or(crate::said::CHECK_INVALID_TYPE_EXPECTED_AN_OBJECT));
         }
-        // Commands newer than the recorded ones (Undo's restore, moving a chapter): told apart
-        // before them, so their answers (an unknown command lists theirs) stay as recorded.
         match value.get("op").and_then(Value::as_str) {
             Some("restoreChapter") => return restore_chapter(value).map(StudyCommand),
             Some("moveChapter") => return move_chapter(value).map(StudyCommand),
             _ => {}
         }
-        let op: StudyOp = decoder::decode_property(value.get("op").cloned())
+        let op: RecordedStudyOp = decoder::decode_property(value.get("op").cloned())
             .map_err(|error| crate::check::serde_refusal("op", error))?;
         Ok(StudyCommand(match op {
-            StudyOp::Save => {
+            RecordedStudyOp::Save => {
                 let sent: SentSave = decode(value, plain)?;
                 study_name(&sent.name, "name")?;
                 study_pgn(&sent.pgn, "pgn")?;
@@ -442,7 +403,7 @@ impl TryFrom<Value> for StudyCommand {
                     chapter_id: sent.chapter_id,
                 }
             }
-            StudyOp::SaveChapters => {
+            RecordedStudyOp::SaveChapters => {
                 let sent: SentSaveChapters = decode(value, plain)?;
                 study_name(&sent.name, "name")?;
                 chapters(&sent.chapters)?;
@@ -455,17 +416,17 @@ impl TryFrom<Value> for StudyCommand {
                     id: sent.id,
                 }
             }
-            StudyOp::AddChapter | StudyOp::Rename => {
+            RecordedStudyOp::AddChapter | RecordedStudyOp::Rename => {
                 let sent: SentNamed = decode(value, plain)?;
                 local_id(&sent.id, "id")?;
                 study_name(&sent.name, "name")?;
                 let SentNamed { id, name } = sent;
                 match op {
-                    StudyOp::AddChapter => StudyCommandFields::AddChapter { id, name },
+                    RecordedStudyOp::AddChapter => StudyCommandFields::AddChapter { id, name },
                     _ => StudyCommandFields::Rename { id, name },
                 }
             }
-            StudyOp::RenameChapter => {
+            RecordedStudyOp::RenameChapter => {
                 let sent: SentRenameChapter = decode(value, plain)?;
                 local_id(&sent.id, "id")?;
                 local_id(&sent.chapter_id, "chapterId")?;
@@ -476,30 +437,29 @@ impl TryFrom<Value> for StudyCommand {
                     name: sent.name,
                 }
             }
-            StudyOp::DuplicateChapter | StudyOp::RemoveChapter => {
+            RecordedStudyOp::DuplicateChapter | RecordedStudyOp::RemoveChapter => {
                 let sent: SentChapter = decode(value, plain)?;
                 local_id(&sent.id, "id")?;
                 local_id(&sent.chapter_id, "chapterId")?;
                 let SentChapter { id, chapter_id } = sent;
                 match op {
-                    StudyOp::DuplicateChapter => {
+                    RecordedStudyOp::DuplicateChapter => {
                         StudyCommandFields::DuplicateChapter { id, chapter_id }
                     }
                     _ => StudyCommandFields::RemoveChapter { id, chapter_id },
                 }
             }
-            StudyOp::MarkCloud => mark_cloud(value)?,
-            StudyOp::Offline => offline(value)?,
-            StudyOp::Remove | StudyOp::Duplicate => {
+            RecordedStudyOp::MarkCloud => mark_cloud(value)?,
+            RecordedStudyOp::Offline => offline(value)?,
+            RecordedStudyOp::Remove | RecordedStudyOp::Duplicate => {
                 let SentStudy { id } = decode(value, plain)?;
                 local_id(&id, "id")?;
                 match op {
-                    StudyOp::Remove => StudyCommandFields::Remove { id },
+                    RecordedStudyOp::Remove => StudyCommandFields::Remove { id },
                     _ => StudyCommandFields::Duplicate { id },
                 }
             }
-            // Read as a stored study is: every chapter's PGN valid, a broken cloud link dropped.
-            StudyOp::Restore => {
+            RecordedStudyOp::Restore => {
                 let study = value
                     .get("study")
                     .ok_or(crate::said::CHECK_MISSING_FIELD_STUDY)?;
