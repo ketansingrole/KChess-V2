@@ -10,6 +10,24 @@ seen, and every caller had to remember to call `validate`. The refusals a player
 (`Invalid move.`, `Enter a valid Lichess username.`) belonged to `Validate`, and many of them
 depend on where in the value the decoder stopped (`check::decode`'s path messages).
 
+The argument decoder (`check::decoder`, `Sent`) reads JSON as the validators it replaced read it,
+and the rules corpus (`crates/kchess-domain/tests/rules_corpus.rs`) pins the answers that follow:
+
+- `null` at the top is an argument not given (`undefined` in a message): an optional argument
+  takes it as absent (`deserialize_option`), nothing else accepts it, and its refusal names it
+  `undefined`. Inside a value, `null` is a value, which an optional field refuses as it refuses any
+  other wrong type: a field not given is left out. `decode_property` reads a property that is not
+  there as an argument not given.
+- A number is read as a float first, as a JavaScript number is, so a whole number is an integer
+  however it was written (`7.0` as `7`) and integer fields accept a number a frontend wrote from a
+  float. Beyond `Number.MAX_SAFE_INTEGER` (2^53 − 1) an integer is not exact, so it is read as a
+  float, which integer fields refuse.
+- A list read as a struct or a map is an object of its indices (`"0"`, `"1"`, …), as `Object.keys`
+  sees it, never a struct by position (see ADR 0450, `typeof`).
+- An error's path is empty when the value itself was rejected: a missing or unknown property is
+  reported at the object that lacks or has it, not at the property. `refusal`'s `messages` are
+  keyed by that path.
+
 ## Decision
 An argument type's `Deserialize` is its check. There is no `Validate` trait.
 
@@ -60,6 +78,9 @@ store reading the settings, a page reading its own form. A stored setting that n
 its check is read as its default. A new argument type writes `TryFrom<Value>` and `parsed!`, not
 a `Deserialize` derive.
 
+Changing how the decoder reads `null`, numbers or lists, or where it places a missing property's
+error, changes recorded answers in the rules corpus.
+
 ## Where
 - `crates/kchess-contracts/src/check.rs`: `check`, `parse`, `parsed!`, `shaped!`, `text!`,
   `list!`, `number!`, `value!`
@@ -71,3 +92,6 @@ a `Deserialize` derive.
 - `crates/kchess-page-puzzles/src/train.rs`: `as_contract`
 - `crates/kchess-contracts/src/check.rs`: `decode`, `refusal`, `Fen`, `Position`,
   `analysis_position`
+- `crates/kchess-contracts/src/check/decoder.rs`: `Sent` (`deserialize_any`, `deserialize_option`,
+  `deserialize_struct`, `deserialize_map`, `unexpected`), `MAX_SAFE_INTEGER`, `decode_property`,
+  `Error`

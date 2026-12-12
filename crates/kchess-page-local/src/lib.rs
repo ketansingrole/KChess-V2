@@ -950,7 +950,7 @@ impl PageView for LocalPage {
 
     fn follow(&mut self, link: Link, window: &mut Window, cx: &mut Context<Self>) {
         if let Link::PlayFriendFrom(setup) = link
-            && crate::game::playable(&setup)
+            && setup.startable()
         {
             self.start_from(setup, window, cx);
         }

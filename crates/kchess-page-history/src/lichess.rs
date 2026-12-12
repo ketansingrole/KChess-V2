@@ -1,7 +1,3 @@
-//! Game history → Lichess: the synced games of the connected and followed accounts, a page at a time,
-//! filtered by account, result and rating and searched by opponent or opening; each with its review's accuracy; opened to go through
-//! move by move or to review on the analysis board.
-
 use crate::loading::{Epoch, Loading};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -50,36 +46,28 @@ const RATED: [(&str, kchess_ui::text::Message); 3] = [
 ];
 const PAGE_SIZES: [usize; 5] = [10, 20, 30, 40, 50];
 
-/// The Lichess tab's filters, page and games.
 pub(crate) struct LichessTab {
     pub account: String,
     pub result: &'static str,
     pub rated: &'static str,
-    /// Part of an opponent's or an opening's name; blank is none.
     pub search: String,
     pub page: usize,
     pub page_size: usize,
     pub games: Vec<LichessGame>,
     pub total: usize,
-    /// `gamePage`'s load: answers to an earlier page or filter are dropped.
     pub loading: Loading,
     pub summaries: Keyed<ReviewSummary>,
     pub account_select: Entity<SelectState<Vec<Choice>>>,
     pub rated_select: Entity<SelectState<Vec<Choice>>>,
     pub size_select: Entity<SelectState<Vec<Choice>>>,
     pub search_input: Entity<InputState>,
-    /// The game open, its review's side, and its board.
     pub open: Option<(LichessGame, Entity<GameReplay>)>,
-    /// The game being opened: a read answered after another game opened, or after the game
-    /// closed, is dropped.
     pub opening: Epoch,
 }
 
-/// The PGN's setup and main line, for the replay, in the variant its header names.
 fn line_of(pgn: &str) -> Option<(Setup, Vec<String>)> {
     let variant = crate::game::pgn_variant(pgn)?;
     if !variant.standard_rules() {
-        // Replayed under the variant's own rules.
         let line = kchess_domain::position::pgn_mainline(pgn, usize::MAX)?;
         let start = line.start?;
         let moves = line.moves.into_iter().map(|entry| entry.uci).collect();
@@ -179,7 +167,6 @@ pub(crate) fn new_tab(
                 }
             },
         ),
-        // A sync or sign-out changes the games.
         cx.observe(&crate::accounts::handle(cx), |this, _, cx| {
             this.load_lichess(cx);
             this.account_changed(cx);
@@ -209,18 +196,19 @@ pub(crate) fn new_tab(
 }
 
 impl LichessTab {
-    /// The first games are still on their way: the tab shows Loading, not an empty list.
     fn loading_first_page(&self) -> bool {
         self.loading.busy() && self.games.is_empty()
+    }
+
+    fn has_a_page(&self) -> bool {
+        !self.loading_first_page() && self.loading.error().is_none()
     }
 }
 
 impl HistoryPage {
-    /// `gamePage`: the page of games the filters ask for, and their reviews.
     pub(super) fn load_lichess(&mut self, cx: &mut Context<Self>) {
         let tab = &mut self.lichess;
         let turn = tab.loading.start();
-        // Filters left at "all" are left out.
         let query = GamePageQueryFields {
             account: (tab.account != "all").then(|| tab.account.clone()),
             result: GameResultFilter::ALL
@@ -300,10 +288,8 @@ impl HistoryPage {
         self.load_lichess(cx);
     }
 
-    /// Sync the chosen account's games, or every account's.
     pub(super) fn sync_lichess(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let account = (self.lichess.account != "all").then(|| self.lichess.account.clone());
-        // A Chess.com player's games sync from Chess.com.
         let chesscom = account
             .as_deref()
             .and_then(kchess_domain::chesscom::username_of)
@@ -314,7 +300,6 @@ impl HistoryPage {
         });
     }
 
-    /// Whether a filter narrows the synced games.
     pub(super) fn lichess_filtered(&self) -> bool {
         let tab = &self.lichess;
         tab.account != "all" || tab.result != "all" || tab.rated != "all" || !tab.search.is_empty()
@@ -337,7 +322,6 @@ impl HistoryPage {
         self.load_lichess(cx);
     }
 
-    /// Read the game's PGN (list rows carry none) and go through it.
     #[doc(hidden)]
     pub fn open_lichess(&mut self, game: LichessGame, window: &mut Window, cx: &mut Context<Self>) {
         let opening = self.lichess.opening.start();
@@ -384,7 +368,6 @@ impl HistoryPage {
         self.lichess.opening.hold(task);
     }
 
-    /// The game `step` rows from the open one on the list's page (-1 the one above, newer).
     fn lichess_neighbour(&self, step: isize) -> Option<LichessGame> {
         let (open, _) = self.lichess.open.as_ref()?;
         let games = &self.lichess.games;
@@ -409,7 +392,6 @@ impl HistoryPage {
         cx.notify();
     }
 
-    /// The review of a game, from its account's side (`ReviewSide`).
     fn side_of(&self, game: &LichessGame) -> Option<ReviewSide> {
         let summary = self.lichess.summaries.get(&game.id)?;
         Some(match game.color {
@@ -418,7 +400,6 @@ impl HistoryPage {
         })
     }
 
-    /// The accounts the filter offers, kept up to date with the account store (as it changes).
     pub(super) fn sync_account_choices(&self, window: &mut Window, cx: &mut Context<Self>) {
         let accounts = crate::accounts::handle(cx).read(cx).with_chesscom();
         let mut choices = vec![Choice::new("all", text::history::ALL_ACCOUNTS)];
@@ -578,9 +559,7 @@ impl HistoryPage {
         }
         let tab = &self.lichess;
         let toolbar = self.render_lichess_toolbar(sync, cx, palette);
-        // Nothing to page until the first page comes: under the loading line, the pager went
-        // down the page with the games.
-        let paged = !tab.loading_first_page() && tab.loading.error().is_none();
+        let paged = tab.has_a_page();
         let body = self.render_lichess_games(cx, palette);
         let pages = tab.total.div_ceil(tab.page_size).max(1);
         let pager = div().pt(space::M).child(
@@ -608,8 +587,6 @@ impl HistoryPage {
             .into_any_element()
     }
 
-    /// The online games' filters: the account, the result, rated or casual and the search, a way
-    /// to clear them, and Sync games (`sync`).
     fn render_lichess_toolbar(&self, sync: Button, cx: &Context<Self>, palette: &Palette) -> Div {
         let tab = &self.lichess;
         let filtered = self.lichess_filtered();
@@ -640,12 +617,11 @@ impl HistoryPage {
             true,
             palette,
         );
-        // Chess.com players' games are listed here too: one of each is two to choose from.
-        let several = accounts.read(cx).with_chesscom().len() > 1;
+        let more_than_one_account = accounts.read(cx).with_chesscom().len() > 1;
         h_flex()
             .flex_wrap()
             .gap(space::S)
-            .when(several, |row| {
+            .when(more_than_one_account, |row| {
                 row.child(div().w(px(180.)).child(
                     Select::new(&tab.account_select).accessibility_label(text::history::ACCOUNT),
                 ))
@@ -673,7 +649,6 @@ impl HistoryPage {
             .child(sync)
     }
 
-    /// The online games' page of games: loading, its failure, none matching, or each game's row.
     fn render_lichess_games(&self, cx: &Context<Self>, palette: &Palette) -> AnyElement {
         let tab = &self.lichess;
         if tab.loading_first_page() {
@@ -762,7 +737,6 @@ impl HistoryPage {
     }
 }
 
-/// The online games with none saved: Sync games (`sync`) with an account, else ways to add one.
 fn lichess_empty(has_accounts: bool, sync: Button, palette: &Palette) -> Div {
     if has_accounts {
         widgets::empty_state(
@@ -816,7 +790,6 @@ fn lichess_empty(has_accounts: bool, sync: Button, palette: &Palette) -> Div {
     }
 }
 
-/// Review a synced game on the analysis board, opened at the move being looked at.
 pub(super) fn open_review(game: LichessGame, ply: usize, window: &mut Window, cx: &mut App) {
     let origin = GameOrigin::synced(&game);
     let color = game.color;
@@ -876,7 +849,6 @@ mod tests {
         let (setup, moves) = line_of("1. e4 e5 2. Nf3 (2. Bc4) Nc6 *").unwrap();
         assert_eq!(moves, vec!["e2e4", "e7e5", "g1f3", "b8c6"]);
         assert_eq!(setup.variant, Variant::Standard);
-        // A variant's moves follow its own rules: in Atomic, Qxf7 explodes the king.
         let (setup, moves) =
             line_of("[Variant \"Atomic\"]\n\n1. e4 e5 2. Qh5 Nc6 3. Qxf7# *").unwrap();
         assert_eq!(setup.variant, Variant::Atomic);

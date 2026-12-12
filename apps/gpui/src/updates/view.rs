@@ -1,8 +1,3 @@
-//! The updater as the window shows it: the title bar's button for a newer KChess, the question
-//! before restarting into it, and Settings → Updates' card (`kchess_page_settings::host::Updater`):
-//! this version, whether a newer one is out, and its download and installation. They stay with
-//! the updater, which only the app has (`crate::updates`).
-
 use crate::theme::font;
 use crate::theme::icon_size;
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
@@ -20,8 +15,6 @@ use crate::theme::Palette;
 use crate::theme::font::TextRole as _;
 use crate::widgets::{self, Look};
 
-/// What a restart now would cost: a real-time Lichess game's clock keeps running, and a timed
-/// puzzle run ends. Games against the computer and over the board are saved and resumed.
 pub(crate) fn restart_cost(cx: &App) -> Option<&'static str> {
     let live = cx
         .try_global::<crate::online::OnlineHandle>()
@@ -34,10 +27,6 @@ pub(crate) fn restart_cost(cx: &App) -> Option<&'static str> {
     run.then_some(text::app::YOUR_PUZZLE_RUN_ENDS.as_str())
 }
 
-/// Ask, then restart into the downloaded update (the Updates section and the top bar's button).
-/// The question names what a restart would cost now; unfinished games here are resumed.
-/// With `updateShowNotes` on and any notes known, the question is the notes of what it brings,
-/// the releases it skips included (`whats_new::open_before_update`).
 pub(crate) fn ask_restart(window: &mut Window, cx: &mut App) {
     let handle = cx.global::<UpdatesHandle>().0.clone();
     let version = handle.read(cx).version.clone().unwrap_or_default();
@@ -54,7 +43,6 @@ pub(crate) fn ask_restart(window: &mut Window, cx: &mut App) {
             notes,
             cost,
             move |cx| {
-                // Unsaved work reaches the profile first, as on any quit (`Updates::install`).
                 handle.update(cx, |updates, cx| updates.install(cx)).ok();
             },
             window,
@@ -75,18 +63,14 @@ pub(crate) fn ask_restart(window: &mut Window, cx: &mut App) {
         cost.unwrap_or(text::app::KCHESS_CLOSES_AND_REOPENS.as_str()),
         (text::app::RESTART_AND_INSTALL, text::CANCEL),
         move |_, cx| {
-            // Unsaved work reaches the profile first, as on any quit (`Updates::install`).
             handle.update(cx, |updates, cx| updates.install(cx));
         },
     );
 }
 
-/// What the title bar's update button shows: the top bar is drawn again when one of these
-/// changes.
 #[derive(PartialEq)]
 pub(crate) struct ButtonInputs {
     phase: Phase,
-    /// A real-time game is on: the button waits until it ends.
     live_game: bool,
     version: Option<String>,
     current: String,
@@ -108,9 +92,7 @@ impl ButtonInputs {
     }
 }
 
-/// The title bar's button for a newer KChess: its download, or the restart that installs it.
 pub(crate) fn title_bar_button(cx: &App) -> Option<impl IntoElement + use<>> {
-    // Not during a real-time game: the update waits in Settings → Updates until it ends.
     if crate::online::handle(cx).read(cx).live_game_on() {
         return None;
     }
@@ -170,7 +152,6 @@ pub(crate) fn title_bar_button(cx: &App) -> Option<impl IntoElement + use<>> {
                     }
                 }),
         )
-        // Its right edge is anchored, so a proportional "Updating N%" moves it with every percent.
         .font_features(crate::widgets::tabular()),
     )
 }
@@ -179,7 +160,6 @@ fn bytes(count: u64) -> String {
     widgets::format_bytes(count as f64)
 }
 
-/// The badge beside the version (`badge`).
 fn badge(phase: Phase) -> Option<(&'static str, Look, &'static str)> {
     Some(match phase {
         Phase::UpToDate => (
@@ -218,7 +198,6 @@ fn badge(phase: Phase) -> Option<(&'static str, Look, &'static str)> {
     })
 }
 
-/// One line under the version: what is happening, or what can be done next (`summary`).
 fn summary(updates: &Updates, settings: &SettingsFields) -> String {
     match updates.phase {
         Phase::Checking => text::app::CHECKING_FOR_UPDATES.into(),
@@ -241,8 +220,6 @@ fn summary(updates: &Updates, settings: &SettingsFields) -> String {
     }
 }
 
-/// Settings → Updates' card: this version and its update's state, the update's next step and
-/// its error, over `about` (`kchess_page_settings::host::Updater::card`).
 pub(crate) fn card(about: Div, settings: &SettingsFields, palette: &Palette, cx: &App) -> Div {
     let handle = cx.global::<UpdatesHandle>().0.clone();
     let updates = handle.read(cx);
@@ -300,8 +277,6 @@ pub(crate) fn card(about: Div, settings: &SettingsFields, palette: &Palette, cx:
         .child(about)
 }
 
-/// What Settings follows of the app, drawn again as it changes (`kchess_page_settings::host`): the
-/// updater, and whether the tray icon shows, which decides what closing the window can do.
 pub(crate) fn follow_settings(
     cx: &mut Context<crate::pages::settings::SettingsPage>,
 ) -> Vec<Subscription> {
@@ -313,12 +288,10 @@ pub(crate) fn follow_settings(
     ]
 }
 
-/// Whether this installation updates itself: Settings → Updates shows the updater's switches.
 pub(crate) fn can_check(cx: &App) -> bool {
     cx.global::<UpdatesHandle>().0.read(cx).can_check()
 }
 
-/// What a click asks of the updater.
 fn act(
     handle: &Entity<Updates>,
     run: fn(&mut Updates, &mut Context<Updates>),
@@ -329,7 +302,6 @@ fn act(
     }
 }
 
-/// The update's next step: download it, install it, retry, or get the latest release.
 fn primary_button(updates: &Updates, target: bool, handle: &Entity<Updates>) -> Option<Button> {
     match updates.phase {
         Phase::Available => Some(
@@ -346,7 +318,6 @@ fn primary_button(updates: &Updates, target: bool, handle: &Entity<Updates>) -> 
                 .label(text::app::RESTART_AND_INSTALL)
                 .on_click(|_, window, cx| ask_restart(window, cx)),
         ),
-        // The download is kept when its install failed: retrying installs it again.
         Phase::Error if updates.retries_install() => Some(
             Button::new("update-retry")
                 .primary()
@@ -373,14 +344,12 @@ fn primary_button(updates: &Updates, target: bool, handle: &Entity<Updates>) -> 
     }
 }
 
-/// This build's own notes, in the app; a newer release's are on its page until installed.
 fn whats_new(palette: &Palette) -> impl IntoElement {
     crate::pages::settings::updates::link("whats-new-open", text::app::WHATS_NEW.as_str(), palette)
         .on_click(|_, window, cx| crate::whats_new::open(window, cx))
         .test_support()
 }
 
-/// The newer release's notes, on its page.
 fn release_notes(updates: &Updates, palette: &Palette) -> Stateful<Div> {
     let page = updates.release_page();
     crate::pages::settings::updates::link(
@@ -392,7 +361,6 @@ fn release_notes(updates: &Updates, palette: &Palette) -> Stateful<Div> {
     .child(icon("arrow-up-right").size(icon_size::TINY))
 }
 
-/// KChess's icon and version, its update's state, and the buttons for its next step.
 fn update_head(
     updates: &Updates,
     line: &str,
@@ -405,14 +373,11 @@ fn update_head(
         .flex_wrap()
         .child(img("icon.png").size(px(52.)).flex_none())
         .child(
-            // As wide as its title and badge, so the buttons wrap below them rather than
-            // over them; it still grows into the space left.
             v_flex()
                 .flex_auto()
                 .min_w(px(200.))
                 .gap(space::XS)
                 .child(
-                    // On a narrow window the badge goes under the version.
                     h_flex()
                         .flex_wrap()
                         .gap(space::S)
@@ -441,7 +406,6 @@ fn update_head(
         .child(h_flex().gap(space::S).children(primary).children(check))
 }
 
-/// The version an update brings, when it was released, and its download's progress.
 fn target_block(updates: &Updates, version: String, palette: &Palette) -> Div {
     let percent = updates
         .progress

@@ -245,7 +245,7 @@ impl PageView for ComputerPage {
     fn follow(&mut self, link: Link, window: &mut Window, cx: &mut Context<Self>) {
         // A position that cannot be played only opens the page.
         if let Link::PlayComputerFrom(setup) = link
-            && crate::game::playable(&setup)
+            && setup.startable()
         {
             let color = kchess_domain::rules::fen_turn(&setup.fen);
             self.start_from(setup, color, window, cx);

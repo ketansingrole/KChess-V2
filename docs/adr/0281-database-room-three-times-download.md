@@ -11,6 +11,10 @@ download made a 57 MB database (measured 2026-11-25). Indexing needs further roo
 `crate::room::with_room` whether the disk has room; without it the person is asked to go ahead
 anyway.
 
+A player's games download has no size known before it starts; it still goes through `with_room`
+with no size (`PlayerDialog::download`), so it asks for room as every other download does, though
+a player's games are seldom large.
+
 ## Consequences
 A change to how databases are stored or indexed should measure the ratio again and adjust
 `GROWTH`. Three times overestimates the final size, so a nearly full disk can be warned about a
@@ -20,3 +24,4 @@ download that would have fit.
 - `crates/kchess-ui-data/src/game_db.rs`: `GROWTH`, `grown`, `with_room`
 - `crates/kchess-ui-data/src/room.rs`: `with_room`
 - `crates/kchess-page-database/src/lib.rs`: `install_masters`, `install_tcec`
+- `crates/kchess-page-database/src/player.rs`: `PlayerDialog::download`

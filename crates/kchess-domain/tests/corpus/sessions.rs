@@ -1,12 +1,3 @@
-//! The game sessions as the recorded suites drove them: a transition took the state (and its
-//! runtime) as JSON with its input and the host reads supplied so far, and answered either the
-//! finished transition (`{done: {value, state, runtime, written, effects}}`) or the next read it
-//! lacked (`{read: kind}`), the host asking again with one more read. The typed sessions take
-//! what the frontend knows as plain values, so this adapter takes the reads each transition made,
-//! in the order it made them, and the first one missing is the answer; the fields each
-//! transition wrote are worked out from what it did. Within a recorded case every read of one
-//! kind answered the same, so the first answer is the host's value.
-
 use std::collections::HashMap;
 
 use serde::Serialize;
@@ -22,22 +13,18 @@ use kchess_domain::library::PlayedGame;
 
 use super::{Out, side};
 
-/// Why the reads could not answer a transition: a read missing, or malformed.
 enum Problem {
     Missing(&'static str),
     Malformed(&'static str),
 }
 
-/// The host reads supplied so far, taken in order; the first problem is kept.
 struct Reads<'a> {
     values: &'a Map<String, Value>,
     taken: HashMap<&'static str, usize>,
     problem: Option<Problem>,
-    /// What `stored` and `source` answered, in order.
     stored: Vec<Option<Value>>,
     sources: Vec<Value>,
     has_play: Vec<bool>,
-    /// The first answers of the archive's reads.
     games: Option<Vec<Value>>,
     now: Option<f64>,
     id: Option<String>,
@@ -121,8 +108,6 @@ impl<'a> Reads<'a> {
         self.id.get_or_insert(id).clone()
     }
 
-    /// The reads a save made: whether the game has play, its entry and start when it begins with
-    /// this move, then its snapshot and the time.
     fn save(&mut self, state: &archive::State) {
         if !self.has_play() {
             return;
@@ -134,7 +119,6 @@ impl<'a> Reads<'a> {
         self.now();
     }
 
-    /// The games and the snapshot the archive read, as the typed archive takes them.
     fn archive_reads(&self) -> Result<(Vec<PlayedGame>, Option<Snapshot>), String> {
         let games = self.games.clone().unwrap_or_default();
         let games = serde_json::from_value(Value::Array(games)).map_err(|e| e.to_string())?;
@@ -147,7 +131,6 @@ impl<'a> Reads<'a> {
         Ok((games, source))
     }
 
-    /// The archive's host, from the first answer of each read taken.
     fn archive_host<'s>(
         &'s self,
         games: &'s [PlayedGame],
@@ -163,7 +146,6 @@ impl<'a> Reads<'a> {
     }
 }
 
-/// A finished transition, as the protocol wrote it.
 #[derive(Default)]
 struct Done {
     value: Value,
@@ -177,7 +159,6 @@ fn to_value<T: Serialize>(value: &T) -> Value {
     serde_json::to_value(value).unwrap_or(Value::Null)
 }
 
-/// Run one transition over the protocol: `args` are its inputs followed by the reads.
 fn transition(
     args: &[Value],
     body: impl FnOnce(&[Value], &mut Reads) -> Result<Done, String>,
@@ -217,7 +198,6 @@ fn transition(
     Ok(json!({ "done": out }))
 }
 
-/// Argument `i` as a typed value; a missing or null argument is an error.
 fn arg<T: DeserializeOwned>(args: &[Value], i: usize, name: &str) -> Result<T, String> {
     let value = args
         .get(i)
@@ -226,7 +206,6 @@ fn arg<T: DeserializeOwned>(args: &[Value], i: usize, name: &str) -> Result<T, S
     serde_json::from_value(value.clone()).map_err(|error| format!("{name}: {error}"))
 }
 
-/// Argument `i` as a typed value when given (null is absent).
 fn optional_arg<T: DeserializeOwned>(args: &[Value], i: usize) -> Result<Option<T>, String> {
     match args.get(i).filter(|value| !value.is_null()) {
         None => Ok(None),
@@ -278,7 +257,7 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
         }),
         "computerMove" => computer_step(args, |game, inputs, reads| {
             let uci: String = arg(inputs, 2, "uci")?;
-            let mut host = idle();
+            let mut host = unread_host();
             if !game.runtime().disposed {
                 host.allowed = reads.allowed();
                 if host.allowed {
@@ -298,7 +277,7 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
             Ok((json!(played), effects))
         }),
         "computerSearchStart" => computer_change(args, |game, _, reads| {
-            let mut host = idle();
+            let mut host = unread_host();
             let state = game.state();
             if !game.runtime().disposed
                 && !state.thinking
@@ -323,7 +302,7 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
         }),
         "computerSearchReply" => computer_step(args, |game, inputs, reads| {
             let reply: Reply = arg(inputs, 2, "reply")?;
-            let mut host = idle();
+            let mut host = unread_host();
             if !game.runtime().disposed
                 && reply.epoch == game.state().epoch
                 && reply.count == game.state().moves.len()
@@ -354,7 +333,7 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
         "computerStart" => computer_change(args, |game, inputs, reads| {
             let setup: Setup = arg(inputs, 2, "setup")?;
             let clock: Option<Clock> = optional_arg(inputs, 3)?;
-            let mut host = idle();
+            let mut host = unread_host();
             if clock.is_none_or(|clock| clock.checked().is_ok())
                 && !game.runtime().disposed
                 && Board::new(setup.clone(), Vec::new()).is_ok()
@@ -371,7 +350,7 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
             Ok((Value::Null, effects, written))
         }),
         "computerTakeback" => computer_change(args, |game, _, reads| {
-            let mut host = idle();
+            let mut host = unread_host();
             let state = game.state();
             if !game.runtime().disposed && !state.moves.is_empty() && state.flagged.is_none() {
                 host.now = reads.now();
@@ -479,7 +458,7 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
             Ok((
                 effects,
                 save_written(had_play, reads, 0),
-                Spread::over(base, SAVED),
+                Spread::over(base, FRESH_SAVE_FIELDS),
             ))
         }),
         "archiveReset" => archive_step(args, |archive, _, reads| {
@@ -507,7 +486,7 @@ pub fn call(method: &str, args: &[Value]) -> Option<Out> {
             let spread = if kept {
                 Spread::over(previous, &["result", "finished", "reason"])
             } else {
-                Spread::over(Some(latest), SAVED)
+                Spread::over(Some(latest), FRESH_SAVE_FIELDS)
             };
             Ok((effects, written, spread))
         }),
@@ -528,8 +507,7 @@ struct Reply {
     reply: String,
 }
 
-/// A host with nothing read yet.
-fn idle() -> Host {
+fn unread_host() -> Host {
     Host {
         now: 0.0,
         allowed: false,
@@ -547,7 +525,6 @@ fn computer_load(inputs: &[Value]) -> Result<ComputerGame, String> {
     Ok(ComputerGame::new(state, runtime)?)
 }
 
-/// The fields a move, a flag (with the cancel it makes) or a cancel assigned, in order.
 fn written_by(before: &computer::State, effects: &[Effect]) -> Vec<&'static str> {
     let mut written = Vec::new();
     let mut i = 0;
@@ -571,10 +548,8 @@ fn written_by(before: &computer::State, effects: &[Effect]) -> Vec<&'static str>
     written
 }
 
-/// What a computer transition hands back: its value, effects and the fields it wrote.
 type Stepped = (Value, Vec<Effect>, Vec<&'static str>);
 
-/// A transition that changes the game, its written fields worked out from its effects.
 fn computer_step(
     args: &[Value],
     body: impl FnOnce(&mut ComputerGame, &[Value], &mut Reads) -> Result<(Value, Vec<Effect>), String>,
@@ -604,7 +579,6 @@ fn computer_change(
     })
 }
 
-/// The fields written by a cancel and what follows it, when it happened.
 fn after_cancel(effects: &[Effect], fields: &[&'static str]) -> Vec<&'static str> {
     if effects.is_empty() {
         return Vec::new();
@@ -669,7 +643,6 @@ fn local_load(inputs: &[Value]) -> Result<LocalGame, String> {
     Ok(LocalGame::new(state, runtime)?)
 }
 
-/// The fields a board transition assigned, from what it changed.
 fn local_written(
     method: Method,
     before: &local::State,
@@ -776,22 +749,23 @@ fn local_view(inputs: &[Value], reads: &mut Reads) -> Result<Done, String> {
     })
 }
 
-/// What `save` wrote: `hadPlay`, after the identity when the entry started with this move.
-/// `stored` is the index of its `stored` answer among the transition's.
-fn save_written(had_play: bool, reads: &Reads, stored: usize) -> Vec<&'static str> {
+fn save_written(had_play: bool, reads: &Reads, stored_read_index: usize) -> Vec<&'static str> {
     let has_play = reads.has_play.first().copied().unwrap_or(false);
-    if has_play && !had_play && reads.stored.get(stored).is_some_and(Option::is_none) {
+    if has_play
+        && !had_play
+        && reads
+            .stored
+            .get(stored_read_index)
+            .is_some_and(Option::is_none)
+    {
         vec!["identity", "hadPlay"]
     } else {
         vec!["hadPlay"]
     }
 }
 
-/// The fields a fresh save sets over the game's snapshot.
-const SAVED: &[&str] = &["id", "startedAt", "reason", "updatedAt", "finished"];
+const FRESH_SAVE_FIELDS: &[&str] = &["id", "startedAt", "reason", "updatedAt", "finished"];
 
-/// How the recorded suites wrote a saved game: the object it was made from (the snapshot, or
-/// the stored entry) as it was read, with the fields the archive set overwritten in place.
 struct Spread {
     base: Value,
     fields: &'static [&'static str],
