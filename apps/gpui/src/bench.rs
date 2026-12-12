@@ -1,11 +1,3 @@
-//! Frame benchmarks of the real app (`--features bench`).
-//!
-//! `KCHESS_BENCH=<scenario>` drives the window through the pages' own methods (no synthetic
-//! input), records GPUI's foreground journal for `KCHESS_BENCH_SECONDS` after a warm-up, writes a
-//! JSON summary to `KCHESS_BENCH_OUT`, then quits. A run whose `visible_fraction` is below 1 had
-//! its window covered for a while and is not comparable. Run it on a throwaway profile
-//! (`KCHESS_USER_DATA_DIR`).
-
 use crate::prefs::ViewPreference;
 use kchess_ui::text::Message;
 use std::collections::BTreeMap;
@@ -26,35 +18,22 @@ use crate::shell;
 const START_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const WARM_UP: Duration = Duration::from_secs(5);
 const DRAIN_EVERY: Duration = Duration::from_millis(250);
-/// A line for the board to slide through: 24 plies of the Ruy Lopez.
-const LINE: [&str; 24] = [
+const RUY_LOPEZ: [&str; 24] = [
     "e2e4", "e7e5", "g1f3", "b8c6", "f1b5", "a7a6", "b5a4", "g8f6", "e1g1", "f8e7", "f1e1", "b7b5",
     "a4b3", "d7d6", "c2c3", "e8g8", "h2h3", "c6a5", "b3c2", "c7c5", "d2d4", "d8c7", "b1d2", "c5d4",
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Scenario {
-    /// Home, untouched: the control.
     HomeIdle,
-    /// A timed game over the board, its clock running.
     LocalClock,
-    /// The analysis board stepping through a line, every move sliding.
     BoardAnimation,
-    /// The analysis board with the engine running on one position.
     AnalysisEngine,
-    /// The analysis board stepping through a line with the engine on, as a game is reviewed.
     AnalysisStepping,
-    /// The openings grid while the shell redraws ten times a second (its network, account and
-    /// update observers).
     OpeningsShell,
-    /// Signed in to Lichess (`cargo xtask bench`'s stand-in), on Play on Lichess.
     LichessIdle,
-    /// A live Lichess game, both sides moving every 1.5 s, clocks running.
     LichessGame,
-    /// Lichess TV, its featured game moving every 1.5 s.
     LichessTv,
-    /// Every page of the sidebar and Settings, signed in, a new one every second: what opening
-    /// each costs (`page_open_ms`).
     PagesTour,
     LocalMove,
     WindowResize,
@@ -80,7 +59,6 @@ impl Scenario {
     }
 }
 
-/// Start the benchmark named by `KCHESS_BENCH` on the main window, if any.
 pub(crate) fn start(window: AnyWindowHandle, cx: &mut App) {
     let Some(name) = kchess_host::env::var("KCHESS_BENCH") else {
         return;
@@ -108,8 +86,6 @@ pub(crate) fn start(window: AnyWindowHandle, cx: &mut App) {
             .ok();
         timer(WARM_UP).await;
         let mut collector = cx.update(|cx| cx.foreground_journal().collector());
-        // `pages-tour` opens every page once before measuring, each first opening on its own:
-        // the run then opens pages already made, as most openings are.
         let mut first_opens = BTreeMap::new();
         if scenario == Scenario::PagesTour {
             for (page, label) in tour() {
@@ -141,7 +117,6 @@ pub(crate) fn start(window: AnyWindowHandle, cx: &mut App) {
             let elapsed = started.elapsed();
             if elapsed >= next_step {
                 next_step = elapsed + step_every(scenario);
-                // What was drawn before the step belongs to the page before it.
                 totals.add(collector.collect_unseen().entries);
                 let stepped = std::time::Instant::now();
                 window
@@ -293,8 +268,6 @@ fn set_up(scenario: Scenario, window: &mut Window, cx: &mut App) {
             shell::open(Page::Local, window, cx);
             if let Some(local) = shell::view::<LocalPage>(cx) {
                 local.update(cx, |local, cx| {
-                    // Once the saved game is read: a move before it is not taken, and the clock
-                    // never started (`local-clock` drew nothing for its clock).
                     SessionSaver::when_read(
                         local,
                         |local, window, cx| {
@@ -317,10 +290,9 @@ fn set_up(scenario: Scenario, window: &mut Window, cx: &mut App) {
             shell::open(Page::Analysis, window, cx);
             if let Some(analysis) = shell::view::<AnalysisPage>(cx) {
                 let engine = scenario != Scenario::BoardAnimation;
-                // A search that never finishes, so the lines keep streaming for the whole run.
                 crate::prefs::set(cx, ViewPreference::AnalysisInfinite(Some(engine)));
                 analysis.update(cx, |analysis, cx| {
-                    let line: Vec<String> = LINE.iter().map(|uci| uci.to_string()).collect();
+                    let line: Vec<String> = RUY_LOPEZ.iter().map(|uci| uci.to_string()).collect();
                     analysis.load_line(&line, cx);
                     if AnalysisPage::engine_on(cx) != engine {
                         analysis.toggle_engine(cx);
@@ -330,15 +302,12 @@ fn set_up(scenario: Scenario, window: &mut Window, cx: &mut App) {
             }
         }
         Scenario::OpeningsShell => shell::open(Page::Openings, window, cx),
-        // Signed in by an earlier launch (`lichess-login`), as someone who plays there is.
         Scenario::LichessIdle | Scenario::LichessGame => shell::open(Page::Online, window, cx),
         Scenario::LichessTv => shell::open(Page::Watch, window, cx),
         Scenario::PagesTour => {}
     }
 }
 
-/// `lichess-login`: sign in, then quit once the account is connected. `cargo xtask bench` runs
-/// it before a `lichess-*` scenario on the same profile, which then starts signed in.
 fn log_in_and_quit(window: AnyWindowHandle, cx: &mut App) {
     window.update(cx, |_, window, cx| sign_in(window, cx)).ok();
     cx.spawn(async move |cx| {
@@ -355,9 +324,6 @@ fn log_in_and_quit(window: AnyWindowHandle, cx: &mut App) {
     .detach();
 }
 
-/// Sign in with Connect, as a person would: the core opens Lichess's login page, which the
-/// stand-in's app writes to `opened-urls.txt` (the core's test switch), and the "browser" here
-/// returns to the core's callback with a code.
 fn sign_in(window: &mut Window, cx: &mut App) {
     let Ok(dir) = crate::profile::data_dir() else {
         return;
@@ -380,14 +346,13 @@ fn sign_in(window: &mut Window, cx: &mut App) {
     });
 }
 
-/// GET the login URL's `redirect_uri` with its `state` and a code.
 fn return_from_login(url: &str) {
     use std::io::{Read as _, Write as _};
     let query = url.split_once('?').map_or("", |(_, query)| query);
     let param = |name: &str| {
         query.split('&').find_map(|pair| {
             let (key, value) = pair.split_once('=')?;
-            (key == name).then(|| decode(value))
+            (key == name).then(|| percent_decode(value))
         })
     };
     let (Some(redirect), Some(state)) = (param("redirect_uri"), param("state")) else {
@@ -405,8 +370,7 @@ fn return_from_login(url: &str) {
     let _ = socket.read_to_end(&mut Vec::new());
 }
 
-/// A query value's percent-encoding undone.
-fn decode(value: &str) -> String {
+fn percent_decode(value: &str) -> String {
     let bytes = value.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut at = 0;
@@ -431,12 +395,9 @@ fn decode(value: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// The pages `pages-tour` opens in turn: the sidebar's, then Settings.
 fn tour() -> Vec<(Page, Message)> {
     let mut pages: Vec<(Page, Message)> =
         Page::all().map(|page| (page, page.info().label)).collect();
-    // `KCHESS_BENCH_TOUR=Openings,Home`: those pages alone, in that order, so a page's first
-    // opening is measured without the pages before it.
     if let Some(only) = kchess_host::env::var("KCHESS_BENCH_TOUR") {
         let all = pages;
         pages = only
@@ -464,11 +425,11 @@ fn step(scenario: Scenario, ply: &mut usize, window: &mut Window, cx: &mut App) 
         Scenario::LocalMove => {
             if let Some(local) = shell::view::<LocalPage>(cx) {
                 local.update(cx, |local, cx| {
-                    if *ply == LINE.len() {
+                    if *ply == RUY_LOPEZ.len() {
                         *ply = 0;
                         local.replace_game(standard_start(), None, window, cx);
                     } else {
-                        local.play(LINE[*ply], cx);
+                        local.play(RUY_LOPEZ[*ply], cx);
                         *ply += 1;
                     }
                 });
@@ -477,7 +438,7 @@ fn step(scenario: Scenario, ply: &mut usize, window: &mut Window, cx: &mut App) 
         Scenario::BoardAnimation | Scenario::AnalysisStepping => {
             if let Some(analysis) = shell::view::<AnalysisPage>(cx) {
                 analysis.update(cx, |analysis, cx| {
-                    if *ply == LINE.len() {
+                    if *ply == RUY_LOPEZ.len() {
                         *ply = 0;
                         analysis.go_to_start(cx);
                     } else {
@@ -508,25 +469,17 @@ struct ViewTotals {
 #[derive(Default)]
 struct Totals {
     draws: Vec<Duration>,
-    /// From each frame's first invalidation to the end of its draw: how long a change takes to
-    /// be drawn.
     latencies: Vec<Duration>,
     request_layout: Duration,
     prepaint: Duration,
     paint: Duration,
     busy: Duration,
     lost: u64,
-    /// How many of the run's checks found the window shown on screen: a covered or minimized
-    /// window draws no frames, and its run is not comparable.
     checks: u64,
     visible: u64,
-    /// The process's CPU time (user and system, every thread) over the measured window.
     cpu: Option<Duration>,
     views: BTreeMap<&'static str, ViewTotals>,
-    /// The page just opened (`pages-tour`) and when, whose first frame is its opening's.
     opening: Option<(Message, std::time::Instant)>,
-    /// Each page's openings: from the open, making the page if it is new, to the end of the
-    /// frame that drew it.
     opens: BTreeMap<Message, Vec<Duration>>,
     input: Option<std::time::Instant>,
     inputs: Vec<Duration>,
@@ -658,7 +611,6 @@ impl Totals {
     }
 }
 
-/// This process's CPU time so far, user and system, across its threads.
 #[cfg(target_os = "macos")]
 fn cpu_time() -> Option<Duration> {
     use nix::sys::time::TimeValLike as _;
@@ -672,7 +624,6 @@ fn cpu_time() -> Option<Duration> {
     None
 }
 
-/// The process's peak resident memory (macOS reports bytes).
 #[cfg(target_os = "macos")]
 fn max_rss_mib() -> Option<f64> {
     let usage = nix::sys::resource::getrusage(nix::sys::resource::UsageWho::RUSAGE_SELF).ok()?;
