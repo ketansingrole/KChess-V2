@@ -584,3 +584,4 @@ the old one's status `Superseded by NNNN`.
 | [0904](0904-core-messages-carry-ids.md) | Core messages carry ids the app words |
 | [0905](0905-domain-sentences-and-kept-failures-are-said.md) | kchess-domain's sentences and the pages' kept failures are `Said` |
 | [0906](0906-argument-check-refusals-are-said.md) | The contracts' argument-check refusals are `Said` |
+| [0907](0907-a-lesson-visit-search-stops-at-20000-positions.md) | A lesson's visit search stops at 20,000 positions, and says so |
