@@ -193,7 +193,6 @@ pub struct Coordinates {
     square_box: SquareBox,
     voice: Control,
     voice_log: DrillLog,
-    starting: bool,
     run_voice: bool,
     run_epoch: Epoch,
     question: u32,
@@ -229,7 +228,7 @@ impl Coordinates {
                 this.voice_heard(event, cx)
             }),
             cx.observe(&voice, |this, _, cx| {
-                if this.starting && this.voice.gate(&mut this.starting, cx) {
+                if this.voice.ready_to_start(cx) {
                     this.start(cx);
                 }
                 cx.notify();
@@ -252,7 +251,6 @@ impl Coordinates {
             square_box,
             voice: Control::new(false, cx),
             voice_log: DrillLog::default(),
-            starting: false,
             run_voice: false,
             run_epoch: Epoch::default(),
             question: 0,
@@ -311,7 +309,7 @@ impl Coordinates {
     }
 
     fn start(&mut self, cx: &mut Context<Self>) {
-        if self.run.running() || (self.voice.enabled && !self.voice.gate(&mut self.starting, cx)) {
+        if self.run.running() || self.voice.holds_start(cx) {
             cx.notify();
             return;
         }
@@ -766,7 +764,7 @@ impl Coordinates {
                         if this.mode != Mode::Name && this.voice.enabled {
                             this.voice.toggle(false, Vec::new(), false, cx);
                         }
-                        this.starting = false;
+                        this.voice.stop_waiting_to_start();
                         this.redraw(cx);
                     })
                     .ok();
@@ -1012,7 +1010,7 @@ impl Coordinates {
                 } else {
                     text::practice::START
                 })
-                .loading(self.starting)
+                .loading(self.voice.waiting_to_start())
                 .on_click(cx.listener(|this, _, window, cx| {
                     this.square_box.clear(window, cx);
                     this.start(cx)

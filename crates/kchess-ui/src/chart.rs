@@ -1,8 +1,3 @@
-//! The app's line chart: values over time with their axes, and a crosshair with
-//! the values and date under the pointer. One series is drawn with
-//! the area under it; several as lines in their own colours, each with
-//! gaps where it has no value.
-
 use crate::direction::h_flex;
 use crate::space;
 use crate::theme::font;
@@ -11,13 +6,11 @@ use gpui_kit::*;
 
 use crate::theme::{Palette, Tint, radii, tint};
 
-/// Room for the value labels left of the plot, the dates under it and the top.
 const LEFT: f32 = 40.;
 const BOTTOM: f32 = 20.;
 const TOP: f32 = 8.;
 const RIGHT: f32 = 8.;
 
-/// One point: its value, and its date short (an axis label) and long (the tooltip).
 #[derive(Clone)]
 pub struct ChartPoint {
     pub value: f64,
@@ -25,7 +18,6 @@ pub struct ChartPoint {
     pub long: SharedString,
 }
 
-/// About `count` round values (1, 2 or 5 × 10ⁿ apart) inside the domain.
 pub(crate) fn nice_ticks((lo, hi): (f64, f64), count: usize) -> Vec<f64> {
     if hi <= lo || count == 0 || !lo.is_finite() || !hi.is_finite() {
         return Vec::new();
@@ -47,8 +39,6 @@ pub(crate) fn nice_ticks((lo, hi): (f64, f64), count: usize) -> Vec<f64> {
         .collect()
 }
 
-/// One line: its name and colour (the theme's primary when none), a value or a gap per date, and
-/// whether the area under it is filled.
 #[derive(Clone)]
 pub struct Series {
     pub name: SharedString,
@@ -57,7 +47,6 @@ pub struct Series {
     pub area: bool,
 }
 
-/// A date along the bottom, short (an axis label) and long (the tooltip).
 #[derive(Clone)]
 pub struct ChartDate {
     pub short: SharedString,
@@ -70,7 +59,6 @@ pub struct LineChart {
     domain: (f64, f64),
     height: Pixels,
     format: fn(f64) -> String,
-    /// What a screen reader hears for the chart.
     summary: SharedString,
     hovered: Option<usize>,
     bounds: Bounds<Pixels>,
@@ -90,7 +78,6 @@ impl LineChart {
         }
     }
 
-    /// One series, the area under it filled.
     pub fn set(
         &mut self,
         points: Vec<ChartPoint>,
@@ -114,7 +101,6 @@ impl LineChart {
         self.set_series(dates, vec![series], domain, summary, cx);
     }
 
-    /// Several series over the same dates.
     pub fn set_series(
         &mut self,
         dates: Vec<ChartDate>,
@@ -148,7 +134,6 @@ impl LineChart {
         bottom - ((value - lo) / (hi - lo)) as f32 * (bottom - TOP)
     }
 
-    /// About five dates along the bottom, evenly spaced.
     fn date_ticks(&self) -> Vec<usize> {
         let count = self.dates.len();
         if count == 0 {
@@ -169,17 +154,20 @@ impl LineChart {
     }
 }
 
-/// What the canvas paints: each point's x, each series' colour, area and ys, the grid lines' ys
-/// and the hovered point.
-type Painted = (
-    Vec<f32>,
-    Vec<(Hsla, bool, Vec<Option<f32>>)>,
-    Vec<f32>,
-    Option<usize>,
-);
+struct PaintedLine {
+    color: Hsla,
+    area: bool,
+    ys: Vec<Option<f32>>,
+}
+
+struct Painted {
+    xs: Vec<f32>,
+    lines: Vec<PaintedLine>,
+    tick_ys: Vec<f32>,
+    hovered: Option<usize>,
+}
 
 impl LineChart {
-    /// An axis label, placed by its caller.
     fn label(text: String, palette: &Palette) -> Div {
         div()
             .absolute()
@@ -188,7 +176,6 @@ impl LineChart {
             .child(text)
     }
 
-    /// The value labels left of the plot, one for each grid line.
     fn y_labels(&self, ticks: &[f64], tick_ys: &[f32], palette: &Palette) -> Vec<Div> {
         ticks
             .iter()
@@ -203,11 +190,9 @@ impl LineChart {
             .collect()
     }
 
-    /// The date labels under the plot.
     fn x_labels(&self, width: f32, height: f32, palette: &Palette) -> Vec<Div> {
         let ticks_x = self.date_ticks();
         let last_tick = ticks_x.last().copied();
-        // The first and last dates end at the plot's edges; the others are centred.
         ticks_x
             .into_iter()
             .map(|index| {
@@ -227,7 +212,6 @@ impl LineChart {
             .collect()
     }
 
-    /// The tooltip of the point at `index`, drawn at `at` beside the crosshair.
     fn tooltip(&self, index: usize, at: f32, width: f32, palette: &Palette) -> Div {
         let date = self.dates[index].long.clone();
         let single = self.series.len() == 1 && self.series[0].name.is_empty();
@@ -254,7 +238,6 @@ impl LineChart {
                 )
                 .child(div().text_color(palette.text_muted).child(date));
         }
-        // The date, then each series with a value that day.
         tip.min_w(px(140.))
             .child(div().text_color(palette.text_muted).child(date))
             .children(self.series.iter().filter_map(|series| {
@@ -279,9 +262,13 @@ impl LineChart {
     }
 }
 
-/// Paints the grid, the axis, each series' runs and the hovered crosshair into `bounds`.
 fn paint_chart(bounds: Bounds<Pixels>, painted: &Painted, border: Hsla, window: &mut Window) {
-    let (xs, lines, tick_ys, hovered) = painted;
+    let Painted {
+        xs,
+        lines,
+        tick_ys,
+        hovered,
+    } = painted;
     let origin = bounds.origin;
     let at = |x: f32, y: f32| point(origin.x + px(x), origin.y + px(y));
     let right = bounds.size.width.as_f32() - RIGHT;
@@ -296,7 +283,7 @@ fn paint_chart(bounds: Bounds<Pixels>, painted: &Painted, border: Hsla, window: 
         Bounds::new(at(LEFT, bottom), size(px(right - LEFT), px(1.))),
         border,
     ));
-    for (color, area, ys) in lines {
+    for PaintedLine { color, area, ys } in lines {
         for run in runs(ys) {
             if run.len() < 2 {
                 continue;
@@ -330,7 +317,7 @@ fn paint_chart(bounds: Bounds<Pixels>, painted: &Painted, border: Hsla, window: 
             border,
         ));
         let radius = 4.;
-        for (color, _, ys) in lines {
+        for PaintedLine { color, ys, .. } in lines {
             let Some(Some(y)) = ys.get(*index) else {
                 continue;
             };
@@ -355,7 +342,7 @@ impl Render for LineChart {
         let entity = cx.entity().downgrade();
         let count = self.dates.len();
         let xs: Vec<f32> = (0..count).map(|index| self.x(index, width)).collect();
-        let lines: Vec<(Hsla, bool, Vec<Option<f32>>)> = self
+        let lines: Vec<PaintedLine> = self
             .series
             .iter()
             .map(|series| {
@@ -364,7 +351,11 @@ impl Render for LineChart {
                     .iter()
                     .map(|value| value.map(|value| self.y(value, height)))
                     .collect();
-                (series.color.unwrap_or(palette.primary), series.area, ys)
+                PaintedLine {
+                    color: series.color.unwrap_or(palette.primary),
+                    area: series.area,
+                    ys,
+                }
             })
             .collect();
         let ticks = nice_ticks(self.domain, 4);
@@ -374,7 +365,12 @@ impl Render for LineChart {
         let y_labels = self.y_labels(&ticks, &tick_ys, &palette);
         let x_labels = self.x_labels(width, height, &palette);
         let tooltip = hovered.map(|index| self.tooltip(index, xs[index], width, &palette));
-        let painted: Painted = (xs, lines, tick_ys, hovered);
+        let painted = Painted {
+            xs,
+            lines,
+            tick_ys,
+            hovered,
+        };
         div()
             .id("line-chart")
             .relative()
@@ -410,9 +406,6 @@ impl Render for LineChart {
                                 resized
                             })
                             .unwrap_or(false);
-                        // The points are placed for the measured width: draw again with it,
-                        // whether or not anything else asks for a frame. A notice given while
-                        // this frame is drawn is lost, so it waits for the next one.
                         if resized {
                             let entity = entity.clone();
                             window.on_next_frame(move |window, cx| {
@@ -432,7 +425,6 @@ impl Render for LineChart {
     }
 }
 
-/// The runs of values without a gap, each value with its index.
 fn runs(values: &[Option<f32>]) -> Vec<Vec<(usize, f32)>> {
     let mut runs = Vec::new();
     let mut run = Vec::new();
@@ -449,7 +441,6 @@ fn runs(values: &[Option<f32>]) -> Vec<Vec<(usize, f32)>> {
     runs
 }
 
-/// Places the tooltip right of the crosshair, or left of it past the middle.
 trait FlipPlacement: Styled + Sized {
     fn when_flip(self, flip: bool, at: f32, width: f32) -> Self {
         if flip {

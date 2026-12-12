@@ -20,6 +20,11 @@ Each computer game checks for its variant's engine, and the core answers those c
 order. A restored Atomic game's check, answered after a new Standard game's, showed the engine
 missing.
 
+The ChatGPT connection's status is read by `Ai::refresh` and also left by every connect,
+disconnect and choice of model; the core answers all of them in any order. A status read started
+before a disconnect showed ChatGPT connected again, and one started before a choice undid it. Two
+choices answered the other way round kept the first.
+
 ## Decision
 - `Reads` numbers each read and counts local changes: an answer to a read that is no longer the
   newest is dropped (`Answer::Superseded`), and one started before a local change is read again
@@ -35,6 +40,11 @@ answer, in its `Epoch` (`Epoch::hold`, `Loading::hold`) rather than detaching it
 which cancels them, so a superseded load stops instead of running on for an answer nobody reads; a
 read made with `AppCore::lookup` is then cancelled in the core too. `Loading::load` and
 `Loading::load_reply` hold their wait this way.
+
+`Ai` keeps three epochs: `reads` for status reads, `writes` for connect, disconnect and choose
+(only the latest write's answer is adopted), and `model_reads` for the model list. An adopted
+write invalidates `reads`, so every status read started before it is dropped; a status that is not
+connected invalidates `model_reads` and clears the models.
 
 ## Consequences
 A lookup's caller must drop the old future when it starts a new one, or the work goes on. Calls
@@ -59,3 +69,4 @@ Only reads are held. A write must finish, so its wait is detached, never held.
 - `crates/kchess-page-computer/src/lib.rs`: `ComputerPage::engine_checks`
 - `crates/kchess-page-computer/src/page.rs`: `ComputerPage::check_engine`,
   `ComputerPage::engine_checked` (only the latest check's answer counts)
+- `crates/kchess-ui-board/src/ai.rs`: `Ai`, `Ai::refresh`, `Ai::adopt`, `Ai::connect`, `Ai::disconnect`, `Ai::choose`

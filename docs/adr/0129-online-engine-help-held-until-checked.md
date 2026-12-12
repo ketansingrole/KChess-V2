@@ -32,6 +32,10 @@ so its request is refused (`ErrorKind::Withheld`). The Database page kept that r
 filter changed (2026-11-25). Seeing help switch off and on is not a reliable cue to ask again:
 both changes can land in one notification, or while the refused request is still on its way.
 
+The Analysis page looks up the stored review of its main line through the core (`ReviewGet`).
+While engine help is held back the core would refuse that lookup. The page once marked the line as
+looked up even when the lookup was refused, so it was never asked for again.
+
 ## Decision
 The online state keeps the help the core last reported (`OnlineState::assistance`), starting
 locked (`Assistance::Unverified`), and treats the core's lock as the one that counts, not its own
@@ -81,6 +85,10 @@ is in progress, and also stops the engines when assistance turns blocked for ano
 game played elsewhere); then the engines' busy state is set to whether assistance is blocked. A
 game played elsewhere once only blocked new help, and an analysis already running went on through
 it.
+`AnalysisPage::follow_review` asks for a main line's review only while help is lent
+(`AnalysisPage::assistance_allowed`), and marks the line as looked up (`looked_up`) only when it
+asks. The page observes the live game, and when help is lent again it calls `follow_review`, which
+makes the lookup it held back.
 
 ## Consequences
 The app must never unlock help on its own reading of the game's phase alone. A change to the
@@ -102,3 +110,5 @@ check must keep a failed check retried by the app, or help stays locked for good
   computer starts, so the core checks for a live Lichess game and refuses engine help on every
   search while one is live)
 - `crates/kchess-core-lichess/src/lichess/services.rs`: `Services::new`, `adopt_state`
+- `crates/kchess-page-analysis/src/review/data.rs`: `AnalysisPage::follow_review`
+- `crates/kchess-page-analysis/src/follow.rs`: `AnalysisPage::follow_app`

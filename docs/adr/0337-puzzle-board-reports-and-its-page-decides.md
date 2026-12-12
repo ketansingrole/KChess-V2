@@ -24,6 +24,10 @@ on its timer.
 - `PuzzleBoard::show_solution` waits a step while an opponent reply is still pending, and goes on
   from the position that reply leads to.
 
+A coach's nudge is counted (`PuzzleBoard::nudged`) only when its answer is shown: the explainer
+runs its `OnAnswer` on a told answer alone, so a refused or failed request costs the player
+nothing.
+
 ## Consequences
 A page that needs another scoring rule changes the page, not the board. Making `VoiceMoves` per
 puzzle reloads the speech model on every puzzle. Offering "next" mid-puzzle lets a misheard word
@@ -31,3 +35,5 @@ skip a puzzle.
 
 ## Where
 - `crates/kchess-ui-board/src/puzzle_board.rs`: `PuzzleBoard`, `PuzzleBoardEvent`, `counts_as_solved`, `PuzzleBoard::voice_offers`, `PuzzleBoard::show_solution`
+- `crates/kchess-ui-board/src/ai.rs`: `OnAnswer`, `Explainer::ask`
+- `crates/kchess-page-puzzles/src/panel.rs`
