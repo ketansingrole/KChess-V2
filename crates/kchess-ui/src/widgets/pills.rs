@@ -268,22 +268,8 @@ impl PillRows {
 }
 
 fn pill_width(tab: &Pill, window: &Window) -> Pixels {
-    let mut style = window.text_style();
-    style.font_weight = FontWeight::MEDIUM;
-    let text = |text: &SharedString, size: Pixels| {
-        let run = TextRun {
-            len: text.len(),
-            font: style.font(),
-            color: style.color,
-            background_color: None,
-            underline: None,
-            strikethrough: None,
-        };
-        window
-            .text_system()
-            .shape_line(text.clone(), size, &[run], None)
-            .width
-    };
+    let text =
+        |text: &SharedString, size: Pixels| text_width(text, size, FontWeight::MEDIUM, window);
     let mut width = PILL_PADDING * 2. + text(&tab.label, PILL_TEXT);
     if tab.icon.is_some() {
         width += PILL_ICON + PILL_INNER_GAP;
@@ -292,6 +278,43 @@ fn pill_width(tab: &Pill, window: &Window) -> Pixels {
         width += PILL_INNER_GAP + BADGE_PADDING * 2. + text(badge, BADGE_TEXT);
     }
     width.ceil()
+}
+
+pub fn text_width(
+    text: &SharedString,
+    size: Pixels,
+    weight: FontWeight,
+    window: &Window,
+) -> Pixels {
+    let mut style = window.text_style();
+    style.font_weight = weight;
+    let run = TextRun {
+        len: text.len(),
+        font: style.font(),
+        color: style.color,
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    window
+        .text_system()
+        .shape_line(text.clone(), size, &[run], None)
+        .width
+}
+
+pub fn small_select_width(label: &str, window: &Window) -> Pixels {
+    let rem = window.rem_size();
+    let padding = gpui_kit::component::Size::Small.input_px();
+    let border = px(1.);
+    let gap = rems(0.25).to_pixels(rem);
+    let caret = rems(0.875).to_pixels(rem);
+    let label = text_width(
+        &SharedString::from(label.to_string()),
+        rems(0.875).to_pixels(rem),
+        FontWeight::NORMAL,
+        window,
+    );
+    (label + gap + caret + (padding + border) * 2.).ceil()
 }
 
 pub fn pill_bar(
@@ -422,6 +445,21 @@ mod tests {
     fn counts(widths: &[f32], room: f32) -> Vec<usize> {
         let widths: Vec<Pixels> = widths.iter().map(|&width| px(width)).collect();
         PillRows::fitting(&widths, px(room)).counts
+    }
+
+    #[gpui_kit::test]
+    fn a_small_select_is_as_wide_as_its_label_padding_and_caret(cx: &mut gpui_kit::TestAppContext) {
+        let window = cx.add_empty_window();
+        let (short, long, none) = window.update(|window, _| {
+            (
+                super::small_select_width("All", window),
+                super::small_select_width("All time and every speed", window),
+                super::small_select_width("", window),
+            )
+        });
+        assert_eq!(none, px(36.));
+        assert!(short > none, "{short:?}");
+        assert!(long > short, "{long:?} against {short:?}");
     }
 
     #[test]
