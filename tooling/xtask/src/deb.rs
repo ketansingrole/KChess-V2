@@ -1,18 +1,9 @@
-//! The Debian package format, both ways: the Linux packaging writes a `.deb` (`package/linux.rs`)
-//! and the update patches read a release's (`deltas`). A `.deb` is an `ar` archive of
-//! `debian-binary`, the control archive and the data archive, each a tar with root ownership.
-//!
-//! Compiled on every platform, so the tests read back what the writer writes everywhere; only
-//! Linux packages with the writer.
-
 use std::io::{Read as _, Write as _};
 
 use kchess_delta::{Node, Tree};
 
 use crate::util::Result;
 
-/// A tar of `entries` (path in the archive → contents and mode), after the folders `dirs`, all
-/// owned by root, as dpkg installs them.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub fn tarball(entries: &[(String, Vec<u8>, u32)], dirs: &[String]) -> Result<Vec<u8>> {
     let mut archive = tar::Builder::new(Vec::new());
@@ -48,7 +39,6 @@ pub fn tarball(entries: &[(String, Vec<u8>, u32)], dirs: &[String]) -> Result<Ve
     archive.into_inner().map_err(|cause| cause.to_string())
 }
 
-/// `data`, gzipped (the control archive: a few hundred bytes).
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub fn gzip(data: &[u8]) -> Result<Vec<u8>> {
     let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::best());
@@ -56,8 +46,6 @@ pub fn gzip(data: &[u8]) -> Result<Vec<u8>> {
     encoder.finish().map_err(|cause| cause.to_string())
 }
 
-/// `data` as xz (the program files: a quarter smaller than gzip, which dpkg has read since
-/// 1.15.6). Blocks of 64 MiB are compressed on every core, as `xz -9 -T0` does.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub fn xz(data: &[u8]) -> Result<Vec<u8>> {
     let mut options = lzma_rust2::XzOptions::with_preset(9);
@@ -69,10 +57,8 @@ pub fn xz(data: &[u8]) -> Result<Vec<u8>> {
     writer.finish().map_err(|cause| cause.to_string())
 }
 
-/// The `ar` header's length: name, date, owner, group, mode, size and the closing quote.
 const AR_HEADER: usize = 60;
 
-/// An `ar` archive of `members`, as dpkg reads it.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub fn ar(members: &[(&str, &[u8])]) -> Vec<u8> {
     let mut out = b"!<arch>\n".to_vec();
@@ -95,7 +81,6 @@ pub fn ar(members: &[(&str, &[u8])]) -> Vec<u8> {
     out
 }
 
-/// The members of an `ar` archive, by name.
 fn ar_members(bytes: &[u8]) -> Result<Vec<(String, &[u8])>> {
     let mut rest = bytes
         .strip_prefix(b"!<arch>\n")
@@ -118,8 +103,6 @@ fn ar_members(bytes: &[u8]) -> Result<Vec<(String, &[u8])>> {
     Ok(members)
 }
 
-/// The files a `.deb` installs (paths from `/`), and its control archive by name: what the
-/// updater needs to make a `.deb` of the rebuilt files.
 pub fn read(bytes: &[u8]) -> Result<(Tree, (String, Vec<u8>))> {
     let members = ar_members(bytes)?;
     let (control, control_data) = members
@@ -174,7 +157,6 @@ pub fn read(bytes: &[u8]) -> Result<(Tree, (String, Vec<u8>))> {
                     .unwrap_or_default();
                 tree.insert(path, Node::Link(target));
             }
-            // Folders come with the files in them; the updater writes each file's parents.
             _ => {}
         }
     }
@@ -196,8 +178,6 @@ mod tests {
         .unwrap()
     }
 
-    /// A `.deb` reads back as the files written into it, however its data is compressed; folders
-    /// come with their files.
     #[test]
     fn a_deb_reads_back_as_written() {
         let tar = program_files();
@@ -210,7 +190,6 @@ mod tests {
         )
         .unwrap();
         let packed = xz(&tar).unwrap();
-        // xz as dpkg reads it, far smaller than the program files.
         assert!(packed.starts_with(b"\xfd7zXZ\0"));
         assert!(packed.len() < tar.len() / 10);
         assert!(control.starts_with(&[0x1f, 0x8b]));
@@ -248,8 +227,6 @@ mod tests {
         }
     }
 
-    /// A link in the data archive reads as a link (the writer writes none; a `.deb` another tool
-    /// made may).
     #[test]
     fn a_link_in_a_deb_is_read_as_a_link() {
         let mut archive = tar::Builder::new(Vec::new());

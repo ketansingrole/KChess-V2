@@ -578,6 +578,9 @@ the old one's status `Superseded by NNNN`.
 | [0572](0572-archive-unpacking-refuses-whole.md) | Downloaded archives unpack only regular files and folders, inside the target and a budget, or not at all |
 | [0573](0573-shipped-crates-attributed-and-licensed.md) | Every shipped dependency is named in the notices, and every package carries the license text of each crate compiled into it |
 | [0574](0574-rules-corpus-pins-typescript-answers.md) | Every rules method answers as the TypeScript suites recorded, pinned by a digest corpus |
+| [0575](0575-xtask-reads-and-writes-deb.md) | The release tooling writes and reads `.deb` packages itself, root-owned, with xz program files |
+| [0576](0576-two-finger-swipe-between-pages.md) | A two-finger swipe goes back or forward a page, decided by the trackpad's touch phases |
+| [0577](0577-uci-info-lines-read-without-panicking.md) | A UCI `info` line is read without panicking, and only an exact score with a PV is taken |
 | [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

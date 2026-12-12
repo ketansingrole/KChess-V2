@@ -47,6 +47,10 @@ The stand-in also copies what Lichess does where the app's tests depend on it:
 - A board stream does not send again the chat lines said before it opened: as on Lichess, the
   chat's own read brings them. Refusing a game later ends its open board stream, and the app's
   reconnect gets the 400.
+- Anonymous training (`GET /api/puzzle/next`) is public, but the stand-in draws a puzzle only
+  when the request asks for `TRAINED_THEME` (`angle=mateIn1`), numbering each draw from
+  `Stand::puzzles_drawn`. Any other theme is left unanswered, so the pages other tests open
+  without signing in still find Lichess out of reach.
 - FIDE answers follow the examples in Lichess's API spec: `FIDE_PLAYER` (35009192, Erigaisi
   Arjun) has a card and a rating history, a name search containing "erigaisi" lists him and
   Erigaisi Keerthana (none for any other name), and any other FIDE id is not found.
@@ -94,4 +98,5 @@ must go through `signed_in`. Each test pays for a server of its own.
 - `crates/kchess-standin/src/lichess/tournaments.rs`: `battle`, `login_owner`, `paired_players`,
   `bulk_pairings`
 - `crates/kchess-standin/src/lichess/board.rs`: `own_games`, `wait_for_board_refusal`
+- `crates/kchess-standin/src/lichess/social.rs`: `public_games`, `TRAINED_THEME`
 - `crates/kchess-standin/src/lichess/players.rs`: `FIDE_PLAYER`, `fide`, `public_rankings`

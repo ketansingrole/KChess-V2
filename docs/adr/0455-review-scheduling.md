@@ -46,6 +46,12 @@ Lichess, which is cheaper to ask for than to compute.
   move, since that game goes on.
 - Lichess lookups reach the queue as a closure (`FetchLichess`): the core's Lichess client, which
   `kchess-core-engine` does not build.
+- The game asked for most recently is the one being looked at, so `Reviews::request_review` puts
+  it at the front of `State::asked`, ahead of earlier requests.
+- A request for the line a running job already reviews is served by that job (made a requested
+  review), unless the job was cancelled and is only winding down: such a job ends without
+  queueing itself again, so the request is queued afresh. Letting the cancelled job serve it lost
+  the request, and a command line waiting for the review waited forever.
 - The automatic queue reads the store's games to review (`reviews::games_to_review`) as
   `GameToReview`, whose `created_at` is an `i64`. The store must answer `createdAt` as an
   integer: a floating-point value fails the whole pass ("expected i64") and automatic reviews
@@ -68,4 +74,5 @@ field's type; `games_to_review_rows_parse_as_the_queue_expects` holds this.
 - `crates/kchess-core-engine/src/engine/review/pump.rs`
 - `crates/kchess-core-engine/src/engine/bridge.rs`: `ReviewBridge`, `FetchLichess`,
   `COMPUTER_GAME_GOES_ON_MS`
+- `crates/kchess-core-engine/src/engine/review/service.rs`: `Reviews::request_review`
 - `crates/kchess-core/tests/core/store_reviews.rs`: `games_to_review_rows_parse_as_the_queue_expects`
