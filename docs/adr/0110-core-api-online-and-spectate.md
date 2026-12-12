@@ -78,3 +78,4 @@ watch.
 - `crates/kchess-core/tests/core/simulation/chat.rs`: `simulate`
 - `apps/cli/src/main.rs`: `watch_frames`
 - `crates/kchess-core-lichess/src/lichess/watch/listings.rs`: `official_broadcasts`, `shown_round`, `user_broadcasts`, `current_simuls`
+- `apps/gpui/src/notifications/move_reply.rs`: `turn`, `send`

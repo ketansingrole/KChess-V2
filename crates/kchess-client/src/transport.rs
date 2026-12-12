@@ -1,13 +1,7 @@
-//! The local connection between clients and the service: a Unix domain socket on macOS and
-//! Linux, a named pipe on Windows. Either admits this user alone: a Unix connection's peer is
-//! checked, and the pipe's DACL grants this user only, while a client refuses a pipe another user
-//! owns (`docs/shared-core.md`, "Who may connect"); the token in `hello` covers both.
-
 use std::path::Path;
 
 use tokio::io::{AsyncRead, AsyncWrite};
 
-/// A connection, whichever transport carries it.
 pub trait Io: AsyncRead + AsyncWrite + Unpin + Send {}
 
 impl<T: AsyncRead + AsyncWrite + Unpin + Send> Io for T {}
@@ -25,8 +19,6 @@ mod imp {
     }
 
     impl Listener {
-        /// Listens at `path`. The caller holds the profile's lock, so a socket file left by a
-        /// core that died is removed first.
         pub fn bind(path: &Path) -> std::io::Result<Listener> {
             match std::fs::remove_file(path) {
                 Ok(()) => {}
@@ -44,7 +36,6 @@ mod imp {
             })
         }
 
-        /// The next connection, and whether it comes from this user.
         pub async fn accept(&self) -> std::io::Result<(Stream, bool)> {
             let (stream, _) = self.inner.accept().await?;
             let same_user = stream
@@ -58,7 +49,6 @@ mod imp {
         Ok(Box::new(UnixStream::connect(path).await?))
     }
 
-    /// Removes the socket file when the service closes.
     pub fn remove(path: &Path) {
         let _ = std::fs::remove_file(path);
     }
@@ -72,9 +62,7 @@ mod imp {
 
     pub struct Listener {
         name: String,
-        /// Who may open the pipe: this user alone.
         security: security::OwnerOnly,
-        /// The pipe instance waiting for the next client.
         next: Mutex<Option<NamedPipeServer>>,
     }
 
@@ -98,8 +86,6 @@ mod imp {
             self.security.create(&options, &self.name)
         }
 
-        /// The next connection. Every instance of the pipe admits this user alone (its DACL), so
-        /// no other account on the machine can open it; the token in `hello` is the check after.
         pub async fn accept(&self) -> std::io::Result<(Stream, bool)> {
             let server = self
                 .next
@@ -119,8 +105,6 @@ mod imp {
         }
     }
 
-    /// Opens the pipe, refusing one this user does not own: pipe names are one namespace for the
-    /// whole machine, so another account could create the name first and pose as the core.
     pub async fn connect(path: &Path) -> std::io::Result<Stream> {
         let client = ClientOptions::new().open(path)?;
         if !security::owned_by_this_user(&client)? {
@@ -134,7 +118,6 @@ mod imp {
 
     pub fn remove(_path: &Path) {}
 
-    /// The Win32 security calls the pipe needs, behind safe functions.
     #[allow(unsafe_code)]
     mod security {
         use std::os::windows::io::{AsRawHandle, FromRawHandle as _, OwnedHandle};
@@ -169,9 +152,7 @@ mod imp {
             }
         }
 
-        /// This process's user, as its token reports it.
         struct User {
-            /// A `TOKEN_USER` and the SID it points into, aligned for it.
             buffer: Vec<u64>,
         }
 
@@ -218,7 +199,6 @@ mod imp {
                 unsafe { (*self.buffer.as_ptr().cast::<TOKEN_USER>()).User.Sid }
             }
 
-            /// The SID as text (`S-1-5-21-…`), for a security descriptor.
             fn sid_text(&self) -> std::io::Result<String> {
                 let mut text: *mut u16 = null_mut();
                 // SAFETY: the SID is valid while `self` lives; `text` receives a string `_owned`
@@ -239,7 +219,6 @@ mod imp {
             }
         }
 
-        /// A security descriptor owned by this user that grants this user alone full access.
         pub(crate) struct OwnerOnly {
             descriptor: Local,
         }
@@ -252,7 +231,6 @@ mod imp {
         impl OwnerOnly {
             pub(crate) fn new() -> std::io::Result<OwnerOnly> {
                 let sid = User::current()?.sid_text()?;
-                // Owner this user; a protected DACL with one entry: this user, all access.
                 let sddl: Vec<u16> = format!("O:{sid}D:P(A;;GA;;;{sid})")
                     .encode_utf16()
                     .chain([0])
@@ -275,7 +253,6 @@ mod imp {
                 })
             }
 
-            /// A pipe instance of `options` at `name` with this descriptor.
             pub(crate) fn create(
                 &self,
                 options: &ServerOptions,
@@ -294,7 +271,6 @@ mod imp {
             }
         }
 
-        /// Whether `pipe` is owned by this process's user.
         pub(crate) fn owned_by_this_user(pipe: &impl AsRawHandle) -> std::io::Result<bool> {
             let user = User::current()?;
             let (mut owner, mut descriptor): (PSID, PSECURITY_DESCRIPTOR) =
@@ -330,8 +306,6 @@ pub use imp::{Listener, connect, remove};
 mod tests {
     use super::*;
 
-    /// Something in the socket's place that cannot be removed is the error, not the failed bind
-    /// after it.
     #[tokio::test]
     async fn a_socket_path_that_cannot_be_cleared_names_why() {
         let folder = tempfile::tempdir().expect("folder");

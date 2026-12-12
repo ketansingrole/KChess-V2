@@ -569,6 +569,11 @@ the old one's status `Superseded by NNNN`.
 | [0563](0563-page-opened-after-a-wait-leaves-the-keys.md) | A page opened after a wait leaves the keys where the person has put them since |
 | [0564](0564-puzzle-attempt-log.md) | The puzzle attempt log is append-only, outlives the puzzles, derives its totals on read, and is read through its indexes |
 | [0565](0565-line-between-search.md) | The moves between an export and the TV position are found by a bounded search that offers one line or none |
+| [0566](0566-correspondence-reply-from-a-notification.md) | A correspondence move typed in its notification is confirmed before it is sent |
+| [0567](0567-local-transport-admits-this-user-alone.md) | The core's local connection admits this user alone, and a client refuses a pipe another user owns |
+| [0568](0568-saved-runs-latest-request-wins.md) | A page's saved runs keep only the latest read or save's answer |
+| [0569](0569-run-detail-drops-non-finite-numbers.md) | A run's detail drops a number that is not finite before it is saved |
+| [0570](0570-study-command-wire-meanings.md) | A study command's optional `id` chooses between a new study and a stored one, and its undo commands take back what the removal answered |
 | [0578](0578-puzzles-wire-meanings.md) | The puzzles' wire types carry meanings, units and Lichess's behaviour their names do not show |
 | [0579](0579-whats-new-shown-once-per-profile.md) | What's new shows each release's notes once per profile, tracked by a forward-only view preference |
 | [0580](0580-running-in-the-background.md) | Closing the last window keeps KChess running only where something shows it runs |
