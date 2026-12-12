@@ -585,3 +585,4 @@ the old one's status `Superseded by NNNN`.
 | [0905](0905-domain-sentences-and-kept-failures-are-said.md) | kchess-domain's sentences and the pages' kept failures are `Said` |
 | [0906](0906-argument-check-refusals-are-said.md) | The contracts' argument-check refusals are `Said` |
 | [0907](0907-a-lesson-visit-search-stops-at-20000-positions.md) | A lesson's visit search stops at 20,000 positions, and says so |
+| [0908](0908-managed-stockfish-suspends-every-core-using-its-folder.md) | Replacing managed Stockfish suspends every core that uses its folder |

@@ -19,7 +19,8 @@ use crate::engine::EngineContext;
 use crate::engine::analysis::Analysis;
 use crate::engine::bridge::{Battery, EngineOwners, ReviewBridge};
 use crate::engine::managed::{
-    ManagedLocation, Target, default_dir, delete_managed_engine, install_managed_engine,
+    EngineHandoff, FolderUse, ManagedLocation, Target, default_dir, delete_managed_engine,
+    install_managed_engine,
 };
 use crate::engine::review::Reviews;
 use crate::engine::scheduler::Scheduler;
@@ -58,6 +59,8 @@ pub struct Core {
     pub(crate) search: Search,
     pub(crate) analysis: Analysis,
     pub(crate) reviews: Reviews,
+    engine_owners: Arc<dyn EngineHandoff>,
+    _engine_folder: FolderUse,
     pub(crate) provider: crate::engine::provider::Provider,
     pub(crate) provider_edits: Arc<AsyncMutex<()>>,
     pub(crate) ai: Arc<crate::ai::Ai>,
@@ -283,6 +286,13 @@ impl Core {
         )?;
         let data_dir = config.data_dir.clone();
         let route = crate::net::Route::from(host.as_ref());
+        let engine_owners: Arc<dyn EngineHandoff> = Arc::new(EngineOwners {
+            hub: Arc::clone(&ctx.hub),
+            search: search.clone(),
+            analysis: analysis.clone(),
+            reviews: reviews.clone(),
+        });
+        let engine_folder = FolderUse::new(&ctx.locations.managed_dir, &engine_owners);
         Ok(Core {
             data_dir,
             connections,
@@ -306,6 +316,8 @@ impl Core {
             search,
             analysis,
             reviews,
+            engine_owners,
+            _engine_folder: engine_folder,
             provider,
             provider_edits: Arc::new(AsyncMutex::new(())),
             ai: Arc::new(crate::ai::Ai::with_route(
@@ -556,12 +568,7 @@ impl Core {
         if let Some(url) = &overridden.release_url {
             location.release_url = url.clone();
         }
-        location.handoff = Some(Arc::new(EngineOwners {
-            hub: Arc::clone(&self.ctx.hub),
-            search: self.search.clone(),
-            analysis: self.analysis.clone(),
-            reviews: self.reviews.clone(),
-        }));
+        location.handoff = Some(Arc::clone(&self.engine_owners));
         location.cancel = cancel;
         location.meter = self.usage.clone();
         location.keep_alive = Some(self.tracker.token());
