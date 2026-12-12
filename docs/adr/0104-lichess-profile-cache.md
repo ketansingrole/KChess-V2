@@ -30,3 +30,6 @@ visit reaches Lichess.
 - `crates/kchess-core-lichess/src/lichess/accounts/mod.rs`: `Lichess::cached_fetch`, `Lichess::fetch_and_cache`, `Lichess::remember`, `Lichess::cached_profile`, `PROFILE_TTL`, `PROFILE_CACHE_MAX`
 - `crates/kchess-core-lichess/src/lichess/social.rs`: `Lichess::activity`, so the Following
   timeline and a player's page share one read
+- `crates/kchess-core-lichess/src/lichess/fide.rs`: `Lichess::fide_player`, `Lichess::fide_ratings`
+  (FIDE players and histories are cached as a profile is;
+  [0659](0659-fide-players-read-from-lichess-and-cached-outside-accounts.md))

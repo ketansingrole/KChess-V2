@@ -1,0 +1,35 @@
+# 0652. A line's novelty is its first move no game of the databases played, its own game left out
+
+Status: Accepted. Recorded from code comments, 2026-12-12.
+
+## Context
+ChessBase marks a novelty as the first move of a line that no game in its databases played from
+that position. A line from the board may itself be a game of one of the databases, opened from
+it or saved as a copy elsewhere, and counting it would hide every novelty it holds. Games reach
+the same position by other move orders.
+
+## Decision
+- Each position of the line is looked up in every database at once (`explore::moves_from`, at any
+  depth, transpositions included), so the line is known as far as any database knows it.
+- Only the first `PLIES` (200) plies are looked at: a game known past its hundredth move is
+  known. A line that is not standard chess, or holds an illegal move, is looked up for nothing.
+- The line's own games are taken off: the game it was opened from (`Line::from`) and every game
+  of the same players with the very same moves, in any database (`own_games`). Each played its
+  own moves where its line and the board's agree, so each is taken off there, one game a ply
+  (`uncount_own_games`). A game from another start shares none of the line's positions by its
+  moves, so it is never one of the line's own.
+- Opening a game document sets where it came from (`review.origin`) before looking for its
+  novelty (`AnalysisPage::open_pgn`, then `find_novelty`), so a game opened from a database is
+  known as the line's own (`database_game`) and is no novelty against itself.
+- When no game at all went on from the line's start, there is no novelty: the databases lack the
+  position, so the answer is none rather than a novelty at the first move.
+
+## Consequences
+A change to how own games are recognised must keep a game opened from a database from counting
+against itself. The answer names at most `PLAYED` other moves (ADR 0087).
+
+## Where
+- `crates/kchess-core-gamedb/src/gamedb/novelty.rs`: `find`, `own_games`, `uncount_own_games`, `PLIES`, `Line`
+- `crates/kchess-page-analysis/src/review/open.rs`: `AnalysisPage::open_pgn`
+- `crates/kchess-page-analysis/src/novelty.rs`: `find_novelty`
+- `crates/kchess-page-analysis/src/document.rs`: `database_game`

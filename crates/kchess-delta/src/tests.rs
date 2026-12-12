@@ -5,13 +5,10 @@ use super::{
     WINDOWS_INSTALLER, build, digest, stage_windows,
 };
 
-/// A folder of its own, removed when the test ends, even by a panic.
 fn scratch() -> tempfile::TempDir {
     tempfile::tempdir().unwrap()
 }
 
-/// A file, executable only where files have a mode (Windows has none, and reads every file as
-/// not executable).
 fn file(data: &[u8], executable: bool) -> Node {
     Node::File {
         data: data.to_vec(),
@@ -19,8 +16,7 @@ fn file(data: &[u8], executable: bool) -> Node {
     }
 }
 
-/// Bytes that compress poorly, as a program does: a patch of a small change stays small.
-fn program(seed: u32, len: usize) -> Vec<u8> {
+fn incompressible_program(seed: u32, len: usize) -> Vec<u8> {
     let mut state = seed.wrapping_mul(2_654_435_761).max(1);
     (0..len)
         .map(|_| {
@@ -32,7 +28,6 @@ fn program(seed: u32, len: usize) -> Vec<u8> {
         .collect()
 }
 
-/// Write `tree` under `root` as an installation would hold it.
 fn install(tree: &Tree, root: &Path) {
     for (path, node) in tree.iter() {
         let at = root.join(path);
@@ -61,17 +56,15 @@ struct Release {
     engine: Vec<u8>,
 }
 
-/// An installed release and the next: the app rebuilt with a small change, the engine moved
-/// to another folder unchanged, a new notice, a changed text and a library dropped.
 fn releases() -> Release {
-    let engine = program(1, 200_000);
-    let app = program(2, 150_000);
+    let engine = incompressible_program(1, 200_000);
+    let app = incompressible_program(2, 150_000);
     let mut changed_app = app.clone();
     changed_app[70_000..70_016].copy_from_slice(b"a changed string");
     let mut old = Tree::new();
     old.insert("bin/app", file(&app, true));
     old.insert("bin/engine", file(&engine, true));
-    old.insert("lib/old.so", file(&program(3, 5_000), false));
+    old.insert("lib/old.so", file(&incompressible_program(3, 5_000), false));
     old.insert("readme.txt", file(b"version one", false));
     let mut new = Tree::new();
     new.insert("bin/app", file(&changed_app, true));
@@ -79,7 +72,6 @@ fn releases() -> Release {
     new.insert("readme.txt", file(b"version two, with more to say", false));
     new.insert("notice.txt", file(b"a new file", false));
     new.insert("empty", Node::Dir);
-    // Windows installations hold no links.
     if cfg!(unix) {
         new.insert("current", Node::Link("bin/app".into()));
     }
@@ -133,7 +125,6 @@ fn a_delta_rebuilds_the_new_release_from_the_installed_one() {
             })
             .unwrap()
     };
-    // The engine is found by its content, wherever it moved.
     assert!(matches!(source("engines/engine"), Source::Copy(base) if base.path == "bin/engine"));
     assert!(matches!(source("bin/app"), Source::Patch { .. }));
     assert!(matches!(source("notice.txt"), Source::Whole { .. }));
@@ -152,13 +143,10 @@ fn a_delta_rebuilds_the_new_release_from_the_installed_one() {
     assert_eq!(delta.extra("control.tar.gz").unwrap(), b"control");
     assert!(delta.extra("missing").is_err());
 
-    // The patch is a small part of what it makes.
-    let size = std::fs::metadata(&path).unwrap().len();
-    assert!(size < 30_000, "{size} bytes");
+    let patch_size = std::fs::metadata(&path).unwrap().len();
+    assert!(patch_size < 30_000, "{patch_size} bytes");
 }
 
-/// A Windows patch is staged as the update installer reads it: the files in `files`, the
-/// installer beside them.
 #[test]
 fn a_windows_patch_stages_the_files_beside_the_update_installer() {
     let tmp = scratch();
@@ -176,13 +164,11 @@ fn a_windows_patch_stages_the_files_beside_the_update_installer() {
         Tree::read(&out.join("files"), |_| false).unwrap(),
         release.new
     );
-    // Without the installer, nothing would run the files.
-    let mut bare = Delta::open(&delta_file(dir, &release.old, &release.new, &[])).unwrap();
-    assert!(stage_windows(&mut bare, &installed, &dir.join("bare")).is_err());
+    let mut without_installer =
+        Delta::open(&delta_file(dir, &release.old, &release.new, &[])).unwrap();
+    assert!(stage_windows(&mut without_installer, &installed, &dir.join("bare")).is_err());
 }
 
-/// A user who deleted the engine, or an installation changed after it was installed, cannot
-/// be patched: the updater then downloads the whole package.
 #[test]
 fn a_missing_or_changed_base_is_refused() {
     let tmp = scratch();
@@ -209,7 +195,6 @@ fn a_missing_or_changed_base_is_refused() {
     assert_eq!(refused.unwrap_err().0, "bin/app was changed");
 }
 
-/// What the delta makes is checked file by file, so a damaged patch never stages an update.
 #[test]
 fn a_damaged_delta_is_refused() {
     let tmp = scratch();
@@ -233,7 +218,6 @@ fn a_damaged_delta_is_refused() {
     long[13..21].copy_from_slice(&u64::MAX.to_le_bytes());
     assert!(open(&long).is_err());
 
-    // The header names its blobs; a file whose digest does not match what it makes is refused.
     let mut delta = open(&bytes).unwrap();
     for entry in &mut delta.header.entries {
         if let Entry::File { path, sha256, .. } = entry
@@ -282,7 +266,6 @@ fn a_delta_never_writes_outside_its_folder() {
     );
 }
 
-/// The names installed apps ask releases for: never change them.
 #[test]
 fn every_package_keeps_the_name_installations_ask_for() {
     let released: Vec<String> = Asset::ALL
@@ -337,7 +320,6 @@ fn a_package_is_known_by_its_name() {
     }
 }
 
-/// A header of exactly the longest length is read (and here found cut short), not refused.
 #[test]
 fn the_longest_header_is_allowed() {
     let tmp = scratch();
@@ -357,7 +339,6 @@ fn the_longest_header_is_allowed() {
     assert_ne!(write(MAX_HEADER), "The update patch's header is too long");
 }
 
-/// An installed file a patch copies is checked before anything is written, like one it patches.
 #[test]
 fn a_changed_file_to_copy_is_refused() {
     let tmp = scratch();

@@ -1,6 +1,3 @@
-//! Arenas: an entry of a list, one arena with its leaderboard and extras, and organising one
-//! (creating and editing it).
-
 use serde_json::{Number, Value};
 
 use super::standings::standing_of;
@@ -20,7 +17,6 @@ use kchess_domain::color::Color;
 use kchess_domain::named::Named;
 use kchess_domain::variant::Variant;
 
-/// The summary of an entry of the arena list.
 pub(super) fn arena_summary(arena: RawArena) -> TournamentSummary {
     let (variant_key, variant_name) = arena.variant.into_parts();
     let (playable, problem) = compatibility(&arena.clock, &variant_key);
@@ -51,7 +47,6 @@ pub(super) fn arena_summary(arena: RawArena) -> TournamentSummary {
     }
 }
 
-/// `STATUS` of the arena list: Lichess's status numbers (10 created, 20 started, 30 finished).
 fn arena_status(status: &Number) -> TournamentStatus {
     match status.as_f64() {
         Some(20.0) => TournamentStatus::Started,
@@ -60,8 +55,6 @@ fn arena_status(status: &Number) -> TournamentStatus {
     }
 }
 
-/// The featured game, the games in progress, the podium and the totals of an
-/// arena. The schema is checked as one: when any part is unreadable, none of them is kept.
 #[doc(hidden)]
 pub fn arena_extras(raw: &Value) -> TournamentExtras {
     let Some(extras) = read::<RawExtras>(raw) else {
@@ -69,11 +62,7 @@ pub fn arena_extras(raw: &Value) -> TournamentExtras {
     };
     let featured = extras.featured.map(|f| TournamentFeatured {
         id: f.id.into(),
-        // Lichess sends the board and side to move only.
-        fen: format!(
-            "{} - - 0 1",
-            f.fen.split(' ').take(2).collect::<Vec<_>>().join(" ")
-        ),
+        fen: fen_from_board_and_turn(&f.fen),
         orientation: match f.orientation {
             Some(Side::Black) => Color::Black,
             Some(Side::White) | None => Color::White,
@@ -111,6 +100,13 @@ pub fn arena_extras(raw: &Value) -> TournamentExtras {
         }),
         stats: extras.stats,
     }
+}
+
+fn fen_from_board_and_turn(sent: &str) -> String {
+    format!(
+        "{} - - 0 1",
+        sent.split(' ').take(2).collect::<Vec<_>>().join(" ")
+    )
 }
 
 pub(super) async fn arena_detail(
@@ -180,7 +176,6 @@ pub(super) async fn arena_detail(
     })
 }
 
-/// The summary of one arena as Lichess sends it on its own. None when its clock is unreadable.
 fn arena_detail_summary(id: &str, detail: &RawArenaDetail) -> Option<TournamentSummary> {
     let clock = detail.clock.0.clone()?;
     let variant_key: Named<Variant> = detail
@@ -203,8 +198,6 @@ fn arena_detail_summary(id: &str, detail: &RawArenaDetail) -> Option<TournamentS
     };
     let (playable, problem) = compatibility(&clock, &variant_key);
     let starts_at = detail.starts_at.0.as_deref().map_or(0, parse_date);
-    // Lichess sends an arena's start and length, not its end. Without it, a joined arena was
-    // kept a day, and help stayed locked that long once it ended unseen (2026-12-03).
     let finishes_at = detail
         .minutes
         .0
@@ -219,7 +212,6 @@ fn arena_detail_summary(id: &str, detail: &RawArenaDetail) -> Option<TournamentS
         status,
         variant_name: variant_key.as_str().to_string(),
         variant: variant_key,
-        // Rated unless Lichess says it is not.
         rated: detail.rated.0 != Some(false),
         clock,
         minutes: detail.minutes.0.clone(),
@@ -241,8 +233,6 @@ fn arena_detail_summary(id: &str, detail: &RawArenaDetail) -> Option<TournamentS
     })
 }
 
-/// The form fields of an arena to create. An unset field is left out,
-/// and a start date replaces the wait.
 #[doc(hidden)]
 pub fn arena_form(arena: &NewArena) -> Vec<(&'static str, String)> {
     let mut form: Vec<(&'static str, String)> = Vec::new();
@@ -252,7 +242,6 @@ pub fn arena_form(arena: &NewArena) -> Vec<(&'static str, String)> {
     form.push(("clockTime", js_number(arena.clock_time)));
     form.push(("clockIncrement", js_number(arena.clock_increment)));
     form.push(("minutes", js_number(arena.minutes)));
-    // A start date (other than 0) replaces the wait.
     let has_start = arena.start_date.is_some_and(|date| date != 0);
     if let Some(wait) = arena.wait_minutes.filter(|_| !has_start) {
         form.push(("waitMinutes", js_number(wait)));
@@ -275,8 +264,6 @@ pub fn arena_form(arena: &NewArena) -> Vec<(&'static str, String)> {
     form
 }
 
-/// Creates an arena run by `account`. A login made before tournaments were
-/// requested must reconnect (`NeedsReconnect`).
 pub async fn create_tournament(
     lichess: &Lichess,
     account: &str,
@@ -298,8 +285,6 @@ pub async fn create_tournament(
         .await
 }
 
-/// The arena Lichess answers a creation or an update with: on its own (as
-/// `GET /api/tournament/{id}` sends it), or as an entry of the arena list.
 fn arena_answer(raw: &Value) -> Option<TournamentSummary> {
     read::<RawArena>(raw).map(arena_summary).or_else(|| {
         let detail: RawArenaDetail = raw.is_object().then(|| read(raw))??;
@@ -310,8 +295,6 @@ fn arena_answer(raw: &Value) -> Option<TournamentSummary> {
     })
 }
 
-/// Edits an arena `account` made: the same fields as its creation. `NeedsReconnect` when the login
-/// is missing or lacks the tournament permission.
 pub async fn update_tournament(
     lichess: &Lichess,
     account: &str,

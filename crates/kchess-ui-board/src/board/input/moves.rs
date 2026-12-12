@@ -1,13 +1,6 @@
-//! Playing the player's move, promotion, and where the piece picked can go.
-
 use super::*;
 
 impl ChessBoard {
-    /// Play a move the player made: it lands at once (the rook too when castling, and a pawn
-    /// taken en passant goes) and the turn passes, as Chessground's own turn does until the
-    /// page's next position confirms or undoes it. A clicked move or a premove slides; a dragged
-    /// one is already there. A pawn reaching the last rank becomes a queen when Settings say
-    /// so, or asks which piece.
     pub(in crate::board) fn play_move(
         &mut self,
         from: Square,
@@ -32,7 +25,6 @@ impl ChessBoard {
                 self.land(from, to, Some(role), slide, cx);
                 cx.emit(BoardEvent::Move(format!("{from}{to}{}", role.char())));
             } else {
-                // The pawn goes to the last rank while the picker asks, as on Lichess.
                 self.land(from, to, None, slide, cx);
                 self.promotion = Some((from, to));
                 self.promotion_pre = false;
@@ -45,7 +37,6 @@ impl ChessBoard {
         cx.notify();
     }
 
-    /// Put the player's move on the board and pass the turn.
     fn land(
         &mut self,
         from: Square,
@@ -56,8 +47,6 @@ impl ChessBoard {
     ) {
         let mut next = self.pieces.clone();
         apply_move(&mut next, from, to, promotion);
-        // A slide still running (the opponent's move a premove answers) gives way to this one,
-        // as Chessground replaces its plan.
         self.animation = None;
         if slide {
             self.animate(&next, self.state.orientation, cx);
@@ -67,9 +56,6 @@ impl ChessBoard {
         self.landed = Some((from, to));
     }
 
-    /// The turn passes after the player's move (Chessground's `baseUserMove`): the move is the
-    /// last one, no king is in check and nothing moves until the page's next position, though a
-    /// premove can be queued at once.
     pub(in crate::board) fn moved(&mut self, from: Square, to: Square) {
         self.state.last_move = Some((from, to));
         self.state.check = None;
@@ -79,13 +65,10 @@ impl ChessBoard {
         self.state.drops.clear();
     }
 
-    /// A promotion premove just queued: it becomes a queen at once where Settings say so
-    /// (unless Ctrl was held), or the picker asks now, while there is time.
     pub(super) fn ask_pre_promotion(&mut self, cx: &mut Context<Self>) {
         let Some(&(from, to)) = self.queued.last() else {
             return;
         };
-        // A piece chosen for an earlier premove on these squares is not this one's.
         self.pre_promotion.retain(|&(f, t, _)| (f, t) != (from, to));
         let before = self.queued.len() - 1;
         let mut board = self.pieces.clone();
@@ -129,13 +112,11 @@ impl ChessBoard {
         cx.notify();
     }
 
-    /// The picker closed unanswered: the pawn goes back, or the premove is taken back.
     pub(in crate::board) fn cancel_promotion(&mut self, cx: &mut Context<Self>) {
         if self.promotion.take().is_none() {
             return;
         }
         if self.promotion_pre {
-            // The premove it asked about goes; with the queue, the ones before it stay.
             if self.queue_mode {
                 self.queued.pop();
             } else {
@@ -147,7 +128,6 @@ impl ChessBoard {
         }
     }
 
-    /// Where the piece picked can go: its moves, its premoves or a pocket piece's drops.
     pub(in crate::board) fn targets(&self) -> Vec<Square> {
         if let Some(role) = self.selected_drop {
             return self.state.drops.get(&role).cloned().unwrap_or_default();

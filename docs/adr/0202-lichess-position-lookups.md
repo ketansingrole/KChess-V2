@@ -17,7 +17,9 @@ away (its explorer moved on) while others still want the answer.
 - Every answer is checked before it is trusted or saved: each move's SAN comes from
   `kchess_domain::replay` (`legal_san`), and a move that is not legal from the position fails the
   whole lookup. A saved lookup is used only if it still decodes (`decode_cached`) and each of its
-  moves still has the SAN it was saved with. `RawExplorer` reads `topGames` and `recentGames`
+  moves still has the SAN it was saved with; one the store cannot give back (missing, too large to
+  read, or text that is not JSON) reads as missing, so the explorer asks Lichess again
+  (`DbLookups::read`). `RawExplorer` reads `topGames` and `recentGames`
   loosely and only the twelve games kept are decoded (`explorer_game`), so a malformed game past
   them does not fail the lookup.
 - The explorer and the tablebase each have their own `LichessClient` and policy, so a 429 from one
@@ -56,3 +58,4 @@ freshness. A pending lookup must stay removed on every exit, including cancellat
 
 ## Where
 - `crates/kchess-core-lichess/src/lichess/lookups.rs`: `PositionLookups`, `PositionLookups::lookup`, `PositionLookups::load`, `PositionLookups::query`, `PositionLookups::fetch`, `PositionLookups::with_login`, `PendingLookup`, `ExplorerLogin`, `LookupCache`, `Endpoints`, `fresh_ms`, `max_bytes`, `normalize_options`, `filters_json`, `lookup_key`, `last_streamed_result`, `has_tablebase`, `tablebase_path`, `RawExplorer`, `explorer_game`, `decode_cached`, `wait_for`, `lookup_error`, `master_game_error`, `explorer_error`
+- `crates/kchess-core-lichess/src/lichess/adapters.rs`: `DbLookups::read`

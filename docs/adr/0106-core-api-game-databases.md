@@ -86,3 +86,4 @@ must refuse Your games unless it is the sync that follows the person's games.
 - `crates/kchess-upstream/src/sources.rs`: `TCEC_ASSET`
 - `crates/kchess-core-gamedb/src/gamedb/references.rs`: `GameDbService::reference_files`, `GameDbService::opening_report`, `GameDbService::novelty`, `GameDbService::repertoire`
 - `crates/kchess-core-gamedb/src/gamedb/edit.rs`: `remove`, `reindex`
+- `crates/kchess-core-gamedb/src/gamedb/editing.rs`: `GameDbService::save_inner`, `GameDbService::replace_game`

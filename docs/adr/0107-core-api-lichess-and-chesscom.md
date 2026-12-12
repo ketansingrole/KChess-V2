@@ -28,7 +28,8 @@ facts.
   their games, `syncChesscomGames` without a username syncs every player, and `chesscomPlayer`
   answers the public profile with rating, best rating and record in each speed.
 - **Synced games.** `gamePage` answers bounded, filtered rows without PGN, which `gamePgn`
-  fetches one game at a time to keep the page small; `syncedGame` finds a game by id across every
+  fetches one game at a time to keep the page small: a full `gamePage` of 100 rows stays within
+  64 KiB as JSON, a budget the store's test holds; `syncedGame` finds a game by id across every
   account, for a pasted link. `insights` is worked out on this computer. `cachedProfile` reads no
   network and has null fields for what was never fetched. `stayConnected` keeps a connected
   account's event stream open while no game is played, so challenges and tournament pairings
@@ -77,3 +78,5 @@ limit changes the constant in the Lichess client and this record together.
 - `crates/kchess-core/src/facade/games.rs`: `stay_connected`
 - `crates/kchess-core-lichess/src/lichess/studies.rs`: `lichess_studies`
 - `crates/kchess-page-tournaments/src/pairings.rs`: `BulkPairings::players`
+- `crates/kchess-core-store/tests/store/store_games.rs`: `PAGE_TRANSFER_BUDGET`, test
+  `bounded_pages_transfer_with_combined_filters_and_pgn_is_read_on_demand`

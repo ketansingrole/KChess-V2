@@ -17,6 +17,9 @@ between, and whatever that work then writes would belong to an account that is g
   reads it again right before it writes. `save_games_page` saves a page of games and the reviews
   Lichess returned with them in one transaction, and `save_login` saves the encrypted token and
   the connected account together, so neither half lands without the other.
+- `fetch_lichess_reviews` writes nothing until the download is over and refuses it when the
+  account's epoch moved meanwhile, then saves the reviews and marks the games checked through
+  `LichessStore::save_reviews` and `LichessStore::mark_checked` with `current`.
 - `followed_users` checks the login epoch after the download: a list fetched across a logout is
   refused. It keeps each followed player's whole profile, with the epoch that produced the
   snapshot (`last_following_epoch`), so `prime_profiles`, called later, writes nothing when a
@@ -56,7 +59,14 @@ usernames, as the Following list compares them.
 - `crates/kchess-core-lichess/src/lichess/accounts/mod.rs`: `Lichess`, `LichessStore`, `Lichess::account_epoch`, `Lichess::invalidate_login`, `Lichess::cancel_account_syncs`, `Lichess::followed_users`, `Lichess::prime_profiles`
 - `crates/kchess-core-lichess/src/lichess/accounts/sync.rs`: `Lichess::sync_games`,
   `Lichess::sync_account`, `Lichess::run_sync`
-- `crates/kchess-core-lichess/src/lichess/adapters.rs`
+- `crates/kchess-core-lichess/src/lichess/adapters.rs`: `DbLichessStore::save_games_page`,
+  `DbLichessStore::save_games_cursor`, `DbLichessStore::save_synced_play_time`,
+  `DbLichessStore::save_reviews` (each checks `current` through `unless_cancelled` once the
+  database admits the write; games with their reviews, and a batch of reviews, are one
+  transaction, so a cancelled or failed batch keeps the previous reviews),
+  `DbLichessStore::write_api_cache` (a write a logout overtook is skipped and succeeds: the
+  account's cache is gone with it)
+- `crates/kchess-core-lichess/src/lichess/reviews.rs`: `fetch_lichess_reviews`
 - `crates/kchess-core-lichess/src/lichess/policy.rs`: `Usage`, `Policy::usage`, `Policy::epoch`, `Policy::forget_usage`
 - `apps/gpui/src/shell.rs`: `restart_pages`
 - `crates/kchess-core-lichess/src/lichess/client.rs`: `LichessClient::counted` (reads the account's usage epoch when the caller is made)

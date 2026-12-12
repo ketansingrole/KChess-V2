@@ -1,12 +1,8 @@
-//! The computer's moves: what the rules ask for, and the engine's or the human-like opponent's
-//! search that answers it.
-
 use super::*;
 use kchess_contracts::types::{BestMoveOptions, LookupOptionsFields};
 use kchess_ui::text;
 
 impl ComputerPage {
-    /// Carry out what a transition asks, in order.
     pub(crate) fn perform(
         &mut self,
         effects: Result<Vec<Effect>, kchess_domain::refusal::Refusal>,
@@ -36,14 +32,12 @@ impl ComputerPage {
                         .detach();
                 }
                 Effect::ComputerTurn => {
-                    // The player acted (a move, a takeback, a new game): search afresh.
                     self.retried = false;
                     self.stalled = false;
                     self.computer_turn(cx)
                 }
                 Effect::Moved { san, computer } => {
                     crate::sound::move_sound_in(&san, self.game.setup().variant, cx);
-                    // Settings decide whether this reaches the player, and how.
                     if computer {
                         kchess_ui_app::notifications::announce(
                             kchess_ui_app::notifications::Announcement {
@@ -58,9 +52,6 @@ impl ComputerPage {
                     }
                 }
                 Effect::Flagged => crate::sound::play(crate::sound::Sound::LowTime, cx),
-                // The check resumes the game once the engine answers ready, which searches again;
-                // a second failure in a row waits for Try again, or an engine that reports ready
-                // but keeps failing is searched forever.
                 Effect::Failed => {
                     self.stalled = self.retried;
                     self.retried = true;
@@ -71,9 +62,7 @@ impl ComputerPage {
         }
     }
 
-    /// Start the engine's search when it is the engine's turn.
     pub(crate) fn computer_turn(&mut self, cx: &mut Context<Self>) {
-        // The saved game comes first; loading it takes the computer's turn.
         if !self.saver.loaded() || self.stalled {
             return;
         }
@@ -93,7 +82,6 @@ impl ComputerPage {
         }
     }
 
-    /// The position the computer is to move in, as a FEN.
     fn search_fen(&self, request: &SearchRequest) -> Result<Fen, kchess_contracts::CoreError> {
         Fen::new(
             self.position_at(request.count)
@@ -103,9 +91,6 @@ impl ComputerPage {
         )
     }
 
-    /// A move people of `band` played here on Lichess, drawn as often as they played it; the
-    /// search plays once their games are too few. When the explorer cannot answer (refused,
-    /// offline, no login), the search plays for the rest of the game.
     fn move_from_explorer(&mut self, request: SearchRequest, band: u32, cx: &mut Context<Self>) {
         let lookup = cx.global::<AppCore>().lookup(calls::build(|| {
             Ok(calls::PositionLookup {
@@ -139,7 +124,6 @@ impl ComputerPage {
         }));
     }
 
-    /// The move people of `band` would play here, from the engine's lines.
     fn human_search(&mut self, request: SearchRequest, band: u32, cx: &mut Context<Self>) {
         let search = cx.global::<AppCore>().request(calls::build(|| {
             Ok(calls::HumanMove {
@@ -156,8 +140,6 @@ impl ComputerPage {
         }));
     }
 
-    /// The imitated player's move here, drawn from their games as often as they played it; the
-    /// engine searches instead when they have none.
     fn move_from_games(
         &mut self,
         request: SearchRequest,
@@ -194,7 +176,6 @@ impl ComputerPage {
         }));
     }
 
-    /// The engine's search for the computer's move.
     fn engine_search(&mut self, request: SearchRequest, cx: &mut Context<Self>) {
         let search = cx.global::<AppCore>().request(calls::build(|| {
             Ok(calls::BestMove {
@@ -237,7 +218,6 @@ impl ComputerPage {
     }
 }
 
-/// Each move a lookup lists, with how many of its games played it.
 fn played_counts(lookup: PositionLookup) -> Vec<(String, u64)> {
     lookup
         .saved

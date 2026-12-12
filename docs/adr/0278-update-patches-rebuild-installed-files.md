@@ -37,7 +37,12 @@ or `..` part). `Delta::rebuild` writes into an empty folder.
 Files the installer needs beside the program files travel as extras: a `.deb`'s control archive,
 and Windows' installer without its payload (`WINDOWS_INSTALLER`), which is staged as `UPDATE_EXE`
 with the rebuilt files in `files` beside it, where it reads them (`$EXEDIR\files`). An AppImage is
-one file, `APPIMAGE`, patched whole.
+one file, `APPIMAGE`, patched whole. A Windows patch without the update installer among its
+extras is refused by `stage_windows`: nothing would run the staged files. A file copied from the
+installation is checked before anything is written, as a patched one is.
+
+A Windows installation holds no links and its files have no mode (every file reads as not
+executable), so the test releases hold links and executables only on Unix.
 
 What a patch rebuilds is staged exactly as the whole package's download is, so it installs the
 same way and no installer learns a second path: the new `.app` bundle on macOS, the new AppImage,
@@ -58,6 +63,7 @@ for every way a delta can fail. The Windows installer script and `stage_windows`
 
 ## Where
 - `crates/kchess-delta/src/lib.rs`: crate root, `build`, `patched_or_whole`, `Delta`, `Delta::open`, `Delta::rebuild`, `stays_inside`, `MAX_HEADER`, `APPIMAGE`, `WINDOWS_INSTALLER`, `UPDATE_EXE`, `stage_windows`
+- `crates/kchess-delta/src/tests.rs`: `releases`, `file`, `a_windows_patch_stages_the_files_beside_the_update_installer`, `a_missing_or_changed_base_is_refused`, `a_damaged_delta_is_refused`, `a_changed_file_to_copy_is_refused`
 - `crates/kchess-updater/src/patch.rs`: `rebuild`, `write_deb`
 - `tooling/xtask/src/deltas.rs`
 - `tooling/xtask/src/package/windows.rs`: `Payload::Beside`, `update_installer`

@@ -18,3 +18,5 @@ sets its logger reaches only stderr.
 
 ## Where
 - `crates/kchess-ui/src/lib.rs`: `Logger`, `log`
+- `crates/kchess-ui-app/src/log.rs`: `write` (it too writes to stderr with `writeln!`, never
+  `eprintln!`)

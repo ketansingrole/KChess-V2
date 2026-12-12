@@ -1,8 +1,3 @@
-//! An event's table from the database shown (a game's menu → Event table): the standings of the
-//! edition the game was played in, with each player's result against each other beside them while
-//! there are at most `CROSSTABLE` players. A result opens its game on the analysis board, a player
-//! their report.
-
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::{WindowExt as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -22,34 +17,29 @@ use crate::loading::Loading;
 use crate::theme::{Palette, radii};
 use crate::widgets::{self, KeyboardFocus as _, Pressable as _};
 
-/// The most players whose results are shown each against each.
 pub(crate) const CROSSTABLE: usize = 16;
 const PLACE: Pixels = px(28.);
 const NAME: Pixels = px(168.);
 const NUMBER: Pixels = px(48.);
 const CELL: Pixels = px(26.);
 const GAP: Pixels = px(2.);
-/// Between the ratings and the crosstable.
-const APART: Pixels = px(8.);
+const RATING_TO_GRID: Pixels = px(8.);
+const ROW_AND_DIALOG_PADDING: Pixels = px(56.);
 
-/// Whether an event of `players` players shows each one's result against each other.
 fn crosstable(players: usize) -> bool {
     (2..=CROSSTABLE).contains(&players)
 }
 
-/// The dialog's width for an event of `players` players: the crosstable's, or the standings'.
 fn width(players: usize) -> Pixels {
     let columns = if crosstable(players) {
-        // Rating, the grid, then Points, SB and Perf.
-        (PLACE + NAME + NUMBER * 4. + APART) + (CELL + GAP) * players as f32
+        (PLACE + NAME + NUMBER * 4. + RATING_TO_GRID) + (CELL + GAP) * players as f32
     } else {
         PLACE + NAME + NUMBER * 5.
     };
-    // The gaps between the columns, the rows' padding and the dialog's.
-    (columns + GAP * 6. + px(56.)).max(kchess_ui::dialog_size::DialogSize::Medium.width())
+    (columns + GAP * 6. + ROW_AND_DIALOG_PADDING)
+        .max(kchess_ui::dialog_size::DialogSize::Medium.width())
 }
 
-/// Half points as a score: 5 is "2½", 1 "½".
 pub(crate) fn points(halves: u32) -> String {
     match (halves / 2, halves % 2) {
         (0, 1) => "½".to_string(),
@@ -58,7 +48,6 @@ pub(crate) fn points(halves: u32) -> String {
     }
 }
 
-/// A Sonneborn–Berger score in quarter points: 11 is "2¾".
 pub(crate) fn quarters(quarters: u32) -> String {
     let whole = quarters / 4;
     let part = ["", "¼", "½", "¾"][(quarters % 4) as usize];
@@ -69,7 +58,6 @@ pub(crate) fn quarters(quarters: u32) -> String {
     }
 }
 
-/// A result as a crosstable shows it.
 fn mark(result: &GameDbEventResult) -> &'static str {
     match result.half_points {
         2 => "1",
@@ -78,7 +66,6 @@ fn mark(result: &GameDbEventResult) -> &'static str {
     }
 }
 
-/// "Hastings ENG · 2023.12.28–2024.01.03 · 45 games · 10 players".
 fn summary(report: &GameDbEventReport) -> String {
     let dates = match (&report.first_date, &report.last_date) {
         (Some(first), Some(last)) if first != last => Some(format!("{first}–{last}")),
@@ -99,7 +86,6 @@ fn summary(report: &GameDbEventReport) -> String {
     .join(" · ")
 }
 
-/// Opens the table of game `game`'s event from database `database` of `page`.
 pub(crate) fn open(
     page: WeakEntity<DatabasePage>,
     database: String,
@@ -124,7 +110,6 @@ pub(crate) fn open(
 }
 
 pub(crate) struct EventTable {
-    /// The scroll of the list inside it, kept to the list (`widgets::nested_scroll`).
     list_scroll: widgets::NestedScroll,
     page: WeakEntity<DatabasePage>,
     database: String,
@@ -180,7 +165,6 @@ impl EventTable {
         crate::open_game_by_id(self.database.clone(), game, white, black, window, cx);
     }
 
-    /// A player's name and place, which opens their report.
     fn player_cell(
         &self,
         place: usize,
@@ -221,7 +205,6 @@ impl EventTable {
             )
     }
 
-    /// The standings, with each player's result against each other while they are few enough.
     fn table(&self, report: &GameDbEventReport, cx: &mut Context<Self>, palette: &Palette) -> Div {
         let muted = palette.text_muted;
         let count = report.players.len();
@@ -239,7 +222,7 @@ impl EventTable {
             )
             .child(number(text::database::RATING.text()))
             .when(grid, |row| {
-                row.child(div().w(APART).flex_none())
+                row.child(div().w(RATING_TO_GRID).flex_none())
                     .children((1..=count).map(|column| {
                         div()
                             .w(CELL)
@@ -275,7 +258,7 @@ impl EventTable {
                 .child(self.player_cell(place, player, label, cx, palette))
                 .child(number(optional(player.rating)).text_color(muted))
                 .when(grid, |row| {
-                    row.child(div().w(APART).flex_none()).children(
+                    row.child(div().w(RATING_TO_GRID).flex_none()).children(
                         (0..count).map(|opponent| self.cell(report, place, opponent, cx, palette)),
                     )
                 })
@@ -293,7 +276,6 @@ impl EventTable {
             .children(rows)
     }
 
-    /// Player `place`'s results against player `opponent`, each opening its game.
     fn cell(
         &self,
         report: &GameDbEventReport,

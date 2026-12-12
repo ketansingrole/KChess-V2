@@ -23,6 +23,11 @@ out for many games. A game stream is opened for one game, whatever id its events
 - `ServerEvent::for_game` stamps a game stream's events with that stream's game id.
 - `GameRef::read` reads a `nowPlaying` entry as a `gameStart` names its game; one that is not an
   object reads as a game with nothing said.
+- A `nowPlaying` entry is read as leniently (`PlayingGame`): any JSON reads as one, an entry that
+  is not an object has none of the fields, and a field of another type reads as absent; the
+  records read every answer as the earlier reader that picked each field from the JSON did (test
+  `as_the_replaced_reader_read`). Lichess's computer opponent is `opponent.ai`, its level; a level
+  of 0 is no level and the opponent is a player (`computer_level`).
 - `GameRef::board_compatible` refuses a game only when Lichess says `compat.board` is false.
 
 ## Consequences
@@ -33,4 +38,5 @@ or it arrives as `Other`. Changing a field's name or type changes the `online:ev
 - `crates/kchess-domain/src/online_game/server.rs`: `ServerEvent`, `ServerEvent::read`, `ServerEvent::for_game`, `GameRef`, `GameRef::read`, `GameRef::board_compatible`, `Clock`, `Expiration`, `lenient`, `lenient_color`
 - `crates/kchess-contracts/src/events.rs`: `OnlineEvent`
 - `crates/kchess-core-lichess/src/lichess/online/session/play.rs`
-- `crates/kchess-core-lichess/src/lichess/online/ongoing.rs`
+- `crates/kchess-core-lichess/src/lichess/online/ongoing.rs`: `PlayingGame`, `PlayingFields`,
+  `computer_level`, `ongoing_game`

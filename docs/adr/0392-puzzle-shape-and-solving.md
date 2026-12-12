@@ -44,3 +44,4 @@ wire states. Dropping the PGN fallback refuses older answers.
 - `crates/kchess-domain/src/training/puzzle.rs`: `Puzzle`, `PuzzleState`, `from_api`,
   `player_move`, `opponent_reply`, `squares_for`, `castling_side`, `drill_squares`, `move_squares`
 - `crates/kchess-core/src/puzzles/queries.rs`: `puzzle_from_db`, `write_sample`
+- `apps/cli/src/puzzle.rs`: `Solving`, `Solving::answer`

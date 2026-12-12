@@ -10,6 +10,9 @@ score moves the same way Lichess does. Facts about Lichess the code cannot show 
 - A Lichess game export carries the analysis as a `[%eval …]` comment after each move only when
   asked for evals, and carries no move labels.
 - Tablebase verdicts are as sure as a mate, but carry no distance to it.
+- In Lichess's analysis of a game, entry i scores the position after move i+1, and its `best`
+  (with `variation`) is what should have been played instead of move i+1; only numbers are
+  scores, and a mate outranks an eval.
 
 ## Decision
 - Labels and accuracy follow Lichess's winning-chances curve and thresholds; in a Lichess review,
@@ -19,6 +22,8 @@ score moves the same way Lichess does. Facts about Lichess the code cannot show 
   a lost mate, and a mate that follows a tablebase loss was already there.
 - A PGN's evals become a review of Lichess's at depth 0, as a synced game's is, labelled by
   `analyse` from the scores; its standard start is scored +0.15.
+- `review_from_lichess` keeps entry i's score on the position after move i+1 and its best move and
+  line on the position before it, and scores the standard start (`INITIAL_FEN`) +0.15.
 
 ## Consequences
 Changing a threshold or the curve changes every stored review's labels and figures, KChess's and
@@ -26,3 +31,4 @@ Lichess's alike, and parts them from what Lichess shows for the same game.
 
 ## Where
 - `crates/kchess-domain/src/review.rs`: `judge`, `win_chances`, `move_accuracy`, `analyse_moves`, `pgn_review`
+- `crates/kchess-core-lichess/src/lichess/reviews.rs`: `review_from_lichess`, `INITIAL_FEN`

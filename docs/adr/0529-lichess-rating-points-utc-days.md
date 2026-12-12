@@ -17,6 +17,10 @@ Points rebuilt from games (`rating_series`) must use the same 0-based month, or 
 late on the chart. The test `lichess_points_are_utc_days_with_months_from_zero` holds both the
 month offset and the UTC day.
 
+A FIDE rating history (`FideRatingPoint.month`, 1 for January) is turned into the same points by
+`fide_series`, which subtracts 1 from the month and places each rating on the first of its month.
+
 ## Where
 - `crates/kchess-ui-data/src/rating_history.rs`: `point_of`, `utc_midnight_millis`
 - `crates/kchess-domain/src/records/ratings.rs`: `RatingSeries`, `rating_series`
+- `crates/kchess-page-players/src/fide.rs`: `fide_series`

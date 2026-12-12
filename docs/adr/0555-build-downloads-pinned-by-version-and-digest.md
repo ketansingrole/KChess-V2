@@ -19,7 +19,9 @@ that keeps it: asc's pins are also written in `.github/actions/install-asc/actio
 shipped Stockfish's in `crates/kchess-upstream/src/stockfish.rs`, which the core installs at run
 time; `stockfish` makes one pin per distinct asset. The builders fetch only through
 `util::pinned`, which refuses any other bytes. The AppImage is built with `--runtime-file` set to
-the pinned runtime. asc is pinned here, though xtask never downloads it, so the check covers it.
+the pinned runtime, and `appimagetool` runs the pinned tool with `--runtime-file` so it downloads
+nothing, and with `APPIMAGE_EXTRACT_AND_RUN=1` because CI runners have no FUSE: the tool runs from
+its own extracted files. asc is pinned here, though xtask never downloads it, so the check covers it.
 `cargo xtask pins --check`, run weekly by the Pins workflow and never in CI, asks upstream whether
 a newer release is out and opens one issue when a pin is behind. CI keys its engine cache on
 `pinned.rs` and on the shipped Stockfish's pin.
@@ -32,7 +34,7 @@ both the digest check and the weekly check.
 
 ## Where
 - `tooling/xtask/src/pinned.rs`: `Pin`, `Source`, `APPIMAGE_RUNTIME`, `VOSK_MACOS`, `stockfish`, `all`
-- `tooling/xtask/src/package/linux.rs`
+- `tooling/xtask/src/package/linux.rs`: `appimage`, `appimage_with`, `appimagetool`
 - `tooling/xtask/src/pins.rs`
 - `tooling/xtask/src/util.rs`: `pinned`
 - `.github/workflows/pins.yml`

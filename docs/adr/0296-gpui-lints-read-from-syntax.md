@@ -46,6 +46,8 @@ left out.
 - What a closure or async block in them does runs later, so it is left alone, as GPUI allows,
   unless the closure names a borrowed `self`: a listener is `'static` and cannot borrow the view,
   so such a closure runs while `render` does, and is read too.
+- `BLOCKING_CALLS` names a blocking call by its path's last two segments (`fs::read`,
+  `File::open`), `*` standing for any function of that module.
 - `syn` leaves a macro's body as tokens; views build children in `vec![…]` and `format!`, so a
   macro's body is parsed as a list of expressions and read like any other code.
 - A guard against a stale answer is `Loading`, `Live`, `runs::Records`, or an epoch or turn
@@ -91,7 +93,8 @@ finding and give its reason.
 ## Where
 - `tooling/xtask/src/gpui_lints.rs`: `Lints`, `macro_exprs`, `button_named_by_trailing_icon`,
   `allowed`, `check`, `is_test_file`
-- `tooling/xtask/src/gpui_lints/render.rs`: `InRender`, `borrows_self`
+- `tooling/xtask/src/gpui_lints/render.rs`: `InRender`, `borrows_self`, `names_self`,
+  `BLOCKING_CALLS`, `BLOCKING_METHODS`, `FIELD_WRITES`
 - `tooling/xtask/src/gpui_lints/drawn_through.rs`: `drawn_through`
 - `tooling/xtask/src/gpui_lints/unguarded_answer.rs`: `AsksCore`
 - `tooling/xtask/src/gpui_lints/buttons.rs`

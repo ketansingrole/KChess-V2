@@ -1,17 +1,6 @@
-//! `app-store-review <versions.json> <submissions.json>`: whether App Review already has a
-//! version of the Mac app, from what `asc versions list` and `asc review submissions-list` answer
-//! (`app-store-publish.yml`). It prints that version and its state, or nothing when none is.
-//!
-//! Publishing a release stages its version and submits it for review. While another version is
-//! with Apple, that would replace it and its review would start again, so the workflow submits
-//! nothing then. A version is with Apple while it waits for review, is in review or is approved
-//! and not yet released, and also while its submission is still open: rejected with Apple's
-//! questions unresolved, say, which the developer answers in the same submission.
-
 use crate::util::Result;
 use serde_json::Value;
 
-/// A version's states (`appStoreState`) while Apple has it.
 const VERSION_WITH_APPLE: &[&str] = &[
     "WAITING_FOR_REVIEW",
     "IN_REVIEW",
@@ -23,7 +12,6 @@ const VERSION_WITH_APPLE: &[&str] = &[
     "PROCESSING_FOR_DISTRIBUTION",
 ];
 
-/// A review submission's states until it is complete or cancelled.
 const SUBMISSION_OPEN: &[&str] = &[
     "READY_FOR_REVIEW",
     "WAITING_FOR_REVIEW",
@@ -41,8 +29,6 @@ fn attribute<'a>(item: &'a Value, name: &str) -> &'a str {
     item["attributes"][name].as_str().unwrap_or_default()
 }
 
-/// The version App Review has, as "2026.11.3 (REJECTED, its review unresolved)", from the
-/// answers of `asc versions list` and `asc review submissions-list`.
 pub fn with_apple(versions: &Value, submissions: &Value) -> Option<String> {
     if let Some(version) = data(versions)
         .iter()
@@ -58,12 +44,7 @@ pub fn with_apple(versions: &Value, submissions: &Value) -> Option<String> {
         .iter()
         .find(|s| SUBMISSION_OPEN.contains(&attribute(s, "state")))?;
     let state = attribute(submission, "state");
-    // The submission names no version unless asked to; the newest version not on the store is
-    // the one it holds.
-    let version = data(versions)
-        .iter()
-        .find(|v| attribute(v, "appStoreState") != "READY_FOR_SALE");
-    Some(match version {
+    Some(match newest_version_off_the_store(versions) {
         Some(v) => format!(
             "{} ({}, its review {state})",
             attribute(v, "versionString"),
@@ -73,12 +54,17 @@ pub fn with_apple(versions: &Value, submissions: &Value) -> Option<String> {
     })
 }
 
+fn newest_version_off_the_store(versions: &Value) -> Option<&Value> {
+    data(versions)
+        .iter()
+        .find(|v| attribute(v, "appStoreState") != "READY_FOR_SALE")
+}
+
 fn read(path: &str) -> Result<Value> {
     let text = std::fs::read_to_string(path).map_err(|cause| format!("{path}: {cause}"))?;
     serde_json::from_str(&text).map_err(|cause| format!("{path}: {cause}"))
 }
 
-/// `app-store-review <versions.json> <submissions.json>`.
 pub fn run(args: &[String]) -> Result {
     let [versions, submissions] = args else {
         return Err(
@@ -120,9 +106,6 @@ mod tests {
         json!({ "data": data })
     }
 
-    /// 2026-11-27: 2026.11.3 was rejected and Apple's questions were still open in its
-    /// submission when 2026.11.10 was published. The version's state alone (REJECTED) said App
-    /// Review had nothing, so publishing would have submitted 2026.11.10 in its place.
     #[test]
     fn a_rejected_version_with_its_review_unresolved_is_with_apple() {
         assert_eq!(

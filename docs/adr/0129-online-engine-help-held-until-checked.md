@@ -107,6 +107,9 @@ check must keep a failed check retried by the app, or help stays locked for good
 - `crates/kchess-page-computer/src/draw.rs`: `ComputerPage::render_banner` (while the check for a
   Lichess game has failed, `Pause::Unverified`, the computer waits and the banner says so with
   Check again, rather than showing nothing)
+- `crates/kchess-page-database/src/follow.rs`: `DatabasePage::follow_databases` (opened as the
+  app starts, the page asks before Lichess has answered whether a game is in progress; refused, its
+  games are listed once help is lent, through `Refused::watch` calling `DatabasePage::load`)
 - `apps/cli/src/play.rs`: `computer_game` (asks `ResumeOnline` before a game against the
   computer starts, so the core checks for a live Lichess game and refuses engine help on every
   search while one is live)
