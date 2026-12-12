@@ -21,6 +21,11 @@ threshold worked out from the game's initial time.
   10 seconds, for games of a minute or more; 20% of it, at least 2 seconds, for shorter ones; never
   more than 60 seconds. `ClockState::low_time_alert` answers true once per side as its clock
   drops under it, and a new `set` with that side ticking arms it again.
+- The games played here (Play with computer, Over the board) sound the low-time warning as an
+  online game does: once as a side's clock falls to the threshold, and again only after an
+  increment took that clock back above it. `LowTime` keeps one warned flag per side, set while the
+  clock is at or under the threshold and cleared when it stands above; a clock of zero or less, or
+  an initial time of zero, never warns.
 
 ## Consequences
 A change to the clock keeps the server's times authoritative: nothing counted here outlives the

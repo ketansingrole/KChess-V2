@@ -21,7 +21,9 @@ empty row's 0, so a row that started empty would never take an unrated game as i
   When the map holds `capacity` rows they are written out as one run file, sorted by reference
   rather than copied (`TreeBuilder::sorted`), and the map is cleared keeping its size for the next
   run. Run files go in a private directory inside the databases folder, on the same disk as the
-  database (`Runs::new`), removed with the builder.
+  database (`Runs::new`, with a prefix of the builder's own), removed with the builder, so a failed
+  or abandoned import leaves none; the caller gives the error that says what failed when the disk
+  does.
 - **Merged in key order.** At the end, the remaining rows are spilled too, the map's memory is
   given back, and every run is merged in key order, rows of the same position and move from
   different runs added together. The heap orders records by key alone: their counts compare equal

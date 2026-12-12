@@ -1,5 +1,3 @@
-//! What the accounts' tests share: accounts over a test core, and a window for their actions.
-
 use std::collections::HashMap;
 
 use gpui_kit::{AppContext as _, Window};
@@ -20,8 +18,6 @@ pub(super) fn account(username: &str, connected: bool) -> kchess_contracts::type
     }
 }
 
-/// A window that shows the accounts, as the app's sidebar does: the window an account
-/// action's answer is shown in.
 struct Shown;
 
 impl gpui_kit::Render for Shown {
@@ -36,7 +32,6 @@ impl gpui_kit::Render for Shown {
     }
 }
 
-/// The accounts over a core of the test's own, holding `accounts`, in a window.
 pub(super) fn accounts_holding(
     accounts: Vec<kchess_contracts::types::Account>,
     cx: &mut gpui_kit::TestAppContext,
@@ -59,7 +54,6 @@ pub(super) fn accounts_holding(
     (core, window)
 }
 
-/// A window that reads the accounts, as the pages do: their actions answer in it.
 struct Reading(gpui_kit::Entity<Accounts>);
 
 impl gpui_kit::Render for Reading {
@@ -74,7 +68,6 @@ impl gpui_kit::Render for Reading {
     }
 }
 
-/// Accounts with `player` connected, outside the app's global, and a window for its actions.
 pub(super) fn with_player(
     cx: &mut gpui_kit::TestAppContext,
 ) -> (gpui_kit::Entity<Accounts>, gpui_kit::AnyWindowHandle) {
@@ -115,7 +108,6 @@ pub(super) fn with_player(
     (accounts, window)
 }
 
-/// `action` on the accounts, in `window`.
 pub(super) fn act(
     accounts: &gpui_kit::Entity<Accounts>,
     window: gpui_kit::AnyWindowHandle,

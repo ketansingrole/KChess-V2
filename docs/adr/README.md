@@ -731,6 +731,9 @@ the old one's status `Superseded by NNNN`.
 | [0725](0725-watch-page-retry-and-toolbar-row.md) | The Watch page offers a retry only for a feed that dropped, and gives an open broadcast's toolbar its own row |
 | [0726](0726-lichess-race-results-reload.md) | A running Lichess race's results are read again a second after it ends |
 | [0727](0727-kchess-page-analysis-chart-rounded-corners.md) | The evaluation chart rounds its own corners |
+| [0728](0728-library-delete-chapter-on-lichess.md) | A chapter is deleted on Lichess only while the study is as it was downloaded, and the study is linked again afterwards |
+| [0729](0729-release-version-format.md) | A release version is YEAR.MONTH.COUNTER without zero padding, and only that form is read |
+| [0730](0730-store-json-text-keeps-earlier-bytes.md) | Stored JSON text keeps the bytes earlier releases wrote |
 | [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

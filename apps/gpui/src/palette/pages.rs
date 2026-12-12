@@ -1,5 +1,3 @@
-//! The pages and the places in them, the page's own commands, the game to resume and the modes.
-
 use gpui_kit::component::Icon;
 use gpui_kit::*;
 use kchess_ui::text;
@@ -15,7 +13,6 @@ pub(super) fn go(page: Page) -> impl Fn(&mut Window, &mut App) + 'static {
     move |window, cx| crate::shell::open(page, window, cx)
 }
 
-/// A page's own entry, as `places` lists it (and recent entries keep it).
 pub(super) fn page_id(page: Page) -> String {
     format!("page:{page:?}")
 }
@@ -24,7 +21,6 @@ fn current(page: Page, cx: &App) -> Option<String> {
     (crate::shell::current_page(cx) == Some(page)).then(|| text::app::CURRENT.into())
 }
 
-/// The pages, in the sidebar's order with Settings last, and the places inside them (their tabs).
 pub(super) fn places(cx: &App) -> Vec<Command> {
     Page::all()
         .map(|page| {
@@ -42,9 +38,6 @@ pub(super) fn places(cx: &App) -> Vec<Command> {
         .collect()
 }
 
-/// Actions for the page in view, first in command mode, each with the key that also runs it:
-/// ⌘C and ⌘N where they copy or start, F where it turns the board, and Z for zen mode on a page
-/// it applies to.
 pub(super) fn page_commands(cx: &App) -> Vec<Command> {
     let own_settings = crate::shell::zen_page(cx).then(|| toggles(true, cx));
     own_settings
@@ -62,7 +55,6 @@ pub(super) fn page_commands(cx: &App) -> Vec<Command> {
         .collect()
 }
 
-/// Something worth returning to, above the recent entries.
 pub(super) fn resume(cx: &App) -> Vec<Command> {
     let online = crate::online::handle(cx).read(cx);
     let mut list = Vec::new();
@@ -80,7 +72,6 @@ pub(super) fn resume(cx: &App) -> Vec<Command> {
     list
 }
 
-/// The prefixes, as rows that switch the mode.
 pub(super) fn modes(include_go: bool, cx: &App) -> Vec<Command> {
     let rows: [(&'static str, &str, Icon, Option<String>); 5] = [
         (

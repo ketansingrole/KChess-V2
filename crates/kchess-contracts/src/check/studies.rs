@@ -1,6 +1,3 @@
-//! The arguments of the Lichess studies, games and opening pages: ids, chapter names, PGN text
-//! and lines of moves.
-
 use serde::{Deserialize, Serialize};
 
 use kchess_domain::js;
@@ -10,7 +7,6 @@ use kchess_domain::misc::patterns;
 use super::*;
 use crate::types::{StudySyncRequest, StudySyncRequestFields};
 
-/// A Lichess study's id, or empty for a new study (or a study's first chapter).
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct StudyId(String);
@@ -26,7 +22,6 @@ impl TryFrom<Value> for StudyId {
     }
 }
 
-/// A chapter's name, trimmed: 1 to 100 characters.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct ChapterName(String);
@@ -43,7 +38,6 @@ impl TryFrom<Value> for ChapterName {
     }
 }
 
-/// The messages of a move list as sent: the list's own, and `Invalid move.` for an item.
 pub(crate) fn move_list_messages(keys: &[&str]) -> Msg {
     match keys {
         [] => Some(crate::said::CHECK_INVALID_MOVE_LIST),
@@ -51,7 +45,6 @@ pub(crate) fn move_list_messages(keys: &[&str]) -> Msg {
     }
 }
 
-/// UCI moves, no more than a game holds.
 pub(crate) fn move_list(moves: &[String]) -> Result<(), Refusal> {
     for played in moves {
         uci(played)?;
@@ -64,7 +57,6 @@ pub(crate) fn move_list(moves: &[String]) -> Result<(), Refusal> {
     )
 }
 
-/// A line of UCI moves.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct Moves(Vec<String>);
@@ -82,7 +74,6 @@ impl TryFrom<Value> for Moves {
 const STUDY_SYNC: crate::said::Said = crate::said::CHECK_INVALID_STUDY_SYNCHRONIZATION;
 const STUDY_TEXT: crate::said::Said = crate::said::CHECK_THE_STUDY_IS_EMPTY_OR_TOO_LARGE_TO;
 
-/// The upload as sent: every field checked for its own message.
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object", rename_all = "camelCase")]
 struct SentSync {

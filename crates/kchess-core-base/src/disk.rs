@@ -1,12 +1,6 @@
-//! The room left on the disk that holds the profile, so a frontend can warn before a download
-//! that would fill it (the game databases grow to gigabytes).
-
 use std::path::Path;
 
-/// The bytes this user may still write on the disk holding `path`, or `None` when the system
-/// cannot say. It reads the file system: call it off the async workers.
 pub fn free_bytes(path: &Path) -> Option<u64> {
-    // The databases folder may not exist yet; its profile does.
     let existing = path.ancestors().find(|at| at.exists())?;
     os::free_bytes(existing)
 }
@@ -15,7 +9,6 @@ pub fn free_bytes(path: &Path) -> Option<u64> {
 mod os {
     use std::path::Path;
 
-    /// The blocks free to unprivileged users, as `df` counts "Available".
     pub(crate) fn free_bytes(path: &Path) -> Option<u64> {
         let stats = rustix::fs::statvfs(path).ok()?;
         stats.f_bavail.checked_mul(stats.f_frsize)
@@ -29,7 +22,6 @@ mod os {
     use std::path::Path;
     use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 
-    /// The bytes free to this user, after any disk quota.
     pub(crate) fn free_bytes(path: &Path) -> Option<u64> {
         let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
         let mut available = 0u64;

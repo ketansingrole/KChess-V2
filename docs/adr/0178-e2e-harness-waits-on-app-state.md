@@ -46,10 +46,15 @@ waits on the shell's current page. A sign-in waits until the accounts are free, 
 session is prepared before it, and `signed_in` returns only after the sign-in's sync has ended;
 a test that watches that sync connects itself.
 
+A test that signs in closes the sign-in's notifications explicitly (`clear_notifications`) before a
+click near the window's corner, since waiting for them to go cannot be relied on.
+
 ## Consequences
 A test that needs a state waits on it, not on time. Raising `TIMEOUT` only slows failures. A
 helper that clicks must go through `settled` or an equivalent wait. Settling must not sleep in
 real time when no call is waiting, or the audit's time returns.
+
+A signed-in test that clicks near the window's corner calls `clear_notifications` first.
 
 ## Where
 - `apps/gpui/src/e2e/mod.rs`: `TIMEOUT`
@@ -62,3 +67,4 @@ real time when no call is waiting, or the audit's time returns.
 - `apps/gpui/src/e2e/mod.rs`: `Harness::wait_for_page`
 - `apps/gpui/src/e2e/mod.rs`: `Harness::connect_with`
 - `apps/gpui/src/e2e/mod.rs`: `Harness::synced`
+- `apps/gpui/src/e2e/social.rs`: `clear_notifications`

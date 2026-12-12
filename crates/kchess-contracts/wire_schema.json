@@ -351,7 +351,10 @@
           "name": "moves",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Moves"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         {
@@ -379,7 +382,10 @@
           "name": "moves",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Moves"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         {
@@ -454,7 +460,7 @@
           "name": "player",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/BroadcastPlayerId"
+            "type": "string"
           }
         }
       ],
@@ -1283,14 +1289,14 @@
           "name": "study_id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/StudyId"
+            "type": "string"
           }
         },
         {
           "name": "name",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/ChapterName"
+            "type": "string"
           }
         },
         {
@@ -1948,7 +1954,10 @@
           "name": "moves",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Moves"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         {
@@ -2350,7 +2359,10 @@
           "name": "moves",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Moves"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         {
@@ -2834,7 +2846,7 @@
           "name": "chapter",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/StudyId"
+            "type": "string"
           }
         }
       ],
@@ -3202,7 +3214,10 @@
           "name": "moves",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Moves"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       ],
@@ -3223,7 +3238,10 @@
           "name": "moves",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Moves"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       ],
@@ -4098,7 +4116,10 @@
           "name": "moves",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Moves"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         {
@@ -7153,9 +7174,6 @@
         "ongoing"
       ]
     },
-    "BroadcastPlayerId": {
-      "type": "string"
-    },
     "BroadcastPushed": {
       "type": "object",
       "properties": {
@@ -7820,9 +7838,6 @@
         "name",
         "pgn"
       ]
-    },
-    "ChapterName": {
-      "type": "string"
     },
     "ChatLine": {
       "type": "object",
@@ -12361,12 +12376,6 @@
         "added",
         "items"
       ]
-    },
-    "Moves": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
     },
     "MyBroadcastRound": {
       "type": "object",
@@ -16937,9 +16946,6 @@
       "required": [
         "id"
       ]
-    },
-    "StudyId": {
-      "type": "string"
     },
     "StudySyncRequest": {
       "type": "object",

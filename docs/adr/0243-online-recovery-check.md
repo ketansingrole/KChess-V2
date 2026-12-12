@@ -38,12 +38,22 @@ help at once, not only after the next check of every account, which the correspo
 can turn off. Recorded from a regression of 2026-11-24, when only the selected account's event
 stream was open.
 
+One task owns each connected account's event stream (`AccountStream`). The board's game
+(`controller`) covers its own account; every other account's stream serves either the idle lobby or
+a watcher (`Role`), and switches between the two without reopening, so a second stream is never
+opened for an account. A stream Lichess refused for good, or one that ended without ever opening,
+leaves the account unknown and help locked; one that drops after it opened keeps the account known;
+`ongoing` and `watch` start one that gave up.
+
 ## Consequences
 A change to these checks must keep help locked until every account has answered or is watched,
 and must never treat an unreadable answer as an empty one.
 
+A change must not open a second stream for an account, and must not treat an account whose stream
+never opened as having no game.
+
 ## Where
 - `crates/kchess-core-lichess/src/lichess/online/session/sessions.rs`: `OnlineSession::resume`, `OnlineSession::resume_body`, `OnlineSession::resume_account`, `OnlineSession::check_account`, `OnlineSession::ongoing`
 - `crates/kchess-core-lichess/src/lichess/online/state.rs`: `State::found_elsewhere`
-- `crates/kchess-core-lichess/src/lichess/online/session/watchers.rs`: `OnlineSession::sync_streams`
+- `crates/kchess-core-lichess/src/lichess/online/session/watchers.rs`: `OnlineSession::sync_streams`, `Role`, `AccountStream`
 - `crates/kchess-core-lichess/tests/lichess/lichess_online.rs`: `a_game_started_on_another_account_locks_help_at_once`

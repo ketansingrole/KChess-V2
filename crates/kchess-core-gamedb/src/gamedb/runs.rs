@@ -1,7 +1,3 @@
-//! Sorted runs on disk, for an import that gathers more than it holds in memory: each time memory
-//! is full it writes what it holds out sorted as a run, and at its end reads every run back merged
-//! into one sequence in order.
-
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 use std::fs::File;
@@ -17,9 +13,6 @@ pub(crate) struct Runs {
 }
 
 impl Runs {
-    /// Run files go in a private directory inside `parent` (the profile's databases folder, on the
-    /// same disk as the database) named from `prefix`, removed with the runs; `io` says what
-    /// failed when the disk does.
     pub(crate) fn new(
         parent: &Path,
         prefix: &str,
@@ -39,7 +32,6 @@ impl Runs {
         self.files.is_empty()
     }
 
-    /// One run, which `write` writes in order.
     pub(crate) fn spill(
         &mut self,
         write: impl FnOnce(&mut BufWriter<File>) -> std::io::Result<()>,
@@ -60,7 +52,6 @@ impl Runs {
         Ok(())
     }
 
-    /// Every run's records in order, to `each`; `read` reads a run's next record, none at its end.
     pub(crate) fn merge<T: Ord>(
         self,
         read: impl Fn(&mut BufReader<File>) -> std::io::Result<Option<T>>,
