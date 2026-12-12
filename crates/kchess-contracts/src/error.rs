@@ -28,6 +28,8 @@ impl Level {
 
 pub use kchess_domain::misc::constants::ErrorKind;
 
+use crate::said::{self, Said};
+
 /// A failure of the core's, as a person is told it and as the log keeps it.
 ///
 /// In the process that made it, the error behind it is kept too (`with_cause`, `caused_by`) and
@@ -39,6 +41,7 @@ pub use kchess_domain::misc::constants::ErrorKind;
 pub struct CoreError {
     /// What a person is told: plain words, never a status, an endpoint or a response body.
     pub message: String,
+    pub said: Said,
     pub aborted: bool,
     pub kind: Option<ErrorKind>,
     /// What only the log is told: the low-level failure behind `message`, such as SQLite's or the
@@ -66,9 +69,11 @@ impl PartialEq for CoreError {
 impl Eq for CoreError {}
 
 impl CoreError {
-    pub fn new(message: impl Into<String>) -> CoreError {
+    pub fn new(said: impl Into<Said>) -> CoreError {
+        let said = said.into();
         CoreError {
-            message: message.into(),
+            message: said.english(),
+            said,
             aborted: false,
             kind: None,
             detail: None,
@@ -76,9 +81,11 @@ impl CoreError {
         }
     }
 
-    pub fn aborted(message: impl Into<String>) -> CoreError {
+    pub fn aborted(said: impl Into<Said>) -> CoreError {
+        let said = said.into();
         CoreError {
-            message: message.into(),
+            message: said.english(),
+            said,
             aborted: true,
             kind: None,
             detail: None,
@@ -116,16 +123,17 @@ impl CoreError {
 
     /// This error with another message, its kind, cancellation and cause kept.
     #[must_use]
-    pub fn with_message(mut self, message: impl Into<String>) -> CoreError {
-        self.message = message.into();
+    pub fn with_message(mut self, said: impl Into<Said>) -> CoreError {
+        self.said = said.into();
+        self.message = self.said.english();
         self
     }
 
     /// A low-level failure with what was being attempted: `message` is what a person is told, in
     /// plain words ("Could not save the games."), and `err` goes to the log alone (`detail`).
     /// Use it at `map_err` sites when the cause is only text; an error is `caused_by`.
-    pub fn wrap(message: impl Into<String>, err: impl std::fmt::Display) -> CoreError {
-        CoreError::new(message).with_detail(err)
+    pub fn wrap(said: impl Into<Said>, err: impl std::fmt::Display) -> CoreError {
+        CoreError::new(said).with_detail(err)
     }
 
     /// A low-level failure with what was being attempted, the error behind it kept
@@ -133,17 +141,16 @@ impl CoreError {
     /// games."), and `cause` is the log's and stays reachable through `source()`. Use it at
     /// `map_err` sites, so the person reads what failed and the log reads why.
     pub fn caused_by(
-        message: impl Into<String>,
+        said: impl Into<Said>,
         cause: impl std::error::Error + Send + Sync + 'static,
     ) -> CoreError {
-        let mut message = message.into();
+        let mut said = said.into();
         if let Some(reason) = file_system_reason(&cause)
-            && !message.contains(reason)
+            && !said.english().contains(&reason.english())
         {
-            message.push(' ');
-            message.push_str(reason);
+            said = said::with_reason(said, reason);
         }
-        CoreError::new(message).with_cause(cause)
+        CoreError::new(said).with_cause(cause)
     }
 
     /// This error with a failed `ROLLBACK` added to its cause, so the log that reports the error
@@ -224,7 +231,7 @@ fn chain(error: &(dyn std::error::Error + 'static)) -> String {
     text
 }
 
-pub fn file_system_reason(error: &(dyn std::error::Error + 'static)) -> Option<&'static str> {
+pub fn file_system_reason(error: &(dyn std::error::Error + 'static)) -> Option<Said> {
     let mut next = Some(error);
     while let Some(error) = next {
         if let Some(io) = error.downcast_ref::<std::io::Error>() {
@@ -240,24 +247,19 @@ pub fn file_system_reason(error: &(dyn std::error::Error + 'static)) -> Option<&
     None
 }
 
-fn io_kind_reason(kind: std::io::ErrorKind) -> Option<&'static str> {
+fn io_kind_reason(kind: std::io::ErrorKind) -> Option<Said> {
     use std::io::ErrorKind;
     Some(match kind {
-        ErrorKind::StorageFull | ErrorKind::QuotaExceeded => {
-            "The disk is full. Free some space, then try again."
-        }
-        ErrorKind::PermissionDenied => {
-            "KChess isn't allowed to use that file or folder. Check its permissions, or choose \
-             another folder."
-        }
-        ErrorKind::ReadOnlyFilesystem => "That disk is read-only. Choose another folder.",
-        ErrorKind::NotFound => "The file or folder isn't there: it may have been moved or deleted.",
+        ErrorKind::StorageFull | ErrorKind::QuotaExceeded => said::THE_DISK_IS_FULL,
+        ErrorKind::PermissionDenied => said::KCHESS_ISNT_ALLOWED_TO_USE_THAT_FILE,
+        ErrorKind::ReadOnlyFilesystem => said::THAT_DISK_IS_READ_ONLY,
+        ErrorKind::NotFound => said::THE_FILE_OR_FOLDER_ISNT_THERE,
         ErrorKind::ResourceBusy | ErrorKind::ExecutableFileBusy => {
-            "Another program is using the file. Close it, then try again."
+            said::ANOTHER_PROGRAM_IS_USING_THE_FILE
         }
-        ErrorKind::FileTooLarge => "The file is too large for that disk. Choose another folder.",
-        ErrorKind::InvalidFilename => "That name isn't allowed there. Choose another name.",
-        ErrorKind::AlreadyExists => "A file with that name is already there. Choose another name.",
+        ErrorKind::FileTooLarge => said::THE_FILE_IS_TOO_LARGE_FOR_THAT,
+        ErrorKind::InvalidFilename => said::THAT_NAME_ISNT_ALLOWED_THERE,
+        ErrorKind::AlreadyExists => said::A_FILE_WITH_THAT_NAME_IS_ALREADY,
         _ => return None,
     })
 }
@@ -299,18 +301,19 @@ mod tests {
             ErrorKind::RateLimited,
         ];
         for kind in ErrorKind::ALL.iter().copied() {
-            let failed = CoreError::new("failed").with_kind(kind);
+            let failed = CoreError::new(crate::said::Said::data("failed")).with_kind(kind);
             assert_eq!(failed.is_transient(), transient.contains(&kind), "{kind:?}");
             assert_eq!(
                 failed.may_have_been_done(),
                 transient.contains(&kind) && kind != ErrorKind::RateLimited,
                 "{kind:?}"
             );
-            let cancelled = CoreError::aborted("cancelled").with_kind(kind);
+            let cancelled =
+                CoreError::aborted(crate::said::Said::data("cancelled")).with_kind(kind);
             assert!(!cancelled.is_transient(), "{kind:?}");
             assert!(!cancelled.may_have_been_done(), "{kind:?}");
         }
-        let unkinded = CoreError::new("Lichess sent an unreadable response.");
+        let unkinded = CoreError::new(crate::said::LICHESS_SENT_AN_UNREADABLE_RESPONSE);
         assert!(!unkinded.is_transient());
         assert!(!unkinded.may_have_been_done());
     }
@@ -318,7 +321,9 @@ mod tests {
     #[test]
     fn a_file_system_cause_says_why_and_what_to_do() {
         use std::io::{Error as Io, ErrorKind as Kind};
-        let told = |kind: Kind| CoreError::caused_by("Could not save the study.", Io::from(kind));
+        let told = |kind: Kind| {
+            CoreError::caused_by(crate::said::COULD_NOT_SAVE_THE_STUDY, Io::from(kind))
+        };
         assert_eq!(
             told(Kind::PermissionDenied).message,
             "Could not save the study. KChess isn't allowed to use that file or folder. Check its \
@@ -339,16 +344,17 @@ mod tests {
         );
         assert_eq!(told(Kind::Other).message, "Could not save the study.");
         assert_eq!(
-            CoreError::caused_by("Could not save the study.", Io::other(nested())).message,
+            CoreError::caused_by(crate::said::COULD_NOT_SAVE_THE_STUDY, Io::other(nested()))
+                .message,
             "Could not save the study. The disk is full. Free some space, then try again."
         );
         assert_eq!(
-            CoreError::caused_by("Could not save the study.", fmt::Error).message,
+            CoreError::caused_by(crate::said::COULD_NOT_SAVE_THE_STUDY, fmt::Error).message,
             "Could not save the study."
         );
         let said = "Could not save. The disk is full. Free some space, then try again.";
         assert_eq!(
-            CoreError::caused_by(said, Io::from(Kind::StorageFull)).message,
+            CoreError::caused_by(Said::data(said), Io::from(Kind::StorageFull)).message,
             said
         );
         assert_eq!(

@@ -18,8 +18,9 @@ pub fn client(host: &dyn crate::host::Host, silence: Option<Duration>) -> Result
         .user_agent(kchess_contracts::USER_AGENT)
         .connect_timeout(CONNECT_TIMEOUT)
         .no_gzip();
-    crate::net::Http::build(builder, None, silence, host)
-        .map_err(|cause| CoreError::caused_by("Could not start the download.", cause))
+    crate::net::Http::build(builder, None, silence, host).map_err(|cause| {
+        CoreError::caused_by(kchess_contracts::said::COULD_NOT_START_THE_DOWNLOAD, cause)
+    })
 }
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
@@ -31,8 +32,8 @@ pub struct Limits {
 }
 
 pub struct Wording {
-    pub what: &'static str,
-    pub from: &'static str,
+    pub what: kchess_contracts::said::Said,
+    pub from: kchess_contracts::said::Said,
 }
 
 impl Wording {
@@ -40,15 +41,12 @@ impl Wording {
         let Wording { what, from } = self;
         let (message, kind) = if cause.is_timeout() {
             (
-                format!(
-                    "Could not download {what}: {from} took too long to answer. Check your \
-                     connection, then try again."
-                ),
+                kchess_contracts::said::could_not_download_took_too_long_to(what, from),
                 ErrorKind::TimedOut,
             )
         } else {
             (
-                format!("Could not download {what}. Check your connection, then try again."),
+                kchess_contracts::said::could_not_download_check_your_connection_then(what),
                 ErrorKind::Offline,
             )
         };
@@ -58,27 +56,23 @@ impl Wording {
     pub fn status(&self, status: u16) -> CoreError {
         let Wording { what, from } = self;
         let error = match status {
-            429 => CoreError::new(format!(
-                "Could not download {what}: {from} asked KChess to slow down. Try again in a \
-                 minute."
-            ))
+            429 => CoreError::new(
+                kchess_contracts::said::could_not_download_asked_kchess_to_slow(what, from),
+            )
             .with_kind(ErrorKind::RateLimited),
-            500.. => CoreError::new(format!(
-                "Could not download {what}: {from} is having trouble. Try again later."
-            ))
+            500.. => CoreError::new(
+                kchess_contracts::said::could_not_download_is_having_trouble_try(what, from),
+            )
             .with_kind(ErrorKind::Unavailable),
-            _ => CoreError::new(format!(
-                "Could not download {what}: {from} did not answer as expected. Try again later."
-            )),
+            _ => CoreError::new(
+                kchess_contracts::said::could_not_download_did_not_answer_as(what, from),
+            ),
         };
         error.with_detail(format!("HTTP {status}"))
     }
 
     pub fn too_large(&self) -> CoreError {
-        CoreError::new(format!(
-            "Could not download {}: it is larger than expected. Try again later.",
-            self.what
-        ))
+        CoreError::new(kchess_contracts::said::could_not_download_it_is_larger_than(&self.what))
     }
 }
 

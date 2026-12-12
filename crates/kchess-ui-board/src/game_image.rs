@@ -1,3 +1,4 @@
+use kchess_ui::text;
 use std::collections::HashMap;
 use std::io::Cursor;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -72,7 +73,8 @@ fn rasterize(svg: &[u8], width: u32, height: u32) -> Result<Pixmap, String> {
         ..usvg::Options::default()
     };
     let tree = usvg::Tree::from_data(svg, &options).map_err(|cause| cause.to_string())?;
-    let mut pixmap = Pixmap::new(width, height).ok_or("The image could not be made")?;
+    let mut pixmap =
+        Pixmap::new(width, height).ok_or(text::board::THE_IMAGE_COULD_NOT_BE_MADE.as_str())?;
     let scale = tree.size();
     resvg::render(
         &tree,
@@ -104,7 +106,7 @@ fn count_image(count: u8) -> Result<Pixmap, String> {
 }
 
 fn board_pixmap(surface: &looks::Surface, size: u32) -> Result<Pixmap, String> {
-    let made = || "The image could not be made".to_string();
+    let made = || text::board::THE_IMAGE_COULD_NOT_BE_MADE.to_string();
     let image = match surface {
         looks::Surface::Colors { light, dark } => {
             let mut board = Pixmap::new(size, size).ok_or_else(made)?;
@@ -129,9 +131,9 @@ fn board_pixmap(surface: &looks::Surface, size: u32) -> Result<Pixmap, String> {
             .image_path()
             .and_then(|path| crate::assets::shared(&path)),
     }
-    .ok_or("No board image is available")?;
+    .ok_or(text::board::NO_BOARD_IMAGE_IS_AVAILABLE.as_str())?;
     let board = image::load_from_memory(&image)
-        .map_err(|_| "An image for the export could not be loaded")?
+        .map_err(|_| text::board::AN_IMAGE_FOR_THE_EXPORT_COULD.as_str())?
         .resize_exact(size, size, image::imageops::FilterType::Triangle)
         .to_rgba8();
     Pixmap::from_vec(
@@ -181,7 +183,7 @@ fn painter(options: &ImageOptions) -> Result<Painter, String> {
         for role in shakmaty::Role::ALL {
             let piece = Piece { color, role };
             let svg = crate::assets::shared(&looks::piece_path(&options.piece_set, piece))
-                .ok_or("An image for the export could not be loaded")?;
+                .ok_or(text::board::AN_IMAGE_FOR_THE_EXPORT_COULD.as_str())?;
             pieces.insert(piece, rasterize(&svg, square, square)?);
             if crazyhouse && role != Role::King {
                 pocket_pieces.insert(piece, rasterize(&svg, POCKET_PIECE, POCKET_PIECE)?);
@@ -304,7 +306,7 @@ fn positions(options: &ImageOptions, up_to: usize) -> Result<Vec<Shown>, String>
     let mut position = options
         .setup
         .position()
-        .ok_or("That game cannot be replayed")?;
+        .ok_or(text::board::GAME_CANNOT_BE_REPLAYED.as_str())?;
     let mut list = vec![Shown {
         board: position.board().clone(),
         last: None,
@@ -334,7 +336,7 @@ fn paint_of(color: gpui_kit::Hsla) -> Paint {
 fn rgba_image(frame: Pixmap) -> Result<RgbaImage, String> {
     let (width, height) = (frame.width(), frame.height());
     RgbaImage::from_raw(width, height, frame.take())
-        .ok_or_else(|| "The image could not be made".into())
+        .ok_or_else(|| text::board::THE_IMAGE_COULD_NOT_BE_MADE.into())
 }
 
 pub struct TextLine {
@@ -359,8 +361,8 @@ fn render_image(pixmap: Pixmap) -> Result<Arc<gpui_kit::RenderImage>, String> {
     for pixel in pixels.as_chunks_mut::<4>().0 {
         gpui_kit::swap_rgba_pa_to_bgra(pixel);
     }
-    let buffer =
-        image::RgbaImage::from_raw(width, height, pixels).ok_or("The image could not be made")?;
+    let buffer = image::RgbaImage::from_raw(width, height, pixels)
+        .ok_or(text::board::THE_IMAGE_COULD_NOT_BE_MADE.as_str())?;
     Ok(Arc::new(gpui_kit::RenderImage::new(vec![Frame::new(
         buffer,
     )])))
@@ -418,7 +420,7 @@ pub fn position_image(options: &ImageOptions, ply: usize) -> Result<RgbaImage, S
     let paint = painter(options)?;
     let shown = positions(options, ply)?
         .pop()
-        .ok_or("That game cannot be replayed")?;
+        .ok_or(text::board::GAME_CANNOT_BE_REPLAYED.as_str())?;
     rgba_image(paint.draw(&shown))
 }
 
@@ -433,7 +435,7 @@ pub fn position_png(options: &ImageOptions, ply: usize) -> Result<Vec<u8>, Strin
             frame.height(),
             image::ExtendedColorType::Rgba8,
         )
-        .map_err(|_| "The image could not be made")?;
+        .map_err(|_| text::board::THE_IMAGE_COULD_NOT_BE_MADE.as_str())?;
     Ok(out)
 }
 
@@ -446,18 +448,18 @@ pub(crate) fn game_gif(
     let paint = painter(options)?;
     let list = positions(options, options.moves.len())?;
     if list.len() > MAX_GIF_FRAMES {
-        return Err("That game is too long for a GIF (300 moves at most)".into());
+        return Err(text::board::THAT_GAME_IS_TOO_LONG_FOR.into());
     }
     let mut out = Cursor::new(Vec::new());
     {
         let mut encoder = GifEncoder::new_with_speed(&mut out, 10);
         encoder
             .set_repeat(Repeat::Infinite)
-            .map_err(|_| "The image could not be made")?;
+            .map_err(|_| text::board::THE_IMAGE_COULD_NOT_BE_MADE.as_str())?;
         let count = list.len();
         for (index, shown) in list.iter().enumerate() {
             if cancel.load(Ordering::Relaxed) {
-                return Err("Cancelled".into());
+                return Err(text::board::CANCELLED.into());
             }
             let hundredths = if index == 0 {
                 hundredths_per_move * 2
@@ -474,7 +476,7 @@ pub(crate) fn game_gif(
             );
             encoder
                 .encode_frame(frame)
-                .map_err(|_| "The image could not be made")?;
+                .map_err(|_| text::board::THE_IMAGE_COULD_NOT_BE_MADE.as_str())?;
             progress(index + 1, count);
         }
     }

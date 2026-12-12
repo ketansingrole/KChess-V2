@@ -12,7 +12,8 @@ const MAX_LINE: usize = 16_000;
 const MAX_THEMES: usize = 256;
 const PER_OPENING: usize = 120;
 const MAX_OPENINGS: usize = 512;
-pub(crate) const OVERSIZED: &str = "Puzzle database contains an oversized CSV line.";
+pub(crate) const OVERSIZED: crate::said::Said =
+    crate::said::PUZZLE_DATABASE_CONTAINS_AN_OVERSIZED_LINE;
 
 #[derive(Deserialize, Debug, Clone, schemars::JsonSchema)]
 pub struct Theme {
@@ -217,11 +218,11 @@ impl Sampler {
     }
 
     #[cfg(test)]
-    pub(crate) fn add(&mut self, line: &str) -> Result<(), &'static str> {
+    pub(crate) fn add(&mut self, line: &str) -> Result<(), crate::said::Said> {
         self.add_bytes(line.as_bytes())
     }
 
-    fn add_bytes(&mut self, line: &[u8]) -> Result<(), &'static str> {
+    fn add_bytes(&mut self, line: &[u8]) -> Result<(), crate::said::Said> {
         if line.len() > MAX_LINE && js::utf16_len(&String::from_utf8_lossy(line)) > MAX_LINE {
             return Err(OVERSIZED);
         }
@@ -344,7 +345,7 @@ impl Sampler {
         }
     }
 
-    pub fn push(&mut self, chunk: &[u8]) -> Result<(), &'static str> {
+    pub fn push(&mut self, chunk: &[u8]) -> Result<(), crate::said::Said> {
         let mut start = 0;
         for end in memchr::memchr_iter(b'\n', chunk) {
             if self.tail.is_empty() {
@@ -365,7 +366,7 @@ impl Sampler {
         Ok(())
     }
 
-    pub fn finish(&mut self) -> Result<(), &'static str> {
+    pub fn finish(&mut self) -> Result<(), crate::said::Said> {
         let line = std::mem::take(&mut self.tail);
         self.add_bytes(&line)
     }

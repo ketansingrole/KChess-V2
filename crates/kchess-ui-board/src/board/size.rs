@@ -6,6 +6,7 @@
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::*;
+use kchess_ui::text;
 
 use super::ChessBoard;
 
@@ -42,7 +43,7 @@ pub fn resizable(board: &Entity<ChessBoard>) -> AnyElement {
     let handle = div()
         .id("board-resize")
         .test_support()
-        .aria_label("Board size")
+        .aria_label(text::board::BOARD_SIZE)
         .absolute()
         .right_0()
         .bottom_0()
@@ -54,7 +55,7 @@ pub fn resizable(board: &Entity<ChessBoard>) -> AnyElement {
         .opacity(kchess_ui::theme::chess::fade::RESIZE_GRIP)
         .hover(|handle| handle.opacity(1.))
         .tooltip(|window, cx| {
-            Tooltip::new("Drag to resize the board · double-click to fit").build(window, cx)
+            Tooltip::new(text::board::DRAG_TO_RESIZE_THE_BOARD_DOUBLE.text()).build(window, cx)
         })
         .child(grip)
         // From where the button went down: a drag starts only once the pointer has moved a

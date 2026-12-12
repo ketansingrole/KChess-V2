@@ -164,7 +164,7 @@ fn every_page_is_reached_from_the_sidebar_the_go_menu_and_quick_pick(
         Page::in_sidebar().count()
     );
     for page in Page::in_sidebar() {
-        let label = page.info().label;
+        let label = page.info().label.as_str();
         assert!(
             go.iter().any(|name| name == label),
             "{label} in the Go menu"

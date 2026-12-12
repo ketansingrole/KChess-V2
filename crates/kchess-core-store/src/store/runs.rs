@@ -105,10 +105,9 @@ pub fn run_summary(host: &dyn Host, db: &Connection, kind: RunKind) -> Result<Ru
 /// Record a run; `isBest` when it beats every earlier score of its variant.
 pub fn save_run(host: &dyn Host, db: &Connection, run: &RunInput) -> Result<RunSaved> {
     let (kind, variant, score) = (run.kind.as_str(), run.variant.as_str(), run.score);
-    let detail = js_json(
-        &serde_json::to_value(&run.detail)
-            .map_err(|cause| CoreError::caused_by("Could not save the run.", cause))?,
-    );
+    let detail = js_json(&serde_json::to_value(&run.detail).map_err(|cause| {
+        CoreError::caused_by(kchess_contracts::said::COULD_NOT_SAVE_THE_RUN, cause)
+    })?);
     let previous: Option<f64> = db
         .query_row(
             "SELECT MAX(score) AS score FROM runs WHERE kind = ?1 AND variant = ?2",

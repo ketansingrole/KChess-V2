@@ -5,6 +5,7 @@ pub mod server;
 
 use crate::js;
 use crate::records::challenge::OnlineOptions;
+use crate::said;
 use connection::{OnlineConnection, OnlinePhase};
 use model::{
     Call, ChatEntry, ChatHeard, ChatRoom, Ctx, GamePhase, Left, Model, Offer, OnlineAction, Op,
@@ -163,7 +164,7 @@ fn start(mut run: Run, options: OnlineOptions) -> Outcome {
             .clone()
             .unwrap_or_else(|| run.ctx.active_account.clone());
         run.m.online_phase = GamePhase::Seeking;
-        run.m.online_status = "Looking for an opponent…".into();
+        run.m.online_status = Some(said::LOOKING_FOR_AN_OPPONENT);
     }
     let pending = Pending::Start {
         generation,
@@ -181,7 +182,7 @@ fn stop(mut run: Run) -> Outcome {
         GamePhase::Disconnected | GamePhase::Playing
     ) {
         run.m.online_phase = GamePhase::Idle;
-        run.m.online_status.clear();
+        run.m.online_status = None;
     }
     run.call(Call::CancelOnline, Pending::Stop)
 }
@@ -281,7 +282,7 @@ fn settle_start(
                 run.m.online_id = left.id.clone();
                 run.m.online_account = left.account.clone();
             }
-            run.m.online_status.clear();
+            run.m.online_status = None;
         }
         return run.rethrow();
     }
@@ -289,12 +290,11 @@ fn settle_start(
         return run.answer(false);
     }
     if !correspondence && run.m.online_phase == GamePhase::Seeking {
-        run.m.online_status = if *reply == (Reply::Started { challenge: true }) {
-            "Challenge sent. Waiting for acceptance…"
+        run.m.online_status = Some(if *reply == (Reply::Started { challenge: true }) {
+            said::CHALLENGE_SENT_WAITING_FOR_ACCEPTANCE
         } else {
-            "Looking for an opponent…"
-        }
-        .into();
+            said::LOOKING_FOR_AN_OPPONENT
+        });
     }
     run.answer(true)
 }
@@ -309,11 +309,11 @@ fn settle_reconnect(run: Run, reply: Reply, current: bool) -> Outcome {
         if let Some(resumed) = resumed {
             run.m.online_account = resumed.account;
             run.m.online_id = resumed.id;
-            run.m.online_status = "Reconnecting…".into();
+            run.m.online_status = Some(said::RECONNECTING);
         } else {
             run.m.online_phase = GamePhase::Idle;
             run.m.online_id.clear();
-            run.m.online_status = "No game in progress. You can find another game.".into();
+            run.m.online_status = Some(said::NO_GAME_IN_PROGRESS_FIND_ANOTHER);
         }
     }
     run.done()
@@ -330,7 +330,7 @@ fn settle_open(mut run: Run, account: &str, id: &str, ok: bool, current: bool) -
         run.m.shown_game.clear();
         run.m.online_account = account.to_string();
         run.m.online_id = id.to_string();
-        run.m.online_status = "Opening game…".into();
+        run.m.online_status = Some(said::OPENING_GAME);
         if run.m.online_phase != GamePhase::Playing {
             run.m.online_phase = GamePhase::Disconnected;
         }
@@ -351,8 +351,7 @@ fn settle_move(mut run: Run, sent: f64, ok: bool, current: bool) -> Outcome {
         return run.done();
     }
     run.m.online_phase = GamePhase::Disconnected;
-    run.m.online_status =
-        "The move could not be confirmed. Reconnect to check the server position.".into();
+    run.m.online_status = Some(said::THE_MOVE_COULD_NOT_BE_CONFIRMED);
     run.clock_pause();
     run.effect(model::Effect::Failed);
     run.done()
@@ -887,7 +886,7 @@ mod tests {
     fn an_opponent_move_without_a_san_still_says_it_is_your_move() {
         let mut model = playing();
         model.online_account = "Alice".into();
-        model.online_opponent = "Bob".into();
+        model.online_opponent = crate::said::Said::data("Bob");
         model.online_color = shakmaty::Color::White;
         model.online_moves = vec!["z9z9".into()];
         let result = model.event(
@@ -904,7 +903,9 @@ mod tests {
             .effects
             .into_iter()
             .filter_map(|effect| match effect {
-                Effect::Notify { title, body, .. } if title == "Bob moved" => Some(body),
+                Effect::Notify { title, body, .. } if title.english() == "Bob moved" => {
+                    Some(body.english())
+                }
                 _ => None,
             })
             .collect();

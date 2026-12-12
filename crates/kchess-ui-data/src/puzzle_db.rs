@@ -3,11 +3,13 @@
 //! that shows it on Puzzles, and its row in Settings → Storage.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::icon_size;
@@ -25,7 +27,7 @@ pub struct PuzzleDb {
     status: Entity<Live<calls::PuzzleDbStatus>>,
     progress: Option<PuzzleDbProgress>,
     /// Why the last download or delete failed, until the next one.
-    error: Option<String>,
+    error: Option<kchess_contracts::said::Said>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -110,7 +112,7 @@ impl PuzzleDb {
     }
 
     fn failed(&mut self, cause: &kchess_contracts::CoreError) {
-        self.error = Some(crate::loading::failure("puzzle-db", cause));
+        self.error = Some(crate::loading::failed("puzzle-db", cause));
     }
 
     fn install(&mut self, cx: &mut Context<Self>) {
@@ -162,9 +164,9 @@ impl PuzzleDb {
         crate::widgets::confirm_danger(
             window,
             cx,
-            "Delete the puzzle database?",
-            "This removes the puzzles stored on this computer. Storm, Streak, Rush and offline puzzles stop working until you download it again. Your scores are kept.",
-            "Delete",
+            text::data::DELETE_THE_PUZZLE_DATABASE,
+            text::data::THIS_REMOVES_THE_PUZZLES_STORED_ON,
+            text::data::DELETE,
             move |_, cx| {
                 db.update(cx, |db, cx| db.delete(cx)).ok();
             },
@@ -195,9 +197,9 @@ impl PuzzleDb {
     /// The failure shown: the last download's or delete's, or else the last read's.
     fn shown_error(&self, cx: &App) -> Option<SharedString> {
         self.error
-            .clone()
-            .map(Into::into)
-            .or_else(|| self.status.read(cx).error().cloned())
+            .as_ref()
+            .map(|error| kchess_ui::text::said(error).into())
+            .or_else(|| self.status.read(cx).error())
     }
 
     /// How far the download has come, as a bar's share and in words.
@@ -212,27 +214,27 @@ impl PuzzleDb {
         let received = progress.received as f64;
         let total = progress.total.map(|total| total as f64);
         let text = match progress.phase {
-            PuzzleDbPhase::Importing => "Saving puzzles…".to_string(),
-            PuzzleDbPhase::Failed => progress
-                .message
-                .unwrap_or_else(|| "The download failed".to_string()),
-            PuzzleDbPhase::Downloading | PuzzleDbPhase::Done | PuzzleDbPhase::Cancelled => format!(
-                "Downloading… {}{}",
-                format_bytes(received),
-                total
-                    .map(|total| format!(" of {}", format_bytes(total)))
-                    .unwrap_or_default()
+            PuzzleDbPhase::Importing => text::data::SAVING_PUZZLES.to_string(),
+            PuzzleDbPhase::Failed => progress.message.map_or_else(
+                || text::data::THE_DOWNLOAD_FAILED.to_string(),
+                |said| text::said(&said),
             ),
+            PuzzleDbPhase::Downloading | PuzzleDbPhase::Done | PuzzleDbPhase::Cancelled => {
+                match total {
+                    Some(total) => text::data::downloading_bytes_of(
+                        format_bytes(received),
+                        format_bytes(total),
+                    ),
+                    None => text::data::downloading_bytes(format_bytes(received)),
+                }
+            }
         };
         let kept = progress.kept as f64;
         let share = total
             .filter(|total| *total > 0.)
             .map(|total| (received / total).min(1.) as f32);
         let text = if kept > 0. {
-            format!(
-                "{text} · {} picked so far",
-                widgets::format_counted(kept, "puzzle", "puzzles")
-            )
+            text::data::picked_so_far(&text, text::puzzles_count(text::Count::of(kept)))
         } else {
             text
         };
@@ -242,14 +244,13 @@ impl PuzzleDb {
     /// "100,000 puzzles · 96 MB on disk · downloaded 11/2/2026".
     fn installed_line(&self, cx: &App) -> String {
         let status = self.status(cx);
-        let mut line = format!(
-            "{} · {} on disk",
-            widgets::format_counted(status.count as f64, "puzzle", "puzzles"),
-            format_bytes(status.bytes as f64)
+        let mut line = text::data::on_disk(
+            text::puzzles_count(text::Count::of(status.count as f64)),
+            format_bytes(status.bytes as f64),
         );
         if let Some(at) = status.imported_at {
             let day = crate::dates::local_format(at as f64, kchess_ui::locale::Form::NumericDate);
-            line.push_str(&format!(" · downloaded {day}"));
+            line.push_str(&text::data::downloaded(&day));
         }
         line
     }
@@ -274,7 +275,7 @@ fn install(handle: &Entity<PuzzleDb>) -> impl Fn(&ClickEvent, &mut Window, &mut 
         let handle = handle.clone();
         crate::room::with_room(
             Some(DOWNLOAD_TAKES),
-            "Download anyway",
+            text::data::DOWNLOAD_ANYWAY.as_str(),
             window,
             cx,
             move |_, cx| {
@@ -291,8 +292,13 @@ pub fn row(cx: &App) -> widgets::DownloadRow {
     let this = handle.read(cx);
     let act = |run| act(&handle, run);
     let row = |detail: String| {
-        widgets::DownloadRow::new("storage-puzzles", icon("puzzle"), "Puzzles", detail)
-            .error("storage-puzzles-error", this.shown_error(cx))
+        widgets::DownloadRow::new(
+            "storage-puzzles",
+            icon("puzzle"),
+            text::PAGE_PUZZLES,
+            detail,
+        )
+        .error("storage-puzzles-error", this.shown_error(cx))
     };
     if this.busy(cx) {
         let (share, text) = this.progress_line();
@@ -301,7 +307,7 @@ pub fn row(cx: &App) -> widgets::DownloadRow {
                 .ghost()
                 .small()
                 .icon(icon("x"))
-                .label("Cancel")
+                .label(text::CANCEL)
                 .on_click(act(|db, _, cx| db.cancel(cx))),
         );
     }
@@ -312,8 +318,8 @@ pub fn row(cx: &App) -> widgets::DownloadRow {
                     .ghost()
                     .small()
                     .icon(icon("refresh-cw"))
-                    .label("Update")
-                    .tooltip("Download a fresh sample (~300 MB)")
+                    .label(text::data::UPDATE)
+                    .tooltip(text::data::DOWNLOAD_A_FRESH_SAMPLE_300_MB)
                     .on_click(install(&handle)),
             )
             .action(
@@ -322,16 +328,16 @@ pub fn row(cx: &App) -> widgets::DownloadRow {
                     .small()
                     .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("trash-2"))
-                    .accessibility_label("Delete the puzzles")
+                    .accessibility_label(text::data::DELETE_THE_PUZZLES)
                     .on_click(act(|db, window, cx| db.ask_delete(window, cx))),
             );
     }
-    row("About 300 MB · for offline puzzles, Storm, Streak and Rush".into()).action(
+    row(text::data::ABOUT_300_MB_FOR_OFFLINE_PUZZLES.into()).action(
         Button::new("db-install")
             .outline()
             .small()
             .icon(icon("download"))
-            .label("Download")
+            .label(text::data::DOWNLOAD)
             .on_click(install(&handle)),
     )
 }
@@ -371,7 +377,7 @@ fn installed(handle: &Entity<PuzzleDb>, line: String, palette: &Palette) -> AnyE
                         .outline()
                         .small()
                         .icon(icon("refresh-cw"))
-                        .label("Download a fresh sample (~300 MB)")
+                        .label(text::data::DOWNLOAD_A_FRESH_SAMPLE_300_MB)
                         .on_click(install(handle)),
                 )
                 .child(
@@ -379,7 +385,7 @@ fn installed(handle: &Entity<PuzzleDb>, line: String, palette: &Palette) -> AnyE
                         .danger()
                         .small()
                         .icon(icon("trash-2"))
-                        .label("Delete")
+                        .label(text::data::DELETE)
                         .on_click(act(handle, |db, window, cx| db.ask_delete(window, cx))),
                 ),
         )
@@ -405,7 +411,7 @@ pub fn card(compact: bool, cx: &App, palette: &Palette) -> impl IntoElement + us
                         .outline()
                         .small()
                         .icon(icon("x"))
-                        .label("Cancel")
+                        .label(text::CANCEL)
                         .on_click(act(|db, _, cx| db.cancel(cx))),
                 ),
             )
@@ -415,13 +421,13 @@ pub fn card(compact: bool, cx: &App, palette: &Palette) -> impl IntoElement + us
     } else {
         v_flex()
             .gap(space::S)
-            .child(hint("About 300 MB download · keeps 100,000 puzzles".into()))
+            .child(hint(text::data::ABOUT_300_MB_DOWNLOAD_KEEPS_100.into()))
             .child(
                 h_flex().child(
                     Button::new("db-install")
                         .primary()
                         .icon(icon("download"))
-                        .label("Download puzzle database")
+                        .label(text::data::DOWNLOAD_PUZZLE_DATABASE)
                         .on_click(install(&handle)),
                 ),
             )
@@ -441,9 +447,11 @@ pub fn card(compact: bool, cx: &App, palette: &Palette) -> impl IntoElement + us
                     div()
                         .text_label()
                         .text_color(palette.highlighted)
-                        .child("Puzzle database"),
+                        .child(text::data::PUZZLE_DATABASE),
                 )
-                .child(hint("For offline puzzles, Storm, Streak and Rush".into()))
+                .child(hint(
+                    text::data::FOR_OFFLINE_PUZZLES_STORM_STREAK_AND.into(),
+                ))
         })
         .child(div().when(!compact, |body| body.mt(space::S)).child(body))
         .children(this.shown_error(cx).map(|error| {

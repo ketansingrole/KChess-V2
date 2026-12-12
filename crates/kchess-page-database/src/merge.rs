@@ -8,9 +8,9 @@ use kchess_contracts::check::{DatabaseId, LibraryId, StudyName};
 use kchess_contracts::types::{DatabaseInfo, GameDbMerged};
 use kchess_ui::notice::Notice;
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::text;
 use kchess_ui_app::studies::StudyHandle;
 use kchess_ui_board::analysis::Open;
-use kchess_ui_board::widgets;
 use kchess_ui_data::game_db::Chosen;
 
 use crate::core::AppCore;
@@ -21,12 +21,12 @@ use crate::target;
 pub(crate) fn merge(from: DatabaseInfo, chosen: Chosen, window: &mut Window, cx: &mut App) {
     let library = cx.global::<StudyHandle>().0.read(cx);
     let ask = target::Ask {
-        title: "Merge into a study",
+        title: text::database::MERGE_INTO_A_STUDY_2.as_str(),
         choices: target::study_targets(library.items()),
-        kind: "Study",
+        kind: text::database::STUDY.as_str(),
         first: None,
         name: library.fresh_name(&from.name),
-        confirm: "Merge".to_string(),
+        confirm: text::database::MERGE.to_string(),
         glyph: "book-plus",
     };
     target::open(ask, window, cx, move |into, name, window, cx| {
@@ -79,7 +79,7 @@ fn start(
                     );
                 }
                 Err(cause) => kchess_ui_app::notifications::error(
-                    Some("Could not merge the games"),
+                    Some(text::database::COULD_NOT_MERGE_THE_GAMES.as_str()),
                     loading::failure("database", &cause),
                     window,
                     cx,
@@ -93,21 +93,17 @@ fn start(
 /// What the merge did: "Merged 12 games into “Najdorf games”", and the games left out when some
 /// were.
 pub(crate) fn summary(merged: &GameDbMerged, study: &str) -> String {
-    let mut text = format!(
-        "Merged {} into “{study}”",
-        widgets::format_counted(merged.merged as f64, "game", "games")
+    let mut summary = text::database::merged_into(
+        text::games_count(text::Count::of(merged.merged as f64)),
+        study,
     );
     if merged.left_out > 0 {
-        text.push_str(&format!(
-            ". {} from another position left out",
-            merged.left_out
+        summary.push_str(&text::database::from_another_position_left_out(
+            merged.left_out,
         ));
     }
     if merged.no_room > 0 {
-        text.push_str(&format!(
-            ". {} more did not fit in one chapter",
-            merged.no_room
-        ));
+        summary.push_str(&text::database::more_did_not_fit_in_one(merged.no_room));
     }
-    text
+    summary
 }

@@ -39,7 +39,7 @@ pub struct TournamentSummary {
     pub team: Option<TournamentTeam>,
     pub playable: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub problem: Option<String>,
+    pub problem: Option<crate::said::Said>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub perf: Option<Named<Perf>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -53,7 +53,7 @@ pub struct TournamentSummary {
 pub struct TournamentList {
     pub arenas: Vec<TournamentSummary>,
     pub swiss: Vec<TournamentSummary>,
-    pub problems: Vec<String>,
+    pub problems: Vec<crate::said::Said>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub led_teams: Vec<TournamentTeam>,
 }

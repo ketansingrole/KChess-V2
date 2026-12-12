@@ -87,7 +87,7 @@ pub(super) async fn run(s: &Arc<Shared>, job: Arc<Job>) {
             if !job.background.load(Ordering::SeqCst) {
                 state.failed = Some(ReviewFailure {
                     key: job.key.clone(),
-                    message: cause.message.clone(),
+                    message: cause.said.clone(),
                 });
                 drop(state);
                 send_status(s);
@@ -145,9 +145,9 @@ pub(super) async fn run(s: &Arc<Shared>, job: Arc<Job>) {
                 lock(&s.state).failed = Some(ReviewFailure {
                     key: job.key.clone(),
                     message: if cause.message.is_empty() {
-                        "Stockfish could not review this game.".to_string()
+                        kchess_contracts::said::STOCKFISH_COULD_NOT_REVIEW_THIS_GAME
                     } else {
-                        cause.message.clone()
+                        cause.said.clone()
                     },
                 });
                 // Said now, before the next job can fail in its place: the status holds one
@@ -299,7 +299,7 @@ pub(super) fn left_incomplete(s: &Shared, job: &Job) {
     if !job.background.load(Ordering::SeqCst) {
         state.failed = Some(ReviewFailure {
             key: job.key.clone(),
-            message: "The engine gave no score for some positions.".to_string(),
+            message: kchess_contracts::said::THE_ENGINE_GAVE_NO_SCORE_FOR_SOME_POSITIONS,
         });
         drop(state);
         send_status(s);

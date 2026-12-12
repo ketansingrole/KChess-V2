@@ -8,6 +8,8 @@ use kchess_domain::named::WireKey;
 use gpui_kit::component::input::InputState;
 use gpui_kit::*;
 
+use kchess_ui::text::{self, Message};
+
 use crate::swipe::Direction;
 
 pub use kchess_contracts::types::Page;
@@ -22,20 +24,20 @@ pub enum NavGroup {
 }
 
 impl NavGroup {
-    pub fn heading(self) -> Option<&'static str> {
+    pub fn heading(self) -> Option<Message> {
         match self {
             NavGroup::Home => None,
-            NavGroup::Play => Some("Play"),
-            NavGroup::Train => Some("Train"),
-            NavGroup::Review => Some("Review"),
-            NavGroup::Lichess => Some("Lichess"),
+            NavGroup::Play => Some(text::NAV_PLAY),
+            NavGroup::Train => Some(text::NAV_TRAIN),
+            NavGroup::Review => Some(text::NAV_REVIEW),
+            NavGroup::Lichess => Some(text::NAV_LICHESS),
         }
     }
 }
 
 pub struct PageInfo {
-    pub label: &'static str,
-    pub short: &'static str,
+    pub label: Message,
+    pub short: Message,
     pub icon: &'static str,
     pub group: Option<NavGroup>,
     pub keywords: &'static str,
@@ -102,8 +104,8 @@ const PAGE_INFO: [(Page, PageInfo); 20] = [
     (
         Page::Dashboard,
         PageInfo {
-            label: "Home",
-            short: "Home",
+            label: text::PAGE_HOME,
+            short: text::PAGE_HOME,
             icon: "house",
             group: Some(NavGroup::Home),
             keywords: "start overview",
@@ -112,8 +114,8 @@ const PAGE_INFO: [(Page, PageInfo); 20] = [
     (
         Page::Computer,
         PageInfo {
-            label: "Play with computer",
-            short: "Computer",
+            label: text::PAGE_COMPUTER,
+            short: text::PAGE_COMPUTER_SHORT,
             icon: "bot",
             group: Some(NavGroup::Play),
             keywords: "stockfish bot ai engine vs",
@@ -122,8 +124,8 @@ const PAGE_INFO: [(Page, PageInfo); 20] = [
     (
         Page::Local,
         PageInfo {
-            label: "Over the board",
-            short: "Over the board",
+            label: text::PAGE_LOCAL,
+            short: text::PAGE_LOCAL,
             icon: "swords",
             group: Some(NavGroup::Play),
             keywords: "otb friend two players pass and play clock",
@@ -132,8 +134,8 @@ const PAGE_INFO: [(Page, PageInfo); 20] = [
     (
         Page::Puzzles,
         PageInfo {
-            label: "Puzzles",
-            short: "Puzzles",
+            label: text::PAGE_PUZZLES,
+            short: text::PAGE_PUZZLES,
             icon: "puzzle",
             group: Some(NavGroup::Train),
             keywords: "",
@@ -142,8 +144,8 @@ const PAGE_INFO: [(Page, PageInfo); 20] = [
     (
         Page::Practice,
         PageInfo {
-            label: "Practice",
-            short: "Practice",
+            label: text::PAGE_PRACTICE,
+            short: text::PAGE_PRACTICE,
             icon: "graduation-cap",
             group: Some(NavGroup::Train),
             keywords: "",
@@ -152,8 +154,8 @@ const PAGE_INFO: [(Page, PageInfo); 20] = [
     (
         Page::Openings,
         PageInfo {
-            label: "Openings",
-            short: "Openings",
+            label: text::PAGE_OPENINGS,
+            short: text::PAGE_OPENINGS,
             icon: "book-database",
             group: Some(NavGroup::Train),
             keywords: "eco gambit defense variation explorer repertoire",
@@ -162,8 +164,8 @@ const PAGE_INFO: [(Page, PageInfo); 20] = [
     (
         Page::Books,
         PageInfo {
-            label: "Books",
-            short: "Books",
+            label: text::PAGE_BOOKS,
+            short: text::PAGE_BOOKS,
             icon: "book-open",
             group: Some(NavGroup::Train),
             keywords: "pdf book diagram read study exercises",
@@ -172,8 +174,8 @@ const PAGE_INFO: [(Page, PageInfo); 20] = [
     (
         Page::Analysis,
         PageInfo {
-            label: "Analysis board",
-            short: "Analysis board",
+            label: text::PAGE_ANALYSIS,
+            short: text::PAGE_ANALYSIS,
             icon: "microscope",
             group: Some(NavGroup::Review),
             keywords: "engine evaluate position fen pgn",
@@ -182,8 +184,8 @@ const PAGE_INFO: [(Page, PageInfo); 20] = [
     (
         Page::History,
         PageInfo {
-            label: "Your games",
-            short: "Your games",
+            label: text::PAGE_HISTORY,
+            short: text::PAGE_HISTORY,
             icon: "history",
             group: Some(NavGroup::Review),
             keywords: "game history past games archive",
@@ -192,8 +194,8 @@ const PAGE_INFO: [(Page, PageInfo); 20] = [
     (
         Page::Studies,
         PageInfo {
-            label: "Studies",
-            short: "Studies",
+            label: text::PAGE_STUDIES,
+            short: text::PAGE_STUDIES,
             icon: "library-big",
             group: Some(NavGroup::Review),
             keywords: "pgn chapters notes",
@@ -202,8 +204,8 @@ const PAGE_INFO: [(Page, PageInfo); 20] = [
     (
         Page::Database,
         PageInfo {
-            label: "Game database",
-            short: "Database",
+            label: text::PAGE_DATABASE,
+            short: text::PAGE_DATABASE_SHORT,
             icon: "database",
             group: Some(NavGroup::Review),
             keywords: "games search pgn import masters chessbase",
@@ -212,8 +214,8 @@ const PAGE_INFO: [(Page, PageInfo); 20] = [
     (
         Page::Editor,
         PageInfo {
-            label: "Board editor",
-            short: "Board editor",
+            label: text::PAGE_EDITOR,
+            short: text::PAGE_EDITOR,
             icon: "pencil-ruler",
             group: Some(NavGroup::Review),
             keywords: "setup position fen",
@@ -222,8 +224,8 @@ const PAGE_INFO: [(Page, PageInfo); 20] = [
     (
         Page::Online,
         PageInfo {
-            label: "Play on Lichess",
-            short: "Play online",
+            label: text::PAGE_ONLINE,
+            short: text::PAGE_ONLINE_SHORT,
             icon: "globe",
             group: Some(NavGroup::Lichess),
             keywords: "lichess seek pairing",
@@ -232,8 +234,8 @@ const PAGE_INFO: [(Page, PageInfo); 20] = [
     (
         Page::Tournaments,
         PageInfo {
-            label: "Tournaments",
-            short: "Tournaments",
+            label: text::PAGE_TOURNAMENTS,
+            short: text::PAGE_TOURNAMENTS,
             icon: "trophy",
             group: Some(NavGroup::Lichess),
             keywords: "",
@@ -242,8 +244,8 @@ const PAGE_INFO: [(Page, PageInfo); 20] = [
     (
         Page::Watch,
         PageInfo {
-            label: "Watch",
-            short: "Watch",
+            label: text::PAGE_WATCH,
+            short: text::PAGE_WATCH,
             icon: "tv",
             group: Some(NavGroup::Lichess),
             keywords: "tv broadcast",
@@ -252,8 +254,8 @@ const PAGE_INFO: [(Page, PageInfo); 20] = [
     (
         Page::Insights,
         PageInfo {
-            label: "Insights",
-            short: "Insights",
+            label: text::PAGE_INSIGHTS,
+            short: text::PAGE_INSIGHTS,
             icon: "chart-pie",
             group: Some(NavGroup::Lichess),
             keywords: "stats openings performance",
@@ -262,8 +264,8 @@ const PAGE_INFO: [(Page, PageInfo); 20] = [
     (
         Page::Friends,
         PageInfo {
-            label: "Following",
-            short: "Following",
+            label: text::PAGE_FRIENDS,
+            short: text::PAGE_FRIENDS,
             icon: "users",
             group: Some(NavGroup::Lichess),
             keywords: "following players",
@@ -272,8 +274,8 @@ const PAGE_INFO: [(Page, PageInfo); 20] = [
     (
         Page::Players,
         PageInfo {
-            label: "Players",
-            short: "Players",
+            label: text::PAGE_PLAYERS,
+            short: text::PAGE_PLAYERS,
             icon: "user-search",
             group: Some(NavGroup::Lichess),
             keywords: "lookup profile user",
@@ -282,8 +284,8 @@ const PAGE_INFO: [(Page, PageInfo); 20] = [
     (
         Page::Teams,
         PageInfo {
-            label: "Teams",
-            short: "Teams",
+            label: text::PAGE_TEAMS,
+            short: text::PAGE_TEAMS,
             icon: "people-team",
             group: Some(NavGroup::Lichess),
             keywords: "team club members join",
@@ -292,8 +294,8 @@ const PAGE_INFO: [(Page, PageInfo); 20] = [
     (
         Page::Settings,
         PageInfo {
-            label: "Settings",
-            short: "Settings",
+            label: text::PAGE_SETTINGS,
+            short: text::PAGE_SETTINGS,
             icon: "settings-2",
             group: None,
             keywords: "preferences options",
@@ -349,8 +351,13 @@ impl ActionInfo {
     }
 
     pub fn flip(id: &'static str) -> ActionInfo {
-        ActionInfo::new(id, "Flip board", "arrow-up-down", "turn rotate orientation")
-            .role(ActionRole::Flip)
+        ActionInfo::new(
+            id,
+            text::FLIP_BOARD,
+            "arrow-up-down",
+            "turn rotate orientation",
+        )
+        .role(ActionRole::Flip)
     }
 
     pub fn role(mut self, role: ActionRole) -> ActionInfo {
@@ -484,7 +491,7 @@ pub trait PageTab<V>: WireKey + PartialEq {
 
 pub struct TabInfo {
     pub label: &'static str,
-    pub title: &'static str,
+    pub title: kchess_ui::text::Message,
     pub icon: &'static str,
     pub keywords: &'static str,
 }
@@ -844,8 +851,8 @@ impl PageHandle {
 pub struct PageKey<A> {
     pub action: A,
     pub keys: &'static [&'static str],
-    pub shown: &'static str,
-    pub does: &'static str,
+    pub shown: kchess_ui::text::Message,
+    pub does: kchess_ui::text::Message,
 }
 
 pub fn page_key<A: Copy>(keys: &[PageKey<A>], key: &str) -> Option<A> {

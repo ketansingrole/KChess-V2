@@ -70,7 +70,9 @@ impl Lichess {
         options: &OnlineOptions,
     ) -> CoreResult<Reply<GameLinks>> {
         if options.target.is_some() || options.ai_level.is_some() {
-            return Err(CoreError::new("A game link has no opponent."));
+            return Err(CoreError::new(
+                kchess_contracts::said::A_GAME_LINK_HAS_NO_OPPONENT,
+            ));
         }
         let mut form: Vec<(&'static str, String)> = match options.days {
             Some(days) => vec![("days", days.to_string())],

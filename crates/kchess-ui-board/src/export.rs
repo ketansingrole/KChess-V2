@@ -2,6 +2,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::{OptionalAccount, PgnText};
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use std::future::Future;
 use std::path::PathBuf;
@@ -11,9 +12,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use futures::StreamExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::direction::h_flex;
 use kchess_ui::notice::Notice;
 
 use crate::game_image::{self, ImageOptions};
@@ -69,7 +71,7 @@ pub fn saved_notice(title: impl Into<SharedString>, path: PathBuf) -> Notice {
     crate::widgets::action_notification(
         Notice::new().title(title),
         "show-in-folder",
-        "Show in folder",
+        text::board::SHOW_IN_FOLDER.as_str(),
         move |_, cx| cx.reveal_path(&path),
     )
 }
@@ -112,7 +114,7 @@ fn with_extension(path: PathBuf, extension: Option<&std::ffi::OsStr>) -> PathBuf
 
 pub fn game_file_name(white: &str, black: &str) -> String {
     let today = crate::dates::today_iso();
-    file_name(&format!("{white} vs {black} {today}"))
+    file_name(&text::board::vs(white, black, &today))
 }
 
 pub fn file_name(text: &str) -> String {
@@ -152,10 +154,10 @@ fn game_pgn(game: &PlayedGame) -> Option<String> {
         &game.setup.fen,
         &game.moves,
         &[
-            ("Black", &game.black),
-            ("Date", &date),
-            ("Result", result),
-            ("White", &game.white),
+            (text::SIDE_BLACK.as_str(), &game.black),
+            (text::board::DATE.as_str(), &date),
+            (text::board::RESULT.as_str(), result),
+            (text::SIDE_WHITE.as_str(), &game.white),
         ],
     )
     .ok()
@@ -174,11 +176,11 @@ pub(crate) fn copy(text: Option<String>, what: &str, window: &mut Window, cx: &m
     match text {
         Some(text) => {
             cx.write_to_clipboard(ClipboardItem::new_string(text));
-            window.push_notice(SharedString::from(format!("{what} copied")), cx);
+            window.push_notice(SharedString::from(text::board::copied(what)), cx);
         }
         None => kchess_ui_app::notifications::error(
             None,
-            format!("Could not copy the {what}"),
+            text::board::could_not_copy_the(what),
             window,
             cx,
         ),
@@ -240,8 +242,8 @@ impl Exporter {
                 .unwrap_or_default();
             let Some(pgn) = game_pgn(&game) else {
                 kchess_ui_app::notifications::error(
-                    Some("Could not upload the game"),
-                    "That game cannot be replayed",
+                    Some(text::board::COULD_NOT_UPLOAD_THE_GAME.as_str()),
+                    text::board::THAT_GAME_CANNOT_BE_REPLAYED,
                     window,
                     cx,
                 );
@@ -270,12 +272,14 @@ impl Exporter {
                     Ok(url) => {
                         cx.write_to_clipboard(ClipboardItem::new_string(url.clone()));
                         window.push_notice(
-                            Notice::new().title("Copied the Lichess link").message(url),
+                            Notice::new()
+                                .title(text::board::COPIED_THE_LICHESS_LINK)
+                                .message(url),
                             cx,
                         );
                     }
                     Err(cause) => kchess_ui_app::notifications::error(
-                        Some("Could not upload the game"),
+                        Some(text::board::COULD_NOT_UPLOAD_THE_GAME.as_str()),
                         kchess_ui_app::loading::failure("export", &cause),
                         window,
                         cx,
@@ -333,7 +337,7 @@ impl Exporter {
                 },
                 Kind::Pgn => game_pgn(&game)
                     .map(String::into_bytes)
-                    .ok_or_else(|| "That game cannot be replayed".to_string()),
+                    .ok_or_else(|| text::board::THAT_GAME_CANNOT_BE_REPLAYED.to_string()),
             }
         });
         cx.spawn_in(window, async move |this, cx| {
@@ -362,11 +366,11 @@ impl Exporter {
                 }
                 match outcome {
                     Some(Ok(path)) => window.push_notice(
-                        saved_notice(format!("Saved the {}", kind.name().to_uppercase()), path),
+                        saved_notice(text::board::saved_the(kind.name().to_uppercase()), path),
                         cx,
                     ),
                     Some(Err(cause)) => kchess_ui_app::notifications::error(
-                        Some("Could not export the game"),
+                        Some(text::board::COULD_NOT_EXPORT_THE_GAME.as_str()),
                         cause,
                         window,
                         cx,
@@ -392,7 +396,7 @@ fn cancelling(row: Div, id: &'static str, progress: String, cancel: WeakEntity<E
         Button::new((id, 1usize))
             .ghost()
             .small()
-            .label("Cancel export")
+            .label(text::board::CANCEL_EXPORT)
             .on_click(move |_, _, cx| {
                 cancel
                     .update(cx, |exporter, cx| {
@@ -415,7 +419,7 @@ pub fn export_menu(
     let state = exporter.read(cx);
     let busy = state.busy;
     let progress = if state.progress.is_empty() {
-        "Preparing export…".to_string()
+        text::board::PREPARING_EXPORT.to_string()
     } else {
         state.progress.clone()
     };
@@ -436,11 +440,11 @@ pub fn export_menu(
                 .ghost()
                 .small()
                 .icon(icon("download"))
-                .label("Export")
+                .label(text::board::EXPORT)
                 .loading(busy || uploading)
                 .disabled(disabled)
                 .dropdown_menu_with_anchor(anchor, move |menu, _, _| {
-                    let item = |label: &'static str, glyph, kind: Kind| {
+                    let item = |label: text::Message, glyph, kind: Kind| {
                         let (target, game) = (target.clone(), game.clone());
                         PopupMenuItem::new(label)
                             .icon(glyph)
@@ -455,50 +459,58 @@ pub fn export_menu(
                     let (upload_target, upload_game) = (target.clone(), game.clone());
                     let (pgn_game, fen_game) = (game.clone(), game.clone());
                     let (broadcaster, push_game) = (broadcaster.clone(), game.clone());
-                    menu.item(item("Animated GIF of the game", icon("film"), Kind::Gif))
-                        .item(item("PNG of this position", icon("image"), Kind::Png))
-                        .item(item("PGN file", icon("file-text"), Kind::Pgn))
-                        .when(copy, |menu| {
-                            menu.separator()
-                                .item(
-                                    PopupMenuItem::new("Copy PGN").icon(icon("copy")).on_click(
-                                        move |_, window, cx| copy_pgn(&pgn_game, window, cx),
-                                    ),
-                                )
-                                .item(
-                                    PopupMenuItem::new("Copy FEN").icon(icon("copy")).on_click(
-                                        move |_, window, cx| copy_fen(&fen_game, window, cx),
-                                    ),
-                                )
-                        })
-                        .separator()
-                        .item(
-                            PopupMenuItem::new("Lichess link")
-                                .icon(icon("link"))
-                                .disabled(!can_upload)
+                    menu.item(item(
+                        text::board::ANIMATED_GIF_OF_THE_GAME,
+                        icon("film"),
+                        Kind::Gif,
+                    ))
+                    .item(item(
+                        text::board::PNG_OF_THIS_POSITION,
+                        icon("image"),
+                        Kind::Png,
+                    ))
+                    .item(item(text::board::PGN_FILE, icon("file-text"), Kind::Pgn))
+                    .when(copy, |menu| {
+                        menu.separator()
+                            .item(
+                                PopupMenuItem::new(text::board::COPY_PGN)
+                                    .icon(icon("copy"))
+                                    .on_click(move |_, window, cx| copy_pgn(&pgn_game, window, cx)),
+                            )
+                            .item(
+                                PopupMenuItem::new(text::board::COPY_FEN)
+                                    .icon(icon("copy"))
+                                    .on_click(move |_, window, cx| copy_fen(&fen_game, window, cx)),
+                            )
+                    })
+                    .separator()
+                    .item(
+                        PopupMenuItem::new(text::board::LICHESS_LINK)
+                            .icon(icon("link"))
+                            .disabled(!can_upload)
+                            .on_click(move |_, window, cx| {
+                                upload_target
+                                    .update(cx, |exporter, cx| {
+                                        exporter.upload(upload_game.clone(), window, cx)
+                                    })
+                                    .ok();
+                            }),
+                    )
+                    .when_some(broadcaster, |menu, account| {
+                        menu.item(
+                            PopupMenuItem::new(text::board::SEND_TO_A_BROADCAST)
+                                .icon(icon("radio"))
                                 .on_click(move |_, window, cx| {
-                                    upload_target
-                                        .update(cx, |exporter, cx| {
-                                            exporter.upload(upload_game.clone(), window, cx)
-                                        })
-                                        .ok();
+                                    crate::broadcast_push::open(
+                                        account.clone(),
+                                        None,
+                                        game_pgn(&push_game),
+                                        window,
+                                        cx,
+                                    )
                                 }),
                         )
-                        .when_some(broadcaster, |menu, account| {
-                            menu.item(
-                                PopupMenuItem::new("Send to a broadcast")
-                                    .icon(icon("radio"))
-                                    .on_click(move |_, window, cx| {
-                                        crate::broadcast_push::open(
-                                            account.clone(),
-                                            None,
-                                            game_pgn(&push_game),
-                                            window,
-                                            cx,
-                                        )
-                                    }),
-                            )
-                        })
+                    })
                 }),
         )
 }
@@ -514,7 +526,7 @@ pub fn choose_game_file<V: 'static>(
         files: true,
         directories: false,
         multiple: false,
-        prompt: Some("Open".into()),
+        prompt: Some(text::DROP_TO_OPEN.into()),
     });
     cx.spawn_in(window, async move |this, cx| {
         let Ok(Ok(Some(paths))) = chosen.await else {

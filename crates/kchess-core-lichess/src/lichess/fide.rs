@@ -102,14 +102,19 @@ fn rating_points(list: &List<f64>) -> Vec<FideRatingPoint> {
 /// "No FIDE player …" for a player Lichess does not know.
 fn no_such_player(id: u64, error: CoreError) -> CoreError {
     if error.kind == Some(ErrorKind::NotFound) {
-        CoreError::new(format!("No FIDE player has the id {id}.")).with_kind(ErrorKind::NotFound)
+        CoreError::new(kchess_contracts::said::no_fide_player_has_the_id(
+            id.to_string(),
+        ))
+        .with_kind(ErrorKind::NotFound)
     } else {
         error
     }
 }
 
 fn unreadable(what: &str) -> CoreError {
-    CoreError::new(format!("Lichess sent an unreadable FIDE {what}."))
+    CoreError::new(kchess_contracts::said::lichess_sent_an_unreadable_fide(
+        what.to_string(),
+    ))
 }
 
 impl Lichess {

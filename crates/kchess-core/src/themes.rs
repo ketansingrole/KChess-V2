@@ -2,6 +2,7 @@
 //! an `AppTheme`. Every KChess app on the profile reads the same files.
 
 use kchess_contracts::check::{ThemeFile, check};
+use kchess_contracts::said;
 use kchess_contracts::types::{AppTheme, CustomThemeReport};
 use std::path::{Path, PathBuf};
 
@@ -47,8 +48,9 @@ pub(crate) fn dir(data_dir: &Path) -> PathBuf {
 /// Every valid theme file; a bad file is reported, never fatal.
 pub(crate) fn custom_themes(host: &dyn Host, data_dir: &Path) -> Result<CustomThemeReport> {
     let dir = dir(data_dir);
-    std::fs::create_dir_all(&dir)
-        .map_err(|e| CoreError::caused_by("Could not open the themes folder.", e))?;
+    std::fs::create_dir_all(&dir).map_err(|e| {
+        CoreError::caused_by(kchess_contracts::said::COULD_NOT_OPEN_THE_THEMES_FOLDER, e)
+    })?;
     let template = dir.join("_template.json");
     if !template.exists() {
         host.log(
@@ -56,11 +58,17 @@ pub(crate) fn custom_themes(host: &dyn Host, data_dir: &Path) -> Result<CustomTh
             "themes",
             "Theme template is missing, creating it.",
         );
-        std::fs::write(&template, TEMPLATE)
-            .map_err(|e| CoreError::caused_by("Could not create the theme template.", e))?;
+        std::fs::write(&template, TEMPLATE).map_err(|e| {
+            CoreError::caused_by(
+                kchess_contracts::said::COULD_NOT_CREATE_THE_THEME_TEMPLATE,
+                e,
+            )
+        })?;
     }
     let mut files: Vec<String> = std::fs::read_dir(&dir)
-        .map_err(|e| CoreError::caused_by("Could not open the themes folder.", e))?
+        .map_err(|e| {
+            CoreError::caused_by(kchess_contracts::said::COULD_NOT_OPEN_THE_THEMES_FOLDER, e)
+        })?
         .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
         .filter(|name| name.ends_with(".json") && !name.starts_with('_') && !name.starts_with('.'))
         .collect();
@@ -68,7 +76,7 @@ pub(crate) fn custom_themes(host: &dyn Host, data_dir: &Path) -> Result<CustomTh
     let mut themes = Vec::new();
     let mut problems = Vec::new();
     if files.len() > MAX_FILES {
-        problems.push(format!("Only the first {MAX_FILES} theme files are read."));
+        problems.push(said::only_the_first_theme_files_are_read(MAX_FILES));
     }
     for name in files.iter().take(MAX_FILES) {
         match read_theme(&dir.join(name)) {
@@ -82,7 +90,7 @@ pub(crate) fn custom_themes(host: &dyn Host, data_dir: &Path) -> Result<CustomTh
                     "themes",
                     &format!("Skipping invalid theme file: {name} {}", cause.message),
                 );
-                problems.push(format!("{name}: {}", cause.message));
+                problems.push(said::file_problem(name.as_str(), cause.said));
             }
         }
     }
@@ -95,14 +103,17 @@ pub(crate) fn custom_themes(host: &dyn Host, data_dir: &Path) -> Result<CustomTh
 
 fn read_theme(path: &Path) -> Result<AppTheme> {
     let size = std::fs::metadata(path)
-        .map_err(|_| CoreError::new("unreadable"))?
+        .map_err(|_| CoreError::new(kchess_contracts::said::UNREADABLE))?
         .len();
     if size > MAX_BYTES {
-        return Err(CoreError::new("The file is too large."));
+        return Err(CoreError::new(
+            kchess_contracts::said::THE_FILE_IS_TOO_LARGE,
+        ));
     }
-    let text = std::fs::read_to_string(path).map_err(|_| CoreError::new("unreadable"))?;
-    let value: Value =
-        serde_json::from_str(&text).map_err(|_| CoreError::new("The file is not valid JSON."))?;
+    let text = std::fs::read_to_string(path)
+        .map_err(|_| CoreError::new(kchess_contracts::said::UNREADABLE))?;
+    let value: Value = serde_json::from_str(&text)
+        .map_err(|_| CoreError::new(kchess_contracts::said::THE_FILE_IS_NOT_VALID_JSON))?;
     check::<ThemeFile>(value)
         .map(ThemeFile::into_theme)
         .map_err(CoreError::new)
@@ -133,7 +144,10 @@ mod tests {
         );
         assert_eq!(
             report.problems,
-            ["a-broken.json: The file is not valid JSON."]
+            [kchess_contracts::said::file_problem(
+                "a-broken.json",
+                kchess_contracts::said::THE_FILE_IS_NOT_VALID_JSON
+            )]
         );
         // The template is written once and never loaded.
         assert!(folder.join("_template.json").exists());

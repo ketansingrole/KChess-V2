@@ -2,6 +2,7 @@
 
 use gpui_kit::component::Icon;
 use gpui_kit::*;
+use kchess_ui::text;
 
 use super::command::{Command, Kind};
 use super::settings::toggles;
@@ -20,7 +21,7 @@ pub(super) fn page_id(page: Page) -> String {
 }
 
 fn current(page: Page, cx: &App) -> Option<String> {
-    (crate::shell::current_page(cx) == Some(page)).then(|| "Current".into())
+    (crate::shell::current_page(cx) == Some(page)).then(|| text::app::CURRENT.into())
 }
 
 /// The pages, in the sidebar's order with Settings last, and the places inside them (their tabs).
@@ -69,11 +70,11 @@ pub(super) fn resume(cx: &App) -> Vec<Command> {
         list.push(
             Command::new(
                 "resume:online",
-                "Return to your online game",
+                text::app::RETURN_TO_YOUR_ONLINE_GAME,
                 icon("globe"),
                 go(Page::Online),
             )
-            .hint(Some("In progress")),
+            .hint(Some(text::app::IN_PROGRESS)),
         );
     }
     list
@@ -84,19 +85,34 @@ pub(super) fn modes(include_go: bool, cx: &App) -> Vec<Command> {
     let rows: [(&'static str, &str, Icon, Option<String>); 5] = [
         (
             "",
-            "Go to page",
+            text::app::GO_TO_PAGE.as_str(),
             icon("arrow-right"),
             crate::menu::keys(&crate::menu::Search, cx),
         ),
         (
             ">",
-            "Run a command",
+            text::app::RUN_A_COMMAND_2.as_str(),
             icon("terminal"),
             crate::menu::keys(&crate::menu::Commands, cx),
         ),
-        ("@", "Find a player", icon("at-sign"), None),
-        ("#", "Change a setting", icon("sliders-horizontal"), None),
-        ("?", "Search help", icon("circle-help"), None),
+        (
+            "@",
+            text::app::FIND_A_PLAYER.as_str(),
+            icon("at-sign"),
+            None,
+        ),
+        (
+            "#",
+            text::app::CHANGE_A_SETTING.as_str(),
+            icon("sliders-horizontal"),
+            None,
+        ),
+        (
+            "?",
+            text::app::SEARCH_HELP.as_str(),
+            icon("circle-help"),
+            None,
+        ),
     ];
     rows.into_iter()
         .filter(|(prefix, ..)| {

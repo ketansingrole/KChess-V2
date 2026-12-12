@@ -52,7 +52,9 @@ pub(crate) fn check(
     let mut checks = Vec::with_capacity(steps.len());
     for step in steps {
         if stop.load(Ordering::Relaxed) {
-            return Err(CoreError::new("The repertoire check stopped."));
+            return Err(CoreError::new(
+                kchess_contracts::said::THE_REPERTOIRE_CHECK_STOPPED,
+            ));
         }
         let Some(pos) = rules::standard_from_fen(&step.fen) else {
             checks.push(GameDbRepertoireCheck {
@@ -241,7 +243,9 @@ fn follow(
     let mut gaps: HashMap<(usize, u16), Gap> = HashMap::new();
     while let Some(row) = rows.next().sql()? {
         if stop.load(Ordering::Relaxed) {
-            return Err(CoreError::new("The repertoire check stopped."));
+            return Err(CoreError::new(
+                kchess_contracts::said::THE_REPERTOIRE_CHECK_STOPPED,
+            ));
         }
         let player: String = row.get(if side == Color::White { 0 } else { 1 }).sql()?;
         if !names.contains(&player.trim().to_lowercase()) {
@@ -342,7 +346,9 @@ pub(crate) fn build(
     let mut root = Counted::default();
     while let Some(row) = rows.next().sql()? {
         if stop.load(Ordering::Relaxed) {
-            return Err(CoreError::new("Making the repertoire stopped."));
+            return Err(CoreError::new(
+                kchess_contracts::said::MAKING_THE_REPERTOIRE_STOPPED,
+            ));
         }
         let player: String = row.get(if color == Color::White { 0 } else { 1 }).sql()?;
         if !names.contains(&player.trim().to_lowercase()) {

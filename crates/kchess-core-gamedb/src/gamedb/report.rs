@@ -92,7 +92,9 @@ pub(crate) fn player(db: &Connection, name: &str) -> Result<GameDbPlayerReport> 
         .optional()
         .sql()?;
     let Some(id) = id else {
-        return Err(CoreError::new("That player has no games in this database."));
+        return Err(CoreError::new(
+            kchess_contracts::said::THAT_PLAYER_HAS_NO_GAMES_IN_THIS,
+        ));
     };
     let mut games = db
         .prepare(

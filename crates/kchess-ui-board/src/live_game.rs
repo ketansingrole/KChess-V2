@@ -2,6 +2,7 @@ use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::{App, AppContext as _, Context, Entity, EventEmitter, Global, Subscription};
 use kchess_contracts::{CoreError, ErrorKind};
+use kchess_ui::text;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pause {
@@ -14,10 +15,10 @@ pub enum Pause {
 impl Pause {
     pub fn text(self) -> &'static str {
         match self {
-            Pause::Checking => "Checking Lichess for a game in progress…",
-            Pause::Unverified => "Could not check Lichess for a game in progress",
-            Pause::LiveGame => "Paused during your Lichess game",
-            Pause::Arena => "Paused while you're in a Lichess arena",
+            Pause::Checking => text::board::CHECKING_LICHESS_FOR_A_GAME_IN.as_str(),
+            Pause::Unverified => text::board::COULD_NOT_CHECK_LICHESS_FOR_A.as_str(),
+            Pause::LiveGame => text::board::PAUSED_DURING_YOUR_LICHESS_GAME.as_str(),
+            Pause::Arena => text::board::PAUSED_WHILE_YOU_ARE_IN_A_LICHESS.as_str(),
         }
     }
 }
@@ -58,7 +59,7 @@ pub fn check_again_button(id: &'static str) -> Button {
     Button::new(id)
         .link()
         .small()
-        .label("Check again")
+        .label(text::board::CHECK_AGAIN)
         .on_click(|_, _, cx| check_again(cx))
 }
 
@@ -182,7 +183,10 @@ mod tests {
     }
 
     fn withheld() -> Result<(), CoreError> {
-        Err(CoreError::new("Held back.").with_kind(ErrorKind::Withheld))
+        Err(
+            CoreError::new(kchess_contracts::said::Said::data("Held back."))
+                .with_kind(ErrorKind::Withheld),
+        )
     }
 
     fn asked(page: &gpui_kit::Entity<Page>, cx: &mut gpui_kit::TestAppContext) -> usize {

@@ -369,7 +369,7 @@ fn pill<Choose: Fn(usize, &mut Window, &mut App) + 'static>(
         .keyboard_focus(palette.primary)
         .aria_label(tab.label)
         .aria_selected(chosen)
-        .when(segments, |tab| tab.flex_auto().min_w_0())
+        .when(segments, |tab| tab.flex_auto().min_w(PILL_HEIGHT))
         .when(fill && !wrap && !segments, |tab| tab.flex_1())
         .when(wrap, |tab| tab.flex_grow(1.))
         .justify_center()

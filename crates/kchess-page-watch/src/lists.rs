@@ -3,6 +3,7 @@
 use super::*;
 use kchess_contracts::types::FEATURED_CHANNEL;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::icon_size;
@@ -17,24 +18,25 @@ impl WatchPage {
         let header = h_flex()
             .justify_between()
             .px(space::S)
-            .child(widgets::heading("Channels", palette))
+            .child(widgets::heading(text::watch::CHANNELS, palette))
             .child(
                 Button::new("watch-channels-refresh")
                     .ghost()
                     .small()
                     .size(kchess_ui::widgets::ICON_TARGET)
                     .icon(icon("refresh-cw"))
-                    .accessibility_label("Refresh channels")
+                    .accessibility_label(text::watch::REFRESH_CHANNELS)
                     .on_click(cx.listener(|this, _, _, cx| this.load_channels(cx))),
             );
         let failed = self
             .channels_error
-            .clone()
+            .as_ref()
+            .map(text::said)
             .filter(|_| self.channels.is_empty());
         // Lichess's featured game heads the channels, as on its TV page.
         let featured = std::iter::once(TvChannel {
             key: FEATURED_CHANNEL.into(),
-            label: "Featured".into(),
+            label: text::watch::FEATURED.into(),
             game_id: None,
             player: None,
         });
@@ -98,12 +100,15 @@ impl WatchPage {
                 v_flex()
                     .flex_1()
                     .min_w_0()
-                    .child(widgets::heading("Followed players playing now", palette))
+                    .child(widgets::heading(
+                        text::watch::FOLLOWED_PLAYERS_PLAYING_NOW,
+                        palette,
+                    ))
                     .child(widgets::hint(
                         if friends.is_empty() {
-                            "Follow players on the Following page".to_string()
+                            text::watch::FOLLOW_PLAYERS_ON_THE_FOLLOWING_PAGE.to_string()
                         } else {
-                            format!("{online} of {} online", friends.len())
+                            text::watch::of_online(online, friends.len())
                         },
                         palette,
                     )),
@@ -114,7 +119,7 @@ impl WatchPage {
                     .small()
                     .size(px(24.))
                     .icon(icon("refresh-cw"))
-                    .accessibility_label("Refresh followed players")
+                    .accessibility_label(text::watch::REFRESH_FOLLOWED_PLAYERS)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.refresh_presence(cx);
                         this.follow_players_games(cx);
@@ -127,16 +132,18 @@ impl WatchPage {
                     .px(space::S)
                     .text_size(font::BODY)
                     .text_color(palette.error)
-                    .child(format!("Could not refresh followed players: {error}"))
+                    .child(text::watch::could_not_refresh_followed_players(text::said(
+                        &error,
+                    )))
             }))
-            .children(self.games.following_error.clone().map(|error| {
+            .children(self.games.following_error.as_ref().map(|error| {
                 div()
                     .id("watch-following-error")
                     .test_support()
                     .px(space::S)
                     .text_size(font::BODY)
                     .text_color(palette.error)
-                    .child(error)
+                    .child(text::said(error))
             }))
             // Said only of players followed, and not while the refresh failed: unknown, not none.
             .when(
@@ -151,7 +158,7 @@ impl WatchPage {
                             .test_support()
                             .px(space::S)
                             .child(widgets::hint(
-                                "No followed player is playing right now",
+                                text::watch::NO_FOLLOWED_PLAYER_IS_PLAYING_RIGHT,
                                 palette,
                             )),
                     )
@@ -185,15 +192,15 @@ fn channel_row(
     let sub = match &channel.player {
         Some(player) => player_label(player.title.as_deref(), &player.name, player.rating),
         // Lichess's own pick, whoever is playing.
-        None if key == FEATURED_CHANNEL => "Lichess TV".into(),
-        None => "No game".into(),
+        None if key == FEATURED_CHANNEL => text::watch::LICHESS_TV.into(),
+        None => text::watch::NO_GAME.into(),
     };
     h_flex()
         .id(("watch-channel", index))
         .test_support()
         .role(Role::Button)
         .keyboard_focus(palette.primary)
-        .aria_label(channel.label.clone())
+        .aria_label(text::said(&channel.label))
         .aria_selected(chosen)
         .gap(space::M)
         .p(space::S)
@@ -226,7 +233,12 @@ fn channel_row(
         .child(
             v_flex()
                 .min_w_0()
-                .child(div().text_label().truncate().child(channel.label.clone()))
+                .child(
+                    div()
+                        .text_label()
+                        .truncate()
+                        .child(text::said(&channel.label)),
+                )
                 .child(
                     div()
                         .text_size(font::SMALL)

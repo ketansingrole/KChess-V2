@@ -82,7 +82,9 @@ impl GameDbService {
         options: LookupOptionsFields,
     ) -> Result<PositionLookup> {
         let Some(id) = options.database.clone() else {
-            return Err(CoreError::new("Choose a game database."));
+            return Err(CoreError::new(
+                kchess_contracts::said::CHOOSE_A_GAME_DATABASE,
+            ));
         };
         // A caller that drops the lookup (a newer one replaced it) stops its replay, which would
         // otherwise run on, holding the file's reader, for nobody.

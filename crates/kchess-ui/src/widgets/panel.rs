@@ -1,4 +1,5 @@
 use super::*;
+use crate::direction::LogicalEdges as _;
 use crate::space;
 use crate::theme::font;
 use crate::theme::font::TextRole as _;
@@ -114,8 +115,13 @@ pub fn text_button(id: impl Into<ElementId>) -> Button {
     Button::new(id).text().xsmall().min_h(px(24.))
 }
 
-pub fn trailing_icon(button: Button, label: &'static str, glyph: &'static str) -> Button {
-    button.accessibility_label(label).child(
+pub fn trailing_icon(
+    button: Button,
+    label: impl Into<SharedString>,
+    glyph: &'static str,
+) -> Button {
+    let label = label.into();
+    button.accessibility_label(label.clone()).child(
         h_flex()
             .gap(space::S_NUDGE)
             .child(label)
@@ -127,7 +133,7 @@ pub fn try_again(id: impl Into<ElementId>) -> Button {
     Button::new(id)
         .primary()
         .icon(icon("rotate-cw"))
-        .label("Try again")
+        .label(text::TRY_AGAIN)
 }
 
 pub fn retry_line(
@@ -146,7 +152,9 @@ pub fn retry_line(
 }
 
 pub fn try_again_inline(id: impl Into<ElementId>) -> Button {
-    text_button(id).icon(icon("rotate-cw")).label("Try again")
+    text_button(id)
+        .icon(icon("rotate-cw"))
+        .label(crate::text::ui::TRY_AGAIN)
 }
 
 pub fn try_again_beside(id: impl Into<ElementId>) -> Button {
@@ -154,12 +162,12 @@ pub fn try_again_beside(id: impl Into<ElementId>) -> Button {
         .small()
         .outline()
         .icon(icon("rotate-cw"))
-        .label("Try again")
+        .label(crate::text::ui::TRY_AGAIN)
 }
 
 pub fn loaded_list<T>(
     card: Div,
-    (data, error): (Option<T>, Option<&SharedString>),
+    (data, error): (Option<T>, Option<SharedString>),
     (retry_id, retry): (
         &'static str,
         impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
@@ -170,7 +178,7 @@ pub fn loaded_list<T>(
     palette: &Palette,
 ) -> Div {
     match (data, error) {
-        (_, Some(error)) => card.child(retry_line(retry_id, error.clone(), palette.error, retry)),
+        (_, Some(error)) => card.child(retry_line(retry_id, error, palette.error, retry)),
         (None, None) => card.children(loading),
         (Some(data), None) if is_empty(&data) => card.child(hint(empty, palette)),
         (Some(data), None) => show(card, data),
@@ -323,8 +331,8 @@ pub fn columns(width: Pixels, min: Pixels, gap: Pixels) -> (usize, Pixels) {
 
 pub fn bar_segment(segment: Div, (first, last): (bool, bool), radius: Pixels) -> Div {
     segment
-        .when(first, |segment| segment.rounded_l(radius))
-        .when(last, |segment| segment.rounded_r(radius))
+        .when(first, |segment| segment.rounded_start(radius))
+        .when(last, |segment| segment.rounded_end(radius))
 }
 
 pub fn card(palette: &Palette) -> Div {
@@ -346,8 +354,8 @@ pub enum CardPart {
 pub fn card_part(part: CardPart, palette: &Palette) -> Div {
     let part_of = v_flex()
         .px(space::M)
-        .border_l_1()
-        .border_r_1()
+        .border_start_1()
+        .border_end_1()
         .border_color(palette.border)
         .bg(palette.elevated);
     match part {
@@ -464,7 +472,7 @@ pub fn chat_log(
         .gap(space::XS)
         .text_size(font::BODY)
         .when(rows.is_empty(), |log| {
-            log.child(hint("No messages", palette))
+            log.child(hint(text::NO_MESSAGES, palette))
         })
         .children(rows.into_iter().map(|row| {
             h_flex()

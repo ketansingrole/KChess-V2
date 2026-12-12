@@ -7,6 +7,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::{FriendList, Username};
 use kchess_contracts::types::{RelationAction, Reply};
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::text;
 
 use super::{Accounts, handle, say};
 use crate::core::AppCore;
@@ -103,14 +104,14 @@ impl Accounts {
                 let took = match answer {
                     Ok(Reply::Done(took)) => took,
                     Ok(Reply::NeedsReconnect) => {
-                        let note = kchess_ui::notice::Notice::warning(format!(
-                            "Connect @{account} again to {action} players on Lichess"
-                        ))
-                        .title("Lichess needs a new permission");
+                        let note = kchess_ui::notice::Notice::warning(
+                            text::services::connect_again_to_players_on_lichess(&account, action),
+                        )
+                        .title(text::services::LICHESS_NEEDS_A_NEW_PERMISSION);
                         let reconnect = kchess_ui::widgets::action_notification(
                             note,
                             "relation-reconnect",
-                            "Reconnect",
+                            text::services::RECONNECT.as_str(),
                             |window, cx| {
                                 handle(cx).update(cx, |accounts, cx| accounts.connect(window, cx))
                             },
@@ -153,14 +154,14 @@ impl Accounts {
                         say(
                             window,
                             cx,
-                            format!("Cleared @{username}'s synced data. You still follow them; sync to download again."),
+                            text::services::cleared_s_synced_data_you_still(&username),
                         );
                     }
                     Err(cause) => say(window, cx, crate::loading::failure("accounts", &cause)),
                 }
                 cx.notify();
             })
-.ok();
+            .ok();
         })
         .detach();
     }
@@ -187,9 +188,8 @@ impl Accounts {
                         say(
                             window,
                             cx,
-                            format!(
-                                "Added {} to Following. Their games aren't downloaded until you sync them.",
-                                kchess_ui::widgets::format_counted(count as f64, "player", "players")
+                            text::services::added_to_following_their_games_arent(
+                                text::services::players_count(text::Count::of(count as f64)),
                             ),
                         );
                     }
@@ -197,7 +197,7 @@ impl Accounts {
                 }
                 cx.notify();
             })
-.ok();
+            .ok();
         })
         .detach();
     }

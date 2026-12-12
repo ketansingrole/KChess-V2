@@ -1,5 +1,7 @@
 use super::*;
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::font::TextRole as _;
 use kchess_ui::theme::icon_size;
@@ -31,8 +33,8 @@ impl OpeningsPage {
                 .w_full()
                 .icon(icon("graduation-cap"))
                 // gpui-lints: allow(icon_per_label) trains the opening; Train on Puzzles starts puzzles
-                .label("Train")
-                .accessibility_label(format!("Train {}", item.name))
+                .label(text::NAV_TRAIN)
+                .accessibility_label(text::openings::train(&item.name))
                 .on_click(move |_, window, cx| {
                     Self::train(
                         OpeningChoice {
@@ -88,11 +90,11 @@ impl OpeningsPage {
                         } else {
                             icon("chevron-right")
                         })
-                        .accessibility_label(format!(
-                            "{} {} variations",
-                            if open { "Hide" } else { "Show" },
-                            node.name
-                        ))
+                        .accessibility_label(if open {
+                            text::openings::hide_variations(&node.name)
+                        } else {
+                            text::openings::show_variations(&node.name)
+                        })
                         .on_click(toggle),
                 )
             })
@@ -135,9 +137,9 @@ impl OpeningsPage {
             .when(open, |entry| {
                 entry.child(
                     v_flex()
-                        .ml(space::M)
-                        .pl(space::M)
-                        .border_l_1()
+                        .margin_start(space::M)
+                        .pad_start(space::M)
+                        .border_start_1()
                         .border_color(palette.border)
                         .children(
                             node.children
@@ -173,11 +175,15 @@ impl OpeningsPage {
     ) -> AnyElement {
         let folded = fold(&self.query);
         let words: Vec<&str> = folded.split_whitespace().collect();
-        let mut body = v_flex()
-            .gap(space::XXL)
-            .w_full()
-            .max_w(BROWSER_MAX)
-            .child(widgets::search_input(&self.search, "Search openings"));
+        let mut body =
+            v_flex()
+                .gap(space::XXL)
+                .w_full()
+                .max_w(BROWSER_MAX)
+                .child(widgets::search_input(
+                    &self.search,
+                    text::openings::SEARCH_OPENINGS,
+                ));
         if !words.is_empty() {
             return body
                 .child(self.render_results(&words, palette, cx))
@@ -202,7 +208,7 @@ impl OpeningsPage {
             }
             body = body.child(
                 v_flex()
-                    .child(section_title("Recent", palette))
+                    .child(section_title(text::openings::RECENT.as_str(), palette))
                     .child(v_flex().gap(space::S).children(rows)),
             );
         }
@@ -224,7 +230,7 @@ impl OpeningsPage {
         }
         body = body.child(
             v_flex()
-                .child(section_title("Popular", palette))
+                .child(section_title(text::openings::POPULAR.as_str(), palette))
                 .child(v_flex().gap(CARD_GAP).children(rows)),
         );
         body = body.child(self.render_all_openings(&catalog, palette, cx));
@@ -277,7 +283,7 @@ impl OpeningsPage {
                     div()
                         .text_size(font::LARGE)
                         .text_color(palette.text_muted)
-                        .child("No openings found"),
+                        .child(text::openings::NO_OPENINGS_FOUND),
                 )
             })
             .children(rows)
@@ -287,7 +293,7 @@ impl OpeningsPage {
                         .mt(space::S)
                         .text_size(font::SMALL)
                         .text_color(palette.text_muted)
-                        .child(format!("{LIMIT} of {total} openings")),
+                        .child(text::openings::of_openings(LIMIT, total)),
                 )
             })
     }
@@ -309,8 +315,8 @@ impl OpeningsPage {
             .aria_label(recent.name.clone())
             .w(item)
             .gap(space::S)
-            .pl(space::S_NUDGE)
-            .pr(space::M)
+            .pad_start(space::S_NUDGE)
+            .pad_end(space::M)
             .py(space::S_NUDGE)
             .border_1()
             .border_color(palette.border)
@@ -354,7 +360,10 @@ impl OpeningsPage {
             .map(|node| self.render_node(node, cx, palette))
             .collect();
         v_flex()
-            .child(section_title("All openings", palette))
+            .child(section_title(
+                text::openings::ALL_OPENINGS.as_str(),
+                palette,
+            ))
             .child(
                 div().mb(space::M).child(widgets::header_pills(
                     "openings-group",
@@ -390,9 +399,10 @@ impl OpeningsPage {
         let line = self.line.clone().unwrap_or_default();
         let steps = line_of(&line);
         let opening = opening_at(&line);
-        let title = opening
-            .as_ref()
-            .map_or_else(|| "Starting position".to_string(), |(name, _)| name.clone());
+        let title = opening.as_ref().map_or_else(
+            || text::openings::STARTING_POSITION.to_string(),
+            |(name, _)| name.clone(),
+        );
         let board_size = self.layout.board_size(window, cx);
         let board_column = v_flex()
             .w(board_size)
@@ -528,9 +538,9 @@ impl OpeningsPage {
                         h_flex().child(
                             widgets::text_button("description-more")
                                 .label(if self.full_description {
-                                    "Show less"
+                                    text::openings::SHOW_LESS
                                 } else {
-                                    "Show more"
+                                    text::openings::SHOW_MORE
                                 })
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.full_description = !this.full_description;
@@ -544,17 +554,17 @@ impl OpeningsPage {
                         .gap(space::XS)
                         .text_size(font::SMALL)
                         .text_color(palette.text_muted)
-                        .child("Excerpt from")
+                        .child(text::openings::EXCERPT_FROM)
                         .child(
                             div()
                                 .id("wikibooks")
                                 .role(Role::Link)
                                 .keyboard_focus(palette.primary)
-                                .aria_label("Wikibooks")
+                                .aria_label(text::openings::WIKIBOOKS)
                                 .underline()
                                 .cursor_pointer()
                                 .on_click(move |_, _, cx| cx.open_url(&url))
-                                .child("Wikibooks"),
+                                .child(text::openings::WIKIBOOKS),
                         )
                         .child("·")
                         .child(
@@ -562,13 +572,13 @@ impl OpeningsPage {
                                 .id("cc-by-sa")
                                 .role(Role::Link)
                                 .keyboard_focus(palette.primary)
-                                .aria_label("CC BY-SA 4.0")
+                                .aria_label(text::openings::CC_BY_SA_4_0)
                                 .underline()
                                 .cursor_pointer()
                                 .on_click(|_, _, cx| {
                                     cx.open_url("https://creativecommons.org/licenses/by-sa/4.0/")
                                 })
-                                .child("CC BY-SA 4.0"),
+                                .child(text::openings::CC_BY_SA_4_0),
                         ),
                 ),
         )
@@ -586,15 +596,13 @@ impl OpeningsPage {
                     .text_size(font::SMALL)
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(palette.text_muted)
-                    .child(format!("Popularity of {}", self.popularity_san))
+                    .child(text::openings::popularity_of(&self.popularity_san))
                     .child(
                         div()
                             .id("popularity-about")
                             .tooltip(|window, cx| {
                                 gpui_kit::component::tooltip::Tooltip::new(
-                                    "Share of Lichess blitz, rapid and classical \
-                                         games from the previous position that \
-                                         continued with this move, by month.",
+                                    text::openings::SHARE_OF_LICHESS_BLITZ_RAPID_AND.text(),
                                 )
                                 .build(window, cx)
                             })
@@ -613,7 +621,7 @@ fn detail_head(cx: &Context<OpeningsPage>) -> Div {
                 .ghost()
                 .small()
                 .icon(icon("arrow-left"))
-                .label("All openings")
+                .label(text::openings::ALL_OPENINGS)
                 .on_click(cx.listener(|this, _, window, cx| this.show_line(None, window, cx))),
         )
         .child(div().flex_1())
@@ -623,8 +631,8 @@ fn detail_head(cx: &Context<OpeningsPage>) -> Div {
                 .small()
                 .size(kchess_ui::widgets::ICON_TARGET)
                 .icon(icon("arrow-up-down"))
-                .tooltip_with_action("Flip board", &kchess_ui_board::FlipBoard, None)
-                .accessibility_label("Flip board")
+                .tooltip_with_action(text::FLIP_BOARD, &kchess_ui_board::FlipBoard, None)
+                .accessibility_label(text::FLIP_BOARD)
                 .on_click(cx.listener(|this, _, _, cx| this.flip(cx))),
         )
 }
@@ -647,7 +655,7 @@ fn detail_actions(
             Button::new("train-line")
                 .primary()
                 .icon(icon("graduation-cap"))
-                .label("Train this line")
+                .label(text::openings::TRAIN_THIS_LINE)
                 .disabled(no_moves)
                 .on_click(move |_, window, cx| {
                     OpeningsPage::train(train_choice.clone(), window, cx)
@@ -657,7 +665,7 @@ fn detail_actions(
             Button::new("analyse-line")
                 .outline()
                 .icon(icon("microscope"))
-                .label("Analyse")
+                .label(text::openings::ANALYSE)
                 .on_click(move |_, window, cx| {
                     kchess_ui_board::analysis::open(
                         kchess_ui_board::analysis::Open::Line(analyse_line.clone()),
@@ -670,7 +678,7 @@ fn detail_actions(
             Button::new("train-puzzles")
                 .outline()
                 .icon(icon("puzzle"))
-                .label("Train with puzzles")
+                .label(text::openings::TRAIN_WITH_PUZZLES)
                 .on_click(move |_, window, cx| {
                     kchess_ui_nav::link::follow(Link::OpeningPuzzles(name.clone()), window, cx)
                 })

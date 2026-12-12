@@ -67,18 +67,18 @@ fn main() -> std::process::ExitCode {
     } = match serve_arguments(args) {
         Ok(arguments) => arguments,
         Err(wrong) => {
-            report_not_started(&StartReport::Failed {
-                message: format!("The KChess core could not start: {wrong}"),
-            });
+            report_not_started(&StartReport::failed(
+                kchess_contracts::said::the_kchess_core_could_not_start(wrong.clone()),
+            ));
             return std::process::ExitCode::from(2);
         }
     };
     let runtime = match kchess_service::core_runtime() {
         Ok(runtime) => runtime,
         Err(error) => {
-            return not_started(&StartReport::Failed {
-                message: format!("The KChess core could not start: {error}"),
-            });
+            return not_started(&StartReport::failed(
+                kchess_contracts::said::the_kchess_core_could_not_start(error.to_string()),
+            ));
         }
     };
     if let Some(root) = runtime_dir.or_else(kchess_service::discovery::runtime_dir) {
@@ -151,7 +151,7 @@ fn not_started(started: &StartReport) -> std::process::ExitCode {
 fn report_not_started(started: &StartReport) {
     report(started);
     match started {
-        StartReport::Failed { message } => eprintln!("kchess-service: {message}"),
+        StartReport::Failed { message, .. } => eprintln!("kchess-service: {message}"),
         StartReport::AlreadyRunning => {
             eprintln!("kchess-service: A KChess core is already running for this profile.");
         }

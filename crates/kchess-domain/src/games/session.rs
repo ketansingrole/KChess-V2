@@ -231,7 +231,7 @@ impl LocalSession {
                 .filter(|clock| keepable(clock.white) && keepable(clock.black)),
             times: self.times.map(kept_times),
             result: self.result.map(|end| GameEnd {
-                reason: js::slice_utf16(&end.reason, RESULT_REASON_MAX).to_string(),
+                reason: kept_reason(end.reason),
                 winner: end.winner,
             }),
             setup: self.setup,
@@ -468,13 +468,24 @@ struct StoredResult {
     #[serde(default)]
     winner: Loose<String>,
     #[serde(default)]
-    reason: Loose<String>,
+    reason: Loose<Value>,
+}
+
+fn kept_reason(reason: crate::said::Said) -> crate::said::Said {
+    match reason.data_text() {
+        Some(text) => crate::said::Said::data(js::slice_utf16(text, RESULT_REASON_MAX)),
+        None => reason,
+    }
 }
 
 impl StoredResult {
     fn end(self) -> Option<GameEnd> {
+        let reason = match self.reason.0? {
+            Value::String(text) => crate::records::games::recorded(&text),
+            written => serde_json::from_value(written).ok()?,
+        };
         Some(GameEnd {
-            reason: self.reason.0?,
+            reason,
             winner: color_named(self.winner.0.as_deref()),
         })
     }
@@ -725,7 +736,12 @@ mod tests {
             panic!("a local game");
         };
         assert!(local.clock.is_some());
-        assert_eq!(local.result.map(|end| end.reason.len()), Some(80));
+        assert_eq!(
+            local
+                .result
+                .and_then(|end| end.reason.data_text().map(str::len)),
+            Some(80)
+        );
         let mut timed = computer(&["e2e4", "e7e5"]);
         timed.ply = 9;
         timed.clock = Some(Clock {
@@ -832,7 +848,8 @@ mod tests {
             ),
             Some(json!({
                 "setup": { "variant": "standard", "fen": START }, "moves": [], "clock": null,
-                "times": { "white": 0, "black": 0 }, "result": { "reason": "Agreed" },
+                "times": { "white": 0, "black": 0 },
+                "result": { "reason": "Agreed" },
             }))
         );
         assert_eq!(

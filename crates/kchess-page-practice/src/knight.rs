@@ -3,14 +3,16 @@
 //! difficulty and length, untimed practice none.
 
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
-use gpui_kit::component::{IndexPath, Sizable as _, h_flex};
+use gpui_kit::component::{IndexPath, Sizable as _};
 use gpui_kit::*;
 use kchess_contracts::types::{CoordinateMode, RunKind};
+use kchess_ui::direction::h_flex;
 use shakmaty::{Color, Square};
 
 use super::run::{self, Drill, DrillRun, Stage};
@@ -29,10 +31,10 @@ const DEFAULT_SECONDS: u32 = 60;
 const ADVANCE: Duration = Duration::from_millis(450);
 
 /// `LEVELS`: the record name, its label and the jumps the shortest path takes.
-const LEVELS: [(&str, &str, u32, u32); 3] = [
-    ("easy", "Easy · 2–3 jumps", 2, 3),
-    ("medium", "Medium · 3–4 jumps", 3, 4),
-    ("hard", "Hard · 4–6 jumps", 4, 6),
+const LEVELS: [(&str, kchess_ui::text::Message, u32, u32); 3] = [
+    ("easy", text::practice::EASY_23_JUMPS, 2, 3),
+    ("medium", text::practice::MEDIUM_34_JUMPS, 3, 4),
+    ("hard", text::practice::HARD_46_JUMPS, 4, 6),
 ];
 
 use kchess_domain::training::board_vision::knight_moves;
@@ -63,11 +65,11 @@ fn knight_challenge(min: u32, max: u32) -> (String, String, u32) {
 /// a shortest one, and the notice shown.
 fn arrival(jumps: u32, best: u32) -> (bool, String) {
     if jumps <= best {
-        (true, "Shortest path".into())
+        (true, text::practice::SHORTEST_PATH.into())
     } else {
         (
             false,
-            format!("Reached it in {jumps}; the shortest was {best}"),
+            text::practice::reached_it_in_the_shortest_was(jumps, best),
         )
     }
 }
@@ -95,8 +97,8 @@ impl Heard {
     /// What the voice bar says of it, the knight on `knight`.
     fn feedback(&self, knight: &str) -> String {
         match self {
-            Heard::NoSquare => "Say a square, such as “F three” or “Foxtrot three”".to_string(),
-            Heard::NotAJump(square) => format!("{square} · not a knight jump from {knight}"),
+            Heard::NoSquare => text::practice::SAY_A_SQUARE_SUCH_AS_F.to_string(),
+            Heard::NotAJump(square) => text::practice::not_a_knight_jump_from(square, knight),
             Heard::Jump(square) => square.clone(),
         }
     }
@@ -134,11 +136,13 @@ impl KnightPaths {
         crate::prefs::observe(cx, |prefs| prefs.knight_length);
         let board = cx.new(|_| ChessBoard::new(BoardState::start()));
         let level_select = cx.new(|cx| {
-            SelectState::new(
-                LEVELS
-                    .iter()
-                    .map(|(_, label, _, _)| SharedString::from(*label))
-                    .collect(),
+            kchess_ui::relabel::select(
+                |_| {
+                    LEVELS
+                        .iter()
+                        .map(|(_, label, _, _)| SharedString::from(*label))
+                        .collect()
+                },
                 Some(IndexPath::new(1)),
                 window,
                 cx,
@@ -329,9 +333,8 @@ impl KnightPaths {
         // The goal is already reached: only move on sooner.
         if self.knight != self.goal {
             self.missed += 1;
-            self.notice = Some(format!(
-                "Skipped — the shortest path was {} jumps",
-                self.best
+            self.notice = Some(text::practice::skipped_the_shortest_path_was_jumps(
+                self.best,
             ));
         }
         self.next_round(cx);
@@ -414,10 +417,9 @@ impl Render for KnightPaths {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         let running = self.run.running();
-        let target = format!(
-            "Reach {} in {}",
-            self.goal,
-            widgets::format_counted(self.best as f64, "jump", "jumps")
+        let target = text::practice::reach_in(
+            &self.goal,
+            text::practice::jumps_count(text::Count::of(self.best as f64)),
         );
         let (board_size, panel_height) =
             self.layout
@@ -442,16 +444,16 @@ impl Render for KnightPaths {
                             .min_w_0()
                             .text_size(font::SMALL)
                             .text_color(palette.text_muted)
-                            .child("Reach the green square in the fewest moves"),
+                            .child(text::practice::REACH_THE_GREEN_SQUARE_IN_THE),
                     )
                     .child(widgets::view_toggles(cx)),
             )
             .child(run::field(
-                "Difficulty",
+                text::practice::DIFFICULTY.as_str(),
                 Select::new(&self.level_select)
                     .small()
                     .disabled(running)
-                    .accessibility_label("Difficulty"),
+                    .accessibility_label(text::practice::DIFFICULTY),
                 &palette,
             ))
             .child(run::length_picker(
@@ -477,7 +479,7 @@ impl Render for KnightPaths {
             |this: &mut Self| &mut this.voice,
             BarSpec {
                 id: "knight-voice",
-                hint: "Say the square to jump to, such as “F three”",
+                hint: text::practice::SAY_THE_SQUARE_TO_JUMP_TO.as_str(),
                 active: running,
                 grammar: kchess_domain::voice::grammar(kchess_domain::voice::Grammar::Coordinate)
                     .to_vec(),
@@ -513,7 +515,7 @@ impl KnightPaths {
             .child(run::hud(
                 &self.run.clock,
                 f64::from(self.optimal),
-                "shortest paths",
+                text::practice::SHORTEST_PATHS.as_str(),
                 palette,
             ))
             .child(
@@ -533,7 +535,7 @@ impl KnightPaths {
                     .child(
                         div()
                             .text_color(palette.text_muted)
-                            .child(format!("{} so far", self.jumps)),
+                            .child(text::practice::so_far(self.jumps)),
                     ),
             )
             .children(self.notice.clone().map(|notice| {
@@ -549,14 +551,14 @@ impl KnightPaths {
                 Button::new("knight-skip")
                     .outline()
                     .icon(icon("skip-forward"))
-                    .label("Skip")
+                    .label(text::practice::SKIP)
                     .on_click(cx.listener(|this, _, _, cx| this.skip(cx))),
             )
             .child(
                 Button::new("knight-end")
                     .ghost()
                     .icon(icon("flag"))
-                    .label("End run")
+                    .label(text::practice::END_RUN)
                     .on_click(cx.listener(|this, _, _, cx| this.finish(cx))),
             );
         panel
@@ -581,27 +583,26 @@ impl KnightPaths {
                     } else {
                         icon("timer")
                     },
-                    format!("{} shortest paths · {} reached", self.optimal, self.reached).into(),
+                    text::practice::shortest_paths_reached(self.optimal, self.reached).into(),
                 )
                 .announce()
                 .detail(
                     if self.run.clock.untimed {
-                        format!("in {}", self.run.clock.text())
+                        text::practice::in_text(self.run.clock.text())
                     } else if is_best {
-                        "New personal best".to_string()
+                        text::practice::NEW_PERSONAL_BEST.to_string()
                     } else {
-                        format!("Best so far: {}", best.unwrap_or(f64::from(self.optimal)))
+                        text::practice::best_so_far_2(&best.unwrap_or(f64::from(self.optimal)))
                     }
                     .into(),
                 ),
             );
         } else if length != 0 {
             panel = panel.child(widgets::caption(
-                format!(
-                    "Best ({}, {}): {}",
+                text::practice::best_2(
                     LEVELS[self.level].0,
                     run::length_label(length),
-                    best.map_or_else(|| "—".to_string(), |best| best.to_string())
+                    best.map_or_else(|| "—".to_string(), |best| best.to_string()),
                 ),
                 palette,
             ));
@@ -613,9 +614,9 @@ impl KnightPaths {
                 .w_full()
                 .icon(icon("play"))
                 .label(if self.run.stage == Stage::Over {
-                    "Play again"
+                    text::practice::PLAY_AGAIN
                 } else {
-                    "Start"
+                    text::practice::START
                 })
                 .loading(self.starting)
                 .on_click(cx.listener(|this, _, window, cx| {

@@ -3,7 +3,9 @@
 
 use super::*;
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu};
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 
@@ -75,7 +77,7 @@ impl HistoryPage {
                         Button::new("all-games")
                             .ghost()
                             .icon(icon("arrow-left"))
-                            .label("All games")
+                            .label(text::history::ALL_GAMES)
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.close_game(window, cx)),
                             ),
@@ -84,8 +86,8 @@ impl HistoryPage {
                         Button::new("previous-game")
                             .ghost()
                             .icon(icon("chevron-left"))
-                            .tooltip("Previous game")
-                            .accessibility_label("Previous game")
+                            .tooltip(text::history::PREVIOUS_GAME)
+                            .accessibility_label(text::history::PREVIOUS_GAME)
                             .disabled(self.neighbour(-1, cx).is_none())
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.step_game(-1, window, cx)),
@@ -95,23 +97,22 @@ impl HistoryPage {
                         Button::new("next-game")
                             .ghost()
                             .icon(icon("chevron-right"))
-                            .tooltip("Next game")
-                            .accessibility_label("Next game")
+                            .tooltip(text::history::NEXT_GAME)
+                            .accessibility_label(text::history::NEXT_GAME)
                             .disabled(self.neighbour(1, cx).is_none())
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.step_game(1, window, cx)),
                             ),
                     )
                     .child(badge(&self.outcome_of(game, cx), None, palette))
-                    .child(format!(
-                        "{} vs {}",
+                    .child(text::history::vs_2(
                         game.white.as_str(),
-                        game.black.as_str()
+                        game.black.as_str(),
                     ))
                     .child(
                         Button::new("export-open")
                             .outline()
-                            .label("Export PGN")
+                            .label(text::history::EXPORT_PGN)
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.export(&exported, window, cx)
                             })),
@@ -121,7 +122,7 @@ impl HistoryPage {
                         Button::new("open-analysis")
                             .primary()
                             .icon(icon("chart-line"))
-                            .label("Open analysis")
+                            .label(text::history::OPEN_ANALYSIS)
                             .on_click(move |_, window, cx| analyse(&opened, window, cx))
                     })
                     .children(
@@ -139,21 +140,21 @@ impl HistoryPage {
         if games.is_empty() && self.all_games(cx).is_empty() {
             let (label, page, description) = if self.source == Source::Computer {
                 (
-                    "Play the computer",
+                    text::PLAY_THE_COMPUTER,
                     Page::Computer,
-                    "Every game against the computer is kept here, to replay and review.",
+                    text::history::EVERY_GAME_AGAINST_THE_COMPUTER_IS,
                 )
             } else {
                 (
-                    "Play over the board",
+                    text::history::PLAY_OVER_THE_BOARD,
                     Page::Local,
-                    "Every game over the board is kept here, to replay and review.",
+                    text::history::EVERY_GAME_OVER_THE_BOARD_IS,
                 )
             };
             return empty(
                 icon("history"),
-                "No saved games yet",
-                description,
+                text::history::NO_SAVED_GAMES_YET.as_str(),
+                description.as_str(),
                 Button::new("history-play")
                     .primary()
                     .label(label)
@@ -213,7 +214,7 @@ impl HistoryPage {
                     .child(filter_tabs)
                     .child(div().w(px(200.)).child(widgets::search_input(
                         &self.search_input,
-                        "Search by opponent or opening",
+                        text::history::SEARCH_BY_OPPONENT_OR_OPENING,
                     )))
                     .child(self.render_period(cx))
                     .child(self.render_order(cx))
@@ -221,8 +222,8 @@ impl HistoryPage {
                         Button::new("history-export-all")
                             .outline()
                             .icon(icon("download"))
-                            .label("Export")
-                            .tooltip("Save the games listed as one PGN file")
+                            .label(text::history::EXPORT)
+                            .tooltip(text::history::SAVE_THE_GAMES_LISTED_AS_ONE)
                             .disabled(nothing_to_export)
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.export_shown(window, cx)),
@@ -242,9 +243,9 @@ impl HistoryPage {
             .ghost()
             .icon(icon("arrow-up-down"))
             .label(if self.oldest_first {
-                "Oldest first"
+                text::history::OLDEST_FIRST
             } else {
-                "Newest first"
+                text::history::NEWEST_FIRST
             })
             .on_click(cx.listener(|this, _, _, cx| this.turn_order(cx)))
     }
@@ -324,20 +325,20 @@ impl HistoryPage {
         columns(
             h_flex()
                 .id("history-head")
-                .pl(space::M)
-                .pr(space::S)
+                .pad_start(space::M)
+                .pad_end(space::S)
                 .pb(space::S)
                 .border_b_1()
                 .border_color(palette.border),
             [
-                head("Result"),
+                head(text::history::RESULT.as_str()),
                 head(if self.source == Source::Computer {
-                    "Opponent"
+                    text::history::OPPONENT.as_str()
                 } else {
-                    "Players"
+                    text::PAGE_PLAYERS.as_str()
                 }),
-                head("Game"),
-                head("Date"),
+                head(text::history::GAME.as_str()),
+                head(text::history::DATE.as_str()),
                 div().into_any_element(),
             ],
             narrow,
@@ -367,7 +368,8 @@ impl HistoryPage {
         // Why it ended, and the opening it reached, as a Lichess game's line has; in a
         // narrow list, which leaves the game's column out, its variant first.
         let details = [
-            (narrow && variant != Variant::Standard).then(|| variant.label().to_string()),
+            (narrow && variant != Variant::Standard)
+                .then(|| text::variant_named(variant).as_str().to_string()),
             Some(details(game)),
             self.opening(game).filter(|_| opening_names_shown(cx)),
         ]
@@ -378,7 +380,7 @@ impl HistoryPage {
         .join(" · ");
         let mut kind = time_label(game.time_control.as_str());
         if variant != Variant::Standard {
-            kind.push_str(&format!(" · {}", variant.label()));
+            kind.push_str(&format!(" · {}", text::variant_named(variant).as_str()));
         }
         // What the search found in the row, lit: the opponent, or the opening.
         let lit = |text: String| {
@@ -406,7 +408,7 @@ impl HistoryPage {
             });
         let game_cell = v_flex()
             .child(if clock {
-                "Clock only".to_string()
+                text::history::CLOCK_ONLY.to_string()
             } else {
                 move_count(game.moves.len())
             })
@@ -424,13 +426,12 @@ impl HistoryPage {
                 .id(("history-row", index))
                 .role(Role::Button)
                 .keyboard_focus(palette.primary)
-                .aria_label(format!(
-                    "{} vs {}",
+                .aria_label(text::history::vs_2(
                     game.white.as_str(),
-                    game.black.as_str()
+                    game.black.as_str(),
                 ))
-                .pl(space::M)
-                .pr(space::S)
+                .pad_start(space::M)
+                .pad_end(space::S)
                 .py(space::M)
                 .when(index > 0, |row| {
                     row.border_t_1().border_color(palette.border)
@@ -500,43 +501,50 @@ impl GameMenu {
         let (opened, exported, deleted) = (id.clone(), id.clone(), id);
         let (open_page, export_page, delete_page) = (page.clone(), page.clone(), page);
         menu.when(open && !clock, |menu| {
-            menu.item(PopupMenuItem::new("Open").icon(icon("play")).on_click(
-                move |_, window, cx| {
-                    if let Some(game) = played_game(&opened, cx) {
-                        open_page
-                            .update(cx, |page, cx| page.open_game(game, window, cx))
-                            .ok();
-                    }
-                },
-            ))
+            menu.item(
+                PopupMenuItem::new(text::DROP_TO_OPEN)
+                    .icon(icon("play"))
+                    .on_click(move |_, window, cx| {
+                        if let Some(game) = played_game(&opened, cx) {
+                            open_page
+                                .update(cx, |page, cx| page.open_game(game, window, cx))
+                                .ok();
+                        }
+                    }),
+            )
             .separator()
         })
         .item(
-            PopupMenuItem::new(if clock { "Copy summary" } else { "Export PGN" })
-                .icon(if clock {
-                    icon("copy")
-                } else {
-                    icon("download")
-                })
-                .on_click(move |_, window, cx| {
-                    if let Some(game) = played_game(&exported, cx) {
-                        export_page
-                            .update(cx, |page, cx| page.export(&game, window, cx))
-                            .ok();
-                    }
-                }),
+            PopupMenuItem::new(if clock {
+                text::history::COPY_SUMMARY
+            } else {
+                text::history::EXPORT_PGN
+            })
+            .icon(if clock {
+                icon("copy")
+            } else {
+                icon("download")
+            })
+            .on_click(move |_, window, cx| {
+                if let Some(game) = played_game(&exported, cx) {
+                    export_page
+                        .update(cx, |page, cx| page.export(&game, window, cx))
+                        .ok();
+                }
+            }),
         )
         .when(finished, |menu| {
-            menu.separator()
-                .item(PopupMenuItem::new("Delete").icon(icon("trash-2")).on_click(
-                    move |_, window, cx| {
+            menu.separator().item(
+                PopupMenuItem::new(text::history::DELETE_2)
+                    .icon(icon("trash-2"))
+                    .on_click(move |_, window, cx| {
                         if let Some(game) = played_game(&deleted, cx) {
                             delete_page
                                 .update(cx, |page, cx| page.delete(game, window, cx))
                                 .ok();
                         }
-                    },
-                ))
+                    }),
+            )
         })
     }
 }
@@ -558,11 +566,10 @@ fn row_actions(
         .small()
         .size(kchess_ui::widgets::ICON_TARGET)
         .icon(icon("ellipsis"))
-        .accessibility_label(format!(
-            "Actions for the game from {}",
-            crate::game::game_date(game.started_at)
+        .accessibility_label(text::history::actions_for_the_game_from(
+            crate::game::game_date(game.started_at),
         ))
-        .tooltip("Actions")
+        .tooltip(text::history::ACTIONS)
         // Aligned to the button's end, so it stays in the window.
         .dropdown_menu_with_anchor(Anchor::TopRight, move |popup, _, _| {
             menu.items(popup, false)
@@ -573,7 +580,7 @@ fn render_delete_listed(nothing: bool, cx: &Context<HistoryPage>) -> impl IntoEl
     Button::new("history-delete-listed")
         .ghost()
         .icon(icon("trash-2"))
-        .label("Delete these games…")
+        .label(text::history::DELETE_THESE_GAMES)
         .disabled(nothing)
         .on_click(cx.listener(|this, _, window, cx| this.ask_delete_listed(window, cx)))
 }
@@ -594,12 +601,12 @@ fn no_match(cx: &Context<HistoryPage>) -> impl IntoElement + use<> {
             div()
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(palette.highlighted)
-                .child("No games match"),
+                .child(text::history::NO_GAMES_MATCH),
         )
         .child(
             Button::new("show-all")
                 .outline()
-                .label("Show all games")
+                .label(text::history::SHOW_ALL_GAMES)
                 .on_click(cx.listener(|this, _, window, cx| {
                     this.clear_search(window, cx);
                     this.choose_filter(Filter::All, cx)

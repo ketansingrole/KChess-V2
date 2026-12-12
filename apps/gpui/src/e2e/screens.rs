@@ -1261,10 +1261,10 @@ fn tabs(out: &Path, appearance: Appearance, theme: Option<&'static str>) {
             .expect("the screenshot saves");
     };
     for page in Page::in_sidebar() {
-        let label = page.info().label;
+        let label = page.info().label.text();
         cx.update_window(window, |_, window, cx| crate::shell::open(page, window, cx))
             .expect("the window");
-        let name = slug(label);
+        let name = slug(&label);
         shoot(&mut cx, name.clone());
         let tabs = cx
             .update_window(window, |_, window, _| {
@@ -1311,14 +1311,15 @@ fn capture(out: &Path, width: f32, height: f32, differ: &mut Vec<String>) {
     std::fs::create_dir_all(out).expect("the screenshot folder");
     let profile = tempfile::tempdir().expect("a temporary profile");
     let (mut cx, window) = start(profile.path(), width, height);
-    let pages: Vec<(Page, &'static str)> =
-        Page::all().map(|page| (page, page.info().label)).collect();
+    let pages: Vec<(Page, gpui_kit::SharedString)> = Page::all()
+        .map(|page| (page, page.info().label.text()))
+        .collect();
     for (page, label) in pages {
         cx.update_window(window, |_, window, cx| crate::shell::open(page, window, cx))
             .expect("the window");
         settle(&mut cx, window);
         let image = cx.capture_screenshot(window).expect("a screenshot");
-        let name = slug(label);
+        let name = slug(&label);
         image
             .save(out.join(format!("{name}.png")))
             .expect("the screenshot saves");

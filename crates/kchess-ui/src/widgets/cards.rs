@@ -121,7 +121,7 @@ fn study_card(card: StudyCard, palette: &Palette) -> AnyElement {
                 .test_support()
                 .role(Role::Button)
                 .keyboard_focus(palette.primary)
-                .aria_label(format!("Open {}", card.name))
+                .aria_label(text::open_named(&card.name))
                 .w_full()
                 .aspect_ratio(1.)
                 .flex()

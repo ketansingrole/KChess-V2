@@ -18,6 +18,7 @@ use crate::game::played::DatabaseGame;
 use crate::game_db::GameDbHandle;
 use crate::studies::{MAX_CHAPTERS, StudyHandle, chapter_items};
 use crate::widgets::Choice;
+use kchess_contracts::said::Said;
 use kchess_contracts::types::{DatabaseSource, Study};
 // What the app's end-to-end tests name.
 #[cfg(feature = "test-support")]
@@ -58,7 +59,7 @@ pub struct StudyBar {
     analysis: WeakEntity<AnalysisPage>,
     pub(crate) name: Entity<InputState>,
     chapters: Entity<SelectState<Vec<Choice>>>,
-    pub(crate) chapter_error: Option<String>,
+    pub(crate) chapter_error: Option<Said>,
     /// The study, chapter, name and chapter list the fields were last filled from.
     shown: (String, String, String, Vec<(String, String)>),
     _clock: Task<()>,

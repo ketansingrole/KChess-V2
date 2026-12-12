@@ -4,6 +4,7 @@ use std::rc::Rc;
 
 use gpui_kit::component::Icon;
 use gpui_kit::*;
+use kchess_ui::text;
 
 use crate::assets::icon;
 use crate::pages::settings::Section;
@@ -130,7 +131,7 @@ impl Command {
             .max_by(|a, b| a.1.score.total_cmp(&b.1.score))?;
         let command = Command {
             label: row.to_string(),
-            detail: Some(format!("Settings › {}", section.label())),
+            detail: Some(text::app::settings_2(section.label())),
             hint: None,
             keywords: SharedString::default(),
             run: Rc::new(move |window, cx| {

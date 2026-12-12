@@ -24,7 +24,9 @@ fn selection(games: Option<GameDbGameIds>, search: Option<GameDbQuery>) -> Resul
     match (games, search) {
         (Some(games), None) => Ok(Selection::Games(games.into_inner())),
         (None, Some(search)) => Ok(Selection::Search(Box::new(search.into_inner()))),
-        _ => Err(CoreError::new("Choose the games, or a search.")),
+        _ => Err(CoreError::new(
+            kchess_contracts::said::CHOOSE_THE_GAMES_OR_A_SEARCH,
+        )),
     }
 }
 
@@ -87,7 +89,11 @@ impl GameDbApi for Core {
         let into = match (into, name) {
             (Some(into), None) => edit::Into::Existing(into.into_string()),
             (None, Some(name)) => edit::Into::New(name.into_string()),
-            _ => return Err(CoreError::new("Choose a database, or name a new one.")),
+            _ => {
+                return Err(CoreError::new(
+                    kchess_contracts::said::CHOOSE_A_DATABASE_OR_NAME_A_NEW,
+                ));
+            }
         };
         self.gamedb.add_games(into, pgn.into_string()).await
     }
@@ -219,7 +225,9 @@ impl GameDbApi for Core {
         let selection = selection(games, search)?;
         let into = study.map(|study| study.into_string());
         if into.is_none() && name.is_none() {
-            return Err(CoreError::new("Choose a study, or name a new one."));
+            return Err(CoreError::new(
+                kchess_contracts::said::CHOOSE_A_STUDY_OR_NAME_A_NEW,
+            ));
         }
         let (merged, database_name) = self
             .gamedb
@@ -228,7 +236,9 @@ impl GameDbApi for Core {
         let pgn = merged.tree.to_pgn();
         // Read back as a chapter is opened: past a chapter's limits, nothing is saved.
         if !kchess_domain::tree::valid_pgn(&pgn) {
-            return Err(CoreError::new("These games are too many for one chapter."));
+            return Err(CoreError::new(
+                kchess_contracts::said::THESE_GAMES_ARE_TOO_MANY_FOR_ONE,
+            ));
         }
         let name = name.map_or(database_name, |name| name.into_string());
         let now = crate::time::now_ms() as f64;

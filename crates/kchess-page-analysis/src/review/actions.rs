@@ -6,6 +6,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::{ReviewKey, Side};
 use kchess_contracts::types::{ReviewRequest, ReviewRequestFields};
 use kchess_domain::review::Classification;
+use kchess_ui::text;
 
 use gpui_kit::*;
 use kchess_contracts::Level;
@@ -71,7 +72,7 @@ impl AnalysisPage {
                         );
                         if current {
                             this.review.requested.clear();
-                            this.review.request_error = Some(cause.message);
+                            this.review.request_error = Some(cause.said);
                         }
                     }
                 }
@@ -199,7 +200,7 @@ impl AnalysisPage {
                         .ok();
                     }
                     Err(cause) => {
-                        failure = Some(kchess_ui_app::loading::failure("review", &cause));
+                        failure = Some(kchess_ui_app::loading::failed("review", &cause));
                         break;
                     }
                 }
@@ -213,7 +214,8 @@ impl AnalysisPage {
                     );
                     this.review.practice_feedback = Some(cause);
                 } else if this.saved_positions(&key).0 == 0 {
-                    this.review.practice_feedback = Some("No verified mistakes to practice".into());
+                    this.review.practice_feedback =
+                        Some(text::analysis::NO_VERIFIED_MISTAKES_TO_PRACTICE.into());
                 } else {
                     this.start_practice(&key, cx);
                     // The move list beside the practice card shows the moves around each position.

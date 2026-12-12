@@ -4,11 +4,14 @@
 use crate::prefs::ViewPreference;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_domain::online_game::model::ChatEntry;
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::icon_size;
 
 use super::OnlinePage;
@@ -19,14 +22,14 @@ use kchess_ui::icon;
 use kchess_ui::theme::elevation::{Elevate as _, Elevation};
 
 /// Lichess's own quick messages.
-const PRESETS: [&str; 7] = [
-    "Hello",
-    "Good luck",
-    "Have fun!",
-    "You too!",
-    "Good game",
-    "Well played",
-    "Thank you",
+const PRESETS: [kchess_ui::text::Message; 7] = [
+    text::online::HELLO,
+    text::online::GOOD_LUCK,
+    text::online::HAVE_FUN,
+    text::online::YOU_TOO,
+    text::online::GOOD_GAME,
+    text::online::WELL_PLAYED,
+    text::online::THANK_YOU,
 ];
 
 impl OnlinePage {
@@ -116,7 +119,7 @@ impl OnlinePage {
                 .id("chat-dock")
                 .occlude()
                 .absolute()
-                .right(px(16.))
+                .inset_end(px(16.))
                 .bottom_0()
                 .w(px(320.))
                 .rounded_t(radii::BOX)
@@ -142,7 +145,7 @@ impl OnlinePage {
             .test_support()
             .role(Role::Button)
             .keyboard_focus(palette.primary)
-            .aria_label("Chat")
+            .aria_label(text::online::CHAT)
             .aria_expanded(open)
             .gap(space::S)
             .px(space::M)
@@ -154,7 +157,11 @@ impl OnlinePage {
                 cx.notify();
             }))
             .child(icon("message-circle").size(icon_size::MEDIUM))
-            .child(div().font_weight(FontWeight::MEDIUM).child("Chat"))
+            .child(
+                div()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(text::online::CHAT),
+            )
             .when(unread > 0, |head| {
                 head.child(widgets::badge(unread.to_string(), Look::Primary, palette))
             })
@@ -167,8 +174,8 @@ impl OnlinePage {
                         .when(spectators, |button| button.primary())
                         .when(!spectators, |button| button.ghost())
                         .icon(icon("users"))
-                        .tooltip("Also show messages from people watching")
-                        .accessibility_label("Spectator messages")
+                        .tooltip(text::online::ALSO_SHOW_MESSAGES_FROM_PEOPLE_WATCHING)
+                        .accessibility_label(text::online::SPECTATOR_MESSAGES)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
                             crate::prefs::set(
@@ -224,7 +231,7 @@ impl OnlinePage {
                             .ghost()
                             .label(*preset)
                             .on_click(cx.listener(move |this, _, window, cx| {
-                                this.send_chat(Some(preset), window, cx)
+                                this.send_chat(Some(preset.as_str()), window, cx)
                             }))
                     }),
                 ))
@@ -236,7 +243,7 @@ impl OnlinePage {
                         div().flex_1().child(
                             Input::new(&self.chat_input)
                                 .small()
-                                .aria_label("Chat message"),
+                                .aria_label(text::online::CHAT_MESSAGE),
                         ),
                     )
                     .child(
@@ -245,7 +252,7 @@ impl OnlinePage {
                             .size(kchess_ui::widgets::ICON_TARGET)
                             .primary()
                             .icon(icon("send"))
-                            .accessibility_label("Send")
+                            .accessibility_label(text::online::SEND)
                             .disabled(!typed)
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.send_chat(None, window, cx)),

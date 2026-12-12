@@ -15,7 +15,7 @@ use crate::core::AppCore;
 pub(crate) struct EngineMove {
     /// A reply is being searched (hints search quietly).
     pub thinking: bool,
-    pub error: Option<String>,
+    pub error: Option<kchess_contracts::said::Said>,
     /// Whether Stockfish is installed: unknown until asked.
     pub ready: Option<bool>,
     /// Bumped by each search and by `cancel`, so a late answer from an old search is dropped.
@@ -96,7 +96,7 @@ impl EngineMove {
                             "practice",
                             &format!("Engine move failed: {}", cause.message),
                         );
-                        engine.error = Some(cause.message);
+                        engine.error = Some(cause.said);
                     }
                     Err(_) => {}
                 }
@@ -197,7 +197,7 @@ mod tests {
             page.update(cx, |page, cx| {
                 let start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
                 EngineMove::ask(page, start, &[], 100, true, played, cx);
-                page.engine.error = Some("The engine stopped".into());
+                page.engine.error = Some(kchess_contracts::said::Said::data("The engine stopped"));
                 EngineMove::ask(page, start, &[], 100, false, played, cx);
                 (page.engine.thinking, page.engine.error.clone())
             })

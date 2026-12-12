@@ -73,7 +73,11 @@ fn script_core(script: &Script, saved: Option<SessionDocument>) {
         .on::<calls::BestMove>(|call| {
             PLAN.get(call.moves.len())
                 .map(|uci| uci.to_string())
-                .ok_or_else(|| kchess_contracts::CoreError::new("no move planned"))
+                .ok_or_else(|| {
+                    kchess_contracts::CoreError::new(kchess_contracts::said::Said::data(
+                        "no move planned",
+                    ))
+                })
         })
         .answer::<calls::StopEngine>(())
         .answer::<calls::SaveSession>(())
@@ -306,7 +310,7 @@ fn a_missing_engine_offers_to_download_stockfish_or_choose_one(cx: &mut gpui_kit
     let mut computer = open_with(cx, None, |script| {
         script.answer::<calls::EngineStatus>(engine_status(false));
     });
-    assert!(computer.shows_label(kchess_ui_nav::engine_setup::TITLE));
+    assert!(computer.shows_label(kchess_ui_nav::engine_setup::TITLE.as_str()));
     computer.click("engine-setup-choose");
     assert_eq!(
         *computer.shell.opened.borrow(),

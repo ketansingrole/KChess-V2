@@ -1,5 +1,6 @@
 use super::*;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 const MODE_BAR: Pixels = px(48.);
@@ -9,15 +10,18 @@ pub(super) fn mode_tabs(mode: Mode, palette: &Palette, cx: &mut Context<LocalPag
     let page = cx.entity().downgrade();
     div().h(MODE_BAR).child(widgets::header_pills(
         "local-mode",
-        [("users", "Shared board"), ("timer", "Chess clock")]
-            .into_iter()
-            .map(|(glyph, label)| widgets::Pill {
-                icon: Some(icon(glyph)),
-                label: label.into(),
-                badge: None,
-                disabled: false,
-            })
-            .collect(),
+        [
+            ("users", text::local::SHARED_BOARD),
+            ("timer", text::local::CHESS_CLOCK),
+        ]
+        .into_iter()
+        .map(|(glyph, label)| widgets::Pill {
+            icon: Some(icon(glyph)),
+            label: label.into(),
+            badge: None,
+            disabled: false,
+        })
+        .collect(),
         usize::from(mode == Mode::Clock),
         move |index, _, cx| {
             let mode = if index == 1 { Mode::Clock } else { Mode::Board };
@@ -61,9 +65,9 @@ impl Render for LocalPage {
         let mut line =
             |color: Color, middle: Option<AnyElement>| {
                 let name = if color == Color::White {
-                    "White"
+                    text::SIDE_WHITE
                 } else {
-                    "Black"
+                    text::SIDE_BLACK
                 };
                 let active = live && display_turn == color;
                 widgets::player_line(
@@ -140,7 +144,7 @@ impl LocalPage {
             },
             crate::voice::moves::BoardBar {
                 id: "local-voice",
-                hint: "Either player can say “E four” or “Knight F three”",
+                hint: text::local::EITHER_PLAYER_CAN_SAY_E_FOUR.as_str(),
                 active: self.voice_taking(),
                 listening: self.voice_taking(),
                 grammar: kchess_domain::voice::grammar(kchess_domain::voice::Grammar::Move)
@@ -198,7 +202,7 @@ impl LocalPage {
                     )
                     .announce()
                     .enter()
-                    .detail(SharedString::from(result.reason.clone())),
+                    .detail(SharedString::from(text::said(&result.reason))),
                 )
             }
             None if !self.at_live() => Some(widgets::StatusBanner::reviewing(cx.listener(
@@ -209,14 +213,11 @@ impl LocalPage {
             ))),
             None => turn_detail(timed && paused && !self.moves().is_empty(), check).map(|detail| {
                 widgets::StatusBanner::turn(
-                    format!(
-                        "{} to move",
-                        if self.turn() == Color::White {
-                            "White"
-                        } else {
-                            "Black"
-                        }
-                    )
+                    if self.turn() == Color::White {
+                        text::local::WHITE_TO_MOVE
+                    } else {
+                        text::local::BLACK_TO_MOVE
+                    }
                     .into(),
                 )
                 .detail(SharedString::new_static(detail))
@@ -242,7 +243,7 @@ impl LocalPage {
                     .flex_1()
                     .when(narrow, |button| button.min_w(relative(0.45)))
                     .icon(icon("undo-2"))
-                    .label("Take back")
+                    .label(text::local::TAKE_BACK)
                     .disabled(moves.is_empty() || self.timed_out())
                     .on_click(cx.listener(|this, _, _, cx| this.takeback(cx))),
             )
@@ -253,7 +254,11 @@ impl LocalPage {
                         .flex_1()
                         .when(narrow, |button| button.min_w(relative(0.45)))
                         .icon(if paused { icon("play") } else { icon("pause") })
-                        .label(if paused { "Resume" } else { "Pause" })
+                        .label(if paused {
+                            text::local::RESUME
+                        } else {
+                            text::local::PAUSE
+                        })
                         .disabled(moves.is_empty())
                         .on_click(cx.listener(|this, _, _, cx| this.toggle_pause(cx))),
                 )
@@ -265,7 +270,7 @@ impl LocalPage {
                         .flex_1()
                         .when(narrow, |button| button.min_w(relative(0.45)))
                         .icon(icon("handshake"))
-                        .label("Draw")
+                        .label(text::local::DRAW)
                         .on_click(cx.listener(|this, _, _, cx| this.agree_draw(cx))),
                 )
                 .child(
@@ -275,7 +280,7 @@ impl LocalPage {
                         .flex_1()
                         .when(narrow, |button| button.min_w(relative(0.45)))
                         .icon(icon("flag"))
-                        .label("Resign")
+                        .label(text::local::RESIGN)
                         .on_click(cx.listener(|this, _, window, cx| this.ask_resign(window, cx))),
                 )
             })
@@ -285,8 +290,8 @@ impl LocalPage {
                     .flex_1()
                     .when(narrow, |button| button.min_w(relative(0.45)))
                     .icon(icon("plus"))
-                    .label("New game")
-                    .tooltip_with_action("New game", &kchess_ui_nav::page::New, None)
+                    .label(text::local::NEW_GAME)
+                    .tooltip_with_action(text::local::NEW_GAME, &kchess_ui_nav::page::New, None)
                     .on_click(cx.listener(|this, _, window, cx| this.open_new_game(window, cx))),
             )
     }
@@ -309,7 +314,7 @@ impl LocalPage {
                 let page = cx.entity().downgrade();
                 widgets::labelled_switch(
                     "auto-flip",
-                    "Flip after each move",
+                    text::local::FLIP_AFTER_EACH_MOVE,
                     auto_flip,
                     false,
                     move |on, _, cx| {
@@ -331,7 +336,7 @@ impl LocalPage {
                     .small()
                     .w_full()
                     .icon(icon("copy"))
-                    .label("Copy PGN")
+                    .label(text::local::COPY_PGN)
                     .disabled(moves.is_empty())
                     .on_click(cx.listener(|this, _, window, cx| this.copy_pgn(window, cx)))
                     .into_any_element()
@@ -353,7 +358,7 @@ impl LocalPage {
                 .small()
                 .w_full()
                 .icon(icon("microscope"))
-                .label("Analyse")
+                .label(text::local::ANALYSE)
                 .disabled(moves.is_empty())
                 .on_click(cx.listener(|this, _, window, cx| this.analyse(window, cx)))
                 .into_any_element()
@@ -409,7 +414,7 @@ impl LocalPage {
                 None => div().h(px(24.)).flex_none().into_any_element(),
             })
             .child(widgets::section_title(
-                "Moves",
+                text::local::MOVES.as_str(),
                 opening.flatten().map(|(eco, name)| format!("{eco} {name}")),
                 &palette,
             ))
@@ -423,9 +428,9 @@ impl LocalPage {
                             first: view::first_move(self.setup()),
                         },
                         if !timed {
-                            "No moves yet".into()
+                            text::local::NO_MOVES_YET.into()
                         } else {
-                            "The first move starts the clock".into()
+                            text::local::THE_FIRST_MOVE_STARTS_THE_CLOCK.into()
                         },
                         select.clone(),
                         crate::notation::figurine(cx),
@@ -462,27 +467,26 @@ fn faces_active(running: bool, turn: Color) -> [bool; 2] {
 fn clock_label(clock: LocalClock) -> String {
     let mut label = widgets::time_control(clock.white.minutes, clock.white.increment);
     if clock.black.minutes != clock.white.minutes {
-        label.push_str(&format!(
-            " (Black {} min)",
-            widgets::clock_minutes(clock.black.minutes)
-        ));
+        label.push_str(&text::local::black_min(widgets::clock_minutes(
+            clock.black.minutes,
+        )));
     }
     label
 }
 
 fn result_title(winner: Option<Color>) -> &'static str {
     match winner {
-        Some(Color::White) => "White wins",
-        Some(Color::Black) => "Black wins",
-        None => "Draw",
+        Some(Color::White) => text::local::WHITE_WINS.as_str(),
+        Some(Color::Black) => text::local::BLACK_WINS.as_str(),
+        None => text::local::DRAW.as_str(),
     }
 }
 
 fn turn_detail(paused: bool, check: bool) -> Option<&'static str> {
     if paused {
-        Some("Clock paused")
+        Some(text::local::CLOCK_PAUSED.as_str())
     } else if check {
-        Some("Check")
+        Some(text::local::CHECK.as_str())
     } else {
         None
     }

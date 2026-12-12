@@ -1,5 +1,6 @@
 use super::*;
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::text;
 
 const TICK: Duration = Duration::from_millis(500);
 
@@ -24,10 +25,9 @@ impl WatchPage {
                     } = event
                     {
                         window.push_notice(
-                            kchess_ui::notice::Notice::success(format!(
-                                "{} saved to {}",
-                                widgets::format_counted(*added as f64, "game", "games"),
-                                database.name
+                            kchess_ui::notice::Notice::success(text::watch::saved_to(
+                                text::games_count(text::Count::of(*added as f64)),
+                                &database.name,
                             )),
                             cx,
                         );
@@ -290,7 +290,7 @@ impl WatchPage {
                         this.open_tour_at(found.tour_id, Some(round), game, window, cx);
                     }
                     Err(cause) => {
-                        this.error = Some(kchess_ui_app::loading::failure("watch", &cause).into())
+                        this.error = Some(kchess_ui_app::loading::failed("watch", &cause))
                     }
                 }
                 cx.notify();
@@ -361,7 +361,7 @@ impl WatchPage {
         self.channels
             .iter()
             .filter(|channel| current != Some(channel.key.as_str()))
-            .map(|channel| (channel.key.clone(), channel.label.clone()))
+            .map(|channel| (channel.key.clone(), text::said(&channel.label)))
             .collect()
     }
 

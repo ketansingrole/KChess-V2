@@ -231,8 +231,8 @@ struct GameRecord {
 
 const STANDARD_START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
-const FEED_PANICKED: &str =
-    "The feed stopped after an internal error. Choose Try again to reconnect.";
+const FEED_PANICKED: kchess_contracts::said::Said =
+    kchess_contracts::said::THE_FEED_STOPPED_AFTER_AN_INTERNAL_ERROR;
 
 #[derive(Default)]
 struct Control {
@@ -241,7 +241,8 @@ struct Control {
     past: HashMap<String, Vec<TvPastGame>>,
 }
 
-const UNPLAYABLE: &str = "KChess does not play this variant.";
+const UNPLAYABLE: kchess_contracts::said::Said =
+    kchess_contracts::said::KCHESS_DOES_NOT_PLAY_THIS_VARIANT;
 
 #[derive(Default)]
 struct TvLive {
@@ -352,13 +353,13 @@ impl Spectator {
                     session,
                     &token,
                     WatchPhase::Ended,
-                    Some("The feed ended. Choose Try again to reconnect."),
+                    Some(&kchess_contracts::said::THE_FEED_ENDED_TRY_AGAIN),
                 ),
                 Some(Err(cause)) => {
                     let kind = cause
                         .kind
                         .unwrap_or(kchess_contracts::error::ErrorKind::Offline);
-                    let message = said_or(cause, "The feed disconnected.");
+                    let message = said_or(cause, kchess_contracts::said::THE_FEED_DISCONNECTED);
                     inner.report_failure(session, &token, &message, kind);
                 }
             }
@@ -402,9 +403,9 @@ impl Spectator {
                     round_id: id.clone(),
                     games: Vec::new(),
                     ended: Some(true),
-                    error: outcome
-                        .err()
-                        .map(|cause| said_or(cause, "The broadcast feed stopped.")),
+                    error: outcome.err().map(|cause| {
+                        said_or(cause, kchess_contracts::said::THE_BROADCAST_FEED_STOPPED)
+                    }),
                 });
             }
         });
@@ -421,11 +422,14 @@ fn round_of(pgn: &str) -> Option<String> {
     crate::lichess::is_lichess_id(id).then(|| id.to_string())
 }
 
-fn said_or(cause: CoreError, fallback: &str) -> String {
+fn said_or(
+    cause: CoreError,
+    fallback: kchess_contracts::said::Said,
+) -> kchess_contracts::said::Said {
     if cause.message.is_empty() {
-        fallback.to_string()
+        fallback
     } else {
-        cause.message
+        cause.said
     }
 }
 
@@ -485,13 +489,13 @@ impl Inner {
         session: u64,
         token: &CancellationToken,
         phase: WatchPhase,
-        message: Option<&str>,
+        message: Option<&kchess_contracts::said::Said>,
     ) {
         if !token.is_cancelled() && self.is_current(session) {
             self.sink.state(WatchState {
                 session,
                 phase,
-                message: message.map(str::to_string),
+                message: message.cloned(),
                 kind: None,
             });
         }
@@ -501,14 +505,14 @@ impl Inner {
         &self,
         session: u64,
         token: &CancellationToken,
-        message: &str,
+        message: &kchess_contracts::said::Said,
         kind: kchess_contracts::error::ErrorKind,
     ) {
         if !token.is_cancelled() && self.is_current(session) {
             self.sink.state(WatchState {
                 session,
                 phase: WatchPhase::Error,
-                message: Some(message.to_string()),
+                message: Some(message.clone()),
                 kind: Some(kind),
             });
         }
@@ -579,7 +583,10 @@ impl Inner {
         line: &str,
     ) -> CoreResult<()> {
         let message: Value = serde_json::from_str(line).map_err(|cause| {
-            CoreError::caused_by("Lichess sent an unreadable TV record.", cause)
+            CoreError::caused_by(
+                kchess_contracts::said::LICHESS_SENT_AN_UNREADABLE_TV_RECORD,
+                cause,
+            )
         })?;
         match read::<TvRecord>(&message).unwrap_or(TvRecord::Other) {
             TvRecord::Featured(data) => {
@@ -822,7 +829,10 @@ impl Inner {
         let mut track = lock(&follow.track);
         let done = match fetched {
             Err(cause) => {
-                current.moves_error = Some(said_or(cause, "Lichess did not send the moves."));
+                current.moves_error = Some(said_or(
+                    cause,
+                    kchess_contracts::said::LICHESS_DID_NOT_SEND_THE_MOVES,
+                ));
                 false
             }
             Ok(game) => {
@@ -833,7 +843,7 @@ impl Inner {
                 match &game.setup {
                     None => {
                         track.unplayable = true;
-                        current.moves_error = Some(UNPLAYABLE.to_string());
+                        current.moves_error = Some(UNPLAYABLE);
                         true
                     }
                     Some(setup) => {
@@ -892,9 +902,12 @@ impl Inner {
         let line = text
             .lines()
             .find(|line| !line.trim().is_empty())
-            .ok_or_else(|| CoreError::new("Lichess has no such game."))?;
+            .ok_or_else(|| CoreError::new(kchess_contracts::said::LICHESS_HAS_NO_SUCH_GAME))?;
         let raw: Value = serde_json::from_str(line).map_err(|cause| {
-            CoreError::caused_by("Lichess sent an unreadable game record.", cause)
+            CoreError::caused_by(
+                kchess_contracts::said::LICHESS_SENT_AN_UNREADABLE_GAME_RECORD,
+                cause,
+            )
         })?;
         Ok(parse_tv_game(&raw))
     }
@@ -996,10 +1009,7 @@ impl Inner {
                     if token.is_cancelled() {
                         return Ok(());
                     }
-                    let data: Value = serde_json::from_str(line).map_err(|cause| {
-                        CoreError::caused_by("Lichess sent an unreadable game record.", cause)
-                    })?;
-                    let record: GameRecord = read(&data).unwrap_or_default();
+                    let (data, record) = game_record(line)?;
                     let fen = display_fen(record.fen.0.as_deref().unwrap_or(""));
                     if let Some(id) = record.id.0.as_deref() {
                         let game_id = kchess_domain::js::slice_utf16(id, 12).to_string();
@@ -1151,4 +1161,15 @@ fn take_pgn_games(buffer: &mut String, finished: bool) -> Vec<BroadcastGame> {
         buffer.push_str(rest);
     }
     games
+}
+
+fn game_record(line: &str) -> CoreResult<(Value, GameRecord)> {
+    let data: Value = serde_json::from_str(line).map_err(|cause| {
+        CoreError::caused_by(
+            kchess_contracts::said::LICHESS_SENT_AN_UNREADABLE_GAME_RECORD,
+            cause,
+        )
+    })?;
+    let record = read(&data).unwrap_or_default();
+    Ok((data, record))
 }

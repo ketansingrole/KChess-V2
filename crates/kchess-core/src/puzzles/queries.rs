@@ -115,7 +115,9 @@ fn write_sample(
             continue;
         }
         if cancelled() {
-            return Err(CoreError::new("Puzzle import cancelled."));
+            return Err(CoreError::new(
+                kchess_contracts::said::PUZZLE_IMPORT_CANCELLED,
+            ));
         }
         let changes = insert
             .execute(params![
@@ -136,11 +138,13 @@ fn write_sample(
     }
     if count == 0 {
         return Err(CoreError::new(
-            "The downloaded file held no usable puzzles.",
+            kchess_contracts::said::THE_DOWNLOADED_FILE_HELD_NO_USABLE_PUZZLES,
         ));
     }
     if cancelled() {
-        return Err(CoreError::new("Puzzle import cancelled."));
+        return Err(CoreError::new(
+            kchess_contracts::said::PUZZLE_IMPORT_CANCELLED,
+        ));
     }
     db.execute(
         "INSERT OR REPLACE INTO puzzle_meta (id, importedAt, count, bytes) VALUES (1, ?, ?, ?)",
@@ -171,7 +175,7 @@ fn require_installed(db: &Connection) -> Result<()> {
         .sql()?;
     let found = statement.query_row([], |_| Ok(())).optional().sql()?;
     found.ok_or_else(|| {
-        CoreError::new("The puzzle database isn't downloaded yet. Download it to train offline.")
+        CoreError::new(kchess_contracts::said::THE_PUZZLE_DATABASE_ISNT_DOWNLOADED_YET_DOWNLOAD)
             .with_kind(ErrorKind::NoPuzzleDatabase)
     })
 }

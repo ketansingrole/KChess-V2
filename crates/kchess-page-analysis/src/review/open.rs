@@ -6,6 +6,7 @@ use kchess_contracts::calls;
 use kchess_contracts::types::{
     Drill, MistakeGame, ReviewRequest, ReviewRequestFields, StoredReview,
 };
+use kchess_ui::text;
 
 use gpui_kit::*;
 use kchess_contracts::Level;
@@ -89,7 +90,7 @@ impl AnalysisPage {
             let before = crate::game::tree::path_of(&solution[..index]);
             let fen = self.root.node_at(&before).fen.clone();
             if let Some(path) = self.root.add_move(&before, uci) {
-                self.root.node_at_mut(&path).comments = Some(vec!["Your move".into()]);
+                self.root.node_at_mut(&path).comments = Some(vec![text::YOUR_MOVE.into()]);
                 tried.push((path, fen, uci.to_string()));
             }
         }
@@ -206,10 +207,13 @@ impl AnalysisPage {
     ) -> bool {
         let key = game.key.clone();
         if self.mainline_key() != key {
-            let headers: Vec<(&str, &str)> = [("White", &game.white), ("Black", &game.black)]
-                .into_iter()
-                .filter_map(|(header, name)| Some((header, name.as_deref()?)))
-                .collect();
+            let headers: Vec<(&str, &str)> = [
+                (kchess_domain::pgn::tag::WHITE, &game.white),
+                (kchess_domain::pgn::tag::BLACK, &game.black),
+            ]
+            .into_iter()
+            .filter_map(|(header, name)| Some((header, name.as_deref()?)))
+            .collect();
             let pgn = crate::game::setup_pgn(
                 &kchess_domain::variant::Setup::standard_at(game.fen.clone()),
                 &game.moves,

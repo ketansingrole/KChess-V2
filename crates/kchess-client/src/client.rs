@@ -19,7 +19,7 @@ use crate::transport;
 
 const START_DEADLINE: Duration = Duration::from_secs(30);
 const HANDSHAKE_DEADLINE: Duration = Duration::from_secs(5);
-const STOPPED: &str = "The KChess core stopped.";
+const STOPPED: kchess_contracts::said::Said = kchess_contracts::said::THE_KCHESS_CORE_STOPPED;
 
 #[derive(Clone, Debug)]
 pub struct Hello {
@@ -48,17 +48,23 @@ pub enum ConnectError {
     NotRunning,
     Refused {
         reason: RefuseReason,
-        message: String,
+        message: kchess_contracts::said::Said,
         sole: bool,
         clients: Vec<ClientSummary>,
     },
-    Failed(String),
+    Failed(kchess_contracts::said::Said),
 }
 
 impl std::fmt::Display for ConnectError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ConnectError::NotRunning => write!(f, "No KChess core runs for this profile."),
+            ConnectError::NotRunning => {
+                write!(
+                    f,
+                    "{}",
+                    kchess_contracts::said::NO_KCHESS_CORE_RUNS_FOR_THIS_PROFILE
+                )
+            }
             ConnectError::Refused { message, .. } => write!(f, "{message}"),
             ConnectError::Failed(message) => write!(f, "{message}"),
         }
@@ -145,7 +151,7 @@ impl Client {
             .await
             .unwrap_or_else(|_| {
                 Err(ConnectError::Failed(
-                    "The KChess core did not answer.".into(),
+                    kchess_contracts::said::THE_KCHESS_CORE_DID_NOT_ANSWER,
                 ))
             })
     }
@@ -155,7 +161,9 @@ impl Client {
         hello: &Hello,
     ) -> Result<(Client, mpsc::UnboundedReceiver<ClientEvent>), ConnectError> {
         let profile = discovery::canonical(profile).map_err(|error| {
-            ConnectError::Failed(format!("The profile is unavailable: {error}"))
+            ConnectError::Failed(kchess_contracts::said::the_profile_is_unavailable(
+                error.to_string(),
+            ))
         })?;
         let Some(info) = discovery::read_info(&profile) else {
             return Err(ConnectError::NotRunning);
@@ -194,12 +202,13 @@ impl Client {
             Ok(Some(Frame::Refuse {
                 reason,
                 message,
+                said,
                 sole,
                 clients,
             })) => {
                 return Err(ConnectError::Refused {
                     reason,
-                    message,
+                    message: said.unwrap_or_else(|| kchess_contracts::said::Said::data(message)),
                     sole,
                     clients,
                 });
@@ -346,8 +355,8 @@ pub async fn connect_or_start_within(
         }
         let started = launch(profile, start)?;
         let report = match tokio::time::timeout_at(deadline, started).await {
-            Ok(report) => report.map_err(|_| ConnectError::Failed(STOPPED_STARTING.into()))?,
-            Err(_) => return Err(ConnectError::Failed(late_start(profile).into())),
+            Ok(report) => report.map_err(|_| ConnectError::Failed(STOPPED_STARTING))?,
+            Err(_) => return Err(ConnectError::Failed(late_start(profile))),
         };
         match report {
             Launched::Reported(StartReport::Ready) => {
@@ -364,28 +373,35 @@ pub async fn connect_or_start_within(
                     other => return other,
                 }
             }
-            Launched::Reported(StartReport::Failed { message }) => {
-                return Err(ConnectError::Failed(message));
+            Launched::Reported(report @ StartReport::Failed { .. }) => {
+                return Err(ConnectError::Failed(
+                    report.said().unwrap_or(STOPPED_STARTING),
+                ));
             }
             Launched::Unreadable(line) => {
-                return Err(ConnectError::Failed(format!(
-                    "The KChess core did not say whether it started: {line}"
-                )));
+                return Err(ConnectError::Failed(
+                    kchess_contracts::said::the_kchess_core_did_not_say_whether_it_started(line),
+                ));
             }
             Launched::Ended(status) => {
-                return Err(ConnectError::Failed(format!(
-                    "The KChess core stopped as it started ({status})."
-                )));
+                return Err(ConnectError::Failed(
+                    kchess_contracts::said::the_kchess_core_stopped_as_it_started_with(
+                        status.to_string(),
+                    ),
+                ));
             }
         }
     }
 }
 
-const NOT_STARTED_IN_TIME: &str = "The KChess core did not start in time.";
-const STOPPED_STARTING: &str = "The KChess core stopped as it started.";
-const STILL_RUNNING: &str = "Another KChess core still holds this profile.";
+const NOT_STARTED_IN_TIME: kchess_contracts::said::Said =
+    kchess_contracts::said::THE_KCHESS_CORE_DID_NOT_START_IN_TIME;
+const STOPPED_STARTING: kchess_contracts::said::Said =
+    kchess_contracts::said::THE_KCHESS_CORE_STOPPED_AS_IT_STARTED;
+const STILL_RUNNING: kchess_contracts::said::Said =
+    kchess_contracts::said::ANOTHER_KCHESS_CORE_STILL_HOLDS_THIS_PROFILE;
 
-fn late_start(profile: &Path) -> &'static str {
+fn late_start(profile: &Path) -> kchess_contracts::said::Said {
     let held = std::fs::OpenOptions::new()
         .read(true)
         .open(profile.join(kchess_host::config::PROFILE_LOCK))
@@ -408,10 +424,10 @@ async fn released(profile: &Path, deadline: tokio::time::Instant) -> Result<(), 
         tokio::task::spawn_blocking(move || kchess_host::config::wait_until_profile_free(&profile));
     match tokio::time::timeout_at(deadline, waited).await {
         Ok(Ok(Ok(()))) => Ok(()),
-        Ok(Ok(Err(error))) => Err(ConnectError::Failed(format!(
-            "The profile's lock could not be read: {error}"
-        ))),
-        Ok(Err(_)) | Err(_) => Err(ConnectError::Failed(STILL_RUNNING.into())),
+        Ok(Ok(Err(error))) => Err(ConnectError::Failed(
+            kchess_contracts::said::the_profiles_lock_could_not_be_read(error.to_string()),
+        )),
+        Ok(Err(_)) | Err(_) => Err(ConnectError::Failed(STILL_RUNNING)),
     }
 }
 
@@ -437,8 +453,9 @@ fn launch(profile: &Path, start: &Start) -> Result<oneshot::Receiver<Launched>, 
         start.runtime.as_deref(),
         kchess_host::app_store(),
     );
-    let config = serde_json::to_string(&start.config)
-        .map_err(|error| ConnectError::Failed(error.to_string()))?;
+    let config = serde_json::to_string(&start.config).map_err(|error| {
+        ConnectError::Failed(kchess_contracts::said::Said::data(error.to_string()))
+    })?;
     let mut command = std::process::Command::new(binary);
     command
         .arg("serve")
@@ -465,7 +482,9 @@ fn launch(profile: &Path, start: &Start) -> Result<oneshot::Receiver<Launched>, 
         command.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
     }
     let mut child = kchess_host::executables::spawn_child(|| command.spawn()).map_err(|error| {
-        ConnectError::Failed(format!("The KChess core could not start: {error}"))
+        ConnectError::Failed(kchess_contracts::said::the_kchess_core_could_not_start(
+            error.to_string(),
+        ))
     })?;
     let (reported, started) = oneshot::channel();
     let output = child.stdout.take();

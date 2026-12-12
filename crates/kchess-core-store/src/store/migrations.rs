@@ -306,7 +306,7 @@ pub fn migrate(db: &Connection) -> Result<()> {
     sql::migrate(
         db,
         MIGRATIONS,
-        "This profile was used by a newer KChess. Update KChess to open it.",
+        &kchess_contracts::said::THIS_PROFILE_WAS_USED_BY_A_NEWER,
     )
 }
 

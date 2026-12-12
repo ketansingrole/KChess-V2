@@ -5,6 +5,7 @@ use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{Disableable as _, Sizable as _};
 use gpui_kit::*;
 use kchess_contracts::types::{AnalysisRequestFields, AnalysisUpdate};
+use kchess_ui::text;
 
 use crate::BooksPage;
 use crate::position_engine::PositionEngine;
@@ -81,21 +82,21 @@ impl BooksPage {
         cx: &Context<Self>,
     ) -> SharedString {
         if !assistance(cx) {
-            "Paused during your game".into()
+            text::books::PAUSED_DURING_YOUR_GAME.into()
         } else if !self.engine_ready {
-            "Engine unavailable".into()
+            text::books::ENGINE_UNAVAILABLE.into()
         } else if let Some(error) = &self.engine.error {
-            error.clone().into()
+            text::said(error).into()
         } else if !on {
-            "Off".into()
+            text::books::OFF.into()
         } else if self.study.is_none() {
-            "Set up a diagram".into()
+            text::books::SET_UP_A_DIAGRAM.into()
         } else if let Some(ended) = ended {
             ended.into()
         } else {
             match &self.engine.update {
-                None => "Starting…".into(),
-                Some(update) => format!("Depth {}", update.depth).into(),
+                None => text::books::STARTING.into(),
+                Some(update) => text::books::depth(&update.depth).into(),
             }
         }
     }
@@ -122,7 +123,7 @@ impl BooksPage {
                     .large()
                     .checked(on && allowed)
                     .disabled(!allowed)
-                    .accessibility_label("Engine analysis")
+                    .accessibility_label(text::books::ENGINE_ANALYSIS)
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_engine(cx)))
                     .into_any_element(),
                 score: score.into(),

@@ -5,6 +5,8 @@
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::v_flex;
 use gpui_kit::*;
+use kchess_ui::relabel::Placeholder as _;
+use kchess_ui::text;
 
 use crate::theme::Palette;
 use crate::widgets;
@@ -31,7 +33,13 @@ impl SquareBox {
         window: &mut Window,
         cx: &mut Context<V>,
     ) -> (SquareBox, Subscription) {
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Type a square"));
+        let input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder_in_language(
+                text::practice::TYPE_A_SQUARE,
+                window,
+                cx,
+            )
+        });
         let subscription =
             cx.subscribe_in(&input, window, move |this, input, event, window, cx| {
                 if !matches!(event, InputEvent::Change) {
@@ -61,9 +69,15 @@ impl SquareBox {
     }
 
     fn entry(&self, enabled: bool, palette: &Palette) -> Div {
-        widgets::text_entry(&self.input, enabled, "Type the square", false, palette)
-            // The practice page takes the keys back on a click elsewhere; here the box keeps them.
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        widgets::text_entry(
+            &self.input,
+            enabled,
+            text::practice::TYPE_THE_SQUARE.as_str(),
+            false,
+            palette,
+        )
+        // The practice page takes the keys back on a click elsewhere; here the box keeps them.
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
     }
 }
 

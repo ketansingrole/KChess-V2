@@ -9,9 +9,12 @@
     )
 )]
 
+use kchess_contracts::said::Said;
 use kchess_contracts::types::AnalysisTool as Tool;
 use kchess_hack as _;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 use kchess_ui::{name_dialog, theme};
@@ -75,50 +78,50 @@ pub const KEYS: &[PageKey<AnalysisKey>] = &[
     PageKey {
         action: AnalysisKey::Engine,
         keys: &["l"],
-        shown: "L",
-        does: "Engine on or off",
+        shown: text::Message::verbatim("L"),
+        does: text::analysis::ENGINE_ON_OR_OFF,
     },
     PageKey {
         action: AnalysisKey::Threat,
         keys: &["x"],
-        shown: "X",
-        does: "Show threat",
+        shown: text::Message::verbatim("X"),
+        does: text::analysis::SHOW_THREAT,
     },
     PageKey {
         action: AnalysisKey::Best,
         keys: &["space"],
-        shown: "Space",
-        does: "Play the best move",
+        shown: text::analysis::SPACE,
+        does: text::analysis::PLAY_THE_BEST_MOVE,
     },
     PageKey {
         action: AnalysisKey::Comment,
         keys: &["c"],
-        shown: "C",
-        does: "Comment",
+        shown: text::Message::verbatim("C"),
+        does: text::analysis::COMMENT,
     },
     PageKey {
         action: AnalysisKey::Explorer,
         keys: &["e"],
-        shown: "E",
-        does: "Explorer",
+        shown: text::Message::verbatim("E"),
+        does: text::analysis::EXPLORER,
     },
     PageKey {
         action: AnalysisKey::Delete,
         keys: &["delete", "backspace"],
-        shown: "Delete",
-        does: "Delete from the move shown",
+        shown: text::analysis::DELETE,
+        does: text::analysis::DELETE_FROM_THE_MOVE_SHOWN,
     },
     PageKey {
         action: AnalysisKey::NextError,
         keys: &["n"],
-        shown: "N",
-        does: "Next inaccuracy, mistake or blunder in the review (⇧N: previous)",
+        shown: text::Message::verbatim("N"),
+        does: text::analysis::NEXT_INACCURACY_MISTAKE_OR_BLUNDER_IN,
     },
     PageKey {
         action: AnalysisKey::Glyph,
         keys: &["1", "2", "3", "4", "5", "6"],
-        shown: "1 … 6",
-        does: "Mark the move shown ! ? !! ?? !? ?! (again: unmark)",
+        shown: text::Message::verbatim("1 … 6"),
+        does: text::analysis::MARK_THE_MOVE_SHOWN_AGAIN_UNMARK,
     },
 ];
 
@@ -138,12 +141,11 @@ use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMen
 use gpui_kit::component::popover::Popover;
 use gpui_kit::component::select::{Select, SelectState};
 use gpui_kit::component::switch::Switch;
-use gpui_kit::component::{
-    Disableable as _, IndexPath, Sizable as _, WindowExt as _, h_flex, v_flex,
-};
+use gpui_kit::component::{Disableable as _, IndexPath, Sizable as _, WindowExt as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::{CoreError, Level};
+use kchess_ui::direction::h_flex;
 use shakmaty::{Color, Square};
 
 use crate::board::{Badge, BoardState, ChessBoard};
@@ -174,8 +176,8 @@ use kchess_ui_board::live_game::{Pause, check_again_button};
 use kchess_ui_explorer::PositionExplorer;
 use position::{game_over, now_square, position_of};
 
-const STALE_COPY: &str = "This study was changed in another KChess window. Your board is kept as an unsaved copy; save it under a new name or reopen the study.";
-const CONFLICT: &str = "Recovered session differs from the saved study. It is kept as an unsaved copy; save it under a new name or reopen the saved study.";
+const STALE_COPY: kchess_ui::text::Message = text::analysis::THIS_STUDY_WAS_CHANGED_IN_ANOTHER;
+const CONFLICT: kchess_ui::text::Message = text::analysis::RECOVERED_SESSION_DIFFERS_FROM_THE_SAVED;
 
 type StudySave = futures::future::Shared<
     std::pin::Pin<
@@ -195,16 +197,14 @@ fn shown_tool(cx: &App) -> Tool {
 type LinesChoice = SelectState<Vec<SharedString>>;
 
 fn lines_select(lines: usize, window: &mut Window, cx: &mut Context<LinesChoice>) -> LinesChoice {
-    SelectState::new(
-        (1..=5)
-            .map(|count| {
-                SharedString::from(crate::widgets::format_counted(
-                    f64::from(count),
-                    "line",
-                    "lines",
-                ))
-            })
-            .collect(),
+    kchess_ui::relabel::select(
+        |_| {
+            (1..=5)
+                .map(|count| {
+                    SharedString::from(text::lines_count(text::Count::of(f64::from(count))))
+                })
+                .collect()
+        },
         Some(IndexPath::new(lines - 1)),
         window,
         cx,
@@ -238,7 +238,7 @@ pub struct AnalysisPage {
     study: String,
     chapter: String,
     study_pgn: String,
-    study_error: Option<String>,
+    study_error: Option<Said>,
     study_save: kchess_ui_app::timer::Debounce,
     study_writing: Option<(u64, StudySave)>,
     study_writes: u64,
@@ -262,7 +262,7 @@ pub struct AnalysisPage {
     move_box: crate::game::surface::MoveBox,
     lines_choice: Entity<SelectState<Vec<SharedString>>>,
     import: Entity<TextareaState>,
-    import_error: Option<SharedString>,
+    import_error: Option<Said>,
     importing: Option<u64>,
     import_turn: u64,
     attached: bool,
@@ -273,7 +273,7 @@ pub struct AnalysisPage {
     search: crate::position_engine::PositionEngine,
     cloud: Option<kchess_contracts::types::CloudEval>,
     cloud_busy: bool,
-    cloud_error: Option<String>,
+    cloud_error: Option<Said>,
     cloud_task: Option<Task<()>>,
     novelty: novelty::Novelty,
     saver: SessionSaver<AnalysisPage>,
@@ -377,7 +377,7 @@ impl AnalysisPage {
         let notes_field = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .rows(2)
-                .placeholder("What's the idea here?")
+                .placeholder_in_language(text::analysis::WHATS_THE_IDEA_HERE, window, cx)
         });
         let explorer =
             cx.new(|cx| PositionExplorer::new(kchess_ui_explorer::Layout::List, window, cx));

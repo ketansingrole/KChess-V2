@@ -9,6 +9,7 @@ use gpui_kit::*;
 use kchess_contracts::types::StudyCommandFields;
 use kchess_contracts::{Level, calls};
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::text;
 use shakmaty::Color;
 
 impl Repertoire {
@@ -24,9 +25,9 @@ impl Repertoire {
         cx: &mut Context<Self>,
     ) {
         let side = if color == Color::White {
-            "White"
+            text::SIDE_WHITE
         } else {
-            "Black"
+            text::SIDE_BLACK
         };
         let made = cx.global::<AppCore>().request(calls::build(|| {
             Ok(calls::GameDbRepertoireBuild {
@@ -44,22 +45,24 @@ impl Repertoire {
                 .map_or("your".to_string(), |name| format!("{name}'s"));
             let built = match made.await {
                 Ok(built) if built.moves > 0 => Ok(built),
-                Ok(built) if built.games == 0 => Err(format!("None of {whose} games as {side}")),
-                Ok(_) => Err(format!("Too few of {whose} games as {side}")),
+                Ok(built) if built.games == 0 => {
+                    Err(text::practice::none_of_games_as(&whose, side))
+                }
+                Ok(_) => Err(text::practice::too_few_of_games_as(&whose, side)),
                 Err(cause) => {
                     crate::log::write(
                         Level::Warn,
                         "repertoire",
                         &format!("Making a repertoire from games failed: {cause}"),
                     );
-                    Err("Could not make the repertoire".to_string())
+                    Err(text::practice::COULD_NOT_MAKE_THE_REPERTOIRE.to_string())
                 }
             };
             let saved = match built {
                 Ok(built) => {
                     let title = match &name {
-                        Some(name) => format!("{name} as {side}"),
-                        None => format!("Your games as {side}"),
+                        Some(name) => text::practice::as_2(name, side),
+                        None => text::practice::your_games_as(side),
                     };
                     let save = this.update(cx, |_, cx| {
                         let library = library.read(cx);
@@ -100,7 +103,7 @@ impl Repertoire {
                             );
                             train_study(id, window, cx);
                         }
-                        window.push_notice("Saved to Studies", cx);
+                        window.push_notice(text::practice::SAVED_TO_STUDIES, cx);
                     }
                     Some(Err(cause)) => {
                         crate::log::write(
@@ -108,7 +111,7 @@ impl Repertoire {
                             "repertoire",
                             &format!("Saving the repertoire made from games failed: {cause}"),
                         );
-                        window.push_notice("Could not save the study", cx);
+                        window.push_notice(text::practice::COULD_NOT_SAVE_THE_STUDY, cx);
                     }
                     None => {}
                 }
@@ -146,7 +149,7 @@ impl Repertoire {
                             library.apply(&result);
                             cx.notify();
                         });
-                        window.push_notice("Saved to Studies", cx);
+                        window.push_notice(text::practice::SAVED_TO_STUDIES, cx);
                     }
                     Err(cause) => {
                         crate::log::write(
@@ -154,7 +157,7 @@ impl Repertoire {
                             "opening-trainer",
                             &format!("Saving the opening failed: {cause}"),
                         );
-                        window.push_notice("Could not save the study", cx);
+                        window.push_notice(text::practice::COULD_NOT_SAVE_THE_STUDY, cx);
                     }
                 }
                 cx.notify();

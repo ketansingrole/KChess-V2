@@ -37,7 +37,7 @@ fn game_account(text: &str, path: &str) -> Result<String, Refusal> {
     Ok(trimmed.to_owned())
 }
 
-const CHESSCOM_USERNAME: &str = "Enter a valid Chess.com username.";
+const CHESSCOM_USERNAME: crate::said::Said = crate::said::CHECK_ENTER_A_VALID_CHESS_COM_USERNAME;
 
 /// A Chess.com username, trimmed.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
@@ -71,7 +71,7 @@ impl TryFrom<Value> for FriendList {
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
         let names: Vec<String> = decode(value, |keys| match keys {
-            [] => Some("Invalid users."),
+            [] => Some(crate::said::CHECK_INVALID_USERS),
             _ => Some(USERNAME),
         })?;
         let names = names
@@ -80,11 +80,11 @@ impl TryFrom<Value> for FriendList {
             .collect::<Result<Vec<_>, _>>()?;
         ensure(
             !names.is_empty(),
-            Some("Choose at least one player."),
+            Some(crate::said::CHECK_CHOOSE_AT_LEAST_ONE_PLAYER),
             "",
             String::new,
         )?;
-        max_items(&names, 1000, Some("Invalid users."), "")?;
+        max_items(&names, 1000, Some(crate::said::CHECK_INVALID_USERS), "")?;
         Ok(FriendList(names))
     }
 }
@@ -98,13 +98,13 @@ impl TryFrom<Value> for MessageText {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        let text: String = decode(value, |_| Some("Invalid message."))?;
+        let text: String = decode(value, |_| Some(crate::said::CHECK_INVALID_MESSAGE))?;
         let text = js::trim(&text);
-        min_chars(text, 1, Some("Type a message first."), "")?;
+        min_chars(text, 1, Some(crate::said::CHECK_TYPE_A_MESSAGE_FIRST), "")?;
         max_chars(
             text,
             8000,
-            Some("Messages are limited to 8,000 characters."),
+            Some(crate::said::CHECK_MESSAGES_ARE_LIMITED_TO_8_000_CHARACTERS),
             "",
         )?;
         Ok(MessageText(text.to_owned()))
@@ -120,13 +120,13 @@ impl TryFrom<Value> for NoteText {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        let text: String = decode(value, |_| Some("Invalid note."))?;
+        let text: String = decode(value, |_| Some(crate::said::CHECK_INVALID_NOTE))?;
         let text = js::trim(&text);
-        min_chars(text, 1, Some("Type a note first."), "")?;
+        min_chars(text, 1, Some(crate::said::CHECK_TYPE_A_NOTE_FIRST), "")?;
         max_chars(
             text,
             2000,
-            Some("Notes are limited to 2,000 characters."),
+            Some(crate::said::CHECK_NOTES_ARE_LIMITED_TO_2_000_CHARACTERS),
             "",
         )?;
         Ok(NoteText(text.to_owned()))
@@ -142,7 +142,7 @@ impl TryFrom<Value> for FideId {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const INVALID: &str = "Invalid FIDE id.";
+        const INVALID: crate::said::Said = crate::said::CHECK_INVALID_FIDE_ID;
         let id: u64 = decode(value, |_| Some(INVALID))?;
         within(id, 1, 999_999_999, Some(INVALID), "")?;
         Ok(FideId(id))
@@ -158,7 +158,7 @@ impl TryFrom<Value> for FideQuery {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const INVALID: &str = "Invalid search.";
+        const INVALID: crate::said::Said = crate::said::CHECK_INVALID_SEARCH;
         let text: String = decode(value, |_| Some(INVALID))?;
         let text = js::trim(&text);
         max_chars(text, 100, Some(INVALID), "")?;
@@ -174,52 +174,59 @@ impl TryFrom<Value> for FideQuery {
 
 /* ── Settings ── */
 
-const NOTIFY: &str = "Invalid notification setting.";
+const NOTIFY: crate::said::Said = crate::said::CHECK_INVALID_NOTIFICATION_SETTING;
 
 fn settings_messages(keys: &[&str]) -> Msg {
     Some(match keys {
-        ["appearance"] => "Invalid appearance.",
-        ["boardTheme"] => "Invalid board theme.",
-        ["lightTheme" | "darkTheme"] => "Invalid colour theme.",
-        ["pieceSet"] => "Invalid piece set.",
-        ["pieceAnimation"] => "Invalid piece animation.",
-        ["coordinates"] => "Invalid coordinates mode.",
-        ["soundEnabled"] => "Invalid sound setting.",
-        ["soundVolume"] => "Invalid sound volume.",
-        ["enginePath"] => "Invalid engine path.",
-        ["premove" | "premoveQueue"] => "Invalid premove setting.",
-        ["promotion"] => "Invalid promotion setting.",
-        ["showLegalMoves"] => "Invalid legal moves setting.",
-        ["highlightMoves"] => "Invalid highlight setting.",
-        ["reduceMotion"] => "Invalid motion setting.",
-        ["voicePushToTalk" | "voiceConfirmMoves" | "voiceHistory"] => "Invalid voice setting.",
-        ["updateAutoCheck" | "updateAutoDownload" | "updateInstallOnQuit" | "updateShowNotes"] => {
-            "Invalid update setting."
+        ["appearance"] => crate::said::CHECK_INVALID_APPEARANCE,
+        ["boardTheme"] => crate::said::CHECK_INVALID_BOARD_THEME,
+        ["lightTheme" | "darkTheme"] => crate::said::CHECK_INVALID_COLOUR_THEME,
+        ["pieceSet"] => crate::said::CHECK_INVALID_PIECE_SET,
+        ["pieceAnimation"] => crate::said::CHECK_INVALID_PIECE_ANIMATION,
+        ["coordinates"] => crate::said::CHECK_INVALID_COORDINATES_MODE,
+        ["soundEnabled"] => crate::said::CHECK_INVALID_SOUND_SETTING,
+        ["soundVolume"] => crate::said::CHECK_INVALID_SOUND_VOLUME,
+        ["enginePath"] => crate::said::CHECK_INVALID_ENGINE_PATH,
+        ["premove" | "premoveQueue"] => crate::said::CHECK_INVALID_PREMOVE_SETTING,
+        ["promotion"] => crate::said::CHECK_INVALID_PROMOTION_SETTING,
+        ["showLegalMoves"] => crate::said::CHECK_INVALID_LEGAL_MOVES_SETTING,
+        ["highlightMoves"] => crate::said::CHECK_INVALID_HIGHLIGHT_SETTING,
+        ["reduceMotion"] => crate::said::CHECK_INVALID_MOTION_SETTING,
+        ["voicePushToTalk" | "voiceConfirmMoves" | "voiceHistory"] => {
+            crate::said::CHECK_INVALID_VOICE_SETTING
         }
-        ["engineLevels"] => "Invalid computer levels.",
-        ["engineLevels", "[]"] => "Invalid engine level.",
-        ["reviewAuto" | "reviewOnBattery"] => "Invalid review setting.",
-        ["receiveChallenges"] => "Invalid challenge setting.",
-        ["onlineChat"] => "Invalid chat setting.",
-        ["correspondencePoll"] => "Invalid correspondence check interval.",
-        ["zenMode"] => "Invalid zen mode setting.",
-        ["blindfold"] => "Invalid blindfold setting.",
-        ["cloudEval"] => "Invalid cloud evaluation setting.",
-        ["showOpeningName"] => "Invalid opening name setting.",
-        ["swipeNavigation" | "swipeIndicator"] => "Invalid swipe setting.",
-        ["puzzleAutoNext"] => "Invalid puzzle setting.",
-        ["confirmCorrespondence" | "confirmEveryMove"] => "Invalid move confirmation setting.",
-        ["figurineNotation"] => "Invalid notation setting.",
-        ["openAtLogin" | "closeAction" | "showTrayIcon"] => "Invalid background setting.",
+        ["updateAutoCheck" | "updateAutoDownload" | "updateInstallOnQuit" | "updateShowNotes"] => {
+            crate::said::CHECK_INVALID_UPDATE_SETTING
+        }
+        ["engineLevels"] => crate::said::CHECK_INVALID_COMPUTER_LEVELS,
+        ["engineLevels", "[]"] => crate::said::CHECK_INVALID_ENGINE_LEVEL,
+        ["reviewAuto" | "reviewOnBattery"] => crate::said::CHECK_INVALID_REVIEW_SETTING,
+        ["receiveChallenges"] => crate::said::CHECK_INVALID_CHALLENGE_SETTING,
+        ["onlineChat"] => crate::said::CHECK_INVALID_CHAT_SETTING,
+        ["correspondencePoll"] => crate::said::CHECK_INVALID_CORRESPONDENCE_CHECK_INTERVAL,
+        ["zenMode"] => crate::said::CHECK_INVALID_ZEN_MODE_SETTING,
+        ["blindfold"] => crate::said::CHECK_INVALID_BLINDFOLD_SETTING,
+        ["cloudEval"] => crate::said::CHECK_INVALID_CLOUD_EVALUATION_SETTING,
+        ["showOpeningName"] => crate::said::CHECK_INVALID_OPENING_NAME_SETTING,
+        ["swipeNavigation" | "swipeIndicator"] => crate::said::CHECK_INVALID_SWIPE_SETTING,
+        ["puzzleAutoNext"] => crate::said::CHECK_INVALID_PUZZLE_SETTING,
+        ["confirmCorrespondence" | "confirmEveryMove"] => {
+            crate::said::CHECK_INVALID_MOVE_CONFIRMATION_SETTING
+        }
+        ["figurineNotation"] => crate::said::CHECK_INVALID_NOTATION_SETTING,
+        ["openAtLogin" | "closeAction" | "showTrayIcon"] => {
+            crate::said::CHECK_INVALID_BACKGROUND_SETTING
+        }
         ["notificationsEnabled"] => NOTIFY,
         [key] if key.starts_with("notify") => NOTIFY,
-        _ => "Invalid settings.",
+        _ => crate::said::CHECK_INVALID_SETTINGS,
     })
 }
 
 /// A wire value of a settings choice the checks passed, as its enum.
 fn chosen<T: serde::de::DeserializeOwned>(text: String) -> Result<T, Refusal> {
-    serde_json::from_value(serde_json::Value::String(text)).map_err(|error| error.to_string())
+    serde_json::from_value(serde_json::Value::String(text))
+        .map_err(|error| crate::said::Said::data(error.to_string()))
 }
 
 /// The core's settings as sent: their strings checked one by one, for their messages.
@@ -241,13 +248,23 @@ struct SentCoreSettings {
 /// The core's settings after the engine path, checked in their order. The computer levels are
 /// kept in the ladder's order, without repeats; at least one must be chosen.
 fn core_settings(sent: SentCoreSettings) -> Result<CoreSettingsFields, Refusal> {
-    max_chars(&sent.engine_path, 4096, Some("Invalid engine path."), "")?;
+    max_chars(
+        &sent.engine_path,
+        4096,
+        Some(crate::said::CHECK_INVALID_ENGINE_PATH),
+        "",
+    )?;
     for level in &sent.engine_levels {
-        one_of(level, ENGINE_LEVELS, Some("Invalid engine level."), "")?;
+        one_of(
+            level,
+            ENGINE_LEVELS,
+            Some(crate::said::CHECK_INVALID_ENGINE_LEVEL),
+            "",
+        )?;
     }
     ensure(
         !sent.engine_levels.is_empty(),
-        Some("Keep at least one computer level."),
+        Some(crate::said::CHECK_KEEP_AT_LEAST_ONE_COMPUTER_LEVEL),
         "",
         String::new,
     )?;
@@ -259,10 +276,10 @@ fn core_settings(sent: SentCoreSettings) -> Result<CoreSettingsFields, Refusal> 
     one_of(
         &sent.review_auto,
         REVIEW_AUTO,
-        Some("Invalid review setting."),
+        Some(crate::said::CHECK_INVALID_REVIEW_SETTING),
         "",
     )?;
-    let poll = Some("Invalid correspondence check interval.");
+    let poll = Some(crate::said::CHECK_INVALID_CORRESPONDENCE_CHECK_INTERVAL);
     within(sent.correspondence_poll, 0, 120, poll, "")?;
     Ok(CoreSettingsFields {
         engine_path: sent.engine_path,
@@ -365,7 +382,7 @@ fn platform_close() -> String {
     "default".into()
 }
 
-fn theme_setting(id: &str, msg: &'static str) -> Result<(), Refusal> {
+fn theme_setting(id: &str, msg: crate::said::Said) -> Result<(), Refusal> {
     matches(id, patterns::theme_id, Some(msg), "", "")
 }
 
@@ -377,7 +394,7 @@ impl TryFrom<Value> for SettingsFilePath {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const PATH: &str = "Choose a .json file.";
+        const PATH: crate::said::Said = crate::said::CHECK_CHOOSE_A_JSON_FILE;
         let path: String = decode(value, |_| Some(PATH))?;
         ensure(
             std::path::Path::new(&path).is_absolute()
@@ -397,22 +414,27 @@ impl TryFrom<Value> for Settings {
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
         let s: SentSettings = decode(value, settings_messages)?;
-        one_of(&s.appearance, APPEARANCES, Some("Invalid appearance."), "")?;
-        theme_setting(&s.board_theme, "Invalid board theme.")?;
-        theme_setting(&s.light_theme, "Invalid colour theme.")?;
-        theme_setting(&s.dark_theme, "Invalid colour theme.")?;
-        theme_setting(&s.piece_set, "Invalid piece set.")?;
-        let animation = Some("Invalid piece animation.");
+        one_of(
+            &s.appearance,
+            APPEARANCES,
+            Some(crate::said::CHECK_INVALID_APPEARANCE),
+            "",
+        )?;
+        theme_setting(&s.board_theme, crate::said::CHECK_INVALID_BOARD_THEME)?;
+        theme_setting(&s.light_theme, crate::said::CHECK_INVALID_COLOUR_THEME)?;
+        theme_setting(&s.dark_theme, crate::said::CHECK_INVALID_COLOUR_THEME)?;
+        theme_setting(&s.piece_set, crate::said::CHECK_INVALID_PIECE_SET)?;
+        let animation = Some(crate::said::CHECK_INVALID_PIECE_ANIMATION);
         one_of(&s.piece_animation, PIECE_ANIMATIONS, animation, "")?;
-        let coordinates = Some("Invalid coordinates mode.");
+        let coordinates = Some(crate::said::CHECK_INVALID_COORDINATES_MODE);
         one_of(&s.coordinates, COORDINATE_MODES, coordinates, "")?;
         ensure(
             s.sound_volume.is_finite(),
-            Some("Invalid sound volume."),
+            Some(crate::said::CHECK_INVALID_SOUND_VOLUME),
             "",
             String::new,
         )?;
-        let promotion = Some("Invalid promotion setting.");
+        let promotion = Some(crate::said::CHECK_INVALID_PROMOTION_SETTING);
         let core = SentCoreSettings {
             engine_path: s.engine_path,
             engine_levels: s.engine_levels,
@@ -424,9 +446,14 @@ impl TryFrom<Value> for Settings {
             cloud_eval: s.cloud_eval,
             voice_history: s.voice_history,
         };
-        max_chars(&core.engine_path, 4096, Some("Invalid engine path."), "")?;
+        max_chars(
+            &core.engine_path,
+            4096,
+            Some(crate::said::CHECK_INVALID_ENGINE_PATH),
+            "",
+        )?;
         one_of(&s.promotion, PROMOTION_MODES, promotion, "")?;
-        let close = Some("Invalid background setting.");
+        let close = Some(crate::said::CHECK_INVALID_BACKGROUND_SETTING);
         one_of(&s.close_action, CLOSE_ACTIONS, close, "")?;
         Ok(Settings(SettingsFields {
             core: core_settings(core)?,
@@ -481,7 +508,7 @@ impl TryFrom<Value> for Settings {
 
 /* ── Synced games ── */
 
-const GAME_SEARCH: &str = "Invalid game search.";
+const GAME_SEARCH: crate::said::Said = crate::said::CHECK_INVALID_GAME_SEARCH;
 const MAX_SAFE: u64 = 9_007_199_254_740_991;
 
 impl TryFrom<Value> for GamePageQuery {
@@ -490,8 +517,8 @@ impl TryFrom<Value> for GamePageQuery {
     fn try_from(value: Value) -> Result<Self, Refusal> {
         let mut query: GamePageQueryFields = decode(value, |keys| match keys {
             ["account"] => Some(USERNAME),
-            ["offset"] => Some("Invalid game offset."),
-            ["limit"] => Some("Invalid game page size."),
+            ["offset"] => Some(crate::said::CHECK_INVALID_GAME_OFFSET),
+            ["limit"] => Some(crate::said::CHECK_INVALID_GAME_PAGE_SIZE),
             ["search"] => Some(GAME_SEARCH),
             _ => None,
         })?;
@@ -501,12 +528,24 @@ impl TryFrom<Value> for GamePageQuery {
         if let Some(search) = query.search.take() {
             let search = search.trim();
             if search.chars().count() > 100 {
-                return Err(GAME_SEARCH.into());
+                return Err(GAME_SEARCH);
             }
             query.search = (!search.is_empty()).then(|| search.to_string());
         }
-        within(query.offset, 0, MAX_SAFE, Some("Invalid game offset."), "")?;
-        within(query.limit, 1, 100, Some("Invalid game page size."), "")?;
+        within(
+            query.offset,
+            0,
+            MAX_SAFE,
+            Some(crate::said::CHECK_INVALID_GAME_OFFSET),
+            "",
+        )?;
+        within(
+            query.limit,
+            1,
+            100,
+            Some(crate::said::CHECK_INVALID_GAME_PAGE_SIZE),
+            "",
+        )?;
         Ok(GamePageQuery(query))
     }
 }
@@ -527,9 +566,9 @@ impl TryFrom<Value> for InsightsQuery {
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
         let sent: SentInsightsQuery = decode(value, |keys| match keys {
-            [] => Some("Invalid insights filter."),
+            [] => Some(crate::said::CHECK_INVALID_INSIGHTS_FILTER),
             ["account"] => Some(USERNAME),
-            ["days"] => Some("Invalid period."),
+            ["days"] => Some(crate::said::CHECK_INVALID_PERIOD),
             _ => None,
         })?;
         let account = game_account(&sent.account, "account")?;
@@ -553,8 +592,8 @@ impl TryFrom<Value> for InsightsFilters {
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
         let sent: SentInsightsFilters = decode(value, |keys| match keys {
-            [] => Some("Invalid insights filter."),
-            ["days"] => Some("Invalid period."),
+            [] => Some(crate::said::CHECK_INVALID_INSIGHTS_FILTER),
+            ["days"] => Some(crate::said::CHECK_INVALID_PERIOD),
             _ => None,
         })?;
         insights_filters(sent.speed, sent.rated, sent.days, sent.variant).map(InsightsFilters)
@@ -577,11 +616,22 @@ fn insights_filters(
         None => None,
     };
     if let Some(days) = days {
-        within(days, 1, 3650, Some("Invalid period."), "days")?;
+        within(
+            days,
+            1,
+            3650,
+            Some(crate::said::CHECK_INVALID_PERIOD),
+            "days",
+        )?;
     }
     let variant = match variant {
         Some(key) => {
-            one_of(&key, VARIANTS, Some("Invalid variant."), "variant")?;
+            one_of(
+                &key,
+                VARIANTS,
+                Some(crate::said::CHECK_INVALID_VARIANT),
+                "variant",
+            )?;
             kchess_domain::variant::Variant::from_key(&key)
         }
         None => None,

@@ -6,6 +6,7 @@ use crate::voice::moves::{Action, Reply, Turn};
 use gpui_kit::*;
 use kchess_domain::variant::Setup;
 use kchess_domain::voice::AnalysisCommand;
+use kchess_ui::text;
 use kchess_ui_nav::page::page_key;
 
 impl AnalysisPage {
@@ -115,7 +116,7 @@ impl AnalysisPage {
             |text| {
                 let said = kchess_domain::voice::analysis_command(text)?;
                 let feedback = if said == AnalysisCommand::Best && best.is_none() {
-                    "The engine has no move yet".to_string()
+                    text::analysis::THE_ENGINE_HAS_NO_MOVE_YET.to_string()
                 } else {
                     format!("“{text}”")
                 };

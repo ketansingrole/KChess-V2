@@ -2,12 +2,14 @@
 //! the engine, the moves played, and what went wrong.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_domain::variant::{Setup, Variant};
+use kchess_ui::direction::h_flex;
 use kchess_ui::icon;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui_nav::link::Link;
 use shakmaty::variant::VariantPosition;
@@ -69,11 +71,11 @@ impl BooksPage {
                     .outline()
                     .icon(icon("arrow-left-right"))
                     .label(if turn == Color::White {
-                        "White to move"
+                        text::books::WHITE_TO_MOVE
                     } else {
-                        "Black to move"
+                        text::books::BLACK_TO_MOVE
                     })
-                    .tooltip("Switch the side to move")
+                    .tooltip(text::books::SWITCH_THE_SIDE_TO_MOVE)
                     .disabled(!at_diagram)
                     .on_click(cx.listener(|this, _, _, cx| this.switch_side(cx))),
             )
@@ -83,7 +85,7 @@ impl BooksPage {
                     .size(kchess_ui::widgets::ICON_TARGET)
                     .ghost()
                     .icon(icon("arrow-up-down"))
-                    .accessibility_label("Flip board")
+                    .accessibility_label(text::FLIP_BOARD)
                     .disabled(!has_position)
                     .on_click(cx.listener(|this, _, _, cx| this.flip(cx))),
             )
@@ -92,7 +94,7 @@ impl BooksPage {
                     .small()
                     .ghost()
                     .icon(icon("pencil-ruler"))
-                    .label("Edit position")
+                    .label(text::books::EDIT_POSITION)
                     .disabled(!has_position && self.unreadable_fen.is_none())
                     .on_click(leave(Self::to_edit, |(setup, orientation), window, cx| {
                         kchess_ui_nav::link::follow(
@@ -107,7 +109,7 @@ impl BooksPage {
                     .small()
                     .ghost()
                     .icon(icon("microscope"))
-                    .label("Analyse")
+                    .label(text::books::ANALYSE)
                     .disabled(!has_position)
                     .on_click(leave(
                         Self::to_analyse,
@@ -131,7 +133,7 @@ impl BooksPage {
                     .small()
                     .outline()
                     .icon(icon("undo-2"))
-                    .label("Take back")
+                    .label(text::books::TAKE_BACK)
                     .on_click(cx.listener(|this, _, _, cx| this.take_back(cx))),
             )
             .child(
@@ -139,7 +141,7 @@ impl BooksPage {
                     .small()
                     .ghost()
                     .icon(icon("rotate-ccw"))
-                    .label("Back to the diagram")
+                    .label(text::books::BACK_TO_THE_DIAGRAM)
                     .on_click(cx.listener(|this, _, _, cx| this.restart(cx))),
             )
     }
@@ -162,7 +164,9 @@ impl BooksPage {
                     orientation: study.orientation,
                     lines: self.engine.lines(),
                     pending: LINES as usize,
-                    ended: ended.map(|_| "Nothing to analyse"),
+                    ended: ended
+                        .map(|_| text::books::NOTHING_TO_ANALYSE)
+                        .map(kchess_ui::text::Message::as_str),
                 },
                 std::rc::Rc::new(move |pv: &[String], at, _: &mut Window, cx: &mut App| {
                     let moves = pv[..(at + 1).min(pv.len())].to_vec();
@@ -215,7 +219,10 @@ impl BooksPage {
             .child(head)
             .children(lines)
             .when(doubtful, |panel| {
-                panel.child(widgets::hint("Check the ringed squares", palette))
+                panel.child(widgets::hint(
+                    text::books::CHECK_THE_RINGED_SQUARES,
+                    palette,
+                ))
             })
             .when_some(moves, |panel, moves| {
                 panel.child(
@@ -236,7 +243,10 @@ impl BooksPage {
                 )
             })
             .when(!has_position && self.book.is_some(), |panel| {
-                panel.child(widgets::hint("Click a diagram to set it up", palette))
+                panel.child(widgets::hint(
+                    text::books::CLICK_A_DIAGRAM_TO_SET_IT,
+                    palette,
+                ))
             })
     }
 }

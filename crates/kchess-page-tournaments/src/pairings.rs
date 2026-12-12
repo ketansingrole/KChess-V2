@@ -6,7 +6,7 @@
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::select::{Select, SelectState};
-use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Variant;
@@ -16,8 +16,11 @@ use kchess_contracts::types::{
     BulkClock, BulkPair, BulkPairing, BulkRule, NewBulkPairing, NewBulkPairingFields, Reply,
 };
 use kchess_ui::dialog_size::DialogSize;
+use kchess_ui::direction::h_flex;
 use kchess_ui::notice::PushNotice as _;
+use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui_nav::link::{Link, follow};
 
@@ -34,32 +37,32 @@ type Choices = Entity<SelectState<Vec<Choice>>>;
 const CORRESPONDENCE: &str = "correspondence";
 const DAYS: [u32; 7] = [1, 2, 3, 5, 7, 10, 14];
 /// Minutes from now the games are created.
-const PAIR_IN: [(u32, &str); 8] = [
-    (0, "Now"),
-    (5, "In 5 min"),
-    (15, "In 15 min"),
-    (30, "In 30 min"),
-    (60, "In 1 h"),
-    (180, "In 3 h"),
-    (720, "In 12 h"),
-    (1440, "In 24 h"),
+const PAIR_IN: [(u32, kchess_ui::text::Message); 8] = [
+    (0, text::tournaments::NOW),
+    (5, text::tournaments::IN_5_MIN),
+    (15, text::tournaments::IN_15_MIN),
+    (30, text::tournaments::IN_30_MIN),
+    (60, text::tournaments::IN_1_H),
+    (180, text::tournaments::IN_3_H),
+    (720, text::tournaments::IN_12_H),
+    (1440, text::tournaments::IN_24_H),
 ];
 /// When the clocks start: when the players move, or minutes after the games are created.
 const WHEN_THEY_MOVE: &str = "move";
-const CLOCKS_START: [(&str, &str); 4] = [
-    (WHEN_THEY_MOVE, "When the players move"),
-    ("0", "With the games"),
-    ("1", "1 min after"),
-    ("5", "5 min after"),
+const CLOCKS_START: [(&str, kchess_ui::text::Message); 4] = [
+    (WHEN_THEY_MOVE, text::tournaments::WHEN_THE_PLAYERS_MOVE),
+    ("0", text::tournaments::WITH_THE_GAMES),
+    ("1", text::tournaments::N1_MIN_AFTER),
+    ("5", text::tournaments::N5_MIN_AFTER),
 ];
 
 fn rule_label(rule: BulkRule) -> &'static str {
     match rule {
-        BulkRule::NoAbort => "No aborting",
-        BulkRule::NoRematch => "No rematches",
-        BulkRule::NoGiveTime => "No giving time",
-        BulkRule::NoClaimWin => "No claiming a win",
-        BulkRule::NoEarlyDraw => "No early draws",
+        BulkRule::NoAbort => text::tournaments::NO_ABORTING.as_str(),
+        BulkRule::NoRematch => text::tournaments::NO_REMATCHES.as_str(),
+        BulkRule::NoGiveTime => text::tournaments::NO_GIVING_TIME.as_str(),
+        BulkRule::NoClaimWin => text::tournaments::NO_CLAIMING_A_WIN.as_str(),
+        BulkRule::NoEarlyDraw => text::tournaments::NO_EARLY_DRAWS.as_str(),
     }
 }
 
@@ -71,7 +74,7 @@ fn clock_label(bulk: &BulkPairing) -> String {
             widgets::clock_minutes(f64::from(clock.limit) / 60.),
             clock.increment
         ),
-        None => "Correspondence".into(),
+        None => text::SPEED_CORRESPONDENCE.into(),
     }
 }
 
@@ -127,7 +130,7 @@ impl BulkPairings {
         });
         widgets::open_dialog(window, cx, move |dialog, _, _| {
             dialog
-                .title("Bulk pairings")
+                .title(text::tournaments::BULK_PAIRINGS)
                 .w(DialogSize::Large)
                 .child(view.clone())
         });
@@ -203,7 +206,7 @@ impl BulkPairings {
         }));
         self.act(
             request,
-            |_, _, window, cx| window.push_notice("Clocks started", cx),
+            |_, _, window, cx| window.push_notice(text::tournaments::CLOCKS_STARTED, cx),
             window,
             cx,
         );
@@ -226,7 +229,7 @@ impl BulkPairings {
         }));
         self.act(
             request,
-            |_, _, window, cx| window.push_notice("Clocks started", cx),
+            |_, _, window, cx| window.push_notice(text::tournaments::CLOCKS_STARTED, cx),
             window,
             cx,
         );
@@ -243,10 +246,8 @@ impl BulkPairings {
     }
 
     fn save_games(&mut self, bulk: &BulkPairing, window: &mut Window, cx: &mut Context<Self>) {
-        let name = format!(
-            "Bulk pairing {}",
-            kchess_ui::dates::start_field(bulk.pair_at as f64)
-        );
+        let name =
+            text::tournaments::bulk_pairing(kchess_ui::dates::start_field(bulk.pair_at as f64));
         let request = cx.global::<AppCore>().request(calls::build(|| {
             Ok(calls::BulkPairingGames {
                 account: Username::new(self.account.clone())?,
@@ -257,7 +258,10 @@ impl BulkPairings {
         self.act(
             request,
             |_, saved, window, cx| {
-                window.push_notice(format!("Saved the games to {}", saved.database.name), cx)
+                window.push_notice(
+                    text::tournaments::saved_the_games_to(&saved.database.name),
+                    cx,
+                )
             },
             window,
             cx,
@@ -277,10 +281,15 @@ impl BulkPairings {
         let clock = select(
             CLOCKS
                 .iter()
-                .map(|m| Choice::new(m.to_string(), format!("{} min", widgets::clock_minutes(*m))))
+                .map(|m| {
+                    Choice::new(
+                        m.to_string(),
+                        text::tournaments::min_2(widgets::clock_minutes(*m)),
+                    )
+                })
                 .chain(std::iter::once(Choice::new(
                     CORRESPONDENCE,
-                    "Correspondence",
+                    text::SPEED_CORRESPONDENCE,
                 )))
                 .collect(),
             "10".into(),
@@ -296,7 +305,7 @@ impl BulkPairings {
         );
         let days = select(
             DAYS.iter()
-                .map(|d| Choice::new(d.to_string(), format!("{d} days")))
+                .map(|d| Choice::new(d.to_string(), text::tournaments::days(d)))
                 .collect(),
             "3".into(),
             cx,
@@ -304,7 +313,9 @@ impl BulkPairings {
         let variant = select(
             kchess_domain::variant::Variant::ALL
                 .iter()
-                .map(|variant| Choice::new(variant.as_str(), variant.label()))
+                .map(|variant| {
+                    Choice::new(variant.as_str(), text::variant_named(*variant).as_str())
+                })
                 .collect(),
             "standard".into(),
             cx,
@@ -325,7 +336,13 @@ impl BulkPairings {
             WHEN_THEY_MOVE.into(),
             cx,
         );
-        let fen = cx.new(|cx| InputState::new(window, cx).placeholder("The usual start"));
+        let fen = cx.new(|cx| {
+            InputState::new(window, cx).placeholder_in_language(
+                text::tournaments::THE_USUAL_START,
+                window,
+                cx,
+            )
+        });
         self.form = Some(Form {
             pairs: Vec::new(),
             clock,
@@ -442,7 +459,7 @@ impl BulkPairings {
             |this, created, window, cx| {
                 this.form = None;
                 window.push_notice(
-                    format!("Scheduled {} games", created.games.len().max(1)),
+                    text::tournaments::scheduled_games(created.games.len().max(1)),
                     cx,
                 );
             },
@@ -460,7 +477,7 @@ impl BulkPairings {
         self.needs_reconnect().then(|| {
             widgets::reconnect_banner(
                 "bulk-reconnect",
-                format!("Connect @{} again to allow bulk pairings", self.account),
+                text::tournaments::connect_again_to_allow_bulk_pairings(&self.account),
                 true,
             )
             .into_any_element()
@@ -481,7 +498,7 @@ impl BulkPairings {
                         .small()
                         .outline()
                         .icon(icon("timer"))
-                        .label("Start clocks")
+                        .label(text::tournaments::START_CLOCKS)
                         .disabled(busy)
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.start_clocks(start_id.clone(), window, cx)
@@ -492,7 +509,7 @@ impl BulkPairings {
                         .small()
                         .outline()
                         .icon(icon("database"))
-                        .label("Save games")
+                        .label(text::tournaments::SAVE_GAMES)
                         .disabled(busy)
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.save_games(&saved, window, cx)
@@ -506,11 +523,10 @@ impl BulkPairings {
                         .small()
                         .outline()
                         .icon(icon("x"))
-                        .label("Cancel pairing")
-                        .accessibility_label(SharedString::from(format!(
-                            "Cancel the pairing at {}",
-                            time_label(bulk.pair_at)
-                        )))
+                        .label(text::tournaments::CANCEL_PAIRING)
+                        .accessibility_label(SharedString::from(
+                            text::tournaments::cancel_the_pairing_at(time_label(bulk.pair_at)),
+                        ))
                         .disabled(busy)
                         .on_click(move |_, window, cx| {
                             let (page, id) = (page.clone(), cancel_id.clone());
@@ -518,9 +534,12 @@ impl BulkPairings {
                                 window,
                                 cx,
                                 gpui_kit::component::button::ButtonVariant::Danger,
-                                "Cancel this bulk pairing?",
-                                "Its games will not be created.",
-                                ("Cancel pairing", "Keep pairing"),
+                                text::tournaments::CANCEL_THIS_BULK_PAIRING,
+                                text::tournaments::ITS_GAMES_WILL_NOT_BE_CREATED,
+                                (
+                                    text::tournaments::CANCEL_PAIRING,
+                                    text::tournaments::KEEP_PAIRING,
+                                ),
                                 move |window, cx| {
                                     let id = id.clone();
                                     page.update(cx, |this, cx| this.cancel(id, window, cx)).ok();
@@ -562,7 +581,7 @@ impl BulkPairings {
                     .small()
                     .ghost()
                     .icon(icon("eye"))
-                    .label("Open")
+                    .label(text::DROP_TO_OPEN)
                     .on_click(move |_, window, cx| {
                         follow(Link::OnlineGame(open_id.clone()), window, cx)
                     }),
@@ -575,10 +594,10 @@ impl BulkPairings {
                         .small()
                         .ghost()
                         .icon(icon("timer"))
-                        .label("Start clocks")
-                        .accessibility_label(SharedString::from(format!(
-                            "Start the clocks of @{white} – @{black}"
-                        )))
+                        .label(text::tournaments::START_CLOCKS)
+                        .accessibility_label(SharedString::from(
+                            text::tournaments::start_the_clocks_of(&white, &black),
+                        ))
                         .disabled(busy)
                         .on_click(cx.listener(
                             move |this, _, window, cx| {
@@ -605,25 +624,24 @@ impl BulkPairings {
     ) -> Div {
         let players = Self::players(cx);
         let paired = bulk.paired_at.is_some();
-        let variant = bulk.variant.label();
+        let variant = text::variant_key_named(bulk.variant.as_str());
         let summary = format!(
-            "{} {} · {} · {} · {}",
-            bulk.games.len(),
-            if bulk.games.len() == 1 {
-                "game"
-            } else {
-                "games"
-            },
+            "{} · {} · {} · {}",
+            text::games_count(text::Count::from(bulk.games.len())),
             clock_label(bulk),
             variant,
-            if bulk.rated { "Rated" } else { "Casual" },
+            if bulk.rated {
+                text::tournaments::RATED
+            } else {
+                text::tournaments::CASUAL
+            },
         );
         let mut when = match bulk.paired_at {
-            Some(at) => format!("Paired {}", time_label(at)),
-            None => format!("Pairs at {}", time_label(bulk.pair_at)),
+            Some(at) => text::tournaments::paired(time_label(at)),
+            None => text::tournaments::pairs_at(time_label(bulk.pair_at)),
         };
         if let Some(at) = bulk.start_clocks_at {
-            when.push_str(&format!(" · Clocks start {}", time_label(at)));
+            when.push_str(&text::tournaments::clocks_start(time_label(at)));
         }
         let actions = self.bulk_actions(index, bulk, cx);
         let games = bulk.games.iter().enumerate().map(|(game_index, game)| {
@@ -655,9 +673,9 @@ impl BulkPairings {
         let players = Self::players(cx);
         let bulks = self.list.clone().unwrap_or_default();
         let status = if self.list.is_none() {
-            (!self.needs_reconnect()).then_some("Loading…")
+            (!self.needs_reconnect()).then_some(text::tournaments::LOADING)
         } else if bulks.is_empty() {
-            Some("None scheduled")
+            Some(text::tournaments::NONE_SCHEDULED)
         } else {
             None
         };
@@ -679,19 +697,18 @@ impl BulkPairings {
                 self.acting
                     .error()
                     .or(self.loading.error())
-                    .cloned()
                     .map(|error| ("bulk-error", error)),
                 None,
                 [
                     Button::new("bulk-close")
                         .ghost()
-                        .label("Close")
+                        .label(text::tournaments::CLOSE)
                         .on_click(|_, window, cx| window.close_dialog(cx))
                         .into_any_element(),
                     Button::new("bulk-new")
                         .primary()
                         .icon(icon("plus"))
-                        .label("New bulk pairing")
+                        .label(text::tournaments::NEW_BULK_PAIRING)
                         // Two players at least, each a connected account.
                         .disabled(players.len() < 2 || self.needs_reconnect())
                         .on_click(cx.listener(|this, _, window, cx| this.new_pairing(window, cx)))
@@ -706,19 +723,25 @@ impl BulkPairings {
         h_flex()
             .gap(space::S)
             .items_center()
-            .child(div().flex_1().child(
-                Select::new(&row.white).accessibility_label(SharedString::from(format!(
-                    "White in game {}",
-                    index + 1
-                ))),
-            ))
-            .child(div().text_size(font::BODY).child("vs"))
-            .child(div().flex_1().child(
-                Select::new(&row.black).accessibility_label(SharedString::from(format!(
-                    "Black in game {}",
-                    index + 1
-                ))),
-            ))
+            .child(
+                div()
+                    .flex_1()
+                    .child(
+                        Select::new(&row.white).accessibility_label(SharedString::from(
+                            text::tournaments::white_in_game(index + 1),
+                        )),
+                    ),
+            )
+            .child(div().text_size(font::BODY).child(text::tournaments::VS))
+            .child(
+                div()
+                    .flex_1()
+                    .child(
+                        Select::new(&row.black).accessibility_label(SharedString::from(
+                            text::tournaments::black_in_game(index + 1),
+                        )),
+                    ),
+            )
             .when(several, |line| {
                 line.child(
                     Button::new(("bulk-remove-pair", index))
@@ -726,9 +749,8 @@ impl BulkPairings {
                         .size(kchess_ui::widgets::ICON_TARGET)
                         .ghost()
                         .icon(icon("x"))
-                        .accessibility_label(SharedString::from(format!(
-                            "Remove game {}",
-                            index + 1
+                        .accessibility_label(SharedString::from(text::tournaments::remove_game(
+                            index + 1,
                         )))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if let Some(form) = &mut this.form {
@@ -744,15 +766,12 @@ impl BulkPairings {
     fn form_footer(&self, form: &Form, palette: &Palette, cx: &Context<Self>) -> impl IntoElement {
         let busy = self.acting.busy();
         widgets::dialog_footer(
-            self.acting
-                .error()
-                .cloned()
-                .map(|error| ("bulk-error", error)),
+            self.acting.error().map(|error| ("bulk-error", error)),
             None,
             [
                 Button::new("bulk-back")
                     .ghost()
-                    .label("Back")
+                    .label(text::GO_BACK)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.form = None;
                         this.acting.clear_error();
@@ -762,7 +781,7 @@ impl BulkPairings {
                 Button::new("bulk-schedule")
                     .primary()
                     .icon(icon("swords"))
-                    .label("Schedule games")
+                    .label(text::tournaments::SCHEDULE_GAMES)
                     .loading(busy)
                     .disabled(busy || form.pairs.is_empty())
                     .on_click(cx.listener(|this, _, window, cx| this.schedule(window, cx)))
@@ -777,6 +796,14 @@ impl BulkPairings {
         let standard = Self::chosen(&form.variant, cx) == "standard";
         let several = form.pairs.len() > 1;
         let pair = |a: Div, b: Div| h_flex().gap(space::L).child(a.flex_1()).child(b.flex_1());
+        let chosen = |label: text::Message, choices| {
+            widgets::field(
+                label.as_str(),
+                Select::new(choices).accessibility_label(label),
+                None,
+                palette,
+            )
+        };
         let rows = form
             .pairs
             .iter()
@@ -788,14 +815,14 @@ impl BulkPairings {
         v_flex()
             .gap(space::M)
             .child(widgets::field(
-                "Games",
+                text::GAMES.as_str(),
                 v_flex().gap(space::S).children(rows).child(
                     h_flex().child(
                         Button::new("bulk-add-pair")
                             .small()
                             .outline()
                             .icon(icon("plus"))
-                            .label("Add game")
+                            .label(text::tournaments::ADD_GAME)
                             .disabled(form.pairs.len() >= 500)
                             .on_click(cx.listener(|this, _, window, cx| this.add_pair(window, cx))),
                     ),
@@ -804,66 +831,42 @@ impl BulkPairings {
                 palette,
             ))
             .child(pair(
-                widgets::field(
-                    "Clock",
-                    Select::new(&form.clock).accessibility_label("Clock"),
-                    None,
-                    palette,
-                ),
+                chosen(text::tournaments::CLOCK, &form.clock),
                 if correspondence {
-                    widgets::field(
-                        "Days per move",
-                        Select::new(&form.days).accessibility_label("Days per move"),
-                        None,
-                        palette,
-                    )
+                    chosen(text::tournaments::DAYS_PER_MOVE, &form.days)
                 } else {
-                    widgets::field(
-                        "Increment",
-                        Select::new(&form.increment).accessibility_label("Increment"),
-                        None,
-                        palette,
-                    )
+                    chosen(text::tournaments::INCREMENT, &form.increment)
                 },
             ))
             .child(pair(
-                widgets::field(
-                    "Variant",
-                    Select::new(&form.variant).accessibility_label("Variant"),
-                    None,
-                    palette,
-                ),
-                widgets::field(
-                    "Games start",
-                    Select::new(&form.pair_in).accessibility_label("Games start"),
-                    None,
-                    palette,
-                ),
+                chosen(text::tournaments::VARIANT, &form.variant),
+                chosen(text::tournaments::GAMES_START, &form.pair_in),
             ))
             .when(!correspondence, |column| {
-                column.child(widgets::field(
-                    "Clocks start",
-                    Select::new(&form.clocks_start).accessibility_label("Clocks start"),
-                    None,
-                    palette,
+                column.child(chosen(
+                    text::tournaments::CLOCKS_START_2,
+                    &form.clocks_start,
                 ))
             })
             .when(standard, |column| {
                 column.child(widgets::field(
-                    "Starting position (FEN)",
-                    Input::new(&form.fen).aria_label("Starting position (FEN)"),
+                    text::tournaments::STARTING_POSITION_FEN.as_str(),
+                    Input::new(&form.fen).aria_label(text::tournaments::STARTING_POSITION_FEN),
                     None,
                     palette,
                 ))
             })
             .child(form_switch(
-                ("bulk-rated", "Rated"),
+                ("bulk-rated", text::tournaments::RATED.as_str()),
                 form.rated,
                 |form, on| form.rated = on,
                 cx,
             ))
             .child(form_switch(
-                ("bulk-message", "Message the players their game"),
+                (
+                    "bulk-message",
+                    text::tournaments::MESSAGE_THE_PLAYERS_THEIR_GAME.as_str(),
+                ),
                 form.message,
                 |form, on| form.message = on,
                 cx,

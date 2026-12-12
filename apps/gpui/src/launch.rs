@@ -1,12 +1,15 @@
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::text;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
-use gpui_kit::component::{ActiveTheme as _, TitleBar, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, TitleBar, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::Level;
 use kchess_contracts::types::Appearance;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
 use kchess_ui::theme::{DEFAULT_THEME, Palette, ThemeChoice};
 use kchess_ui_nav::shell::TOPBAR_HEIGHT;
@@ -344,7 +347,7 @@ impl Render for Skeleton {
                         .flex_none()
                         .h_full()
                         .bg(theme.sidebar)
-                        .border_r_1()
+                        .border_end_1()
                         .border_color(theme.border)
                         .child(crate::shell::title_bar("launch-sidebar-header").h(TOPBAR_HEIGHT)),
                 )
@@ -361,7 +364,7 @@ impl Render for Skeleton {
                             .p(space::XXL)
                             .child(crate::widgets::loading_rows(
                                 "launch-loading",
-                                "Starting KChess…",
+                                text::app::STARTING_KCHESS,
                                 6,
                                 &palette,
                             )),

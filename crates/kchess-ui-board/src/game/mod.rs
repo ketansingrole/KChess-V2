@@ -31,6 +31,7 @@ pub const CLOCKS: &[(&str, Option<(f64, f64)>)] = &[
 pub const STANDARD_FEN: &str = kchess_domain::rules::INITIAL_FEN;
 
 use kchess_domain::variant::{Setup, Variant};
+use kchess_ui::text;
 
 pub use kchess_domain::variant::{pgn_analysable, pgn_variant};
 
@@ -75,8 +76,8 @@ pub fn chess960(n: i64) -> String {
 }
 
 /// Why a position cannot be played, in the words the board editor uses.
-pub fn position_problem(fen: &str) -> Option<&'static str> {
-    kchess_domain::position::fen_problem(fen).map(kchess_domain::position::FenProblem::message)
+pub fn position_problem(fen: &str) -> Option<kchess_contracts::said::Said> {
+    kchess_domain::position::fen_problem(fen).map(|problem| problem.message())
 }
 
 /// An opening chosen to drill or opened lately, kept by the Openings page and Practice's
@@ -95,7 +96,7 @@ pub fn playable(setup: &Setup) -> bool {
 
 /// Why a typed FEN cannot start a new game of `variant`: what is wrong with a standard position,
 /// or that another variant's rules refuse it.
-pub fn setup_problem(variant: Variant, fen: &str) -> Option<&'static str> {
+pub fn setup_problem(variant: Variant, fen: &str) -> Option<kchess_contracts::said::Said> {
     if variant == Variant::Standard
         && let Some(problem) = position_problem(fen)
     {
@@ -103,7 +104,7 @@ pub fn setup_problem(variant: Variant, fen: &str) -> Option<&'static str> {
     }
     kchess_domain::rules::setup_start(variant, fen)
         .is_none()
-        .then_some("That FEN is not a legal position")
+        .then(|| text::board::THAT_FEN_IS_NOT_A_LEGAL.into())
 }
 
 /// A position's setup for a game started from it: Chess960 when it can still castle with a king
@@ -147,16 +148,16 @@ fn chess960_castling(fen: &str) -> bool {
 /// A variant's name ("King of the Hill") from its Lichess key ("kingOfTheHill"); the key itself
 /// for one KChess does not know.
 pub fn variant_label(key: &str) -> &str {
-    Variant::from_key(key).map_or(key, |variant| variant.label())
+    Variant::from_key(key).map_or(key, |variant| text::variant_named(variant).as_str())
 }
 
 /// What a game page names its start by: the variant ("Crazyhouse"), or "From position" for
 /// standard chess from another position; nothing for the ordinary game.
 pub fn setup_label(setup: &Setup) -> Option<&'static str> {
     if setup.variant == Variant::Standard {
-        (setup.fen != STANDARD_FEN).then_some("From position")
+        (setup.fen != STANDARD_FEN).then_some(text::board::FROM_POSITION.as_str())
     } else {
-        Some(setup.variant.label())
+        Some(text::variant_named(setup.variant).as_str())
     }
 }
 

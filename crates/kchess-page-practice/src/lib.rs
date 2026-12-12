@@ -11,6 +11,7 @@
 
 use kchess_hack as _;
 
+use kchess_ui::text;
 use kchess_ui::theme;
 use kchess_ui_app::{core, loading, log, prefs, reviews, settings, studies, timer};
 use kchess_ui_board::{
@@ -104,47 +105,62 @@ impl PageTab<PracticePage> for Tab {
     fn info(self) -> TabInfo {
         let (label, title, icon, keywords) = match self {
             Tab::Coordinates => (
-                "Coordinates",
-                "Board coordinates",
+                text::practice::COORDINATES,
+                text::practice::BOARD_COORDINATES,
                 "table-cell-center",
                 "squares names",
             ),
-            Tab::Colors => ("Square colours", "Square colours", "contrast", "light dark"),
-            Tab::Knight => ("Knight paths", "Knight paths", "crown", "knight tour"),
+            Tab::Colors => (
+                text::practice::SQUARE_COLOURS,
+                text::practice::SQUARE_COLOURS,
+                "contrast",
+                "light dark",
+            ),
+            Tab::Knight => (
+                text::practice::KNIGHT_PATHS,
+                text::practice::KNIGHT_PATHS,
+                "crown",
+                "knight tour",
+            ),
             Tab::Visualise => (
-                "Visualise",
-                "Visualise",
+                text::practice::VISUALISE,
+                text::practice::VISUALISE,
                 "eye",
                 "visualize blindfold calculate moves",
             ),
             Tab::Lessons => (
-                "Lessons",
-                "Lessons",
+                text::practice::LESSONS,
+                text::practice::LESSONS,
                 "book-open",
                 "learn basics rules pieces tactics fork pin skewer",
             ),
-            Tab::Endgames => ("Endgames", "Endgame drills", "chess-king", "mate technique"),
+            Tab::Endgames => (
+                text::practice::ENDGAMES,
+                text::practice::ENDGAME_DRILLS,
+                "chess-king",
+                "mate technique",
+            ),
             Tab::Openings => (
-                "Repertoire",
-                "Repertoire trainer",
+                text::practice::REPERTOIRE,
+                text::practice::REPERTOIRE_TRAINER,
                 "book-marked",
                 "opening drill study",
             ),
             Tab::Mistakes => (
-                "Your mistakes",
-                "Your mistakes",
+                text::YOUR_MISTAKES,
+                text::YOUR_MISTAKES,
                 "book-alert",
                 "blunders review",
             ),
             Tab::Guess => (
-                "Guess the move",
-                "Guess the move",
+                text::practice::GUESS_THE_MOVE,
+                text::practice::GUESS_THE_MOVE,
                 "target",
                 "master games predict",
             ),
         };
         TabInfo {
-            label,
+            label: label.as_str(),
             title,
             icon,
             keywords,
@@ -512,70 +528,72 @@ impl Render for PracticePage {
 impl PageAction for Action {
     fn info(&self) -> ActionInfo {
         use endgame_drills::DrillAction;
+        use kchess_ui::text::practice::{
+            ALL_COURSES, FORGET_MISTAKES, HINT, HINT_PIECE_TO_MOVE, NEXT, NEXT_CHAPTER,
+            NEXT_DUE_POSITION, PRACTICE_DUE_POSITIONS, PREVIOUS_STEP, RESTART, RESTART_LINE,
+            REVIEW_DUE_LINES, REVIEW_EARLY, SAVE_AS_STUDY, SHOW_MOVE, SHOW_SOLUTION, TAKE_BACK,
+        };
         use lesson::LessonAction;
         use mistakes::MistakeAction;
         use repertoire::RepertoireAction;
         let (id, label, glyph, keywords) = match *self {
-            Action::Drill(DrillAction::Hint) => ("hint", "Hint", "lightbulb", "help best move"),
-            Action::Drill(DrillAction::TakeBack) => ("takeback", "Take back", "undo-2", "undo"),
+            Action::Drill(DrillAction::Hint) => ("hint", HINT, "lightbulb", "help best move"),
+            Action::Drill(DrillAction::TakeBack) => ("takeback", TAKE_BACK, "undo-2", "undo"),
             Action::Drill(DrillAction::Flip) => return ActionInfo::flip("practice:flip"),
-            Action::Drill(DrillAction::Restart) => ("restart", "Restart", "rotate-ccw", "again"),
+            Action::Drill(DrillAction::Restart) => ("restart", RESTART, "rotate-ccw", "again"),
             Action::Lesson(LessonAction::Back) => {
-                ("courses", "All courses", "chevron-left", "back lessons")
+                ("courses", ALL_COURSES, "chevron-left", "back lessons")
             }
-            Action::Lesson(LessonAction::Hint) => ("lesson-hint", "Hint", "lightbulb", "help"),
+            Action::Lesson(LessonAction::Hint) => ("lesson-hint", HINT, "lightbulb", "help"),
             Action::Lesson(LessonAction::TakeBack) => {
-                ("lesson-takeback", "Take back", "undo-2", "undo")
+                ("lesson-takeback", TAKE_BACK, "undo-2", "undo")
             }
             Action::Lesson(LessonAction::Flip) => return ActionInfo::flip("practice:lesson-flip"),
             Action::Lesson(LessonAction::Retry) => {
-                ("retry", "Try again", "rotate-cw", "again retry")
+                ("retry", text::TRY_AGAIN, "rotate-cw", "again retry")
             }
             Action::Lesson(LessonAction::Previous) => {
-                ("previous", "Previous step", "chevron-left", "back")
+                ("previous", PREVIOUS_STEP, "chevron-left", "back")
             }
-            Action::Lesson(LessonAction::Next) => ("next-step", "Next", "chevron-right", "step"),
+            Action::Lesson(LessonAction::Next) => ("next-step", NEXT, "chevron-right", "step"),
             Action::Lesson(LessonAction::NextChapter) => {
-                ("next-chapter", "Next chapter", "chevron-right", "lesson")
+                ("next-chapter", NEXT_CHAPTER, "chevron-right", "lesson")
             }
             Action::Repertoire(RepertoireAction::ShowMove) => {
-                ("show-move", "Show move", "lightbulb", "hint answer")
+                ("show-move", SHOW_MOVE, "lightbulb", "hint answer")
             }
-            Action::Repertoire(RepertoireAction::Restart) => (
-                "restart-line",
-                "Restart line",
-                "rotate-ccw",
-                "new line again",
-            ),
+            Action::Repertoire(RepertoireAction::Restart) => {
+                ("restart-line", RESTART_LINE, "rotate-ccw", "new line again")
+            }
             Action::Repertoire(RepertoireAction::Review) => (
                 "review-due",
-                "Review due lines",
+                REVIEW_DUE_LINES,
                 "calendar-days",
                 "spaced repetition schedule",
             ),
             Action::Repertoire(RepertoireAction::Forget) => {
-                ("forget", "Forget mistakes", "eraser", "clear misses")
+                ("forget", FORGET_MISTAKES, "eraser", "clear misses")
             }
             Action::Repertoire(RepertoireAction::Save) => {
-                ("save", "Save as study", "save", "keep opening")
+                ("save", SAVE_AS_STUDY, "save", "keep opening")
             }
             Action::Mistakes(MistakeAction::Flip) => {
                 return ActionInfo::flip("practice:mistake-flip");
             }
             Action::Mistakes(MistakeAction::Hint) => {
-                ("mistake-hint", "Hint: piece to move", "lightbulb", "help")
+                ("mistake-hint", HINT_PIECE_TO_MOVE, "lightbulb", "help")
             }
             Action::Mistakes(MistakeAction::Solution) => {
-                ("solution", "Show solution", "eye", "answer")
+                ("solution", SHOW_SOLUTION, "eye", "answer")
             }
             Action::Mistakes(MistakeAction::Next) => {
-                ("next", "Next due position", "arrow-right", "mistake")
+                ("next", NEXT_DUE_POSITION, "arrow-right", "mistake")
             }
             Action::Mistakes(MistakeAction::Due) => {
-                ("due", "Practice due positions", "target", "mistakes start")
+                ("due", PRACTICE_DUE_POSITIONS, "target", "mistakes start")
             }
             Action::Mistakes(MistakeAction::Early) => {
-                ("early", "Review early", "fast-forward", "mistakes ahead")
+                ("early", REVIEW_EARLY, "fast-forward", "mistakes ahead")
             }
         };
         ActionInfo::new(format!("practice:{id}"), label, glyph, keywords)

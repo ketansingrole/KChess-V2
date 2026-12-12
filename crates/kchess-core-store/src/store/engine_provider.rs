@@ -26,7 +26,14 @@ pub fn provider(ctx: &StoreContext) -> Result<ProviderState> {
 }
 
 pub fn save_provider(ctx: &StoreContext, state: &ProviderState) -> Result<()> {
-    let value = serde_json::to_value(state)
-        .map_err(|_| CoreError::new("The engine's registration could not be saved."))?;
-    write_document(ctx.db, PROVIDER, &value, "Too many engines are registered.").map(|_| ())
+    let value = serde_json::to_value(state).map_err(|_| {
+        CoreError::new(kchess_contracts::said::THE_ENGINES_REGISTRATION_COULD_NOT_BE_SAVED)
+    })?;
+    write_document(
+        ctx.db,
+        PROVIDER,
+        &value,
+        &kchess_contracts::said::TOO_MANY_ENGINES_ARE_REGISTERED,
+    )
+    .map(|_| ())
 }

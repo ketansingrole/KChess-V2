@@ -4,7 +4,9 @@
 use super::*;
 use kchess_contracts::check::BroadcastPlayerId;
 use kchess_contracts::types::{BroadcastPlayer, BroadcastPlayerDetail, BroadcastTeam};
+use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::font::TextRole as _;
 use kchess_ui_board::widgets::{Standing, standings_rows};
@@ -174,9 +176,9 @@ impl WatchPage {
             .map(|tab| widgets::Pill {
                 icon: None,
                 label: SharedString::new_static(match tab {
-                    TourTab::Boards => "Boards",
-                    TourTab::Players => "Players",
-                    TourTab::Standings => "Standings",
+                    TourTab::Boards => text::watch::BOARDS.as_str(),
+                    TourTab::Players => text::PAGE_PLAYERS.as_str(),
+                    TourTab::Standings => text::watch::STANDINGS.as_str(),
                 }),
                 badge: None,
                 disabled: false,
@@ -216,8 +218,10 @@ impl WatchPage {
         let empty = |text: &'static str| widgets::hint(text, palette).into_any_element();
         match tabs.tab {
             TourTab::Players => match &tabs.players {
-                None => widgets::loading("Reading the players…", palette).into_any_element(),
-                Some(players) if players.is_empty() => empty("No players yet"),
+                None => {
+                    widgets::loading(text::watch::READING_THE_PLAYERS, palette).into_any_element()
+                }
+                Some(players) if players.is_empty() => empty(text::watch::NO_PLAYERS_YET.as_str()),
                 Some(players) => {
                     let rows: Vec<Standing> = players
                         .iter()
@@ -254,8 +258,10 @@ impl WatchPage {
                 }
             },
             TourTab::Standings => match &tabs.teams {
-                None => widgets::loading("Reading the standings…", palette).into_any_element(),
-                Some(teams) if teams.is_empty() => empty("No standings yet"),
+                None => {
+                    widgets::loading(text::watch::READING_THE_STANDINGS, palette).into_any_element()
+                }
+                Some(teams) if teams.is_empty() => empty(text::watch::NO_STANDINGS_YET.as_str()),
                 Some(teams) => {
                     let rows: Vec<Standing> = teams
                         .iter()
@@ -265,14 +271,11 @@ impl WatchPage {
                             name: team.name.clone(),
                             rating: team.average_rating,
                             detail: Some(
-                                format!(
-                                    "{} game points · {}",
+                                text::watch::game_points(
                                     score(Some(team.game_points), None),
-                                    widgets::format_counted(
+                                    text::watch::matches_count(text::Count::of(
                                         team.matches as f64,
-                                        "match",
-                                        "matches"
-                                    )
+                                    )),
                                 )
                                 .into(),
                             ),
@@ -329,7 +332,7 @@ impl WatchPage {
                             .small()
                             .size(kchess_ui::widgets::ICON_TARGET)
                             .icon(icon("arrow-left"))
-                            .accessibility_label("Players")
+                            .accessibility_label(text::PAGE_PLAYERS)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.broadcasts.tabs.player = None;
                                 cx.notify();
@@ -345,7 +348,7 @@ impl WatchPage {
                     ),
             )
             .when(detail.games.is_empty(), |list| {
-                list.child(widgets::hint("No games yet", palette))
+                list.child(widgets::hint(text::NO_GAMES_YET, palette))
             })
             .children(detail.games.iter().enumerate().map(|(index, game)| {
                 let round_name = rounds
@@ -368,12 +371,12 @@ fn player_game(
     cx: &Context<WatchPage>,
 ) -> impl IntoElement + use<> {
     let side = if game.color == Color::White {
-        "White"
+        text::SIDE_WHITE
     } else {
-        "Black"
+        text::SIDE_BLACK
     };
     let result = if game.ongoing {
-        "Live".to_string()
+        text::watch::LIVE.to_string()
     } else {
         game.points.clone().unwrap_or_default()
     };
@@ -386,7 +389,7 @@ fn player_game(
     .flatten()
     .collect::<Vec<_>>()
     .join(" ");
-    let label = format!("{round_name}: {side} against {opponent}, {result}");
+    let label = text::watch::against(&round_name, side, &opponent, &result);
     let (round, id) = (game.round_id.clone(), game.game_id.clone());
     h_flex()
         .id(("broadcast-player-game", index))
@@ -427,5 +430,5 @@ fn player_game(
                 diff.to_string()
             })
         }))
-        .child(div().w(px(32.)).flex_none().text_right().child(result))
+        .child(div().w(px(32.)).flex_none().text_align_end().child(result))
 }

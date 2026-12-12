@@ -21,7 +21,7 @@ impl TryFrom<Value> for BroadcastPlayerId {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const INVALID: &str = "Invalid player.";
+        const INVALID: crate::said::Said = crate::said::CHECK_INVALID_PLAYER;
         let text: String = decode(value, |_| Some(INVALID))?;
         let text = js::trim(&text);
         min_chars(text, 1, Some(INVALID), "")?;
@@ -45,7 +45,12 @@ fn address(text: Option<String>, path: &str) -> Result<Option<String>, Refusal> 
     let text = line(text, 600, path)?;
     if let Some(text) = &text {
         let web = text.starts_with("https://") || text.starts_with("http://");
-        ensure(web, Some("Enter a web address."), path, String::new)?;
+        ensure(
+            web,
+            Some(crate::said::CHECK_ENTER_A_WEB_ADDRESS),
+            path,
+            String::new,
+        )?;
     }
     Ok(text)
 }
@@ -55,12 +60,12 @@ impl TryFrom<Value> for BroadcastForm {
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
         let sent: BroadcastFormFields = decode(value, |keys| match keys {
-            ["visibility"] => Some("Invalid visibility."),
+            ["visibility"] => Some(crate::said::CHECK_INVALID_VISIBILITY),
             _ => None,
         })?;
         let name = js::trim(&sent.name);
-        let length = Some("Broadcast names are 3 to 80 characters.");
-        min_chars(name, 3, length, "name")?;
+        let length = Some(crate::said::CHECK_BROADCAST_NAMES_ARE_3_TO_80_CHARACTERS);
+        min_chars(name, 3, length.clone(), "name")?;
         max_chars(name, 80, length, "name")?;
         let info = sent.info;
         let fide_time_control = match info.fide_time_control {
@@ -120,7 +125,8 @@ fn source(source: BroadcastSource) -> Result<BroadcastSource, Refusal> {
             });
         }
         BroadcastSourceKind::Url => {
-            address(Some(value.to_owned()), "source.value")?.ok_or("Enter the PGN's address.")?;
+            address(Some(value.to_owned()), "source.value")?
+                .ok_or(crate::said::CHECK_ENTER_THE_PGNS_ADDRESS)?;
         }
         BroadcastSourceKind::Urls => {
             let lines: Vec<&str> = value
@@ -130,7 +136,7 @@ fn source(source: BroadcastSource) -> Result<BroadcastSource, Refusal> {
                 .collect();
             ensure(
                 !lines.is_empty(),
-                Some("Enter the PGNs' addresses."),
+                Some(crate::said::CHECK_ENTER_THE_PGNS_ADDRESSES),
                 "",
                 String::new,
             )?;
@@ -143,7 +149,7 @@ fn source(source: BroadcastSource) -> Result<BroadcastSource, Refusal> {
                 && value.split_whitespace().all(patterns::game_id);
             ensure(
                 ok,
-                Some("Enter up to 100 Lichess game ids."),
+                Some(crate::said::CHECK_ENTER_UP_TO_100_LICHESS_GAME_IDS),
                 "",
                 String::new,
             )?;
@@ -153,7 +159,7 @@ fn source(source: BroadcastSource) -> Result<BroadcastSource, Refusal> {
                 && value.split_whitespace().all(|name| username(name).is_ok());
             ensure(
                 ok,
-                Some("Enter up to 100 Lichess usernames."),
+                Some(crate::said::CHECK_ENTER_UP_TO_100_LICHESS_USERNAMES),
                 "",
                 String::new,
             )?;
@@ -171,14 +177,14 @@ impl TryFrom<Value> for BroadcastRoundForm {
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
         let sent: BroadcastRoundFormFields = decode(value, |keys| match keys {
-            ["source", "kind"] => Some("Invalid source."),
-            ["startsAt"] => Some("Invalid start."),
-            ["delay"] => Some("Invalid delay."),
+            ["source", "kind"] => Some(crate::said::CHECK_INVALID_SOURCE),
+            ["startsAt"] => Some(crate::said::CHECK_INVALID_START),
+            ["delay"] => Some(crate::said::CHECK_INVALID_DELAY),
             _ => None,
         })?;
         let name = js::trim(&sent.name);
-        let length = Some("Round names are 3 to 80 characters.");
-        min_chars(name, 3, length, "name")?;
+        let length = Some(crate::said::CHECK_ROUND_NAMES_ARE_3_TO_80_CHARACTERS);
+        min_chars(name, 3, length.clone(), "name")?;
         max_chars(name, 80, length, "name")?;
         if let Some(starts) = sent.starts_at {
             // Lichess's earliest start (2013-01-01).
@@ -186,12 +192,18 @@ impl TryFrom<Value> for BroadcastRoundForm {
                 starts,
                 1_356_998_400_070,
                 i64::MAX,
-                Some("Invalid start."),
+                Some(crate::said::CHECK_INVALID_START),
                 "startsAt",
             )?;
         }
         if let Some(delay) = sent.delay {
-            within(delay, 0, 3600, Some("Invalid delay."), "delay")?;
+            within(
+                delay,
+                0,
+                3600,
+                Some(crate::said::CHECK_INVALID_DELAY),
+                "delay",
+            )?;
         }
         Ok(BroadcastRoundForm(BroadcastRoundFormFields {
             name: name.to_owned(),

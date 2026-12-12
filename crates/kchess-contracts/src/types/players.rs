@@ -1,6 +1,6 @@
 use super::*;
 
-wire_enum!(#[doc = "Lichess rating category, including variants."] PerfType, PERF_TYPES refused "Invalid rating category." {
+wire_enum!(#[doc = "Lichess rating category, including variants."] PerfType, PERF_TYPES refused crate::said::CHECK_INVALID_RATING_CATEGORY {
     UltraBullet = "ultraBullet",
     Bullet = "bullet",
     Blitz = "blitz",
@@ -17,7 +17,7 @@ wire_enum!(#[doc = "Lichess rating category, including variants."] PerfType, PER
     Crazyhouse = "crazyhouse",
 });
 
-wire_enum!(#[doc = "What a connected account can do about a player on Lichess."] RelationAction, RELATION_ACTIONS refused "Invalid action." {
+wire_enum!(#[doc = "What a connected account can do about a player on Lichess."] RelationAction, RELATION_ACTIONS refused crate::said::CHECK_INVALID_ACTION {
     Follow = "follow",
     Unfollow = "unfollow",
     Block = "block",
@@ -61,10 +61,10 @@ impl LichessUser {
         matches!((synced, self.played_seconds()), (Some(synced), Some(now)) if now > synced)
     }
 
-    pub fn played<'a>(
+    pub fn played<'a, T>(
         &self,
-        perfs: impl IntoIterator<Item = (&'a str, &'a str)>,
-    ) -> Vec<(&'a str, &'a str)> {
+        perfs: impl IntoIterator<Item = (&'a str, T)>,
+    ) -> Vec<(&'a str, T)> {
         let mut played: Vec<_> = perfs
             .into_iter()
             .filter(|(key, _)| self.games(key) > 0)
@@ -406,7 +406,7 @@ union!(
 #[serde(rename_all = "camelCase")]
 pub struct ActivityItem {
     pub kind: ActivityKind,
-    pub text: String,
+    pub text: crate::said::Said,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub username: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -465,7 +465,7 @@ pub struct FollowedUser {
 #[serde(rename_all = "camelCase")]
 pub struct FollowingProblem {
     pub account: String,
-    pub message: String,
+    pub message: crate::said::Said,
     pub needs_reconnect: bool,
 }
 

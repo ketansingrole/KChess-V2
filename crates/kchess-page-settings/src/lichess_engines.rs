@@ -4,10 +4,12 @@
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::switch::Switch;
-use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, WindowExt as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 
 use super::{SettingsPage, info};
@@ -19,15 +21,15 @@ use kchess_ui_app::lichess_engines::{self, Registered};
 
 fn rename(registered: Registered, window: &mut Window, cx: &mut App) {
     NameDialog::open(
-        "Rename engine",
+        text::settings::RENAME_ENGINE,
         &registered.engine.name.clone(),
-        "Rename",
+        text::settings::RENAME,
         window,
         cx,
         move |name, dialog, window, cx| {
             if name.chars().count() < 3 {
                 dialog.update(cx, |dialog, cx| {
-                    dialog.fail("Names are 3 characters or more.", cx)
+                    dialog.fail(text::settings::NAMES_ARE_3_CHARACTERS_OR_MORE, cx)
                 });
                 return;
             }
@@ -43,9 +45,9 @@ fn ask_delete(registered: Registered, window: &mut Window, cx: &mut App) {
     widgets::confirm_danger(
         window,
         cx,
-        format!("Delete {}?", registered.engine.name),
-        "Lichess will no longer offer it for analysis.",
-        "Delete",
+        text::settings::delete_2(&registered.engine.name),
+        text::settings::LICHESS_WILL_NO_LONGER_OFFER_IT,
+        text::settings::DELETE,
         move |window, cx| {
             let registered = registered.clone();
             lichess_engines::handle(cx)
@@ -64,8 +66,8 @@ fn engine_buttons(registered: &Registered, busy: bool, palette: &Palette) -> Vec
             .ghost()
             .small()
             .icon(icon("pencil"))
-            .label("Rename")
-            .accessibility_label(SharedString::from(format!("Rename {}", engine.name)))
+            .label(text::settings::RENAME)
+            .accessibility_label(SharedString::from(text::settings::rename_2(&engine.name)))
             .disabled(busy)
             .on_click(move |_, window, cx| rename(to_rename.clone(), window, cx))
             .into_any_element(),
@@ -73,8 +75,8 @@ fn engine_buttons(registered: &Registered, busy: bool, palette: &Palette) -> Vec
             .ghost()
             .small()
             .icon(icon("trash-2"))
-            .label("Delete")
-            .accessibility_label(SharedString::from(format!("Delete {}", engine.name)))
+            .label(text::settings::DELETE)
+            .accessibility_label(SharedString::from(text::settings::delete_3(&engine.name)))
             .text_color(palette.error)
             .disabled(busy)
             .on_click(move |_, window, cx| ask_delete(to_delete.clone(), window, cx))
@@ -101,9 +103,9 @@ fn register_buttons(
             .small()
             .icon(icon("plus"))
             .label(if several {
-                SharedString::from(format!("Register on @{account}"))
+                SharedString::from(text::settings::register_on(account))
             } else {
-                SharedString::new_static("Register this computer")
+                text::settings::REGISTER_THIS_COMPUTER.text()
             })
             .loading(busy)
             .disabled(busy || loading)
@@ -129,40 +131,43 @@ impl SettingsPage {
         let serving = model.serving;
         let engines = model.engines.clone().unwrap_or_default();
         let reconnect = model.reconnect.clone();
-        let error = model.error.clone();
+        let error = model.error.as_ref().map(text::said);
         let loading = model.engines.is_none();
         let several = accounts.len() > 1;
         let mut rows = self.rows();
         for registered in &engines {
             let engine = &registered.engine;
-            let description = format!(
-                "{}{} threads · {} MB",
-                if several {
+            let description = text::settings::threads_mb(
+                &(if several {
                     format!("@{} · ", registered.account)
                 } else {
                     String::new()
-                },
+                }),
                 engine.max_threads,
                 engine.max_hash,
             );
             let buttons = engine_buttons(registered, busy, palette);
-            rows.rows.push(self.engine_option(
-                engine.name.clone(),
-                description,
-                engine.here.then_some("This computer"),
-                buttons,
-                palette,
-            ));
+            rows.rows.push(
+                self.engine_option(
+                    engine.name.clone(),
+                    description,
+                    engine
+                        .here
+                        .then_some(text::settings::THIS_COMPUTER.as_str()),
+                    buttons,
+                    palette,
+                ),
+            );
         }
         if engines.iter().any(|registered| registered.engine.here) {
             rows = rows.row(
-                "Answer analysis requests",
-                Some("Lichess analyses with this computer's engine while KChess is open".into()),
+                text::settings::ANSWER_ANALYSIS_REQUESTS,
+                Some(text::settings::LICHESS_ANALYSES_WITH_THIS_COMPUTERS_ENGINE.into()),
                 Switch::new("lichess-engine-serve")
                     .large()
                     .checked(serving)
                     .disabled(busy)
-                    .accessibility_label("Answer analysis requests")
+                    .accessibility_label(text::settings::ANSWER_ANALYSIS_REQUESTS)
                     .on_click(|on, window, cx| {
                         let on = *on;
                         lichess_engines::handle(cx)
@@ -174,9 +179,9 @@ impl SettingsPage {
         }
         let registers = register_buttons(&accounts, &reconnect, several, (busy, loading));
         let status = if loading {
-            Some("Loading…".into())
+            Some(text::settings::LOADING.into())
         } else if engines.is_empty() {
-            Some("None registered".into())
+            Some(text::settings::NONE_REGISTERED.into())
         } else {
             None
         };
@@ -187,13 +192,13 @@ impl SettingsPage {
                     .justify_between()
                     .gap(space::M)
                     .flex_wrap()
-                    .child(info("Lichess engines", status, palette))
+                    .child(info(text::settings::LICHESS_ENGINES, status, palette))
                     .child(h_flex().gap(space::S).flex_wrap().children(registers)),
             )
             .children(reconnect.iter().map(|account| {
                 widgets::reconnect_banner(
                     SharedString::from(format!("lichess-engine-reconnect-{account}")),
-                    format!("Connect @{account} again to allow Lichess engines"),
+                    text::settings::connect_again_to_allow_lichess_engines(account),
                     false,
                 )
             }))

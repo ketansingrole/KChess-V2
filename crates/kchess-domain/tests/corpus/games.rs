@@ -77,7 +77,7 @@ fn otb_clock(method: &str, args: &[Value]) -> Option<Out> {
         "otbClockArchive" => clock_arg(args).map(|clock| {
             json!({
                 "hasPlay": clock.has_play(),
-                "reason": clock.reason(),
+                "reason": clock.reason().english(),
                 "timeControl": clock.time_control(),
                 "clockSummary": clock.summary(),
             })

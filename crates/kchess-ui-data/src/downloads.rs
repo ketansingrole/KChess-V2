@@ -4,6 +4,7 @@ use kchess_contracts::voice::{Phase, Progress};
 
 use crate::core::{AppCore, ClientEvent, CoreEvent};
 use crate::widgets::format_bytes;
+use kchess_ui::text;
 
 pub struct Downloads {
     tablebases: Option<TablebaseProgress>,
@@ -118,29 +119,28 @@ pub fn line(received: u64, total: u64) -> (Option<f32>, String) {
     let share = (total > 0).then(|| (received as f64 / total as f64).min(1.) as f32);
     (
         share,
-        format!(
-            "Downloading… {} of {}",
-            format_bytes(received as f64),
-            format_bytes(total as f64)
-        ),
+        text::settings::downloading_of(format_bytes(received as f64), format_bytes(total as f64)),
     )
 }
 
 pub fn speech_line(progress: &Progress) -> (Option<f32>, String) {
     match progress.phase {
-        Phase::Checking => (None, "Checking the speech model…".to_string()),
-        Phase::Preparing => (None, "Preparing offline speech recognition…".to_string()),
+        Phase::Checking => (None, text::settings::CHECKING_THE_SPEECH_MODEL.to_string()),
+        Phase::Preparing => (
+            None,
+            text::settings::PREPARING_OFFLINE_SPEECH_RECOGNITION.to_string(),
+        ),
         Phase::Downloading => {
             let total = progress.total.filter(|total| *total > 0);
             (
                 total.map(|total| (progress.received as f64 / total as f64).min(1.) as f32),
-                format!(
-                    "Downloading… {}{}",
-                    format_bytes(progress.received as f64),
-                    total
-                        .map(|total| format!(" of {}", format_bytes(total as f64)))
-                        .unwrap_or_default()
-                ),
+                match total {
+                    Some(total) => text::settings::downloading_of(
+                        format_bytes(progress.received as f64),
+                        format_bytes(total as f64),
+                    ),
+                    None => text::settings::downloading(format_bytes(progress.received as f64)),
+                },
             )
         }
     }

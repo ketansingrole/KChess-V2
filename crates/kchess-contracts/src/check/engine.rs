@@ -22,13 +22,13 @@ impl TryFrom<Value> for LichessEngineId {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        const INVALID: &str = "Invalid engine.";
+        const INVALID: crate::said::Said = crate::said::CHECK_INVALID_ENGINE;
         let text: String = decode(value, |_| Some(INVALID))?;
         let valid = text.strip_prefix("eei_").is_some_and(|rest| {
             (1..=32).contains(&rest.len()) && rest.bytes().all(|b| b.is_ascii_alphanumeric())
         });
         if !valid {
-            return Err(INVALID.into());
+            return Err(INVALID);
         }
         Ok(LichessEngineId(text))
     }
@@ -38,18 +38,28 @@ impl TryFrom<Value> for LichessEngineName {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        let text: String = decode(value, |_| Some("Invalid name."))?;
+        let text: String = decode(value, |_| Some(crate::said::CHECK_INVALID_NAME))?;
         let text = js::trim(&text);
-        min_chars(text, 3, Some("Names are 3 characters or more."), "")?;
-        max_chars(text, 200, Some("Names are 200 characters at most."), "")?;
+        min_chars(
+            text,
+            3,
+            Some(crate::said::CHECK_NAMES_ARE_3_CHARACTERS_OR_MORE),
+            "",
+        )?;
+        max_chars(
+            text,
+            200,
+            Some(crate::said::CHECK_NAMES_ARE_200_CHARACTERS_AT_MOST),
+            "",
+        )?;
         Ok(LichessEngineName(text.to_owned()))
     }
 }
 
 /// The largest integer a JSON number holds exactly.
 const MAX_SAFE: u64 = 9_007_199_254_740_991;
-const LINES: Msg = Some("Invalid number of engine lines.");
-const THINK_TIME: Msg = Some("Invalid think time.");
+const LINES: Msg = Some(crate::said::CHECK_INVALID_NUMBER_OF_ENGINE_LINES);
+const THINK_TIME: Msg = Some(crate::said::CHECK_INVALID_THINK_TIME);
 
 /// Another variant's start must be legal by its rules; a standard one is a FEN the engine takes.
 /// Absent options are the defaults. A variant with standard rules is dropped.
@@ -61,21 +71,34 @@ impl TryFrom<Value> for BestMoveOptions {
             return Ok(BestMoveOptions::default());
         }
         let mut options: BestMoveOptionsFields = decode(value, |keys| match keys {
-            ["fen"] => Some("Invalid position."),
+            ["fen"] => Some(crate::said::CHECK_INVALID_POSITION),
             ["movetime"] => THINK_TIME,
-            ["variant"] => Some("Invalid variant."),
-            _ => Some("Invalid engine options."),
+            ["variant"] => Some(crate::said::CHECK_INVALID_VARIANT),
+            _ => Some(crate::said::CHECK_INVALID_ENGINE_OPTIONS),
         })?;
         if let Some(variant) = other_variant(options.variant) {
-            let position = options.fen.as_deref().ok_or("Invalid position.")?;
-            max_chars(position, 120, Some("Invalid position."), "fen")?;
+            let position = options
+                .fen
+                .as_deref()
+                .ok_or(crate::said::CHECK_INVALID_POSITION)?;
+            max_chars(
+                position,
+                120,
+                Some(crate::said::CHECK_INVALID_POSITION),
+                "fen",
+            )?;
             if kchess_domain::rules::setup_start(variant, position).is_none() {
-                return Err("Invalid position.".into());
+                return Err(crate::said::CHECK_INVALID_POSITION);
             }
         } else {
             options.variant = None;
             if let Some(position) = &options.fen {
-                fen(position, None, Some("Invalid position."), "fen")?;
+                fen(
+                    position,
+                    None,
+                    Some(crate::said::CHECK_INVALID_POSITION),
+                    "fen",
+                )?;
                 engine_position(position)?;
             }
         }
@@ -99,13 +122,14 @@ fn variant_analysis_position(
     let root = request.root_fen.as_deref().unwrap_or(&request.fen);
     let moves = request.moves.as_deref().unwrap_or_default();
     if moves.len() > 600 {
-        return Err("Invalid move list.".into());
+        return Err(crate::said::CHECK_INVALID_MOVE_LIST);
     }
-    let replay = replay::replay_setup(variant, root, moves).ok_or("Invalid position.")?;
+    let replay =
+        replay::replay_setup(variant, root, moves).ok_or(crate::said::CHECK_INVALID_POSITION)?;
     let asked = replay::replay_setup(variant, &request.fen, &Vec::<&str>::new())
-        .ok_or("Invalid position.")?;
+        .ok_or(crate::said::CHECK_INVALID_POSITION)?;
     if replay.played.len() != moves.len() || replay.fen != asked.fen {
-        return Err("Invalid analysis position or move history.".into());
+        return Err(crate::said::CHECK_INVALID_ANALYSIS_POSITION_OR_MOVE_HISTORY);
     }
     Ok(())
 }
@@ -116,13 +140,13 @@ impl TryFrom<Value> for AnalysisRequest {
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
         let request: AnalysisRequestFields = decode(value, |keys| match keys {
-            [] | ["infinite"] => Some("Invalid engine options."),
-            ["fen"] => Some("Invalid position."),
+            [] | ["infinite"] => Some(crate::said::CHECK_INVALID_ENGINE_OPTIONS),
+            ["fen"] => Some(crate::said::CHECK_INVALID_POSITION),
             ["lines"] => LINES,
             ["moves", rest @ ..] => move_list_messages(rest),
-            ["clientId"] => Some("Invalid analysis request."),
-            ["variant"] => Some("Invalid variant."),
-            ["lichessEngine", ..] => Some("Invalid engine."),
+            ["clientId"] => Some(crate::said::CHECK_INVALID_ANALYSIS_REQUEST),
+            ["variant"] => Some(crate::said::CHECK_INVALID_VARIANT),
+            ["lichessEngine", ..] => Some(crate::said::CHECK_INVALID_ENGINE),
             _ => None,
         })?;
         if let Some(choice) = &request.lichess_engine {
@@ -130,7 +154,13 @@ impl TryFrom<Value> for AnalysisRequest {
             LichessEngineId::try_from(Value::String(choice.id.clone()))?;
         }
         let client = |request: &AnalysisRequestFields| match request.client_id {
-            Some(client) => within(client, 1, MAX_SAFE, Some("Invalid analysis request."), ""),
+            Some(client) => within(
+                client,
+                1,
+                MAX_SAFE,
+                Some(crate::said::CHECK_INVALID_ANALYSIS_REQUEST),
+                "",
+            ),
             None => Ok(()),
         };
         // Standard chess and Chess960 are checked as they always were, below.
@@ -140,7 +170,12 @@ impl TryFrom<Value> for AnalysisRequest {
             variant_analysis_position(&request, variant)?;
             return Ok(AnalysisRequest(request));
         }
-        fen(&request.fen, None, Some("Invalid position."), "fen")?;
+        fen(
+            &request.fen,
+            None,
+            Some(crate::said::CHECK_INVALID_POSITION),
+            "fen",
+        )?;
         engine_position(&request.fen)?;
         within(request.lines, 1, 5, LINES, "")?;
         if let Some(root) = &request.root_fen {
@@ -156,7 +191,7 @@ impl TryFrom<Value> for AnalysisRequest {
         let last = replay::fen_after(root, moves, moves.len());
         let normalized = replay::fen_after(&request.fen, &[] as &[&str], 0);
         if normalized.is_none() || last != normalized {
-            return Err("Invalid analysis position or move history.".into());
+            return Err(crate::said::CHECK_INVALID_ANALYSIS_POSITION_OR_MOVE_HISTORY);
         }
         Ok(AnalysisRequest(request))
     }
@@ -201,11 +236,11 @@ mod tests {
         unknown["variant"] = json!("bughouse");
         assert_eq!(
             checked::<AnalysisRequest>(unknown),
-            Err("Invalid variant.".into())
+            Err(crate::said::CHECK_INVALID_VARIANT)
         );
         assert_eq!(
             checked::<AnalysisRequest>(request(start)),
-            Err("Invalid analysis position or move history.".into())
+            Err(crate::said::CHECK_INVALID_ANALYSIS_POSITION_OR_MOVE_HISTORY)
         );
     }
 
@@ -217,7 +252,7 @@ mod tests {
     fn the_engine_is_not_given_positions_stockfish_refuses() {
         // Black has a seventeenth piece: Stockfish quit on it ("More than 32 pieces").
         let crowded = "rnbqkbnr/pppppppp/8/8/3q3N/4K3/1PPPPPPP/RNBQ1BNR w kq - 0 1";
-        let refused = "Each side can have at most 16 pieces.".to_string();
+        let refused = crate::said::CHECK_EACH_SIDE_CAN_HAVE_AT_MOST_16_PIECES;
         let analysis = obj(vec![
             ("fen", Value::String(crowded.into())),
             ("lines", json!(3.0)),
@@ -238,7 +273,7 @@ mod tests {
                 variant: Some(Variant::Horde),
                 ..BestMoveOptionsFields::default()
             })
-            .map_err(|error| error.message)
+            .map_err(|error| error.said)
         );
         let search = obj(vec![
             ("fen", Value::String(horde.into())),
@@ -246,12 +281,12 @@ mod tests {
         ]);
         assert_eq!(
             check::<BestMoveOptions>(search),
-            Err("Invalid position.".into())
+            Err(crate::said::CHECK_INVALID_POSITION)
         );
         let search = obj(vec![("variant", Value::String("bughouse".into()))]);
         assert_eq!(
             check::<BestMoveOptions>(search),
-            Err("Invalid variant.".into())
+            Err(crate::said::CHECK_INVALID_VARIANT)
         );
     }
 }

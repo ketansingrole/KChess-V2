@@ -1,4 +1,5 @@
 use crate::log::ResultExt as _;
+use kchess_ui::text;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -290,6 +291,17 @@ impl CoreBridge {
     where
         C::Answer: Send,
     {
+        let answer = self.answer(call);
+        async move { answer.await.map_err(in_words_shown) }
+    }
+
+    fn answer<C: CoreCall + Send + 'static>(
+        &self,
+        call: C,
+    ) -> impl Future<Output = Result<C::Answer, CoreError>> + 'static + use<C>
+    where
+        C::Answer: Send,
+    {
         #[cfg(any(test, feature = "test-support"))]
         if let Some(script) = &self.script {
             return futures::future::Either::Left(self.scripted_answer(script, call));
@@ -389,7 +401,7 @@ impl CoreBridge {
         let closed = self
             .runtime
             .block_on(async { tokio::time::timeout(deadline, closing).await })
-            .map_err(|_| format!("The core did not close within {} s", deadline.as_secs()))
+            .map_err(|_| text::services::the_core_did_not_close_within(deadline.as_secs()))
             .warn_on_err()
             .is_some();
         self.end_own_work(closed, deadline);
@@ -502,7 +514,7 @@ fn delayed<E: Send + 'static>(
 const CLOSE_DEADLINE: std::time::Duration = std::time::Duration::from_secs(5);
 
 fn stopped() -> CoreError {
-    CoreError::new("The KChess core stopped")
+    CoreError::new(text::services::THE_KCHESS_CORE_STOPPED)
 }
 
 struct AbortOnDrop(tokio::task::AbortHandle);
@@ -654,6 +666,11 @@ impl AppCore {
 
 pub fn service_folder() -> Option<std::path::PathBuf> {
     kchess_client::discovery::runtime_dir()
+}
+
+fn in_words_shown(mut error: CoreError) -> CoreError {
+    error.message = kchess_ui::text::said(&error.said);
+    error
 }
 
 #[cfg(test)]

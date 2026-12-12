@@ -108,16 +108,23 @@ fn answer(method: &str, args: &[Value]) -> Result<Option<Value>, String> {
             to_value(stored_review(args)?.and_then(|r| review::classifications(&r)))?
         }
         "reviewPhases" => to_value(stored_review(args)?.and_then(|r| review::phases(&r)))?,
-        "reviewMoment" => to_value(stored_review(args)?.and_then(|r| {
-            coach::review_moment(
-                &r,
-                arg(args, 1).and_then(Value::as_u64).unwrap_or(0) as usize,
-            )
-        }))?,
-        "puzzleClue" => json!(coach::puzzle_clue(
-            text(args, 0, "fen")?,
-            &texts(args, 1, "moves")?
-        )),
+        "reviewMoment" => {
+            let moment = stored_review(args)?.and_then(|r| {
+                coach::review_moment(
+                    &r,
+                    arg(args, 1).and_then(Value::as_u64).unwrap_or(0) as usize,
+                )
+            });
+            let mut value = to_value(&moment)?;
+            if let Some(moment) = &moment {
+                value["reason"] = json!(moment.reason.as_ref().map(|reason| reason.english()));
+            }
+            value
+        }
+        "puzzleClue" => json!(
+            coach::puzzle_clue(text(args, 0, "fen")?, &texts(args, 1, "moves")?)
+                .map(|clue| clue.english())
+        ),
         "analyseReview" => to_value(stored_review(args)?.and_then(|r| review::analyse(&r).ok()))?,
         "studyDocumentPgn" => {
             let chapters = arg(args, 0)
@@ -150,20 +157,17 @@ fn answer(method: &str, args: &[Value]) -> Result<Option<Value>, String> {
         "setupPgn" => {
             let (variant, fen) = setup(args, 0)?;
             let headers = header_pairs(arg(args, 2).and_then(Value::as_object))?;
-            Value::String(pgn::setup_pgn(
-                variant,
-                fen,
-                &texts(args, 1, "moves")?,
-                &headers,
-            )?)
+            Value::String(
+                pgn::setup_pgn(variant, fen, &texts(args, 1, "moves")?, &headers)
+                    .map_err(|refusal| refusal.message())?,
+            )
         }
         "setupDrawReason" => {
             let (variant, fen) = setup(args, 0)?;
-            to_value(records::games::setup_draw_reason(
-                variant,
-                fen,
-                &texts(args, 1, "moves")?,
-            ))?
+            to_value(
+                records::games::setup_draw_reason(variant, fen, &texts(args, 1, "moves")?)
+                    .map(|reason| reason.english()),
+            )?
         }
         "position" => {
             let (variant, fen) = setup(args, 0)?;

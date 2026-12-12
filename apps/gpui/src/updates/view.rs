@@ -6,11 +6,13 @@
 use crate::theme::font;
 use crate::theme::icon_size;
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::SettingsFields;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
+use kchess_ui::text;
 
 use super::{Phase, Updates, UpdatesHandle};
 use crate::assets::icon;
@@ -25,13 +27,11 @@ pub(crate) fn restart_cost(cx: &App) -> Option<&'static str> {
         .try_global::<crate::online::OnlineHandle>()
         .is_some_and(|_| crate::online::handle(cx).read(cx).live_game_on());
     if live {
-        return Some(
-            "Your Lichess game is still on, and its clock keeps running while KChess restarts",
-        );
+        return Some(text::app::YOUR_LICHESS_GAME_IS_STILL_ON_2.as_str());
     }
     let run = crate::shell::view::<crate::pages::puzzles::PuzzlesPage>(cx)
         .is_some_and(|puzzles| puzzles.read(cx).run_going(cx));
-    run.then_some("Your puzzle run ends")
+    run.then_some(text::app::YOUR_PUZZLE_RUN_ENDS.as_str())
 }
 
 /// Ask, then restart into the downloaded update (the Updates section and the top bar's button).
@@ -71,9 +71,9 @@ pub(crate) fn ask_restart(window: &mut Window, cx: &mut App) {
         window,
         cx,
         variant,
-        format!("Restart and install KChess {version}?"),
-        cost.unwrap_or("KChess closes and reopens."),
-        ("Restart and install", "Cancel"),
+        text::app::restart_and_install_kchess(&version),
+        cost.unwrap_or(text::app::KCHESS_CLOSES_AND_REOPENS.as_str()),
+        (text::app::RESTART_AND_INSTALL, text::CANCEL),
         move |_, cx| {
             // Unsaved work reaches the profile first, as on any quit (`Updates::install`).
             handle.update(cx, |updates, cx| updates.install(cx));
@@ -120,28 +120,28 @@ pub(crate) fn title_bar_button(cx: &App) -> Option<impl IntoElement + use<>> {
     let from = updates.current.clone();
     let (label, tooltip) = match updates.phase {
         Phase::Available => (
-            format!("Update to {version}"),
-            format!("Download KChess {version} (you have {from})"),
+            text::app::update_to(&version),
+            text::app::download_kchess_you_have(&version, &from),
         ),
         Phase::Downloading => (
             match updates.progress {
                 Some((received, total)) if total > 0 => {
-                    format!("Updating {}%", (100 * received / total).min(100))
+                    text::app::updating((100 * received / total).min(100))
                 }
-                _ => "Updating…".into(),
+                _ => text::app::UPDATING_2.into(),
             },
-            format!("Downloading KChess {version} (you have {from})"),
+            text::app::downloading_kchess_you_have(&version, &from),
         ),
         Phase::Downloaded => (
-            "Restart to update".into(),
-            format!("KChess {version} is ready. Restart now, or it installs when you quit."),
+            text::app::RESTART_TO_UPDATE.into(),
+            text::app::kchess_is_ready_restart_now_or(&version),
         ),
         Phase::Error => (
-            "Try the update again".into(),
+            text::app::TRY_THE_UPDATE_AGAIN.into(),
             updates
                 .error
                 .clone()
-                .unwrap_or_else(|| "The update could not finish".into()),
+                .unwrap_or_else(|| text::app::THE_UPDATE_COULD_NOT_FINISH.into()),
         ),
         _ => return None,
     };
@@ -182,15 +182,35 @@ fn bytes(count: u64) -> String {
 /// The badge beside the version (`badge`).
 fn badge(phase: Phase) -> Option<(&'static str, Look, &'static str)> {
     Some(match phase {
-        Phase::UpToDate => ("Up to date", Look::Success, "circle-check"),
-        Phase::Available => ("Update available", Look::Primary, "download"),
-        Phase::Downloading => ("Downloading", Look::Primary, "download"),
-        Phase::Downloaded => ("Ready to install", Look::Primary, "rotate-cw"),
-        Phase::Installing => ("Installing", Look::Primary, "rotate-cw"),
-        Phase::Error => ("Update failed", Look::Error, "circle-alert"),
-        Phase::Disabled => ("Manual updates", Look::NeutralSoft, "hand"),
+        Phase::UpToDate => (
+            text::app::UP_TO_DATE.as_str(),
+            Look::Success,
+            "circle-check",
+        ),
+        Phase::Available => (
+            text::app::UPDATE_AVAILABLE.as_str(),
+            Look::Primary,
+            "download",
+        ),
+        Phase::Downloading => (text::app::DOWNLOADING.as_str(), Look::Primary, "download"),
+        Phase::Downloaded => (
+            text::app::READY_TO_INSTALL.as_str(),
+            Look::Primary,
+            "rotate-cw",
+        ),
+        Phase::Installing => (text::app::INSTALLING.as_str(), Look::Primary, "rotate-cw"),
+        Phase::Error => (
+            text::app::UPDATE_FAILED.as_str(),
+            Look::Error,
+            "circle-alert",
+        ),
+        Phase::Disabled => (
+            text::app::MANUAL_UPDATES.as_str(),
+            Look::NeutralSoft,
+            "hand",
+        ),
         Phase::Store => (
-            "Updated by the App Store",
+            text::app::UPDATED_BY_THE_APP_STORE.as_str(),
             Look::NeutralSoft,
             "circle-check",
         ),
@@ -201,26 +221,22 @@ fn badge(phase: Phase) -> Option<(&'static str, Look, &'static str)> {
 /// One line under the version: what is happening, or what can be done next (`summary`).
 fn summary(updates: &Updates, settings: &SettingsFields) -> String {
     match updates.phase {
-        Phase::Checking => "Checking for updates…".into(),
+        Phase::Checking => text::app::CHECKING_FOR_UPDATES.into(),
         Phase::Downloading => match updates.progress {
-            Some((received, total)) if total > 0 => format!(
-                "{}% · {} of {}",
+            Some((received, total)) if total > 0 => text::app::download_progress(
                 (100 * received / total).min(100),
                 bytes(received),
-                bytes(total)
+                bytes(total),
             ),
-            _ => "Preparing download…".into(),
+            _ => text::app::PREPARING_DOWNLOAD.into(),
         },
         Phase::Downloaded if settings.frontend.update_install_on_quit => {
-            "Installs when you quit KChess, or restart now".into()
+            text::app::INSTALLS_WHEN_YOU_QUIT_KCHESS_OR.into()
         }
-        Phase::Downloaded => "Restart KChess to install".into(),
-        Phase::Installing => "Installing the update…".into(),
-        Phase::Disabled => {
-            "This installation cannot update itself. Download and install the latest release."
-                .into()
-        }
-        Phase::Idle => "Not checked yet".into(),
+        Phase::Downloaded => text::app::RESTART_KCHESS_TO_INSTALL.into(),
+        Phase::Installing => text::app::INSTALLING_THE_UPDATE.into(),
+        Phase::Disabled => text::app::THIS_INSTALLATION_CANNOT_UPDATE_ITSELF_DOWNLOAD.into(),
+        Phase::Idle => text::app::NOT_CHECKED_YET.into(),
         _ => String::new(),
     }
 }
@@ -246,10 +262,10 @@ pub(crate) fn card(about: Div, settings: &SettingsFields, palette: &Palette, cx:
         if !line.is_empty() {
             line.push_str(" · ");
         }
-        line.push_str(&format!(
-            "Checked {}",
-            widgets::time_ago(checked as f64, kchess_games::now_ms() as f64)
-        ));
+        line.push_str(&text::app::checked(widgets::time_ago(
+            checked as f64,
+            kchess_games::now_ms() as f64,
+        )));
     }
     let primary = primary_button(updates, target.is_some(), &handle);
     let check = (updates.can_check()
@@ -262,7 +278,7 @@ pub(crate) fn card(about: Div, settings: &SettingsFields, palette: &Palette, cx:
             .when(primary.is_some(), |button| button.ghost())
             .when(primary.is_none(), |button| button.outline())
             .icon(icon("refresh-cw"))
-            .label("Check for updates")
+            .label(text::app::CHECK_FOR_UPDATES)
             .loading(phase == Phase::Checking)
             .disabled(phase == Phase::Checking)
             .on_click(act(&handle, |updates, cx| updates.check(cx)))
@@ -320,14 +336,14 @@ fn primary_button(updates: &Updates, target: bool, handle: &Entity<Updates>) -> 
             Button::new("update-download")
                 .primary()
                 .icon(icon("download"))
-                .label("Download update")
+                .label(text::app::DOWNLOAD_UPDATE)
                 .on_click(act(handle, |updates, cx| updates.download(cx))),
         ),
         Phase::Downloaded => Some(
             Button::new("update-install")
                 .primary()
                 .icon(icon("rotate-cw"))
-                .label("Restart and install")
+                .label(text::app::RESTART_AND_INSTALL)
                 .on_click(|_, window, cx| ask_restart(window, cx)),
         ),
         // The download is kept when its install failed: retrying installs it again.
@@ -335,14 +351,14 @@ fn primary_button(updates: &Updates, target: bool, handle: &Entity<Updates>) -> 
             Button::new("update-retry")
                 .primary()
                 .icon(icon("rotate-ccw"))
-                .label("Try installing again")
+                .label(text::app::TRY_INSTALLING_AGAIN)
                 .on_click(|_, window, cx| ask_restart(window, cx)),
         ),
         Phase::Error if target => Some(
             Button::new("update-retry")
                 .primary()
                 .icon(icon("rotate-ccw"))
-                .label("Try downloading again")
+                .label(text::app::TRY_DOWNLOADING_AGAIN)
                 .on_click(act(handle, |updates, cx| updates.download(cx))),
         ),
         Phase::Disabled => Some({
@@ -350,7 +366,7 @@ fn primary_button(updates: &Updates, target: bool, handle: &Entity<Updates>) -> 
             Button::new("update-releases")
                 .primary()
                 .icon(icon("external-link"))
-                .label("Get latest release")
+                .label(text::app::GET_LATEST_RELEASE)
                 .on_click(move |_, _, cx| cx.open_url(&page))
         }),
         _ => None,
@@ -359,7 +375,7 @@ fn primary_button(updates: &Updates, target: bool, handle: &Entity<Updates>) -> 
 
 /// This build's own notes, in the app; a newer release's are on its page until installed.
 fn whats_new(palette: &Palette) -> impl IntoElement {
-    crate::pages::settings::updates::link("whats-new-open", "What's new", palette)
+    crate::pages::settings::updates::link("whats-new-open", text::app::WHATS_NEW.as_str(), palette)
         .on_click(|_, window, cx| crate::whats_new::open(window, cx))
         .test_support()
 }
@@ -367,9 +383,13 @@ fn whats_new(palette: &Palette) -> impl IntoElement {
 /// The newer release's notes, on its page.
 fn release_notes(updates: &Updates, palette: &Palette) -> Stateful<Div> {
     let page = updates.release_page();
-    crate::pages::settings::updates::link("update-notes", "Release notes", palette)
-        .on_click(move |_, _, cx| cx.open_url(&page))
-        .child(icon("arrow-up-right").size(icon_size::TINY))
+    crate::pages::settings::updates::link(
+        "update-notes",
+        text::app::RELEASE_NOTES.as_str(),
+        palette,
+    )
+    .on_click(move |_, _, cx| cx.open_url(&page))
+    .child(icon("arrow-up-right").size(icon_size::TINY))
 }
 
 /// KChess's icon and version, its update's state, and the buttons for its next step.
@@ -397,15 +417,9 @@ fn update_head(
                         .flex_wrap()
                         .gap(space::S)
                         .gap_y(space::XS)
-                        .child(
-                            div()
-                                .text_heading()
-                                .text_color(palette.highlighted)
-                                .child(format!(
-                                    "KChess {}",
-                                    crate::updates::client_version(&updates.current)
-                                )),
-                        )
+                        .child(div().text_heading().text_color(palette.highlighted).child(
+                            text::app::kchess_2(crate::updates::client_version(&updates.current)),
+                        ))
                         .children(badge(updates.phase).map(|(label, look, glyph)| {
                             widgets::icon_badge(icon(glyph), label, look, palette)
                                 .id("update-badge")
@@ -457,10 +471,10 @@ fn target_block(updates: &Updates, version: String, palette: &Palette) -> Div {
                 .text_color(palette.text_muted)
                 .children(updates.released.as_ref().and_then(|date| {
                     crate::dates::written_date(date).map(|date| {
-                        format!(
-                            "Released {}",
-                            crate::dates::date_format(date, kchess_ui::locale::Form::Date)
-                        )
+                        text::app::released(crate::dates::date_format(
+                            date,
+                            kchess_ui::locale::Form::Date,
+                        ))
                     })
                 }))
                 .child(release_notes(updates, palette)),

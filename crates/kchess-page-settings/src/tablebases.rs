@@ -7,6 +7,7 @@ use gpui_kit::component::{Disableable as _, Sizable as _};
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::types::{TablebaseProgress, TablebaseStatus};
+use kchess_ui::text;
 
 use super::{Section, SettingsPage};
 use crate::core::AppCore;
@@ -50,10 +51,16 @@ impl SettingsPage {
             .tablebase_status(cx)
             .map(|status| status.total_bytes.saturating_sub(status.bytes));
         let this = cx.entity().downgrade();
-        crate::room::with_room(takes, "Download anyway", window, cx, move |_, cx| {
-            this.update(cx, |this, cx| this.download_tablebases(cx))
-                .ok();
-        });
+        crate::room::with_room(
+            takes,
+            text::settings::DOWNLOAD_ANYWAY.as_str(),
+            window,
+            cx,
+            move |_, cx| {
+                this.update(cx, |this, cx| this.download_tablebases(cx))
+                    .ok();
+            },
+        );
     }
 
     fn download_tablebases(&mut self, cx: &mut Context<Self>) {
@@ -76,7 +83,7 @@ impl SettingsPage {
                     Ok(status) => this.tablebases_changed(status, cx),
                     Err(cause) => {
                         this.tablebase_error =
-                            Some(kchess_ui_app::loading::failure("tablebases", &cause).into());
+                            Some(kchess_ui_app::loading::failed("tablebases", &cause));
                         this.tablebases.update(cx, |status, cx| status.refresh(cx));
                     }
                 }
@@ -101,9 +108,9 @@ impl SettingsPage {
         widgets::confirm_danger(
             window,
             cx,
-            "Delete the endgame tablebases?",
-            "Endgames then need a connection to look up.",
-            "Delete",
+            text::settings::DELETE_THE_ENDGAME_TABLEBASES,
+            text::settings::ENDGAMES_THEN_NEED_A_CONNECTION_TO,
+            text::settings::DELETE,
             move |_, cx| {
                 this.update(cx, |this, cx| this.delete_tablebases(cx)).ok();
             },
@@ -120,7 +127,7 @@ impl SettingsPage {
                     Ok(status) => this.tablebases_changed(status, cx),
                     Err(cause) => {
                         this.tablebase_error =
-                            Some(kchess_ui_app::loading::failure("tablebases", &cause).into())
+                            Some(kchess_ui_app::loading::failed("tablebases", &cause))
                     }
                 }
                 this.refresh_free_space(cx);
@@ -148,18 +155,19 @@ impl SettingsPage {
             DownloadRow::new(
                 "storage-tablebases",
                 icon("chess-king"),
-                "Endgame tablebases",
+                text::settings::ENDGAME_TABLEBASES,
                 detail,
             )
             .error(
                 "storage-tablebases-error",
                 self.tablebase_error
-                    .clone()
-                    .or_else(|| self.tablebases.read(cx).error().cloned()),
+                    .as_ref()
+                    .map(|error| text::said(error).into())
+                    .or_else(|| self.tablebases.read(cx).error()),
             )
         };
         let Some(status) = self.tablebase_status(cx).cloned() else {
-            return row("Checking…".into());
+            return row(text::settings::CHECKING.into());
         };
         let download = self.downloads.read(cx);
         let downloading = (download.tablebases().is_some() || status.busy).then(|| {
@@ -173,18 +181,18 @@ impl SettingsPage {
                     .ghost()
                     .small()
                     .icon(icon("x"))
-                    .label("Cancel")
+                    .label(text::CANCEL)
                     .on_click(cx.listener(|this, _, _, cx| this.cancel_tablebases(cx))),
             );
         }
-        let pieces = format!("Up to {} pieces", status.pieces);
+        let pieces = text::settings::up_to_pieces(status.pieces);
         let delete = || {
             Button::new("storage-tablebases-delete")
                 .ghost()
                 .small()
                 .size(kchess_ui::widgets::ICON_TARGET)
                 .icon(icon("trash-2"))
-                .accessibility_label("Delete the endgame tablebases")
+                .accessibility_label(text::settings::DELETE_THE_ENDGAME_TABLEBASES_2)
                 .on_click(cx.listener(|this, _, window, cx| this.ask_delete_tablebases(window, cx)))
         };
         let download =
@@ -204,18 +212,18 @@ impl SettingsPage {
                 .action(delete());
         }
         if status.files > 0 {
-            return row(format!(
-                "{pieces} · {} of {}",
+            return row(text::settings::of_2(
+                &pieces,
                 format_bytes(status.bytes as f64),
-                format_bytes(status.total_bytes as f64)
+                format_bytes(status.total_bytes as f64),
             ))
-            .action(download("Resume"))
+            .action(download(text::settings::RESUME.as_str()))
             .action(delete());
         }
         row(format!(
             "{pieces} · {}",
             format_bytes(status.total_bytes as f64)
         ))
-        .action(download("Download"))
+        .action(download(text::settings::DOWNLOAD.as_str()))
     }
 }

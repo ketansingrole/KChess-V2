@@ -5,6 +5,7 @@ use kchess_contracts::calls;
 use kchess_contracts::check::{Fen, Moves};
 use kchess_contracts::types::{Drill, ReviewCurrent, StoredReview};
 use kchess_domain::review::GameAnalysis;
+use kchess_ui::text;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
@@ -307,17 +308,17 @@ impl AnalysisPage {
             .map(str::to_string)
             .or_else(|| {
                 let header = self.header(if color == Color::White {
-                    "White"
+                    text::SIDE_WHITE.as_str()
                 } else {
-                    "Black"
+                    text::SIDE_BLACK.as_str()
                 });
                 (!header.is_empty()).then_some(header)
             })
             .unwrap_or_else(|| {
                 if color == Color::White {
-                    "White"
+                    text::SIDE_WHITE
                 } else {
-                    "Black"
+                    text::SIDE_BLACK
                 }
                 .into()
             })

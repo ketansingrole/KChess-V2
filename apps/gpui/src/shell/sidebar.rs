@@ -7,6 +7,7 @@ use crate::theme::font;
 use crate::theme::icon_size;
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use kchess_ui::space;
+use kchess_ui::text::{self, Message};
 
 /// A row of the sidebar's navigation: 32px tall, an 18px icon 8px from its label.
 pub(super) fn nav_item(label: impl Into<SharedString>, glyph: Icon) -> SidebarMenuItem {
@@ -19,9 +20,9 @@ pub(super) fn nav_item(label: impl Into<SharedString>, glyph: Icon) -> SidebarMe
 }
 
 fn current_mark(item: SidebarMenuItem, color: Hsla) -> SidebarMenuItem {
-    item.border_l(CURRENT_MARK)
+    item.border_start(CURRENT_MARK)
         .border_color(color)
-        .pl(NAV_INSET - CURRENT_MARK)
+        .pad_start(NAV_INSET - CURRENT_MARK)
 }
 
 const CURRENT_MARK: Pixels = px(3.);
@@ -46,11 +47,7 @@ pub(crate) fn nav_groups() -> Vec<(NavGroup, Vec<Page>)> {
 #[derive(Clone)]
 pub(super) enum NavBlock {
     /// A group: its heading, its rows, and which of its rows carries the Lichess game's mark.
-    Menu(
-        Option<&'static str>,
-        Box<SidebarMenu>,
-        Option<(usize, GameMark)>,
-    ),
+    Menu(Option<Message>, Box<SidebarMenu>, Option<(usize, GameMark)>),
     Group(&'static str, Box<SidebarMenu>),
 }
 
@@ -121,7 +118,7 @@ impl SidebarItem for NavBlock {
                                 .test_support()
                                 .absolute()
                                 .top(px(5. + 32. * row as f32 + 3.))
-                                .left(px(18.))
+                                .inset_start(px(18.))
                                 .size(px(12.))
                                 .rounded_full()
                                 .border_2()
@@ -227,8 +224,8 @@ impl Workspace {
                                     .when(current == page, |item| current_mark(item, marker))
                                     .when_some(marked, |item, mark| {
                                         item.accessibility_label(match mark {
-                                            GameMark::Turn => format!("{label}, your move"),
-                                            GameMark::Live => format!("{label}, game in progress"),
+                                            GameMark::Turn => text::page_your_move(label),
+                                            GameMark::Live => text::page_game_in_progress(label),
                                         })
                                         .suffix(move |_, cx| game_dot(mark, cx))
                                     })
@@ -270,7 +267,11 @@ impl Workspace {
     ) -> NavBlock {
         let shown = self.more_shown();
         let toggle = nav_item(
-            if shown { "Fewer pages" } else { "More pages" },
+            if shown {
+                text::app::FEWER_PAGES
+            } else {
+                text::app::MORE_PAGES
+            },
             icon(if shown { "chevron-up" } else { "ellipsis" }),
         )
         .on_click(cx.listener(|this, _, _, cx| this.toggle_more(cx)));
@@ -371,7 +372,7 @@ impl Workspace {
             .bg(cx.theme().tokens.sidebar)
             .text_color(cx.theme().sidebar_foreground)
             .border_color(border)
-            .when(!mac, |sidebar| sidebar.border_r(SIDEBAR_BORDER))
+            .when(!mac, |sidebar| sidebar.border_end(SIDEBAR_BORDER))
             .child(
                 title_bar("sidebar-header")
                     .h(TOPBAR_HEIGHT)
@@ -384,7 +385,7 @@ impl Workspace {
                     .flex_1()
                     .min_h_0()
                     .border_color(border)
-                    .when(mac, |rest| rest.border_r(SIDEBAR_BORDER))
+                    .when(mac, |rest| rest.border_end(SIDEBAR_BORDER))
                     .child(
                         v_flex()
                             .id("sidebar-body")
@@ -392,8 +393,8 @@ impl Workspace {
                             .min_h_0()
                             .overflow_y_scroll()
                             .track_scroll(&self.sidebar_scroll)
-                            .pl(SIDEBAR_INSET)
-                            .pr(SIDEBAR_INSET - SIDEBAR_BORDER)
+                            .pad_start(SIDEBAR_INSET)
+                            .pad_end(SIDEBAR_INSET - SIDEBAR_BORDER)
                             .py_2()
                             .gap_1()
                             .child(div().track_focus(&self.sidebar_pane))
@@ -402,8 +403,8 @@ impl Workspace {
                     .child(
                         v_flex()
                             .flex_none()
-                            .pl(SIDEBAR_INSET)
-                            .pr(SIDEBAR_INSET - SIDEBAR_BORDER)
+                            .pad_start(SIDEBAR_INSET)
+                            .pad_end(SIDEBAR_INSET - SIDEBAR_BORDER)
                             .py_2()
                             .border_t_1()
                             .border_color(border)
@@ -434,21 +435,27 @@ impl Workspace {
 
     /// The account menu with Settings beside it on the right; on the rail, Settings above it.
     fn footer_row(&self, open: bool, in_settings: bool, cx: &mut Context<Self>) -> AnyElement {
-        let settings = footer_button("settings", icon("settings-2"), "Settings".into(), false, cx)
-            .tooltip_with_action("Settings", &crate::menu::OpenSettings, None)
-            // Open while Settings is, and a second press closes it.
-            .when(in_settings, |button| {
-                button.custom(open_sidebar(cx)).selected(true).toggled(true)
-            })
-            .when(open, |button| button.w(px(32.)).flex_none())
-            .on_click(cx.listener(move |this, _, window, cx| {
-                let page = if in_settings {
-                    this.back
-                } else {
-                    Page::Settings
-                };
-                this.choose(page, window, cx)
-            }));
+        let settings = footer_button(
+            "settings",
+            icon("settings-2"),
+            text::SETTINGS.text(),
+            false,
+            cx,
+        )
+        .tooltip_with_action(text::SETTINGS, &crate::menu::OpenSettings, None)
+        // Open while Settings is, and a second press closes it.
+        .when(in_settings, |button| {
+            button.custom(open_sidebar(cx)).selected(true).toggled(true)
+        })
+        .when(open, |button| button.w(px(32.)).flex_none())
+        .on_click(cx.listener(move |this, _, window, cx| {
+            let page = if in_settings {
+                this.back
+            } else {
+                Page::Settings
+            };
+            this.choose(page, window, cx)
+        }));
         if open {
             h_flex()
                 .gap(space::XS)
@@ -495,9 +502,9 @@ impl Workspace {
     /// interface size, so its offset does too), else at the window's edge.
     pub(super) fn render_sidebar_toggle(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let label = if self.shown() {
-            "Hide sidebar"
+            text::HIDE_SIDEBAR
         } else {
-            "Show sidebar"
+            text::SHOW_SIDEBAR
         };
         let name = cx.global::<Palette>().highlighted;
         h_flex()
@@ -522,11 +529,11 @@ impl Workspace {
                         .items_center()
                         .flex_1()
                         .h_full()
-                        .pl_2()
+                        .pad_start(rems(0.5))
                         .text_sm()
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(name)
-                        .child("KChess"),
+                        .child(crate::profile::APP_NAME),
                 )
             })
     }
@@ -650,7 +657,7 @@ fn footer_button(
 /// its id.
 #[cfg(debug_assertions)]
 fn dev_build_badge(open: bool, cx: &App) -> Option<AnyElement> {
-    const LABEL: &str = "Development build";
+    const LABEL: Message = text::DEVELOPMENT_BUILD;
     let warning = cx.global::<Palette>().warning;
     Some(
         h_flex()
@@ -661,7 +668,7 @@ fn dev_build_badge(open: bool, cx: &App) -> Option<AnyElement> {
             .text_sm()
             .when(!open, |badge| {
                 badge.justify_center().tooltip(|window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(LABEL).build(window, cx)
+                    gpui_kit::component::tooltip::Tooltip::new(LABEL.text()).build(window, cx)
                 })
             })
             .child(
@@ -689,7 +696,7 @@ fn nav_item_menu(
     let label = page.info().label;
     let opening = workspace.clone();
     let menu = menu.item(
-        PopupMenuItem::new(format!("Open {label}"))
+        PopupMenuItem::new(text::app::open_2(label))
             .icon(icon(page.info().icon))
             .on_click(move |_, window, cx| {
                 opening
@@ -699,7 +706,7 @@ fn nav_item_menu(
     );
     let menu = match crate::help::article_for(page) {
         Some(article) => menu.item(
-            PopupMenuItem::new(format!("Help: {}", article.title()))
+            PopupMenuItem::new(text::app::help_2(article.title()))
                 .icon(icon("circle-help"))
                 .on_click(move |_, window, cx| crate::help::open(Some(article.key), window, cx)),
         ),
@@ -707,9 +714,9 @@ fn nav_item_menu(
     };
     menu.separator().item(
         PopupMenuItem::new(if shown {
-            "Hide sidebar"
+            text::HIDE_SIDEBAR
         } else {
-            "Show sidebar"
+            text::SHOW_SIDEBAR
         })
         .icon(icon("panel-left"))
         .action(Box::new(crate::menu::ToggleSidebar))

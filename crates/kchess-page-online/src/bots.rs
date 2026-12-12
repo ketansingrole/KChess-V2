@@ -1,12 +1,14 @@
 //! The bots online on Lichess, each challenged as a player is, with the form's game.
 
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::calls;
 use kchess_contracts::types::OnlineBot;
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 use kchess_ui_app::loading::Loading;
@@ -33,9 +35,9 @@ pub(super) struct Bots {
 /// "Blitz 1342 · Rapid 1560 · Classical 1693", the speeds the bot has a rating in.
 pub(super) fn ratings(bot: &OnlineBot) -> String {
     [
-        ("Blitz", bot.blitz),
-        ("Rapid", bot.rapid),
-        ("Classical", bot.classical),
+        (text::SPEED_BLITZ, bot.blitz),
+        (text::SPEED_RAPID, bot.rapid),
+        (text::SPEED_CLASSICAL, bot.classical),
     ]
     .into_iter()
     .filter_map(|(speed, rating)| rating.map(|rating| format!("{speed} {rating}")))
@@ -65,8 +67,8 @@ impl OnlinePage {
         let shown = if bots.all { bots.list.len() } else { SHOWN };
         let mut card = widgets::card(palette)
             .gap(space::S)
-            .child(widgets::heading("Bots", palette));
-        if let Some(error) = bots.loading.error().cloned() {
+            .child(widgets::heading(text::online::BOTS, palette));
+        if let Some(error) = bots.loading.error() {
             return card.child(widgets::retry_line(
                 "online-bots-retry",
                 error,
@@ -76,10 +78,15 @@ impl OnlinePage {
         }
         if bots.list.is_empty() {
             return card.child(if bots.loading.busy() {
-                widgets::loading_rows("online-bots-loading", "Loading bots…", 3, palette)
-                    .into_any_element()
+                widgets::loading_rows(
+                    "online-bots-loading",
+                    text::online::LOADING_BOTS,
+                    3,
+                    palette,
+                )
+                .into_any_element()
             } else {
-                widgets::hint("No bots online", palette).into_any_element()
+                widgets::hint(text::online::NO_BOTS_ONLINE, palette).into_any_element()
             });
         }
         for (index, bot) in bots.list.iter().take(shown).enumerate() {
@@ -113,7 +120,7 @@ impl OnlinePage {
                             .small()
                             .outline()
                             .icon(icon("swords"))
-                            .label("Challenge")
+                            .label(text::online::CHALLENGE)
                             .on_click(cx.listener(move |page, _, window, cx| {
                                 page.challenge(&name, window, cx)
                             })),
@@ -123,7 +130,11 @@ impl OnlinePage {
         card.when(bots.list.len() > SHOWN, |card| {
             card.child(
                 widgets::text_button("online-bots-all")
-                    .label(if bots.all { "Show less" } else { "Show all" })
+                    .label(if bots.all {
+                        text::online::SHOW_LESS
+                    } else {
+                        text::SHOW_ALL
+                    })
                     .on_click(cx.listener(|page, _, _, cx| {
                         page.bots.all = !page.bots.all;
                         cx.notify();

@@ -1,4 +1,5 @@
 use crate::log::ResultExt as _;
+use kchess_ui::text;
 use std::time::{Duration, Instant};
 
 use crate::core::{Answer, AppCore, ClientEvent, CoreEvent, Reads};
@@ -21,7 +22,7 @@ pub struct AppSettings {
     stored: SettingsFields,
     pub custom_themes: Vec<AppTheme>,
     pub themes_dir: String,
-    pub theme_problems: Vec<String>,
+    pub theme_problems: Vec<kchess_contracts::said::Said>,
     dirty: bool,
     pending: usize,
     queued: SettingsFields,
@@ -77,7 +78,7 @@ struct Save {
     base: SettingsFields,
 }
 
-const CLOSED: &str = "The settings writer stopped";
+const CLOSED: kchess_ui::text::Message = text::services::THE_SETTINGS_WRITER_STOPPED;
 
 pub struct SettingsChanged;
 
@@ -90,7 +91,7 @@ impl Global for SettingsHandle {}
 
 #[cfg(any(test, feature = "test-support"))]
 pub fn init_for_tests(cx: &mut App) -> Entity<AppSettings> {
-    let (writes, _) = Writer::queued(CLOSED);
+    let (writes, _) = Writer::queued(CLOSED.as_str());
     let stored = defaults();
     let entity = cx.new(|_| AppSettings {
         settings: stored.clone(),
@@ -129,7 +130,7 @@ pub fn init(settings: Settings, themes: Result<CustomThemeReport, CoreError>, cx
         failed: None,
         stored,
     };
-    let writes = Writer::start(saving, CLOSED, cx);
+    let writes = Writer::start(saving, CLOSED.as_str(), cx);
     let settings = settings.into_inner();
     let entity = cx.new(|_| AppSettings {
         stored: settings.clone(),
@@ -260,7 +261,7 @@ impl Store for Saving {
 
     async fn flush(&mut self, _retry: bool) -> Saved {
         match &self.failed {
-            Some((_, _, cause)) => Err(format!("Settings could not be saved: {cause}")),
+            Some((_, _, cause)) => Err(text::services::settings_could_not_be_saved(cause)),
             None => Ok(()),
         }
     }

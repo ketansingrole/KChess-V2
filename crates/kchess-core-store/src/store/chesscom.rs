@@ -55,7 +55,7 @@ fn stored(db: &Connection, username: &str) -> Result<String> {
     )
     .optional()
     .sql()?
-    .ok_or_else(|| CoreError::new("This account was removed during sync."))
+    .ok_or_else(|| CoreError::new(kchess_contracts::said::THIS_ACCOUNT_WAS_REMOVED_DURING_SYNC))
 }
 
 /// Adds a player; one already added keeps its games, sync state and spelling.

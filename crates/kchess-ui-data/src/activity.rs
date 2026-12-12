@@ -1,12 +1,15 @@
 //! Lines of Lichess activity by day: a player's activity on Players, and the Following list's
 //! timeline on Following, each name in them a link to the player (`player_search::player_link`).
 
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{ActivityDay, ActivityItem, ActivityKind, TimelineEntry};
+use kchess_ui::direction::LogicalEdges as _;
+use kchess_ui::direction::h_flex;
 use kchess_ui::locale::{self, Form};
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 
@@ -38,8 +41,8 @@ fn day_label(millis: f64, today: jiff::civil::Date) -> String {
     };
     let date = day.date();
     match today.since(date).map_or(-1, |span| span.get_days()) {
-        0 => "Today".to_string(),
-        1 => "Yesterday".to_string(),
+        0 => text::data::TODAY.to_string(),
+        1 => text::data::YESTERDAY.to_string(),
         2..=6 => locale::format(Form::Weekday, day.datetime()),
         _ if date.year() == today.year() => locale::format(Form::MonthDay, day.datetime()),
         _ => locale::format(Form::Date, day.datetime()),
@@ -110,7 +113,7 @@ fn glyph(kind: ActivityKind) -> &'static str {
 
 /// What happened, a name in it a profile link.
 fn line(id: (&'static str, usize), item: &ActivityItem, palette: &Palette) -> Div {
-    let text = item.text.clone();
+    let text = text::said(&item.text);
     let named = item
         .username
         .as_deref()
@@ -150,7 +153,7 @@ fn rating(item: &ActivityItem, palette: &Palette) -> Div {
     let cells = h_flex()
         .w(px(104.))
         .flex_none()
-        .justify_end()
+        .justify_row_end()
         .gap(space::S)
         .font_features(widgets::tabular());
     let Some(change) = item.rating else {
@@ -161,7 +164,7 @@ fn rating(item: &ActivityItem, palette: &Palette) -> Div {
     cells.child(format!("{after}")).child(
         div()
             .w(px(36.))
-            .text_right()
+            .text_align_end()
             .text_size(font::SMALL)
             .text_color(if moved > 0. {
                 palette.success
@@ -260,7 +263,7 @@ pub fn activity_list(
                             )
                         })
                         // Under its player's name, past the picture.
-                        .when(players && narrow, |line| line.ml(PAST_PICTURE))
+                        .when(players && narrow, |line| line.margin_start(PAST_PICTURE))
                         .child(line((id, index), &row.item, palette))
                         .child(rating(&row.item, palette))
                         .into_any_element(),
@@ -277,7 +280,7 @@ pub fn activity_list(
                     .gap(space::S)
                     .items_start()
                     // On the lines' first baseline.
-                    .child(day.w(px(88.)).pt(space::XS).pl(space::S))
+                    .child(day.w(px(88.)).pt(space::XS).pad_start(space::S))
                     .child(lines)
             };
             group_box

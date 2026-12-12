@@ -118,6 +118,12 @@ impl From<String> for Notice {
     }
 }
 
+impl From<crate::text::Message> for Notice {
+    fn from(message: crate::text::Message) -> Notice {
+        Notice::new().message(message.text())
+    }
+}
+
 impl From<SharedString> for Notice {
     fn from(message: SharedString) -> Notice {
         Notice::new().message(message)

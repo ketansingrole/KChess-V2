@@ -41,14 +41,14 @@ fn team_id(text: &str) -> Result<(), Refusal> {
         && text
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
-    ensure(ok, Some("Invalid team."), "", String::new)
+    ensure(ok, Some(crate::said::CHECK_INVALID_TEAM), "", String::new)
 }
 
 impl TryFrom<Value> for TeamId {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        let text: String = decode(value, |_| Some("Invalid team."))?;
+        let text: String = decode(value, |_| Some(crate::said::CHECK_INVALID_TEAM))?;
         team_id(&text)?;
         Ok(TeamId(text))
     }
@@ -63,7 +63,7 @@ impl TryFrom<Value> for TeamIds {
     type Error = Refusal;
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
-        let ids: Vec<String> = decode(value, |_| Some("Invalid team."))?;
+        let ids: Vec<String> = decode(value, |_| Some(crate::said::CHECK_INVALID_TEAM))?;
         let mut seen: Vec<String> = Vec::new();
         for id in ids {
             let id = js::trim(&id).to_owned();
@@ -74,11 +74,16 @@ impl TryFrom<Value> for TeamIds {
         }
         ensure(
             seen.len() >= 2,
-            Some("A team battle needs two teams or more."),
+            Some(crate::said::CHECK_A_TEAM_BATTLE_NEEDS_TWO_TEAMS_OR_MORE),
             "",
             String::new,
         )?;
-        max_items(&seen, 200, Some("A team battle has at most 200 teams."), "")?;
+        max_items(
+            &seen,
+            200,
+            Some(crate::said::CHECK_A_TEAM_BATTLE_HAS_AT_MOST_200_TEAMS),
+            "",
+        )?;
         Ok(TeamIds(seen))
     }
 }
@@ -105,32 +110,39 @@ impl TryFrom<Value> for NewSwiss {
 
     fn try_from(value: Value) -> Result<Self, Refusal> {
         let sent: SentSwiss = decode(value, |keys| match keys {
-            ["clockLimit"] => Some("Invalid clock."),
-            ["clockIncrement"] => Some("Invalid increment."),
-            ["nbRounds"] => Some("Invalid number of rounds."),
-            ["roundInterval"] => Some("Invalid wait between rounds."),
-            ["variant"] => Some("Invalid variant."),
+            ["clockLimit"] => Some(crate::said::CHECK_INVALID_CLOCK),
+            ["clockIncrement"] => Some(crate::said::CHECK_INVALID_INCREMENT),
+            ["nbRounds"] => Some(crate::said::CHECK_INVALID_NUMBER_OF_ROUNDS),
+            ["roundInterval"] => Some(crate::said::CHECK_INVALID_WAIT_BETWEEN_ROUNDS),
+            ["variant"] => Some(crate::said::CHECK_INVALID_VARIANT),
             _ => None,
         })?;
         let name = match &sent.name {
             Some(name) => {
                 let name = js::trim(name);
-                let too_long = Some("Swiss names are limited to 30 characters.");
+                let too_long = Some(crate::said::CHECK_SWISS_NAMES_ARE_LIMITED_TO_30_CHARACTERS);
                 max_chars(name, 30, too_long, "name")?;
-                let punctuation = Some("Use letters, numbers and simple punctuation.");
+                let punctuation =
+                    Some(crate::said::CHECK_USE_LETTERS_NUMBERS_AND_SIMPLE_PUNCTUATION);
                 matches(name, patterns::arena_name, punctuation, "name", "")?;
                 (!name.is_empty()).then(|| name.to_owned())
             }
             None => None,
         };
-        let clock = Some("Invalid clock.");
+        let clock = Some(crate::said::CHECK_INVALID_CLOCK);
         ensure(
             SWISS_CLOCK_SECONDS.contains(&sent.clock_limit),
-            clock,
+            clock.clone(),
             "clockLimit",
             String::new,
         )?;
-        within(sent.clock_increment, 0, 120, Some("Invalid increment."), "")?;
+        within(
+            sent.clock_increment,
+            0,
+            120,
+            Some(crate::said::CHECK_INVALID_INCREMENT),
+            "",
+        )?;
         ensure(
             sent.clock_limit + sent.clock_increment > 0,
             clock,
@@ -141,11 +153,11 @@ impl TryFrom<Value> for NewSwiss {
             sent.nb_rounds,
             3,
             100,
-            Some("Invalid number of rounds."),
+            Some(crate::said::CHECK_INVALID_NUMBER_OF_ROUNDS),
             "",
         )?;
         if let Some(interval) = sent.round_interval {
-            let msg = Some("Invalid wait between rounds.");
+            let msg = Some(crate::said::CHECK_INVALID_WAIT_BETWEEN_ROUNDS);
             ensure(
                 SWISS_ROUND_INTERVALS.contains(&interval),
                 msg,
@@ -157,8 +169,13 @@ impl TryFrom<Value> for NewSwiss {
             let ok = start.is_finite() && start.fract() == 0.0 && start >= 0.0;
             ensure(ok, None, "startsAt", || "a time in milliseconds".into())?;
         }
-        one_of(&sent.variant, VARIANTS, Some("Invalid variant."), "variant")?;
-        let variant = Variant::from_key(&sent.variant).ok_or("Invalid variant.")?;
+        one_of(
+            &sent.variant,
+            VARIANTS,
+            Some(crate::said::CHECK_INVALID_VARIANT),
+            "variant",
+        )?;
+        let variant = Variant::from_key(&sent.variant).ok_or(crate::said::CHECK_INVALID_VARIANT)?;
         if let Some(password) = &sent.password {
             max_chars(password, 60, None, "password")?;
         }

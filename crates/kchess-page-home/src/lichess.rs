@@ -1,7 +1,7 @@
 use crate::loading::{Loading, failure};
 use crate::widgets::KeyboardFocus as _;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::check::{GameAccount, Username};
@@ -10,7 +10,9 @@ use kchess_contracts::types::{
     InsightsQueryFields, LichessGame, LichessUser, RatingSeries, UserPerf,
 };
 use kchess_contracts::{CoreError, calls};
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
+use kchess_ui::text::{self, Message};
 use kchess_ui::theme::font;
 
 use crate::core::AppCore;
@@ -25,9 +27,8 @@ use kchess_ui_nav::link::Link;
 
 const RECENT_GAMES: u64 = 6;
 
-const LICHESS_HINT: &str =
-    "Built from your synced rated games. Lichess has no rating history for this account.";
-const CHESSCOM_HINT: &str = "Built from your synced rated games.";
+const LICHESS_HINT: Message = text::LICHESS_GAMES_HINT;
+const CHESSCOM_HINT: Message = text::CHESSCOM_GAMES_HINT;
 
 #[derive(Clone, Debug, PartialEq)]
 enum Source {
@@ -43,14 +44,14 @@ impl Source {
         }
     }
 
-    fn heading(&self) -> &'static str {
+    fn heading(&self) -> Message {
         match self {
-            Source::Lichess => "Lichess",
-            Source::Chesscom(_) => "Chess.com",
+            Source::Lichess => text::LICHESS,
+            Source::Chesscom(_) => text::CHESSCOM,
         }
     }
 
-    fn games_hint(&self) -> &'static str {
+    fn games_hint(&self) -> Message {
         match self {
             Source::Lichess => LICHESS_HINT,
             Source::Chesscom(_) => CHESSCOM_HINT,
@@ -239,6 +240,7 @@ impl LichessActivity {
             Ok(history) => self
                 .history
                 .update(cx, |chart, cx| chart.set_official(history, cx)),
+            // gpui-lints: allow(literal_text) the log's words, which only developers read
             Err(cause) => failed("rating history", cause),
         }
         cx.notify();
@@ -308,17 +310,17 @@ fn local_profile(
     }
 }
 
-const PERFS: [(&str, &str); 6] = [
-    ("bullet", "Bullet"),
-    ("blitz", "Blitz"),
-    ("rapid", "Rapid"),
-    ("classical", "Classical"),
-    ("correspondence", "Correspondence"),
-    ("puzzle", "Puzzles"),
+const PERFS: [(&str, Message); 6] = [
+    ("bullet", text::SPEED_BULLET),
+    ("blitz", text::SPEED_BLITZ),
+    ("rapid", text::SPEED_RAPID),
+    ("classical", text::SPEED_CLASSICAL),
+    ("correspondence", text::SPEED_CORRESPONDENCE),
+    ("puzzle", text::SPEED_PUZZLES),
 ];
 const MOST_RATING_CARDS: usize = 4;
 
-fn shown_perfs(profile: &LichessUser) -> Vec<(&'static str, &'static str)> {
+fn shown_perfs(profile: &LichessUser) -> Vec<(&'static str, Message)> {
     let mut played = profile.played(PERFS);
     if played.is_empty() {
         return vec![PERFS[1], PERFS[2]];
@@ -351,9 +353,9 @@ impl LichessActivity {
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    pub fn summary(&self) -> (&'static str, String, f64) {
+    pub fn summary(&self) -> (SharedString, String, f64) {
         (
-            self.source.heading(),
+            self.source.heading().text(),
             format!("@{}", self.handle()),
             self.counts()[0],
         )
@@ -362,7 +364,7 @@ impl LichessActivity {
 
 impl LichessActivity {
     fn render_header(&self, busy: bool, online: bool, palette: &Palette) -> Div {
-        let tally = |value: f64, letter: &'static str, color: Hsla| {
+        let tally = |value: f64, letter: Message, color: Hsla| {
             h_flex()
                 .items_baseline()
                 .gap(space::XXS)
@@ -380,16 +382,15 @@ impl LichessActivity {
             .text_color(palette.text_muted)
             .child(format!("@{}", self.handle()))
             .when(games > 0., |line| {
-                line.child(widgets::format_counted(games, "game", "games"))
-                    .child(
-                        h_flex()
-                            .id("home-record")
-                            .test_support()
-                            .gap(space::S)
-                            .child(tally(wins, "W", palette.win))
-                            .child(tally(losses, "L", palette.loss))
-                            .child(tally(draws, "D", palette.text)),
-                    )
+                line.child(text::games_count(text::Count::of(games))).child(
+                    h_flex()
+                        .id("home-record")
+                        .test_support()
+                        .gap(space::S)
+                        .child(tally(wins, text::RECORD_WON, palette.win))
+                        .child(tally(losses, text::RECORD_LOST, palette.loss))
+                        .child(tally(draws, text::RECORD_DRAWN, palette.text)),
+                )
             });
         h_flex()
             .items_start()
@@ -408,11 +409,11 @@ impl LichessActivity {
                     .small()
                     .flex_none()
                     .icon(icon("refresh-cw"))
-                    .label("Sync games")
+                    .label(text::SYNC_GAMES)
                     .loading(busy)
                     .disabled(!online || busy)
                     .when(!online, |button| {
-                        button.tooltip("Needs a connection to Lichess")
+                        button.tooltip(text::NEEDS_LICHESS_CONNECTION)
                     })
                     .on_click(move |_, window, cx| sync_source.sync(&sync_account, window, cx)),
             )
@@ -421,7 +422,7 @@ impl LichessActivity {
     fn perf_card(
         &self,
         key: &'static str,
-        label: &'static str,
+        label: Message,
         chosen: bool,
         palette: &Palette,
     ) -> impl IntoElement + use<> {
@@ -436,8 +437,8 @@ impl LichessActivity {
             .role(Role::Tab)
             .aria_selected(chosen)
             .aria_label(match rating {
-                Some(rating) => format!("{label} rating {rating}"),
-                None => format!("{label} rating"),
+                Some(rating) => text::speed_rating(label, rating.to_string()),
+                None => text::speed_unrated(label),
             })
             .keyboard_focus(palette.primary)
             .flex_1()
@@ -490,11 +491,11 @@ impl LichessActivity {
             )
             .child(widgets::caption(
                 if played > 0 {
-                    format!(
-                        "{} {}",
-                        widgets::format_count(played as f64),
-                        if key == "puzzle" { "puzzles" } else { "games" }
-                    )
+                    if key == "puzzle" {
+                        text::puzzles_count(text::Count(played.max(0) as u64))
+                    } else {
+                        text::games_count(text::Count(played.max(0) as u64))
+                    }
                 } else {
                     "\u{a0}".into()
                 },
@@ -514,7 +515,7 @@ impl LichessActivity {
                 h_flex()
                     .justify_between()
                     .mb(space::XS)
-                    .child(widgets::heading("Games", palette))
+                    .child(widgets::heading(text::GAMES, palette))
                     .when(!self.recent.is_empty(), |header| {
                         header.child(crate::view_all("home-lichess-all").on_click(
                             move |_, window, cx| match &all_source {
@@ -530,7 +531,7 @@ impl LichessActivity {
                         ))
                     }),
             )
-            .children(self.games.error().cloned().map(|error| {
+            .children(self.games.error().map(|error| {
                 div()
                     .id("home-lichess-error")
                     .test_support()
@@ -541,25 +542,30 @@ impl LichessActivity {
             }))
             .when(self.shows_empty(), |card| {
                 card.child(
-                    widgets::empty_state(icon("history"), "No synced games yet", "Synced games are kept on this computer, to review and practise your mistakes.", palette)
-                        .py(space::XXL)
-                        .child(
-                            h_flex().mt(space::S).child(
-                                Button::new("home-lichess-sync")
-                                    .outline()
-                                    .small()
-                                    .icon(icon("refresh-cw"))
-                                    .label("Sync games")
-                                    .loading(busy)
-                                    .disabled(busy || !online)
-                                    .when(!online, |button| {
-                                        button.tooltip("Needs a connection to Lichess")
-                                    })
-                                    .on_click(move |_, window, cx| {
-                                        source.sync(&account_name, window, cx)
-                                    }),
-                            ),
+                    widgets::empty_state(
+                        icon("history"),
+                        text::NO_SYNCED_GAMES,
+                        text::NO_SYNCED_GAMES_DETAIL,
+                        palette,
+                    )
+                    .py(space::XXL)
+                    .child(
+                        h_flex().mt(space::S).child(
+                            Button::new("home-lichess-sync")
+                                .outline()
+                                .small()
+                                .icon(icon("refresh-cw"))
+                                .label(text::SYNC_GAMES)
+                                .loading(busy)
+                                .disabled(busy || !online)
+                                .when(!online, |button| {
+                                    button.tooltip(text::NEEDS_LICHESS_CONNECTION)
+                                })
+                                .on_click(move |_, window, cx| {
+                                    source.sync(&account_name, window, cx)
+                                }),
                         ),
+                    ),
                 )
             })
             .child(
@@ -602,7 +608,7 @@ impl Render for LichessActivity {
         let cards = h_flex()
             .id("home-perfs")
             .role(Role::TabList)
-            .aria_label("Ratings")
+            .aria_label(text::RATINGS)
             .flex_wrap()
             .items_stretch()
             .gap(space::M)

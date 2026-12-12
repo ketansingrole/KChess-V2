@@ -3,9 +3,9 @@
 
 use super::*;
 
-union!(#[doc = "What a broadcast download takes: one round, or every round of the tournament."] BroadcastScope refused "Invalid broadcast download." { Round = "round", Tour = "tour" });
+union!(#[doc = "What a broadcast download takes: one round, or every round of the tournament."] BroadcastScope refused crate::said::CHECK_INVALID_BROADCAST_DOWNLOAD { Round = "round", Tour = "tour" });
 
-union!(#[doc = "Who can see a broadcast."] BroadcastVisibility refused "Invalid visibility." { Public = "public", Unlisted = "unlisted", Private = "private" });
+union!(#[doc = "Who can see a broadcast."] BroadcastVisibility refused crate::said::CHECK_INVALID_VISIBILITY { Public = "public", Unlisted = "unlisted", Private = "private" });
 
 union!(#[doc = "Where a broadcast round's games come from: pushed to it, or read by Lichess from one PGN address, several, Lichess games or Lichess players."] BroadcastSourceKind { Push = "push", Url = "url", Urls = "urls", Ids = "ids", Users = "users" });
 

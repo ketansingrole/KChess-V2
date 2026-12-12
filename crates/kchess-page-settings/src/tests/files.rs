@@ -31,7 +31,7 @@ fn diagnostics_note(settings: &mut Settings) -> Option<String> {
         .app
         .cx()
         .update(|cx| page.read(cx).exports.diagnostics_note.clone())
-        .map(|note| note.to_string())
+        .map(|note| kchess_ui::text::said(&note))
 }
 
 /// Export diagnostics asks where to save them and saves this build's facts there; cancelled, it
@@ -112,7 +112,13 @@ fn settings_are_backed_up_and_restored_from_files_chosen(cx: &mut gpui_kit::Test
     settings.drawn(|_, _| ());
     let note = settings.app.cx().update({
         let page = settings.page.clone();
-        move |cx| page.read(cx).exports.backup_note.clone()
+        move |cx| {
+            page.read(cx)
+                .exports
+                .backup_note
+                .as_ref()
+                .map(kchess_ui::text::said)
+        }
     });
     assert_eq!(
         note.as_deref(),

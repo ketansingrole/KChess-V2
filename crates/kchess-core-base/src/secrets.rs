@@ -14,8 +14,8 @@ const TEST_KEY_FILE: &str = "credentials.test-key";
 const NONCE: usize = 12;
 const TAG: usize = 16;
 
-const UNAVAILABLE: &str =
-    "OS credential storage is unavailable. Unlock the system keychain and retry.";
+const UNAVAILABLE: kchess_contracts::said::Said =
+    kchess_contracts::said::OS_CREDENTIAL_STORAGE_IS_UNAVAILABLE_UNLOCK_THE;
 
 pub(crate) fn is_sealed(text: &str) -> bool {
     text.starts_with(SEALED)
@@ -56,29 +56,39 @@ impl Credentials {
 
     pub(crate) fn seal(&self, plain: &str) -> Result<String> {
         if !self.available() {
-            return Err(CoreError::new("OS credential encryption is unavailable."));
+            return Err(CoreError::new(
+                kchess_contracts::said::OS_CREDENTIAL_ENCRYPTION_IS_UNAVAILABLE,
+            ));
         }
         let key = self.key(true)?;
         let mut nonce = [0u8; NONCE];
-        getrandom::fill(&mut nonce)
-            .map_err(|e| CoreError::caused_by("The credential could not be encrypted.", e))?;
+        getrandom::fill(&mut nonce).map_err(|e| {
+            CoreError::caused_by(
+                kchess_contracts::said::THE_CREDENTIAL_COULD_NOT_BE_ENCRYPTED,
+                e,
+            )
+        })?;
         let sealed = cipher(&key)
             .encrypt(&nonce.into(), plain.as_bytes())
-            .map_err(|_| CoreError::new("The credential could not be encrypted."))?;
+            .map_err(|_| {
+                CoreError::new(kchess_contracts::said::THE_CREDENTIAL_COULD_NOT_BE_ENCRYPTED)
+            })?;
         let mut data = nonce.to_vec();
         data.extend_from_slice(&sealed);
         Ok(format!("{SEALED}{}", STANDARD.encode(data)))
     }
 
     pub(crate) fn open(&self, sealed: &str) -> Result<String> {
-        let invalid = || CoreError::new("Invalid encrypted credential.");
+        let invalid = || CoreError::new(kchess_contracts::said::INVALID_ENCRYPTED_CREDENTIAL);
         let data = sealed
             .strip_prefix(SEALED)
             .and_then(|body| STANDARD.decode(body).ok())
             .filter(|data| data.len() >= NONCE + TAG)
             .ok_or_else(invalid)?;
         if !self.available() {
-            return Err(CoreError::new("OS credential encryption is unavailable."));
+            return Err(CoreError::new(
+                kchess_contracts::said::OS_CREDENTIAL_ENCRYPTION_IS_UNAVAILABLE,
+            ));
         }
         let key = self.key(false)?;
         let plain = cipher(&key)
@@ -87,7 +97,7 @@ impl Credentials {
                 &data[NONCE..],
             )
             .map_err(|_| {
-                CoreError::new("A saved credential could not be read. Reconnect your account.")
+                CoreError::new(kchess_contracts::said::A_SAVED_CREDENTIAL_COULD_NOT_BE_READ)
             })?;
         String::from_utf8(plain).map_err(|_| invalid())
     }
@@ -106,24 +116,29 @@ impl Credentials {
             Some(stored) => stored,
             None if !create => {
                 return Err(CoreError::new(
-                    "The KChess credential key is unavailable. Reconnect your account.",
+                    kchess_contracts::said::THE_KCHESS_CREDENTIAL_KEY_IS_UNAVAILABLE_RECONNECT,
                 ));
             }
             None => {
                 let mut bytes = [0u8; 32];
-                getrandom::fill(&mut bytes)
-                    .map_err(|e| CoreError::caused_by("Could not create the credential key.", e))?;
+                getrandom::fill(&mut bytes).map_err(|e| {
+                    CoreError::caused_by(
+                        kchess_contracts::said::COULD_NOT_CREATE_THE_CREDENTIAL_KEY,
+                        e,
+                    )
+                })?;
                 let created = kchess_delta::hex(&bytes);
                 self.keys.write(&created)?;
                 if self.keys.read()?.as_deref() != Some(created.as_str()) {
                     return Err(CoreError::new(
-                        "The OS credential key could not be saved. Retry login.",
+                        kchess_contracts::said::THE_OS_CREDENTIAL_KEY_COULD_NOT_BE,
                     ));
                 }
                 created
             }
         };
-        let key = unhex(&stored).ok_or_else(|| CoreError::new("Invalid KChess credential key."))?;
+        let key = unhex(&stored)
+            .ok_or_else(|| CoreError::new(kchess_contracts::said::INVALID_KCHESS_CREDENTIAL_KEY))?;
         *cached = Some(key);
         Ok(key)
     }
@@ -146,8 +161,12 @@ fn unhex(text: &str) -> Option<[u8; 32]> {
 }
 
 fn write_private(path: &Path, text: &str) -> Result<()> {
-    kchess_host::disk::write_private(path, text.as_bytes())
-        .map_err(|e| CoreError::caused_by("Could not read or save the credential key.", e))
+    kchess_host::disk::write_private(path, text.as_bytes()).map_err(|e| {
+        CoreError::caused_by(
+            kchess_contracts::said::COULD_NOT_READ_OR_SAVE_THE_CREDENTIAL,
+            e,
+        )
+    })
 }
 
 fn read_optional(path: &Path) -> Result<Option<String>> {
@@ -155,7 +174,7 @@ fn read_optional(path: &Path) -> Result<Option<String>> {
         Ok(text) => Ok(Some(text.trim().to_string())),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(CoreError::caused_by(
-            "Could not read or save the credential key.",
+            kchess_contracts::said::COULD_NOT_READ_OR_SAVE_THE_CREDENTIAL,
             e,
         )),
     }
@@ -173,15 +192,21 @@ impl SystemKeys {
             None if !create => return Ok(None),
             None => {
                 let mut bytes = [0u8; 16];
-                getrandom::fill(&mut bytes)
-                    .map_err(|e| CoreError::caused_by("Could not create the credential key.", e))?;
+                getrandom::fill(&mut bytes).map_err(|e| {
+                    CoreError::caused_by(
+                        kchess_contracts::said::COULD_NOT_CREATE_THE_CREDENTIAL_KEY,
+                        e,
+                    )
+                })?;
                 let id = kchess_delta::hex(&bytes);
                 write_private(&path, &id)?;
                 id
             }
         };
         if id.len() != 32 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
-            return Err(CoreError::new("Invalid KChess credential key."));
+            return Err(CoreError::new(
+                kchess_contracts::said::INVALID_KCHESS_CREDENTIAL_KEY,
+            ));
         }
         Ok(Some(format!("credentials-{id}")))
     }
@@ -223,7 +248,7 @@ impl KeyStore for SystemKeys {
         match Self::entry(&account)?.delete_credential() {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
             Err(_) => Err(CoreError::new(
-                "Could not remove KChess's key from the system keychain. Unlock it and try again.",
+                kchess_contracts::said::COULD_NOT_REMOVE_KCHESSS_KEY_FROM_THE,
             )),
         }
     }
@@ -249,7 +274,7 @@ impl KeyStore for FileKeys {
             Ok(()) => Ok(()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
             Err(e) => Err(CoreError::caused_by(
-                "Could not read or save the credential key.",
+                kchess_contracts::said::COULD_NOT_READ_OR_SAVE_THE_CREDENTIAL,
                 e,
             )),
         }
@@ -358,7 +383,7 @@ mod tests {
         let error = Credentials::new(Box::new(Arc::clone(&memory)))
             .seal("t")
             .unwrap_err();
-        assert_eq!(error.message, UNAVAILABLE);
+        assert_eq!(error.said, UNAVAILABLE);
         memory
             .fail
             .store(false, std::sync::atomic::Ordering::SeqCst);

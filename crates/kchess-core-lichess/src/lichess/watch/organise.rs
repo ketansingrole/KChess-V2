@@ -119,7 +119,7 @@ pub async fn create(
             read::<TourDetailRaw>(&raw)
                 .ok_or_else(|| {
                     CoreError::new(
-                        "Lichess created the broadcast but sent details KChess could not read.",
+                        kchess_contracts::said::LICHESS_CREATED_THE_BROADCAST_BUT_SENT_DETAILS,
                     )
                 })
                 .and_then(tour_detail)
@@ -139,7 +139,9 @@ fn ok(raw: &Object<Done>, what: &str) -> CoreResult<bool> {
     if raw.0.as_ref().and_then(|raw| raw.ok.0) == Some(true) {
         Ok(true)
     } else {
-        Err(CoreError::new(format!("Lichess did not {what}.")))
+        Err(CoreError::new(kchess_contracts::said::lichess_did_not(
+            what.to_string(),
+        )))
     }
 }
 
@@ -200,7 +202,7 @@ fn round_answer(raw: &Value) -> CoreResult<BroadcastRoundRef> {
     read::<RoundAnswerRaw>(raw)
         .map(|raw| raw.round.round_ref())
         .ok_or_else(|| {
-            CoreError::new("Lichess saved the round but sent details KChess could not read.")
+            CoreError::new(kchess_contracts::said::LICHESS_SAVED_THE_ROUND_BUT_SENT_DETAILS)
         })
 }
 

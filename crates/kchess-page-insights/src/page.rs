@@ -1,27 +1,28 @@
 use super::*;
+use kchess_ui::text;
 
-const SPEEDS: [(&str, &str); 6] = [
-    ("all", "All speeds"),
-    ("bullet", "Bullet"),
-    ("blitz", "Blitz"),
-    ("rapid", "Rapid"),
-    ("classical", "Classical"),
-    ("correspondence", "Correspondence"),
+const SPEEDS: [(&str, kchess_ui::text::Message); 6] = [
+    ("all", text::insights::ALL_SPEEDS),
+    ("bullet", text::SPEED_BULLET),
+    ("blitz", text::SPEED_BLITZ),
+    ("rapid", text::SPEED_RAPID),
+    ("classical", text::SPEED_CLASSICAL),
+    ("correspondence", text::SPEED_CORRESPONDENCE),
 ];
-const PERIODS: [(&str, &str); 4] = [
-    ("all", "All time"),
-    ("30", "Last 30 days"),
-    ("90", "Last 90 days"),
-    ("365", "Last year"),
+const PERIODS: [(&str, kchess_ui::text::Message); 4] = [
+    ("all", text::insights::ALL_TIME),
+    ("30", text::insights::LAST_30_DAYS),
+    ("90", text::insights::LAST_90_DAYS),
+    ("365", text::insights::LAST_YEAR),
 ];
-const RATED: [(&str, &str); 3] = [
-    ("all", "Rated and casual"),
-    ("rated", "Rated only"),
-    ("casual", "Casual only"),
+const RATED: [(&str, kchess_ui::text::Message); 3] = [
+    ("all", text::insights::RATED_AND_CASUAL),
+    ("rated", text::insights::RATED_ONLY),
+    ("casual", text::insights::CASUAL_ONLY),
 ];
 const PLAYER: &str = "db:";
 
-fn choices(items: &[(&str, &str)]) -> Vec<Choice> {
+fn choices(items: &[(&str, text::Message)]) -> Vec<Choice> {
     items
         .iter()
         .map(|(value, label)| Choice::new(*value, *label))
@@ -30,23 +31,32 @@ fn choices(items: &[(&str, &str)]) -> Vec<Choice> {
 
 impl InsightsPage {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> InsightsPage {
-        let mut select = |items: Vec<Choice>| {
-            let state = cx.new(|cx| SelectState::new(items, None, window, cx));
+        let mut select = |items: &'static [(&'static str, text::Message)]| {
+            let state =
+                cx.new(|cx| kchess_ui::relabel::select(move |_| choices(items), None, window, cx));
             state.update(cx, |state, cx| {
                 state.set_selected_value(&SharedString::from("all"), window, cx)
             });
             state
         };
-        let speed = select(choices(&SPEEDS));
-        let period = select(choices(&PERIODS));
-        let rated = select(choices(&RATED));
+        let speed = select(&SPEEDS);
+        let period = select(&PERIODS);
+        let rated = select(&RATED);
         let variant = cx.new(|cx| {
-            let mut state =
-                SelectState::new(vec![Choice::new("standard", "Standard")], None, window, cx);
+            let mut state = SelectState::new(
+                vec![Choice::new("standard", text::insights::STANDARD)],
+                None,
+                window,
+                cx,
+            );
             state.set_selected_value(&SharedString::from("standard"), window, cx);
             state
         });
         let account_select = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
+        kchess_ui::relabel::on_change(window, cx, |page: &mut Self, window, cx| {
+            page.variant_keys.clear();
+            page.sync_variants(window, cx);
+        });
         let accounts = accounts::handle(cx);
         let mut subscriptions: Vec<Subscription> = [&speed, &period, &rated, &variant]
             .into_iter()
@@ -268,8 +278,8 @@ impl InsightsPage {
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    pub fn error(&self) -> Option<&str> {
-        self.loading.error().map(|error| error.as_ref())
+    pub fn error(&self) -> Option<String> {
+        self.loading.error().map(String::from)
     }
 
     #[cfg(any(test, feature = "test-support"))]

@@ -3,6 +3,7 @@
 
 use super::*;
 use kchess_ui::space;
+use kchess_ui::text;
 
 /// What the live game's buttons do, for Quick Pick to offer the same.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -125,9 +126,9 @@ fn ask_resign(window: &mut Window, cx: &mut App) {
     crate::widgets::confirm_danger(
         window,
         cx,
-        "Resign this game?",
-        "Your opponent will be awarded the win.",
-        "Resign",
+        text::online::RESIGN_THIS_GAME,
+        text::online::YOUR_OPPONENT_WILL_BE_AWARDED_THE,
+        text::online::RESIGN,
         |_, cx| {
             crate::state::handle(cx)
                 .update(cx, |online, cx| online.action(OnlineAction::Resign, cx));
@@ -140,9 +141,9 @@ fn ask_draw(window: &mut Window, cx: &mut App) {
         window,
         cx,
         gpui_kit::component::button::ButtonVariant::Primary,
-        "Offer a draw?",
-        "Your opponent can accept or decline it.",
-        ("Offer draw", "Cancel"),
+        text::online::OFFER_A_DRAW,
+        text::online::YOUR_OPPONENT_CAN_ACCEPT_OR_DECLINE,
+        (text::online::OFFER_DRAW, text::CANCEL),
         |_, cx| {
             crate::state::handle(cx)
                 .update(cx, |online, cx| online.action(OnlineAction::OfferDraw, cx));
@@ -180,7 +181,7 @@ impl OnlinePage {
                         action_button("online-rematch")
                             .primary()
                             .icon(icon("repeat"))
-                            .label("Rematch")
+                            .label(text::online::REMATCH)
                             .loading(online.busy)
                             .on_click(|_, _, cx| {
                                 crate::state::handle(cx).update(cx, |online, cx| online.rematch(cx))
@@ -192,7 +193,7 @@ impl OnlinePage {
                         action_button("online-new-opponent")
                             .outline()
                             .icon(icon("users"))
-                            .label("New opponent")
+                            .label(text::online::NEW_OPPONENT)
                             .on_click(|_, _, cx| {
                                 crate::state::handle(cx)
                                     .update(cx, |online, cx| online.new_opponent(cx))
@@ -204,7 +205,7 @@ impl OnlinePage {
                         action_button("online-analyse")
                             .outline()
                             .icon(icon("microscope"))
-                            .label("Analyse")
+                            .label(text::online::ANALYSE)
                             .on_click(|_, window, cx| analyse(window, cx)),
                     )
                 })
@@ -224,7 +225,7 @@ impl OnlinePage {
                         action_button("online-tournament")
                             .outline()
                             .icon(icon("trophy"))
-                            .label("Tournament")
+                            .label(text::online::TOURNAMENT)
                             .on_click(move |_, window, cx| {
                                 follow(Link::TournamentById(tournament.clone()), window, cx)
                             }),
@@ -235,7 +236,7 @@ impl OnlinePage {
                         .when(last_game, |button| button.outline())
                         .when(!last_game, |button| button.primary())
                         .icon(icon("plus"))
-                        .label("New game")
+                        .label(text::online::NEW_GAME)
                         .on_click(|_, _, cx| {
                             crate::state::handle(cx).update(cx, |online, cx| online.stop(cx))
                         }),
@@ -248,7 +249,7 @@ fn game_export(online: &OnlineState) -> PlayedGame {
     let model = online.model();
     let setup = online.setup();
     let me = online.account().to_string();
-    let opponent = model.online_opponent.clone();
+    let opponent = model.online_opponent.english();
     let (white, black) = if online.color() == Color::White {
         (me, opponent)
     } else {
@@ -275,11 +276,12 @@ fn analyse(window: &mut Window, cx: &mut App) {
     let online = crate::state::handle(cx).read(cx);
     let model = online.model();
     let color = online.color();
-    let opponent = model.online_opponent.as_str();
+    let opponent = text::said(&model.online_opponent);
+    let opponent = opponent.as_str();
     let (white, black) = if color == Color::White {
-        ("You", opponent)
+        (text::online::YOU.as_str(), opponent)
     } else {
-        (opponent, "You")
+        (opponent, text::online::YOU.as_str())
     };
     let game = PlayedGame {
         ply: Some(online.ply()),
@@ -306,7 +308,7 @@ fn live_row(online: &OnlineState, live: &[LiveAction]) -> Div {
                 action_button("online-berserk")
                     .warning()
                     .icon(icon("flame"))
-                    .label("Berserk")
+                    .label(text::online::BERSERK)
                     .on_click(action(OnlineAction::Berserk)),
             )
         })
@@ -317,7 +319,7 @@ fn live_row(online: &OnlineState, live: &[LiveAction]) -> Div {
             action_button("online-takeback")
                 .outline()
                 .icon(icon("undo-2"))
-                .label("Takeback")
+                .label(text::online::TAKEBACK)
                 .disabled(!live.contains(&LiveAction::Takeback))
                 .on_click(action(OnlineAction::Takeback)),
         )
@@ -325,7 +327,7 @@ fn live_row(online: &OnlineState, live: &[LiveAction]) -> Div {
             action_button("online-draw")
                 .outline()
                 .icon(icon("handshake"))
-                .label("Offer draw")
+                .label(text::online::OFFER_DRAW)
                 .disabled(!live.contains(&LiveAction::OfferDraw))
                 .on_click(|_, window, cx| ask_draw(window, cx)),
         )
@@ -334,7 +336,7 @@ fn live_row(online: &OnlineState, live: &[LiveAction]) -> Div {
                 action_button("online-add-time")
                     .outline()
                     .icon(icon("timer"))
-                    .label("+15 seconds")
+                    .label(text::online::N15_SECONDS)
                     .on_click(action(OnlineAction::AddTime)),
             )
         })
@@ -343,14 +345,14 @@ fn live_row(online: &OnlineState, live: &[LiveAction]) -> Div {
                 .outline()
                 .danger()
                 .icon(icon("flag"))
-                .label("Resign")
+                .label(text::online::RESIGN)
                 .on_click(|_, window, cx| ask_resign(window, cx))
         } else {
             action_button("online-abort")
                 .outline()
                 .danger()
                 .icon(icon("ban"))
-                .label("Abort")
+                .label(text::online::ABORT)
                 .on_click(action(OnlineAction::Abort))
         })
         .when(online.correspondence(), |row| {
@@ -358,7 +360,7 @@ fn live_row(online: &OnlineState, live: &[LiveAction]) -> Div {
                 action_button("online-close")
                     .ghost()
                     .icon(icon("x"))
-                    .label("Close game")
+                    .label(text::online::CLOSE_GAME)
                     .on_click(|_, _, cx| {
                         crate::state::handle(cx).update(cx, |online, cx| online.stop(cx))
                     }),

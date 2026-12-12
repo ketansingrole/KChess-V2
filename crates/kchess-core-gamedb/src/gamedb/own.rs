@@ -122,7 +122,7 @@ pub(super) fn report(inner: &Inner) -> watch::Receiver<Report> {
     inner.own.report.subscribe()
 }
 
-pub(super) fn refuse(id: &str, refusal: &'static str) -> Result<()> {
+pub(super) fn refuse(id: &str, refusal: kchess_contracts::said::Said) -> Result<()> {
     if id == OWN_ID {
         return Err(CoreError::new(refusal));
     }
@@ -251,8 +251,12 @@ async fn pass(inner: &Arc<Inner>, database: &Arc<Database>) -> Result<Pass> {
             (fingerprint, Arc::<[u8]>::from(pgn.into_bytes()))
         }
     };
-    std::fs::create_dir_all(&inner.dir)
-        .map_err(|e| CoreError::caused_by("Could not create the databases folder.", e))?;
+    std::fs::create_dir_all(&inner.dir).map_err(|e| {
+        CoreError::caused_by(
+            kchess_contracts::said::COULD_NOT_CREATE_THE_DATABASES_FOLDER,
+            e,
+        )
+    })?;
     inner
         .own
         .report
@@ -327,7 +331,7 @@ async fn build(
         Ok(count)
     })
     .await
-    .map_err(|_| CoreError::new("Your games stopped. It is written again next time."))?
+    .map_err(|_| CoreError::new(kchess_contracts::said::YOUR_GAMES_STOPPED_IT_IS_WRITTEN_AGAIN))?
 }
 
 async fn fingerprint(inner: &Inner) -> Option<String> {

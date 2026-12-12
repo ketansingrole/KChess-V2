@@ -3,11 +3,13 @@
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
-use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use kchess_contracts::types::{ChallengeInfo, DeclineReason, LobbyState, OngoingGame, OnlinePhase};
+use kchess_ui::direction::h_flex;
 use kchess_ui::space;
+use kchess_ui::text;
 use kchess_ui::theme::font;
 use kchess_ui::theme::icon_size;
 use serde_json::Number;
@@ -23,16 +25,28 @@ use kchess_ui_nav::link::{Link, follow};
 use kchess_ui_nav::page::Page;
 
 /// The reasons a challenge can be declined with (`DECLINE`).
-const DECLINE: [(DeclineReason, &str); 9] = [
-    (DeclineReason::Generic, "Decline"),
-    (DeclineReason::Later, "Not now, maybe later"),
-    (DeclineReason::TooFast, "Too fast for me"),
-    (DeclineReason::TooSlow, "Too slow for me"),
-    (DeclineReason::TimeControl, "Not this time control"),
-    (DeclineReason::Rated, "Send a rated challenge instead"),
-    (DeclineReason::Casual, "Send a casual challenge instead"),
-    (DeclineReason::Standard, "Standard chess only, please"),
-    (DeclineReason::Variant, "Not this variant"),
+const DECLINE: [(DeclineReason, kchess_ui::text::Message); 9] = [
+    (DeclineReason::Generic, text::online::DECLINE),
+    (DeclineReason::Later, text::online::NOT_NOW_MAYBE_LATER),
+    (DeclineReason::TooFast, text::online::TOO_FAST_FOR_ME),
+    (DeclineReason::TooSlow, text::online::TOO_SLOW_FOR_ME),
+    (
+        DeclineReason::TimeControl,
+        text::online::NOT_THIS_TIME_CONTROL,
+    ),
+    (
+        DeclineReason::Rated,
+        text::online::SEND_A_RATED_CHALLENGE_INSTEAD,
+    ),
+    (
+        DeclineReason::Casual,
+        text::online::SEND_A_CASUAL_CHALLENGE_INSTEAD,
+    ),
+    (
+        DeclineReason::Standard,
+        text::online::STANDARD_CHESS_ONLY_PLEASE,
+    ),
+    (DeclineReason::Variant, text::online::NOT_THIS_VARIANT),
 ];
 
 pub(crate) use crate::state::describe_control;
@@ -46,7 +60,7 @@ fn rating(rating: &Option<Number>) -> Option<f64> {
 pub(crate) fn color_text(challenge: &ChallengeInfo) -> String {
     let color = challenge.color.as_str();
     if color == "random" {
-        return "random colours".into();
+        return text::online::RANDOM_COLOURS.into();
     }
     let yours = if challenge.direction == kchess_contracts::types::ChallengeDirection::Out {
         color
@@ -55,26 +69,24 @@ pub(crate) fn color_text(challenge: &ChallengeInfo) -> String {
     } else {
         "white"
     };
-    format!("you play {yours}")
+    text::online::you_play(yours)
 }
 
 /// "2d 3h left", "4h 10m left", "12m left".
 pub(crate) fn time_left(seconds: Option<f64>) -> Option<String> {
     let seconds = seconds?;
     Some(if seconds >= 86_400. {
-        format!(
-            "{}d {}h left",
-            (seconds / 86_400.).floor(),
-            ((seconds % 86_400.) / 3600.).floor()
+        text::online::d_h_left(
+            &((seconds / 86_400.).floor()),
+            &(((seconds % 86_400.) / 3600.).floor()),
         )
     } else if seconds >= 3600. {
-        format!(
-            "{}h {}m left",
-            (seconds / 3600.).floor(),
-            ((seconds % 3600.) / 60.).floor()
+        text::online::h_m_left(
+            &((seconds / 3600.).floor()),
+            &(((seconds % 3600.) / 60.).floor()),
         )
     } else {
-        format!("{}m left", (seconds / 60.).floor().max(0.))
+        text::online::m_left(&((seconds / 60.).floor().max(0.)))
     })
 }
 
@@ -92,7 +104,7 @@ impl OnlinePage {
                     .outline()
                     .w_full()
                     .icon(icon("trophy"))
-                    .label("Tournaments")
+                    .label(text::PAGE_TOURNAMENTS)
                     .on_click(|_, window, cx| {
                         kchess_ui_nav::shell::open(Page::Tournaments, window, cx)
                     }),
@@ -118,18 +130,18 @@ impl OnlinePage {
             .gap(space::S)
             .child(
                 v_flex()
-                    .child(widgets::heading("Challenges", palette))
+                    .child(widgets::heading(text::online::CHALLENGES, palette))
                     .child(div().text_size(font::SMALL).text_color(tone).child(status))
                     .when(!receive, |heading| {
                         heading.child(
                             Button::new("online-receive-challenges")
                                 .link()
                                 .small()
-                                .label("Turn on in Settings")
+                                .label(text::online::TURN_ON_IN_SETTINGS)
                                 .on_click(|_, window, cx| {
                                     kchess_ui_nav::shell::open_settings_at(
                                         kchess_ui_nav::sections::Section::Online,
-                                        "Receive challenges",
+                                        text::online::RECEIVE_CHALLENGES.as_str(),
                                         window,
                                         cx,
                                     )
@@ -138,7 +150,7 @@ impl OnlinePage {
                     }),
             )
             .when(challenges.is_empty(), |card| {
-                card.child(widgets::hint("No open challenges", palette))
+                card.child(widgets::hint(text::online::NO_OPEN_CHALLENGES, palette))
             })
             .children(
                 challenges
@@ -162,7 +174,7 @@ impl OnlinePage {
         let online = cx.global::<OnlineHandle>().0.read(cx);
         let games = online.ongoing.clone();
         let loaded = online.ongoing_loaded;
-        let error = online.ongoing_loading.error().cloned();
+        let error = online.ongoing_loading.error();
         let current =
             (online.phase == crate::state::Phase::Playing).then(|| online.id().to_string());
         let several = crate::accounts::handle(cx).read(cx).connected().len() > 1;
@@ -186,14 +198,14 @@ impl OnlinePage {
             .child(
                 h_flex()
                     .justify_between()
-                    .child(widgets::heading("Your games", palette))
+                    .child(widgets::heading(text::PAGE_HISTORY, palette))
                     .child(
                         Button::new("ongoing-refresh")
                             .small()
                             .size(kchess_ui::widgets::ICON_TARGET)
                             .ghost()
                             .icon(icon("refresh-cw"))
-                            .accessibility_label("Refresh games")
+                            .accessibility_label(text::online::REFRESH_GAMES)
                             .on_click(|_, _, cx| {
                                 crate::state::handle(cx)
                                     .update(cx, |online, cx| online.refresh_ongoing(cx))
@@ -207,7 +219,7 @@ impl OnlinePage {
                     .child(error)
             }))
             .when(loaded && games.is_empty(), |card| {
-                card.child(widgets::hint("No games in progress", palette))
+                card.child(widgets::hint(text::online::NO_GAMES_IN_PROGRESS, palette))
             })
             .children(rows)
     }
@@ -217,32 +229,36 @@ impl OnlinePage {
 fn lobby_status(lobby: Option<&LobbyState>, receive: bool, palette: &Palette) -> (String, Hsla) {
     match lobby {
         _ if !receive => (
-            "Not listening for challenges".to_string(),
+            text::online::NOT_LISTENING_FOR_CHALLENGES.to_string(),
             palette.text_muted,
         ),
         None => (
-            "Listening for challenges while a game is open".to_string(),
+            text::online::LISTENING_FOR_CHALLENGES_WHILE_A_GAME.to_string(),
             palette.text_muted,
         ),
         Some(lobby) => match lobby.phase {
             OnlinePhase::Connected => (
-                format!("Listening for challenges to @{}", lobby.account),
+                text::online::listening_for_challenges_to(&lobby.account),
                 palette.success,
             ),
             OnlinePhase::AuthRequired => (
-                lobby.message.clone().unwrap_or_else(|| {
-                    format!("Connect @{} again to receive challenges", lobby.account)
-                }),
+                lobby.message.as_ref().map_or_else(
+                    || text::online::connect_again_to_receive_challenges(&lobby.account),
+                    text::said,
+                ),
                 palette.error,
             ),
             OnlinePhase::Disconnected => (
                 lobby
                     .message
-                    .clone()
-                    .unwrap_or_else(|| "Not connected to Lichess".into()),
+                    .as_ref()
+                    .map_or_else(|| text::online::NOT_CONNECTED_TO_LICHESS.into(), text::said),
                 palette.error,
             ),
-            _ => ("Connecting to Lichess…".to_string(), palette.text_muted),
+            _ => (
+                text::online::CONNECTING_TO_LICHESS.to_string(),
+                palette.text_muted,
+            ),
         },
     }
 }
@@ -268,17 +284,21 @@ fn incoming_row(
     let opponent = &challenge.opponent;
     let mut sub = String::new();
     if challenge.rematch_of.is_some() {
-        sub.push_str("Rematch · ");
+        sub.push_str(text::online::REMATCH_2.as_str());
     }
     sub.push_str(&format!(
         "{} · {} · {} · {}",
         challenge.variant_name,
         describe_control(&challenge.time_control),
-        if challenge.rated { "Rated" } else { "Casual" },
+        if challenge.rated {
+            text::online::RATED
+        } else {
+            text::online::CASUAL
+        },
         color_text(challenge)
     ));
     if several {
-        sub.push_str(&format!(" · to @{}", challenge.account));
+        sub.push_str(&text::online::to(&challenge.account));
     }
     let id = challenge.id.clone();
     let (accept, decline) = (challenge.clone(), challenge.clone());
@@ -316,11 +336,11 @@ fn incoming_row(
                     })),
             )
             .child(widgets::caption(sub, palette))
-            .children(challenge.problem.clone().map(|problem| {
+            .children(challenge.problem.as_ref().map(|problem| {
                 div()
                     .text_size(font::SMALL)
                     .text_color(palette.warning)
-                    .child(problem)
+                    .child(text::said(problem))
             })),
     )
     .child(
@@ -328,7 +348,7 @@ fn incoming_row(
             .small()
             .primary()
             .icon(icon("check"))
-            .label("Accept")
+            .label(text::online::ACCEPT)
             .loading(*busy == id)
             .disabled(!challenge.playable)
             .on_click(move |_, window, cx| {
@@ -352,7 +372,7 @@ fn incoming_row(
             .small()
             .outline()
             .icon(icon("x"))
-            .label("Decline")
+            .label(text::online::DECLINE)
             .disabled(*busy == id)
             .dropdown_menu(move |menu, _, _| decline_menu(menu, &decline)),
     )
@@ -383,7 +403,7 @@ fn outgoing_row(index: usize, challenge: &ChallengeInfo, busy: &str, palette: &P
                     h_flex()
                         .gap(space::XS)
                         .font_weight(FontWeight::MEDIUM)
-                        .child("To")
+                        .child(text::online::TO_2)
                         .child(player_link(
                             ("challenge-to", index),
                             challenge.opponent.name.clone(),
@@ -391,12 +411,15 @@ fn outgoing_row(index: usize, challenge: &ChallengeInfo, busy: &str, palette: &P
                         )),
                 )
                 .child(widgets::caption(
-                    format!(
-                        "{} · {} · {} · {} · waiting",
-                        challenge.variant_name,
+                    text::online::challenge_waiting(
+                        &challenge.variant_name,
                         describe_control(&challenge.time_control),
-                        if challenge.rated { "Rated" } else { "Casual" },
-                        color_text(challenge)
+                        if challenge.rated {
+                            text::online::RATED
+                        } else {
+                            text::online::CASUAL
+                        },
+                        color_text(challenge),
                     ),
                     palette,
                 )),
@@ -406,7 +429,7 @@ fn outgoing_row(index: usize, challenge: &ChallengeInfo, busy: &str, palette: &P
                 .small()
                 .outline()
                 .icon(icon("x"))
-                .label("Withdraw")
+                .label(text::online::WITHDRAW)
                 .loading(*busy == id)
                 .on_click(move |_, _, cx| {
                     let challenge = withdraw.clone();
@@ -426,11 +449,14 @@ fn ongoing_row(
 ) -> AnyElement {
     let id = game.game_id.clone();
     let mine = game.is_my_turn;
-    let mut sub = format!(
-        "{} · {} · you play {}",
-        game.speed.label(),
-        if game.rated { "Rated" } else { "Casual" },
-        game.color.map_or("", kchess_domain::color::name)
+    let mut sub = text::online::game_you_play(
+        text::speed_text(game.speed.label()),
+        if game.rated {
+            text::online::RATED
+        } else {
+            text::online::CASUAL
+        },
+        game.color.map_or("", kchess_domain::color::name),
     );
     if several {
         sub.push_str(&format!(" · @{}", game.account));
@@ -438,11 +464,11 @@ fn ongoing_row(
     // Lichess lets apps play only some games; the others are watched here.
     let playable = game.playable;
     let mut turn = if !playable {
-        "Played elsewhere".to_string()
+        text::online::PLAYED_ELSEWHERE.to_string()
     } else if mine {
-        "Your move".to_string()
+        text::YOUR_MOVE.to_string()
     } else {
-        "Waiting for opponent".to_string()
+        text::online::WAITING_FOR_OPPONENT.to_string()
     };
     if let Some(left) = time_left(game.seconds_left.as_ref().and_then(Number::as_f64)) {
         turn.push_str(&format!(" · {left}"));
@@ -493,11 +519,11 @@ fn ongoing_row(
                 .when(mine && playable, |button| button.primary())
                 .when(!mine || !playable, |button| button.outline())
                 .label(if !playable {
-                    "Watch"
+                    text::PAGE_WATCH
                 } else if open_now {
-                    "Open"
+                    text::DROP_TO_OPEN
                 } else {
-                    "Play"
+                    text::NAV_PLAY
                 })
                 .on_click(move |_, window, cx| {
                     if !playable {
