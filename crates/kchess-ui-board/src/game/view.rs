@@ -1,6 +1,3 @@
-//! What the game pages show of a game: the position at a move, the moves in SAN, the last move,
-//! a typed move and the board's state, from a setup and its UCI moves.
-
 use kchess_domain::games::Board;
 use kchess_domain::variant::Setup;
 use shakmaty::variant::VariantPosition;
@@ -8,7 +5,6 @@ use shakmaty::{Chess, Color, Position as _, Square};
 
 use crate::board::BoardState;
 
-/// The position after the first `ply` moves.
 pub fn position_at(setup: &Setup, moves: &[String], ply: usize) -> Option<VariantPosition> {
     let replay = kchess_domain::replay::replay_setup(
         setup.variant,
@@ -18,8 +14,6 @@ pub fn position_at(setup: &Setup, moves: &[String], ply: usize) -> Option<Varian
     kchess_domain::rules::setup_start(setup.variant, &replay.fen)
 }
 
-/// The position after the first `ply` moves of `board`: the board's own from the latest move on,
-/// so drawing the game as it stands replays nothing.
 pub fn board_position_at(board: &Board, ply: usize) -> Option<VariantPosition> {
     if ply >= board.moves().len() {
         Some(board.position().clone())
@@ -28,20 +22,16 @@ pub fn board_position_at(board: &Board, ply: usize) -> Option<VariantPosition> {
     }
 }
 
-/// Each move in SAN.
 pub fn sans(setup: &Setup, moves: &[String]) -> Vec<String> {
     kchess_domain::replay::replay_setup(setup.variant, &setup.fen, moves)
         .map(|replay| replay.played.into_iter().map(|played| played.san).collect())
         .unwrap_or_default()
 }
 
-/// The squares of the move before `ply`.
 pub(crate) fn last_move(moves: &[String], ply: usize) -> Option<(Square, Square)> {
     crate::board::last_squares(moves.get(ply.checked_sub(1)?)?)
 }
 
-/// The game's first move: its number and whether Black plays it (the move list then starts
-/// with "30. …" for a game set up at Black's 30th move).
 pub fn first_move(setup: &Setup) -> crate::widgets::FirstMove {
     let fields: Vec<&str> = setup.fen.split(' ').collect();
     crate::widgets::FirstMove {
@@ -54,7 +44,6 @@ pub fn first_move(setup: &Setup) -> crate::widgets::FirstMove {
     }
 }
 
-/// The board for the game at `ply`, with `movable` the side that may move now.
 pub fn board_state(
     setup: &Setup,
     moves: &[String],
@@ -67,12 +56,10 @@ pub fn board_state(
     BoardState::of(&position, orientation, movable, last_move(moves, ply))
 }
 
-/// Whose turn it is in a position.
 pub fn turn(position: Option<&VariantPosition>) -> Color {
     position.map_or(Color::White, |position| position.turn())
 }
 
-/// One step through a game's moves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Way {
     Back,
@@ -80,7 +67,6 @@ pub enum Way {
 }
 
 impl Way {
-    /// The ply this step reaches from `ply`, of `max`.
     pub(crate) fn from(self, ply: usize, max: usize) -> usize {
         match self {
             Way::Back => ply.saturating_sub(1),
@@ -89,8 +75,6 @@ impl Way {
     }
 }
 
-/// Where an arrow key moves a move list's position (←/→ one ply, ↑/↓ or Home/End first/last);
-/// `None` for other keys.
 pub(crate) fn navigate(key: &str, ply: usize, max: usize) -> Option<usize> {
     match key {
         "left" => Some(Way::Back.from(ply, max)),
@@ -101,23 +85,18 @@ pub(crate) fn navigate(key: &str, ply: usize, max: usize) -> Option<usize> {
     }
 }
 
-/// The mouse wheel over a board, gathered until it has turned far enough for one move: Lichess
-/// steps through the moves this way.
 #[derive(Default)]
 pub struct Wheel(f32);
 
 impl Wheel {
-    /// How far the wheel turns for one move, in pixels.
-    const STEP: f32 = 40.;
+    const PIXELS_PER_MOVE: f32 = 40.;
 
-    /// The step the turn so far stands for: a move on with the wheel towards the user (as
-    /// `deltaY > 0` in the browser), a move back away from them. Sideways scrolls are left alone.
     pub(crate) fn turn(&mut self, delta: gpui_kit::Point<gpui_kit::Pixels>) -> Option<Way> {
         if delta.x.abs() > delta.y.abs() {
             return None;
         }
         self.0 -= delta.y.as_f32();
-        if self.0.abs() < Self::STEP {
+        if self.0.abs() < Self::PIXELS_PER_MOVE {
             return None;
         }
         let way = if self.0 > 0. { Way::On } else { Way::Back };
@@ -133,8 +112,6 @@ mod tests {
     use kchess_domain::games::Board;
     use kchess_domain::variant::{Setup, Variant};
 
-    /// A game page draws its moves and positions from its board, which replayed them once: the
-    /// same as replaying them again at every ply, past an illegal move and in a variant too.
     #[test]
     fn a_boards_moves_and_positions_are_its_replays() {
         let games = [

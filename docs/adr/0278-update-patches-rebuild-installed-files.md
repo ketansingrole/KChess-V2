@@ -39,6 +39,18 @@ and Windows' installer without its payload (`WINDOWS_INSTALLER`), which is stage
 with the rebuilt files in `files` beside it, where it reads them (`$EXEDIR\files`). An AppImage is
 one file, `APPIMAGE`, patched whole.
 
+What a patch rebuilds is staged exactly as the whole package's download is, so it installs the
+same way and no installer learns a second path: the new `.app` bundle on macOS, the new AppImage,
+a `.deb` of the new files handed to the package manager (`dpkg -i`), and on Windows the release's
+update installer, which writes the files beside it as the full installer writes its own. The
+updater checks that the patch goes from the installed version to the release it is fetching
+before rebuilding anything.
+
+The `.deb` is written by the updater (`write_deb`) from the rebuilt files and the release's own
+control archive, carried as an extra. Its `data.tar` is uncompressed, which dpkg reads as it
+reads any compressed one. Every folder, including each parent of a file, is listed before
+what is in it, with owner root and mtime 0.
+
 ## Consequences
 A change to the header or its meaning bumps `FORMAT`. The fallback to the whole package must stay
 for every way a delta can fail. The Windows installer script and `stage_windows` must agree on the
@@ -46,6 +58,6 @@ for every way a delta can fail. The Windows installer script and `stage_windows`
 
 ## Where
 - `crates/kchess-delta/src/lib.rs`: crate root, `build`, `patched_or_whole`, `Delta`, `Delta::open`, `Delta::rebuild`, `stays_inside`, `MAX_HEADER`, `APPIMAGE`, `WINDOWS_INSTALLER`, `UPDATE_EXE`, `stage_windows`
-- `crates/kchess-updater/src/patch.rs`
+- `crates/kchess-updater/src/patch.rs`: `rebuild`, `write_deb`
 - `tooling/xtask/src/deltas.rs`
 - `tooling/xtask/src/package/windows.rs`: `Payload::Beside`, `update_installer`

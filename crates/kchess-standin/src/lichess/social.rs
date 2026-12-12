@@ -1,6 +1,3 @@
-//! Linked games and puzzles, anonymous training, puzzle races and the puzzle dashboard, and the
-//! account's bookmarks and notes about players.
-
 use std::net::TcpStream;
 use std::sync::atomic::Ordering;
 
@@ -11,28 +8,23 @@ use super::account::account;
 use super::showcase::showcase_games;
 use super::{Handle, ndjson_lines, now_ms, pgn, reply};
 
-/// The public games and puzzles a link or anonymous training fetches.
 pub(super) fn public_games(
     stand: &super::Stand,
     request: &Request,
     out: &mut TcpStream,
 ) -> Option<std::io::Result<()>> {
-    // The showcase account's games are public too, as the single export sends one (without
-    // an account, so named for the showcase test's player).
     if (request.method.as_str(), request.path()) == ("POST", "/api/games/export/_ids")
-        && let Some(game) = showcase_games("Showcase")
+        && let Some(game) = showcase_games(SHOWCASE_PLAYER)
             .into_iter()
             .find(|game| game["id"].as_str() == Some(request.body.trim()))
     {
         return Some(pgn(out, game["pgn"].as_str().unwrap_or_default()));
     }
-    // Games are public: the one a pasted link can fetch here.
     if (request.method.as_str(), request.path()) == ("POST", "/api/games/export/_ids")
         && request.body.trim() == LINKED_GAME
     {
         return Some(pgn(out, LINKED_PGN));
     }
-    // Puzzles are public too: the one a pasted training link names.
     if (request.method.as_str(), request.path())
         == ("GET", format!("/api/puzzle/{LINKED_PUZZLE}").as_str())
     {
@@ -51,8 +43,6 @@ pub(super) fn public_games(
             }),
         ));
     }
-    // Anonymous training draws a puzzle, numbered on each draw; only for one theme, so the pages
-    // other tests open still find Lichess out of reach.
     if (request.method.as_str(), request.path()) == ("GET", "/api/puzzle/next")
         && request
             .query_string()
@@ -77,17 +67,11 @@ pub(super) fn public_games(
     None
 }
 
-/// A finished puzzle race: three racers, one of them anonymous.
 pub const RACE: &str = "kcRace1";
-/// The theme whose failed puzzles are replayed, from the dashboard: the one trained here, so
-/// its results are taken.
 pub const REPLAYED: &str = TRAINED_THEME;
 
-/// A player whose profile is public, for notes about them.
 pub const RIVAL: &str = "Rival";
 
-/// A puzzle race's results, every rating category's top ten and `RIVAL`'s profile, which are
-/// public; None for another request.
 pub(super) fn social_public(request: &Request, out: &mut TcpStream) -> Option<std::io::Result<()>> {
     if request.method != "GET" {
         return None;
@@ -126,8 +110,6 @@ pub(super) fn social_public(request: &Request, out: &mut TcpStream) -> Option<st
     None
 }
 
-/// The signed-in account's puzzle dashboard, the failed puzzles it replays, its bookmarks and
-/// imported games, and its notes about players; None for another request.
 pub(super) fn social_signed(
     session: &Handle,
     request: &Request,
@@ -177,7 +159,6 @@ pub(super) fn social_signed(
              [Black \"Bo\"]\n[Result \"1-0\"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0\n\n",
         )),
         _ => {
-            // A note about a player: written, or the account's notes read.
             path.strip_prefix("/api/user/")
                 .and_then(|rest| rest.strip_suffix("/note"))?;
             if request.method == "POST" {
@@ -199,7 +180,6 @@ pub(super) fn social_signed(
     }
 }
 
-/// The account's bookmarks, by id: the first two of the showcase's games until changed.
 fn bookmarks(session: &Handle) -> Vec<String> {
     let username = session.lock().username.clone();
     session.lock().bookmarks.clone().unwrap_or_else(|| {
@@ -211,12 +191,10 @@ fn bookmarks(session: &Handle) -> Vec<String> {
     })
 }
 
-/// The game a Lichess link in the analysis board's import names, and its PGN.
 pub const LINKED_GAME: &str = "kchessE2";
 
-/// The theme anonymous training draws puzzles in (each one Qxf7#).
 pub const TRAINED_THEME: &str = "mateIn1";
-/// The puzzle a pasted lichess.org/training link opens.
 pub const LINKED_PUZZLE: &str = "KcPz1";
+const SHOWCASE_PLAYER: &str = "Showcase";
 const LINKED_PGN: &str = "[Event \"Rated rapid game\"]\n[Site \"https://lichess.org/kchessE2\"]\n\
 [White \"alice\"]\n[Black \"Tester\"]\n[Result \"1-0\"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 1-0\n";
