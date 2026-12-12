@@ -11,6 +11,9 @@ moves is help a live game withholds, as the opening explorer is.
 - TCEC's release file KChess reads, `TCEC-everything-compact.zip`, holds every game with its
   comments replaced by book exits.
 
+The opening tree's rows keep each move's best and latest game (ADR 0483), which subtracting a
+removed game's counts cannot replace when that game was the one kept.
+
 ## Decision
 - **All or nothing.** An import (`gameDbImport`) and every download (`gameDbMasterInstall`,
   `gameDbTcecInstall`, `gameDbBroadcastInstall`, `gameDbTournamentInstall`,
@@ -20,7 +23,12 @@ moves is help a live game withholds, as the opening explorer is.
   `gameDbReplaceGame` adds the new game before it removes the old, so a failure never loses it.
   `gameDbDeleteGames` builds the opening tree and position index again from the games left
   (`gamedb:progress`, `indexing`), and a failure or cancel leaves the database as it was;
-  `gameDbRemoveDuplicates` builds them again the same way.
+  `gameDbRemoveDuplicates` builds them again the same way. Removing games (`edit::remove`)
+  deletes the tree, the `lone` rows and the position index and builds them again from every game
+  left (`edit::reindex`), in the same transaction as the removal, so every row is exactly what an
+  import of the games left would have made, and a failure or a cancel rolls the removal and the
+  rebuild back together. Adding games to a database is an import into it
+  (`import::Target::Existing`), not an edit.
 - **Your games** is refused as the target of `gameDbAddGames`, `gameDbRename` and deletion, and
   left out of the reports across databases (`gameDbOpeningReport`, `gameDbNovelty`,
   `gameDbRepertoire`). A rename is also refused while an import into the database runs and when
@@ -77,3 +85,4 @@ must refuse Your games unless it is the sync that follows the person's games.
 - `crates/kchess-core-gamedb/src/gamedb/own.rs`: `refuse`
 - `crates/kchess-upstream/src/sources.rs`: `TCEC_ASSET`
 - `crates/kchess-core-gamedb/src/gamedb/references.rs`: `GameDbService::reference_files`, `GameDbService::opening_report`, `GameDbService::novelty`, `GameDbService::repertoire`
+- `crates/kchess-core-gamedb/src/gamedb/edit.rs`: `remove`, `reindex`

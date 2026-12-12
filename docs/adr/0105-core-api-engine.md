@@ -60,3 +60,5 @@ answers for every frontend and must keep a late stop from ending a newer search.
 - `crates/kchess-core-engine/src/engine/search.rs`: `Search`, `Found`
 - `apps/cli/src/main.rs`: `with_core`
 - `crates/kchess-domain/src/variant.rs`: `Variant::standard_rules`, `Variant::fairy_name`
+- `crates/kchess-core-engine/src/engine/status.rs`: `EngineLocations::variant` (the bundled
+  Fairy-Stockfish, for the variants other than Chess960 that Stockfish cannot play)

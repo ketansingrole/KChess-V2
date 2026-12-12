@@ -79,3 +79,4 @@ watch.
 - `apps/cli/src/main.rs`: `watch_frames`
 - `crates/kchess-core-lichess/src/lichess/watch/listings.rs`: `official_broadcasts`, `shown_round`, `user_broadcasts`, `current_simuls`
 - `apps/gpui/src/notifications/move_reply.rs`: `turn`, `send`
+- `crates/kchess-page-online/src/state/tests.rs`: `a_lost_move_is_never_sent_again`

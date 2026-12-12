@@ -26,6 +26,11 @@ silenced when libvosk is bound. A closed stdout means the core is gone, and the 
 nobody left to tell. Serializing an answer cannot fail; `Answer::line` still writes `{}` rather than
 panic.
 
+The core API refuses what the helper would refuse, before it reaches the pipe: `VoiceAudio` is
+base64 of at most one `MAX_PAYLOAD` frame (1 MiB, `HELPER_FRAME_BYTES`), and `VoiceGrammar` holds
+1 to `MAX_PHRASES` (4,096) phrases of at most `MAX_PHRASE_CHARS` (200) characters each. A change to
+the helper's limits changes these checks with it.
+
 ## Consequences
 Nothing else may write to the helper's stdout. Every request must produce exactly one line, or the
 core falls out of step.
@@ -40,3 +45,4 @@ core falls out of step.
 - `crates/kchess-voice/src/main.rs`: `serve`
 - `crates/kchess-voice/src/main.rs`: `main`
 - `crates/kchess-voice/src/vosk.rs`: `Vosk::load`
+- `crates/kchess-contracts/src/check/online.rs`: `VoiceAudio`, `VoiceGrammar`

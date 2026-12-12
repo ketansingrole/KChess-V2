@@ -1,12 +1,3 @@
-//! Changing a database's games once they are in: removing some, and writing some out as PGN, to
-//! copy them into another database or save them as a file. Adding games is an import into the
-//! database (`import::Target::Existing`).
-//!
-//! Removing games builds the opening tree and the position index again from the games left, in
-//! the same transaction as the removal. The tree's rows keep each move's best and latest game,
-//! which counts alone cannot replace when that game goes; built again, every row is exactly what
-//! an import of the games left would have made. A failure or a cancel rolls it all back.
-
 use std::io::Write;
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
@@ -23,23 +14,17 @@ use kchess_contracts::types::GameDbQueryFields;
 use kchess_domain::gamedb;
 use kchess_domain::result::GameResult;
 
-/// Where games from the board go: a database on this computer, or a new one of that name.
 pub enum Into {
     Existing(String),
     New(String),
 }
 
-/// Which games an edit acts on.
 pub enum Selection {
-    /// The games a search listed, by id.
     Games(Vec<u64>),
-    /// Every game a search of the database finds, whatever its page.
     Search(Box<GameDbQueryFields>),
-    /// Every game that copies an earlier one (`duplicates`).
     Duplicates,
 }
 
-/// The ids of the games `selection` names that the database holds, in id order.
 pub(crate) fn selected(
     db: &Connection,
     selection: &Selection,
@@ -68,12 +53,8 @@ pub(crate) fn selected(
     }
 }
 
-/// The games that copy an earlier game of the database, in id order: the same players, date,
-/// result, start and moves. The first of each stays.
 pub(crate) fn duplicates(db: &Connection, stop: &AtomicBool) -> Result<Vec<i64>> {
     let visible = search::visible(db)?;
-    // Each game is compared with the earlier games of its White on its date, which the White
-    // index (`schema::INDEXES`) finds.
     let mut games = db
         .prepare(
             "SELECT g.id FROM games g
@@ -98,8 +79,6 @@ pub(crate) fn duplicates(db: &Connection, stop: &AtomicBool) -> Result<Vec<i64>>
     Ok(ids)
 }
 
-/// Writes the games `ids` of `db` to `out` as PGN, one after another; answers how many. A game
-/// that cannot be written again is left out.
 pub(crate) fn write_pgn(
     db: &Connection,
     ids: &[i64],
@@ -130,8 +109,6 @@ pub(crate) fn write_pgn(
     Ok(written)
 }
 
-/// Removes the games `ids` from the database at `file` and builds its indexes again from the
-/// games left; answers how many were removed. `dir` holds the builders' run files.
 pub(crate) fn remove(
     file: &Path,
     dir: &Path,
@@ -147,7 +124,6 @@ pub(crate) fn remove(
         .sql()?;
     let mut removed = 0u64;
     transaction(&db, || {
-        // An import that never finished (KChess was stopped under it) left games no search saw.
         db.execute_batch(
             "DELETE FROM games WHERE import_id IN
                (SELECT id FROM imports WHERE finished_at IS NULL);
@@ -155,8 +131,6 @@ pub(crate) fn remove(
         )
         .sql()?;
         {
-            // A database's count is what each import kept (`schema::info`), so the import a
-            // game came in by keeps one fewer.
             let mut uncount = db
                 .prepare_cached(
                     "UPDATE imports SET games = games - 1
@@ -169,7 +143,6 @@ pub(crate) fn remove(
                 removed += delete.execute([id]).sql()? as u64;
             }
         }
-        // The names only those games had go with them.
         db.execute_batch(
             "DELETE FROM players WHERE id NOT IN
                (SELECT white FROM games UNION SELECT black FROM games);
@@ -193,7 +166,6 @@ pub(crate) fn remove(
     Ok(removed)
 }
 
-/// The tree and the position index of every game in `db`, written into their emptied tables.
 fn reindex(
     db: &Connection,
     dir: &Path,

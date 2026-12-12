@@ -18,3 +18,4 @@ key must stay the same in `PositionExplorer::prune_previews` and `PositionExplor
 ## Where
 - `crates/kchess-ui-explorer/src/lib.rs`: `PositionExplorer::prune_previews`, `PositionExplorer::preview`, `next_fen`
 - `crates/kchess-ui-board/src/board/previews.rs`: `Previews::retain`
+- `crates/kchess-ui-explorer/src/draw.rs`: `PositionExplorer::render_move_tiles`

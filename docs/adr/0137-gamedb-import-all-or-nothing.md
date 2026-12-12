@@ -9,7 +9,7 @@ An import can run for minutes over millions of games, and KChess can be stopped,
 - A new database is written to a `.partial` file with no journal (`schema::create`) and renamed into place only once it is complete, so a failure or a cancel leaves no database behind.
 - Games added to an existing database are committed in batches under their import's id and stay invisible to searches until the import is marked finished (`search::visible`). The opening tree rows and the position index are written only in the final transaction (`finish_import`), so a failure deletes the import's games (`undo`) and the tree is untouched.
 - A database rebuilt in place (`Target::Replace`) drops its earlier games, their tree rows, their position index and the names only they had in that same final transaction: a search sees the old games or the new ones, never a mix.
-- An import that never finished leaves games no search sees. The next import or edit of that database deletes them before it begins (`begin_import`), because the next import to finish would otherwise make them visible. A failed undo is reported beside the import's own error (`undone`) and cleaned up next time.
+- An import that never finished leaves games no search sees. The next import or edit of that database deletes them before it begins (`begin_import`), because the next import to finish would otherwise make them visible. A failed undo is reported beside the import's own error (`undone`) and cleaned up next time. Removing games (`edit::remove`) deletes an unfinished import's games and its `imports` row first too, inside its own transaction, since those games were never seen by the search that chose what to remove.
 - An import reads only a regular file outside the profile (`Source::chosen`), so a chosen path can never import the profile's own files.
 
 A new file needs no journal because nothing reads it until it is renamed into place and a
@@ -24,3 +24,4 @@ A change to the import must keep every write before `finish_import` invisible, a
 - `crates/kchess-core-gamedb/src/gamedb/schema.rs`: `create`, `finish`
 - `crates/kchess-core-gamedb/src/gamedb/search.rs`: `visible`
 - `crates/kchess-core-gamedb/src/gamedb/mod.rs`: `Inner::new_target`, `Inner::run_import`, `Inner::sweep`
+- `crates/kchess-core-gamedb/src/gamedb/edit.rs`: `remove`

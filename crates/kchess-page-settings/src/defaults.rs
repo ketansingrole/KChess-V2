@@ -1,8 +1,3 @@
-//! Each stored setting's name and category, by its stored name (`soundVolume`): the Undo notice
-//! names a changed setting by it, and a category's Restore defaults puts its settings back as a
-//! new profile has them, with that notice's Undo instead of a question first. A row's reset
-//! button (`Shown::reset`) does the same for its one setting.
-
 use std::sync::LazyLock;
 
 use gpui_kit::component::Sizable as _;
@@ -15,7 +10,6 @@ use kchess_ui_app::settings::SettingKey;
 use super::{Section, SectionExt as _, TOGGLES, Toggle};
 use kchess_ui::icon;
 
-/// The stored settings that are not yes/no toggles (`TOGGLES`), named as their Settings rows.
 const OTHERS: [(SettingKey, kchess_ui::text::Message, Section); 15] = [
     (
         SettingKey::Appearance,
@@ -94,18 +88,14 @@ const OTHERS: [(SettingKey, kchess_ui::text::Message, Section); 15] = [
     ),
 ];
 
-/// Settings Restore defaults leaves: the engine is a file the person chose, not a preference.
 const KEPT: [SettingKey; 1] = [SettingKey::EnginePath];
 
-/// The settings a new profile starts with.
 static DEFAULTS: LazyLock<SettingsFields> =
     LazyLock::new(|| kchess_contracts::defaults::default_settings().into_inner());
 
-/// The stored setting each of `TOGGLES` turns on and off, in their order.
 static TOGGLE_KEYS: LazyLock<Vec<Option<SettingKey>>> =
     LazyLock::new(|| TOGGLES.iter().map(flipped_key).collect());
 
-/// The stored setting `toggle` turns on and off.
 fn flipped_key(toggle: &Toggle) -> Option<SettingKey> {
     let defaults = &*DEFAULTS;
     let mut flipped = defaults.clone();
@@ -116,13 +106,10 @@ fn flipped_key(toggle: &Toggle) -> Option<SettingKey> {
     }
 }
 
-/// The toggles, each with the stored setting it turns on and off.
 fn toggles() -> impl Iterator<Item = (&'static Toggle, Option<SettingKey>)> {
     TOGGLES.iter().zip(TOGGLE_KEYS.iter().copied())
 }
 
-/// What a stored setting is called, as its row or Quick Pick names it: with whether it is a
-/// yes/no toggle.
 pub fn name(key: SettingKey) -> Option<(&'static str, bool)> {
     toggles()
         .find(|(_, of)| *of == Some(key))
@@ -135,7 +122,6 @@ pub fn name(key: SettingKey) -> Option<(&'static str, bool)> {
         })
 }
 
-/// The stored settings of `section` that Restore defaults puts back.
 fn section_keys(section: Section) -> Vec<SettingKey> {
     toggles()
         .filter(|(toggle, _)| toggle.section == section)
@@ -150,16 +136,12 @@ fn section_keys(section: Section) -> Vec<SettingKey> {
         .collect()
 }
 
-/// The stored setting the toggle `id` (`TOGGLES`) turns on and off.
 pub(crate) fn toggle_key(id: &str) -> Option<SettingKey> {
     toggles()
         .find(|(toggle, _)| toggle.id == id)
         .and_then(|(_, key)| key)
 }
 
-/// What a setting row's reset puts back: its stored setting in `settings` (as shown now), and
-/// how the row words a value of it (the default its tooltip names), read from a new profile's
-/// settings.
 pub(crate) struct Reset<'a> {
     pub settings: &'a SettingsFields,
     key: SettingKey,
@@ -180,7 +162,6 @@ impl<'a> Reset<'a> {
         }
     }
 
-    /// A yes/no setting, whose default is On or Off.
     pub(crate) fn toggle(toggle: &'static Toggle, settings: &'a SettingsFields) -> Option<Self> {
         let on = toggle.on;
         let key = toggle_key(toggle.id)?;
@@ -194,7 +175,6 @@ impl<'a> Reset<'a> {
     }
 }
 
-/// The settings as shown, to tell which rows differ from a new profile.
 pub(crate) struct Shown(SettingsFields);
 
 impl Shown {
@@ -202,8 +182,6 @@ impl Shown {
         Shown(settings.clone())
     }
 
-    /// The reset button of the row titled `title`, while its setting differs from a new
-    /// profile's: it puts the default back through the Undo notice, as Restore defaults does.
     pub(crate) fn reset(&self, title: &str, reset: Reset) -> Option<AnyElement> {
         let Reset { key, describe, .. } = reset;
         if KEPT.contains(&key) || is_default(key, &self.0) {
@@ -227,13 +205,10 @@ impl Shown {
     }
 }
 
-/// Whether `settings` holds `key` as a new profile has it.
 pub fn is_default(key: SettingKey, settings: &SettingsFields) -> bool {
     key.same(settings, &DEFAULTS)
 }
 
-/// Restore defaults for `section` (Settings' header), while any of its settings differs from a
-/// new profile's.
 pub fn restore(section: Section, settings: &SettingsFields) -> Option<impl IntoElement> {
     let keys = section_keys(section);
     if keys.iter().all(|key| is_default(*key, settings)) {
@@ -263,8 +238,6 @@ mod tests {
     use super::{KEPT, OTHERS, Section, SettingKey, TOGGLES, flipped_key, name, section_keys};
     use std::collections::BTreeSet;
 
-    /// Every stored setting has one name, from its toggle or `OTHERS`, and one category whose
-    /// Restore defaults puts it back (but the engine chosen).
     #[test]
     fn every_setting_is_named_and_restored_with_one_category() {
         let toggled: Vec<SettingKey> = TOGGLES

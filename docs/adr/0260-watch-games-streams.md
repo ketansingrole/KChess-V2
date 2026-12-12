@@ -47,6 +47,9 @@ has already reported as ended.
 Followed players' presence is kept by their lower-case name (`WatchPage::presence`), inserted
 and looked up with `to_lowercase`, matching names without regard to case.
 
+`StreamUsers`, the argument of `watchPlayersGames`, takes 1 to 300 trimmed Lichess usernames, as
+Lichess's stream of users' games takes.
+
 ## Consequences
 A change that removes a game from the open boards' stream in place must first find Lichess
 letting it go. Raising the followed players past 300 needs a second stream. An update that
@@ -69,3 +72,4 @@ the export to it ([0565](0565-line-between-search.md)).
 - `crates/kchess-page-watch/src/lib.rs`: `WatchPage::presence`
 - `crates/kchess-page-watch/src/lists.rs`: `WatchPage::friends_list`
 - `crates/kchess-domain/src/between.rs`: `line_between`
+- `crates/kchess-contracts/src/check/online.rs`: `StreamUsers`

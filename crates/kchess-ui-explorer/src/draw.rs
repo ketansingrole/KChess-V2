@@ -1,6 +1,3 @@
-//! Drawing the explorer: its filters, the player's name, the moves as a list or a grid of
-//! boards, and the games from the position.
-
 use super::*;
 use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
@@ -8,7 +5,6 @@ use kchess_ui::text;
 use kchess_ui::theme::chess;
 use kchess_ui::theme::font;
 
-/// What every tile of the moves' grid shares: the position, its games and the tiles' width.
 #[derive(Clone, Copy)]
 struct TileGrid<'a> {
     fen: &'a str,
@@ -16,7 +12,6 @@ struct TileGrid<'a> {
     tile: Pixels,
 }
 
-/// A tablebase result in words, from the side to move's view or (`opponent`) the other's.
 pub(super) fn category(value: Option<TablebaseCategory>, opponent: bool) -> &'static str {
     value.map_or("", |value| {
         if opponent {
@@ -36,13 +31,10 @@ fn games(entry: &LookupMove) -> u64 {
     count(entry.white) + count(entry.draws) + count(entry.black)
 }
 
-/// How many of a move's games White won, were drawn and Black won; a count missing or below
-/// zero is none.
-fn results(entry: &LookupMove) -> [u64; 3] {
+fn games_by_outcome(entry: &LookupMove) -> [u64; 3] {
     [count(entry.white), count(entry.draws), count(entry.black)]
 }
 
-/// Each of `counts` as a whole percent of them all; none of no games.
 fn shares(counts: [u64; 3]) -> [u64; 3] {
     let total: u64 = counts.iter().sum();
     counts.map(|part| {
@@ -54,10 +46,8 @@ fn shares(counts: [u64; 3]) -> [u64; 3] {
     })
 }
 
-/// How the games from a position ended, White, draws and Black; a share is
-/// labelled once it is wider than `min_label` percent.
 pub fn result_bar(entry: &LookupMove, min_label: u64, palette: &Palette) -> impl IntoElement {
-    let counts = results(entry);
+    let counts = games_by_outcome(entry);
     let percents = shares(counts);
     let looks = [chess::white_wins(), chess::draws(), chess::black_wins()];
     let first = counts.iter().position(|&part| part > 0);
@@ -258,8 +248,6 @@ impl PositionExplorer {
             ))
     }
 
-    /// A game database: which one, whose games and with which side; or an import when there
-    /// is none yet, or one runs.
     fn render_database(&self, prefs: &Prefs, cx: &mut Context<Self>, palette: &Palette) -> Div {
         let handle = cx.global::<GameDbHandle>().0.clone();
         let (count, importing) = {
@@ -345,16 +333,15 @@ impl PositionExplorer {
             .gap(space::XS)
             .children(moves.iter().enumerate().map(|(index, entry)| {
                 let (uci, san) = (entry.uci.clone(), entry.san.clone());
-                // The position the move reaches, on hover, as the grid's tiles show it.
-                let next = kchess_domain::replay::replay_positions_in(
+                let reached = kchess_domain::replay::replay_positions_in(
                     variant,
                     fen,
                     std::slice::from_ref(&uci),
                 )
                 .get(1)
                 .map(|position| position.fen.clone());
-                let tip = next.map(|next| {
-                    crate::board::preview_tip(next, uci.clone(), variant, Color::White)
+                let tip = reached.map(|reached| {
+                    crate::board::preview_tip(reached, uci.clone(), variant, Color::White)
                 });
                 h_flex()
                     .gap(space::S)
@@ -397,7 +384,6 @@ impl PositionExplorer {
             .into_any_element()
     }
 
-    /// The moves as a grid of boards, each the position its move reaches.
     fn render_move_tiles(
         &mut self,
         result: &PositionLookup,
@@ -419,7 +405,6 @@ impl PositionExplorer {
             total,
             tile,
         };
-        // Boards of positions no longer shown are let go as each result comes (`prune_previews`).
         let tiles: Vec<AnyElement> = moves
             .iter()
             .enumerate()
@@ -442,8 +427,6 @@ impl PositionExplorer {
             .into_any_element()
     }
 
-    /// One move's tile in the grid: its board, its share of the games, its opening and results;
-    /// with the key of the board it shows.
     fn move_tile(
         &mut self,
         index: usize,
@@ -526,12 +509,11 @@ impl PositionExplorer {
             .games
             .as_ref()
             .filter(|games| !games.is_empty())?;
-        // Masters' and game databases' games can be guessed through, move by move.
-        let masters = matches!(
+        let guessable = matches!(
             result.saved.kind,
             PositionLookupKind::Masters | PositionLookupKind::Database
         );
-        let title = if masters {
+        let title = if guessable {
             text::explorer::TOP_GAMES
         } else {
             text::RECENT_GAMES
@@ -597,11 +579,10 @@ impl PositionExplorer {
                                 .text_color(muted)
                                 .child(format!("{score} {when}")),
                         );
-                    // A master game can be guessed through, move by move, on Practice.
                     h_flex()
                         .gap(space::XXS)
                         .child(row.flex_1().min_w_0())
-                        .when(masters, |line| {
+                        .when(guessable, |line| {
                             line.child(
                                 Button::new(("explorer-guess", index))
                                     .ghost()
@@ -621,7 +602,6 @@ impl PositionExplorer {
 }
 
 impl PositionExplorer {
-    /// The explorer's head: which lookup it shows, its filters' button and what the numbers mean.
     fn render_head(
         &self,
         prefs: &Prefs,
@@ -693,8 +673,6 @@ impl PositionExplorer {
             .child(widgets::info_tip("explorer-about", about, palette))
     }
 
-    /// A lookup's answer: its heading and count, the tablebase's DTZ, when it was saved, its
-    /// moves and its games.
     fn render_result(
         &mut self,
         result: &PositionLookup,
@@ -758,7 +736,6 @@ impl PositionExplorer {
             .children(self.render_games(result, cx, palette))
     }
 
-    /// The list's Look up button and its Follow moves switch.
     fn render_lookup_bar(&self, prefs: &Prefs, disabled: bool, cx: &mut Context<Self>) -> Div {
         h_flex()
             .flex_wrap()
@@ -801,8 +778,6 @@ impl PositionExplorer {
             ))
     }
 
-    /// The last lookup's failure: Connect Lichess with no account, else its message, with Try
-    /// again in the grid.
     fn render_failure(
         &self,
         failure: &CoreError,
@@ -810,7 +785,6 @@ impl PositionExplorer {
         palette: &Palette,
     ) -> AnyElement {
         if failure.kind == Some(ErrorKind::Login) {
-            // The account is the way out, here rather than in Settings.
             return h_flex()
                 .id("explorer-signed-out")
                 .flex_wrap()
@@ -821,7 +795,6 @@ impl PositionExplorer {
                 .child(widgets::connect_lichess("explorer-connect", cx).small())
                 .into_any_element();
         }
-        // The list has its own Look up beside the switch; the grid only this.
         if self.layout == Layout::List {
             return div()
                 .text_size(font::BODY)

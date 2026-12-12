@@ -527,13 +527,9 @@
           "name": "query",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/BroadcastQuery"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         }
@@ -889,7 +885,7 @@
           "name": "fen",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/FullFen"
+            "type": "string"
           }
         }
       ],
@@ -2272,7 +2268,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TournamentId"
+            "type": "string"
           }
         },
         {
@@ -2546,7 +2542,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TournamentId"
+            "type": "string"
           }
         },
         {
@@ -2560,13 +2556,9 @@
           "name": "password",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/TournamentPassword"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         },
@@ -2698,7 +2690,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TournamentId"
+            "type": "string"
           }
         },
         {
@@ -3293,7 +3285,7 @@
           "name": "fen",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/FullFen"
+            "type": "string"
           }
         },
         {
@@ -3484,7 +3476,10 @@
           "name": "usernames",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/PresenceUsers"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       ],
@@ -4394,7 +4389,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TournamentId"
+            "type": "string"
           }
         },
         {
@@ -4505,7 +4500,7 @@
           "name": "text",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/ChatText"
+            "type": "string"
           }
         }
       ],
@@ -5059,7 +5054,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TournamentId"
+            "type": "string"
           }
         }
       ],
@@ -5347,7 +5342,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TournamentId"
+            "type": "string"
           }
         },
         {
@@ -5400,7 +5395,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TournamentId"
+            "type": "string"
           }
         },
         {
@@ -5433,7 +5428,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TournamentId"
+            "type": "string"
           }
         },
         {
@@ -5462,7 +5457,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TournamentId"
+            "type": "string"
           }
         }
       ],
@@ -5507,7 +5502,7 @@
           "name": "channel",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TvChannelKey"
+            "type": "string"
           }
         }
       ],
@@ -5610,7 +5605,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TournamentId"
+            "type": "string"
           }
         },
         {
@@ -5645,7 +5640,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TournamentId"
+            "type": "string"
           }
         },
         {
@@ -5689,7 +5684,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/TournamentId"
+            "type": "string"
           }
         },
         {
@@ -5776,7 +5771,7 @@
           "name": "audio",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/VoiceAudio"
+            "type": "string"
           }
         }
       ],
@@ -5837,14 +5832,18 @@
           "name": "grammar",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/VoiceGrammar"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         {
           "name": "sample_rate",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/SampleRate"
+            "type": "number",
+            "format": "double"
           }
         }
       ],
@@ -5938,7 +5937,10 @@
           "name": "usernames",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/StreamUsers"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       ],
@@ -7213,9 +7215,6 @@
         "games"
       ]
     },
-    "BroadcastQuery": {
-      "type": "string"
-    },
     "BroadcastRoundForm": {
       "type": "object",
       "properties": {
@@ -7890,9 +7889,6 @@
         "player",
         "spectator"
       ]
-    },
-    "ChatText": {
-      "type": "string"
     },
     "ChesscomAccount": {
       "type": "object",
@@ -9306,9 +9302,6 @@
       "items": {
         "type": "string"
       }
-    },
-    "FullFen": {
-      "type": "string"
     },
     "GameAccount": {
       "type": "string"
@@ -14199,12 +14192,6 @@
         "latencyMs"
       ]
     },
-    "PresenceUsers": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
     "ProfileArea": {
       "type": "string",
       "enum": [
@@ -15655,10 +15642,6 @@
         "id"
       ]
     },
-    "SampleRate": {
-      "type": "number",
-      "format": "double"
-    },
     "ServerChatLine": {
       "type": "object",
       "properties": {
@@ -16545,12 +16528,6 @@
         "longestLoss",
         "current"
       ]
-    },
-    "StreamUsers": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
     },
     "StructureRecord": {
       "type": "object",
@@ -18064,9 +18041,6 @@
         "black"
       ]
     },
-    "TournamentId": {
-      "type": "string"
-    },
     "TournamentList": {
       "type": "object",
       "properties": {
@@ -18123,9 +18097,6 @@
       "required": [
         "withdraw"
       ]
-    },
-    "TournamentPassword": {
-      "type": "string"
     },
     "TournamentPlayer": {
       "type": "object",
@@ -18468,9 +18439,6 @@
         "key",
         "label"
       ]
-    },
-    "TvChannelKey": {
-      "type": "string"
     },
     "TvPastGame": {
       "type": "object",
@@ -21207,15 +21175,6 @@
         "words",
         "outcome"
       ]
-    },
-    "VoiceAudio": {
-      "type": "string"
-    },
-    "VoiceGrammar": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
     },
     "VoiceId": {
       "type": "integer",

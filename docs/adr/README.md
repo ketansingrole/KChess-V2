@@ -591,6 +591,14 @@ the old one's status `Superseded by NNNN`.
 | [0593](0593-app-follows-each-platforms-app-lifecycle.md) | The app opens no console on Windows and lives on without a window on macOS |
 | [0594](0594-app-models-start-in-dependency-order.md) | The app's models start in the order they read each other |
 | [0595](0595-tablebase-tables-opened-on-a-blocking-thread.md) | The offline tablebases are opened on a blocking thread |
+| [0605](0605-database-search-waits-for-typing-and-drops-the-last-games.md) | The database page searches once typing settles and drops the last search's games at once |
+| [0606](0606-engine-identity-keeps-cached-analyses-apart.md) | An engine's identity keeps analyses cached by one engine from another's |
+| [0607](0607-explorer-failure-recovery.md) | The explorer's failure line offers the way out where the player is |
+| [0608](0608-game-history-entry-lifecycle.md) | A session's Game history entry starts at its first move, and is closed, stopped or removed by the archive |
+| [0609](0609-lichess-stream-bodies-read-in-bounded-lines.md) | Lichess stream bodies are read in bounded lines, without panics, releasing the connection on every exit |
+| [0610](0610-voice-history-ranks-ties-newest-first.md) | Voice history ranks equal mishearings newest first, in the order the log is read |
+| [0611](0611-one-game-read-from-the-table.md) | One game is read by its id from the table, not through an index |
+| [0612](0612-restore-defaults-keeps-the-chosen-engine.md) | Restore defaults puts a category's settings back as a new profile has them, with Undo rather than a question, and keeps the chosen engine |
 | [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

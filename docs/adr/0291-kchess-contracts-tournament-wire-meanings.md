@@ -58,6 +58,8 @@ Bulk pairings (Lichess's `/api/bulk-pairing`)
   correspondence) is set; `fen` is a starting position for standard chess; `pair_at` unset means
   now; `start_clocks_at` unset means the clocks start when the players move; `message` carries
   `{game}` (and `{opponent}`), is Lichess's own when unset and none when `{noMessage}`.
+- A `NewBulkPairing` of real-time games pairs each player once; correspondence games (`days` set)
+  may pair a player more than once.
 
 ## Consequences
 A change to any of these meanings is a wire change: the core, the frontends, the checks in
@@ -69,3 +71,4 @@ and the wire schema change together. A field keeps its name; a new meaning gets 
   `TournamentList`, `TournamentStanding`, `TeamBattle`, `TournamentClocks`, `TournamentExtras`,
   `TournamentDetail`, `NewArena`, `NewSwiss`, `BulkPairing`, `NewBulkPairing`
 - `crates/kchess-core-lichess/src/lichess/tournaments/arena.rs`
+- `crates/kchess-contracts/src/check/online.rs`: `NewBulkPairing`

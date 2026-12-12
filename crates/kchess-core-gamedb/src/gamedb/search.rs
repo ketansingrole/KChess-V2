@@ -1,5 +1,3 @@
-//! Reading a database: a page of the games a search matches, and one game's PGN.
-
 use rusqlite::types::Value as SqlValue;
 use rusqlite::{Connection, OptionalExtension as _, Row, params_from_iter};
 
@@ -11,8 +9,6 @@ use kchess_contracts::types::{
 use kchess_domain::gamedb::{self, Stored};
 use kchess_domain::result::GameResult;
 
-/// The games a search may see: those of finished imports. An import adding to a database writes
-/// its games as it goes; until it finishes they are not the database's yet.
 pub(super) fn visible(db: &Connection) -> Result<i64> {
     db.query_row(
         "SELECT COALESCE(MAX(id), 0) FROM imports WHERE finished_at IS NOT NULL",
@@ -22,8 +18,6 @@ pub(super) fn visible(db: &Connection) -> Result<i64> {
     .sql()
 }
 
-/// Whether the file indexes its names' words (`player_words`, `event_words`); an older file that
-/// could not be upgraded is searched name by name instead, alike but slower.
 pub(super) fn worded(db: &Connection) -> Result<bool> {
     db.query_row(
         "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'player_words')",
@@ -33,15 +27,10 @@ pub(super) fn worded(db: &Connection) -> Result<bool> {
     .sql()
 }
 
-/// The SQL that keeps the ids of `table` (`players` or `events`) whose name has, for each of the
-/// words searched, a word starting with it, in any order ("magnus c" finds "Carlsen, Magnus");
-/// and its arguments. `worded`: by the words' index, in a millisecond rather than a scan of every
-/// name.
 pub(super) fn names(table: &str, words: &str, worded: bool, args: &mut Vec<SqlValue>) -> String {
     let folded = gamedb::fold_name(words);
     let words: Vec<&str> = folded.split(' ').filter(|word| !word.is_empty()).collect();
     if words.is_empty() {
-        // Nothing a name can hold (only punctuation): no name matches.
         return format!("SELECT id FROM {table} WHERE 0");
     }
     if worded {
@@ -50,7 +39,6 @@ pub(super) fn names(table: &str, words: &str, worded: bool, args: &mut Vec<SqlVa
         } else {
             "event_words"
         };
-        // The words that start with one: from it up to it followed by the last character.
         let starting = words.iter().map(|word| {
             args.push(SqlValue::Text((*word).to_string()));
             args.push(SqlValue::Text(format!("{word}{}", char::MAX)));
@@ -59,7 +47,6 @@ pub(super) fn names(table: &str, words: &str, worded: bool, args: &mut Vec<SqlVa
         });
         return starting.collect::<Vec<_>>().join(" INTERSECT ");
     }
-    // Folded names hold only letters, digits and spaces: no `LIKE` wildcard can reach a pattern.
     let clauses: Vec<String> = words
         .iter()
         .map(|word| {
@@ -72,9 +59,6 @@ pub(super) fn names(table: &str, words: &str, worded: bool, args: &mut Vec<SqlVa
     format!("SELECT id FROM {table} WHERE {}", clauses.join(" AND "))
 }
 
-/// The clauses picking out the games of `query`'s player (on its side), opponent and event, on
-/// the games' columns as `{games}white` and so on (`games` is `g.` or nothing); their arguments
-/// join `args`.
 pub(super) fn named(
     query: &GameDbQueryFields,
     worded: bool,
@@ -116,7 +100,6 @@ pub(super) fn named(
     clauses
 }
 
-/// The clause keeping the games of `query`'s result.
 pub(super) fn result(query: &GameDbQueryFields) -> Option<&'static str> {
     query.result.map(|result| match result {
         GameDbResult::White => "g.result = 1",
@@ -125,7 +108,6 @@ pub(super) fn result(query: &GameDbQueryFields) -> Option<&'static str> {
     })
 }
 
-/// The clauses keeping the games of `query`'s length: a game of n moves has 2n - 1 or 2n plies.
 pub(super) fn length(query: &GameDbQueryFields, args: &mut Vec<SqlValue>) -> Vec<String> {
     [(query.min_moves, ">="), (query.max_moves, "<=")]
         .into_iter()
@@ -136,7 +118,6 @@ pub(super) fn length(query: &GameDbQueryFields, args: &mut Vec<SqlValue>) -> Vec
         .collect()
 }
 
-/// The `WHERE` clause of a search, and its arguments.
 pub(super) fn filters(
     query: &GameDbQueryFields,
     visible: i64,
@@ -193,14 +174,10 @@ pub(super) const COLUMNS: &str =
 pub(super) const JOINS: &str = "JOIN players w ON w.id = g.white JOIN players b ON b.id = g.black
     LEFT JOIN events e ON e.id = g.event";
 
-/// One game's row, as `row` reads it, by its id (`?1`). From the table, not an index: the
-/// `games_replay` index starts with the id, and SQLite weighed it by the id it was given, from
-/// the database's statistics, so the statement was prepared again for each game it read.
 pub(super) fn one_game() -> String {
     format!("SELECT {COLUMNS} FROM games g NOT INDEXED {JOINS} WHERE g.id = ?1")
 }
 
-/// One page of the games `query` matches, and how many it matches.
 pub(crate) fn games(db: &Connection, query: &GameDbQueryFields) -> Result<GameDbPage> {
     let (clauses, mut args) = filters(query, visible(db)?, worded(db)?);
     let total: i64 = db
@@ -237,8 +214,6 @@ pub(crate) fn games(db: &Connection, query: &GameDbQueryFields) -> Result<GameDb
     })
 }
 
-/// The id of every game `query` matches (its page and order aside), in id order: what an edit
-/// of the games a search found acts on.
 pub(crate) fn ids(db: &Connection, query: &GameDbQueryFields) -> Result<Vec<i64>> {
     let (clauses, args) = filters(query, visible(db)?, worded(db)?);
     let mut select = db
@@ -253,11 +228,9 @@ pub(crate) fn ids(db: &Connection, query: &GameDbQueryFields) -> Result<Vec<i64>
         .sql()
 }
 
-/// The columns `stored_row` reads, over `games g` and its `JOINS`.
 pub(crate) const STORED_COLUMNS: &str = "w.name, b.name, e.name, g.site, g.date, g.year, g.round,
     g.white_elo, g.black_elo, g.result, g.eco, g.opening, g.fen, g.plies, g.moves, g.extra";
 
-/// A game as stored, from a row whose first columns are `STORED_COLUMNS`.
 pub(crate) fn stored_row(row: &Row) -> rusqlite::Result<Stored> {
     let elo = |value: Option<i64>| value.and_then(|elo| u16::try_from(elo).ok());
     let date: Option<String> = row.get(4)?;
@@ -282,7 +255,6 @@ pub(crate) fn stored_row(row: &Row) -> rusqlite::Result<Stored> {
     })
 }
 
-/// The game `id` as stored.
 pub(crate) fn stored(db: &Connection, id: u64) -> Result<Option<Stored>> {
     let visible = visible(db)?;
     db.query_row(
@@ -296,7 +268,6 @@ pub(crate) fn stored(db: &Connection, id: u64) -> Result<Option<Stored>> {
     .sql()
 }
 
-/// The game `id`'s PGN, written again from what the database keeps of it.
 pub(crate) fn pgn(db: &Connection, id: u64) -> Result<String> {
     let Some(stored) = stored(db, id)? else {
         return Err(CoreError::new(

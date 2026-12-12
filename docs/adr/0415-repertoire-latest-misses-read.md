@@ -14,6 +14,10 @@ Every read and write of the misses and schedule starts a turn of one epoch
 (`Repertoire::misses_read`, a `crate::loading::Epoch`). An answer replaces `misses` or `schedule`
 only while its turn is still the current one.
 
+`Repertoire::review_line` records a finished line in its own copy of the schedule at once, before
+the core answers, so the next line is chosen by it; the core's answer then replaces the schedule if
+its turn is still current.
+
 ## Consequences
 A new call that answers with the misses or the schedule must start a turn and check `is_current`
 before it writes them; one that writes without it can undo a newer change.

@@ -23,6 +23,9 @@ on its timer.
   page's button skips.
 - `PuzzleBoard::show_solution` waits a step while an opponent reply is still pending, and goes on
   from the position that reply leads to.
+- The repertoire trainer offers voice only its Show move ("show move", "hint") and Restart line
+  ("restart line", "retry", "try again") buttons. It offers no "next", since a finished line goes
+  on to the next by itself; Forget mistakes and Save as study stay buttons.
 
 ## Consequences
 A page that needs another scoring rule changes the page, not the board. Making `VoiceMoves` per
@@ -31,3 +34,4 @@ skip a puzzle.
 
 ## Where
 - `crates/kchess-ui-board/src/puzzle_board.rs`: `PuzzleBoard`, `PuzzleBoardEvent`, `counts_as_solved`, `PuzzleBoard::voice_offers`, `PuzzleBoard::show_solution`
+- `crates/kchess-page-practice/src/repertoire/drill.rs`: `Repertoire::voice_offers`
