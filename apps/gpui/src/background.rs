@@ -1,17 +1,3 @@
-//! Running in the background, as the person chooses in Settings → Notifications: KChess's icon
-//! and menu in the menu bar (macOS) or the system tray (Windows, Linux), what closing the last
-//! window does, and opening KChess when the person logs in.
-//!
-//! Closing the window while KChess keeps running leaves its models, its core connection and the
-//! Lichess event stream as they are, so challenges and "your move" notifications keep arriving;
-//! the core stops what this app started (its analysis, watching, voice input) as it does for any
-//! client with no window (`suspend`, `docs/shared-core.md`). On Windows and Linux it keeps running
-//! only while its tray icon shows: otherwise nothing would show it runs, so closing quits.
-//!
-//! The icon and the login entry are the app's own (`kchess-background`): the icon belongs to this
-//! process, and the entry starts this executable from a folder of the person's session, not the
-//! profile, so neither is a core method.
-
 use crate::prefs::ViewPreference;
 use kchess_ui::text;
 use std::collections::HashMap;
@@ -27,32 +13,23 @@ use kchess_ui_nav::page::PageTab as _;
 use crate::log::ResultExt as _;
 use crate::pages::Page;
 
-/// The argument a login entry starts KChess with: in the background, without a window, when
-/// closing the window keeps it running.
 pub(crate) const QUIET: &str = "--background";
 
-/// What the menu holds at most of each list, so it stays a menu.
 const LISTED: usize = 5;
 
-/// What a menu entry does.
 #[derive(Clone, Debug, PartialEq)]
 enum Choice {
     Open,
-    /// The window, with the notification centre's panel open.
     Notifications,
     Page(Page),
     DailyPuzzle,
-    Game {
-        account: String,
-        id: String,
-    },
+    Game { account: String, id: String },
     Accept(String),
     Decline(String),
     DoNotDisturb,
     Quit,
 }
 
-/// The icon as it is shown: the platform's, or in tests the menu it would show.
 enum Shown {
     #[cfg(not(test))]
     Real(tray::Tray),
@@ -62,15 +39,10 @@ enum Shown {
 
 pub(crate) struct Background {
     shown: Option<Shown>,
-    /// Why the icon could not show the last time it was asked to (a Linux desktop without a
-    /// tray); asked again once the setting is turned off and on.
     unavailable: Option<String>,
-    /// The menu shown, and what each of its entries does.
     menu: Vec<tray::Item>,
     choices: HashMap<u32, Choice>,
-    /// Whether the login entry is written, as last made so; `None` until the first look.
     login: Option<bool>,
-    /// Where the icon's clicks go, to the task below on the main thread.
     events: futures::channel::mpsc::UnboundedSender<tray::Event>,
     _clicks: Task<()>,
     _subscriptions: Vec<Subscription>,
@@ -78,7 +50,6 @@ pub(crate) struct Background {
 
 impl Global for Background {}
 
-/// Show the icon and write the login entry as the settings say, and follow them from now on.
 pub(crate) fn init(cx: &mut App) {
     let (events, mut clicks) = futures::channel::mpsc::unbounded();
     let task = cx.spawn(async move |cx| {
@@ -107,30 +78,23 @@ pub(crate) fn init(cx: &mut App) {
     refresh(cx);
 }
 
-// What closing the window does and opening at login as Settings chooses them, which Settings
-// shows too (`kchess_ui_app::background`).
 pub(crate) use kchess_ui_app::background::{keeps_running_with, opens_at_login_here};
 
-/// Whether the icon shows now.
 pub(crate) fn tray_shown(cx: &App) -> bool {
     cx.try_global::<Background>()
         .is_some_and(|background| background.shown.is_some())
 }
 
-/// Why the icon cannot show, when it was asked to and could not.
 pub(crate) fn tray_unavailable(cx: &App) -> Option<String> {
     cx.try_global::<Background>()
         .and_then(|background| background.unavailable.clone())
 }
 
-/// Whether closing the last window now keeps KChess running.
 pub(crate) fn keeps_running(cx: &App) -> bool {
     let action = crate::settings::frontend(cx).close_action;
     keeps_running_with(action, tray_shown(cx))
 }
 
-/// Whether this start opens no window: started at login, while closing it would keep KChess
-/// running anyway.
 pub(crate) fn starts_hidden(cx: &App) -> bool {
     started_at_login() && keeps_running(cx)
 }
@@ -139,8 +103,6 @@ pub(crate) fn started_at_login() -> bool {
     !cfg!(test) && std::env::args_os().skip(1).any(|arg| arg == QUIET)
 }
 
-/// The settings or what the menu lists changed: show the icon, its menu and the login entry as
-/// they say. The global changes, and Settings redraws, only when one of them does.
 fn refresh(cx: &mut App) {
     let frontend = crate::settings::frontend(cx).clone();
     let wanted = frontend.show_tray_icon && tray::SUPPORTED;
@@ -192,13 +154,11 @@ fn show(
         color_png: include_bytes!("../build/tray.png"),
     };
     let forward: tray::Events = Arc::new(move |event| {
-        // Closed only as the app quits, when a click has nowhere to go.
         events.unbounded_send(event).ok();
     });
     tray::Tray::new(crate::profile::APP_NAME, &icon, menu, forward).map(Shown::Real)
 }
 
-/// Tests never touch the menu bar or tray of the machine running them: the menu is recorded.
 #[cfg(test)]
 fn show(
     _: Vec<tray::Item>,
@@ -210,7 +170,6 @@ fn show(
     Ok(Shown::Recorded)
 }
 
-/// The menu as KChess's state is now, and what each entry does.
 fn menu(cx: &App) -> (Vec<tray::Item>, HashMap<u32, Choice>) {
     let mut built = Menu::default();
     built.action(text::app::OPEN_KCHESS.as_str(), Choice::Open);
@@ -294,7 +253,6 @@ fn menu(cx: &App) -> (Vec<tray::Item>, HashMap<u32, Choice>) {
     (built.items, built.choices)
 }
 
-/// A menu being built: its entries, and what each id does.
 #[derive(Default)]
 struct Menu {
     items: Vec<tray::Item>,
@@ -322,7 +280,6 @@ impl Menu {
     }
 }
 
-/// The person clicked the icon or picked an entry.
 fn clicked(event: tray::Event, cx: &mut App) {
     let choice = match event {
         tray::Event::Open => Some(Choice::Open),
@@ -358,7 +315,6 @@ fn act(choice: Choice, cx: &mut App) {
     }
 }
 
-/// Bring KChess forward, opening its window when it runs without one, on `page` when given.
 pub(crate) fn show_window(page: Option<Page>, cx: &mut App) {
     in_window(cx, move |window, cx| {
         if let Some(page) = page {
@@ -367,12 +323,9 @@ pub(crate) fn show_window(page: Option<Page>, cx: &mut App) {
     });
 }
 
-/// KChess comes forward and runs `work` in its window, once open when it had none (in the
-/// background, in the tray or menu bar): GPUI opens a window on a later turn of the loop.
 pub(crate) fn in_window(cx: &mut App, work: impl FnOnce(&mut Window, &mut App) + 'static) {
     cx.activate(true);
     let run = |handle: AnyWindowHandle, cx: &mut App| {
-        // A window closing meanwhile leaves nothing to run it in.
         handle
             .update(cx, |_, window, cx| {
                 window.activate_window();
@@ -387,13 +340,10 @@ pub(crate) fn in_window(cx: &mut App, work: impl FnOnce(&mut Window, &mut App) +
     }
 }
 
-/// The last window closed (its work saved first, `menu::close_window`): keep running in the
-/// background, or quit.
 pub(crate) fn window_closed(cx: &mut App) {
     if !cx.windows().is_empty() {
         return;
     }
-    // The startup screen closed, before anything runs in the background: as macOS apps do, or quit.
     if !cx.has_global::<Background>() {
         if !cfg!(target_os = "macos") {
             cx.quit();
@@ -407,8 +357,6 @@ pub(crate) fn window_closed(cx: &mut App) {
     }
 }
 
-/// Running with no window: the core stops what this app started, and the person hears once
-/// where KChess went.
 pub(crate) fn went_to_background(cx: &mut App) {
     let bridge = cx.global::<crate::core::AppCore>().bridge.clone();
     bridge.focus(false);
@@ -432,7 +380,6 @@ pub(crate) fn went_to_background(cx: &mut App) {
     }
 }
 
-/// The login entry, written or removed off the main thread.
 fn write_login(on: bool, cx: &mut App) {
     let Some(folder) = login_folder() else {
         return;
@@ -450,7 +397,6 @@ fn write_login(on: bool, cx: &mut App) {
     .detach();
 }
 
-/// Where the login entry goes: the system's folder, or in tests the profile's own.
 fn login_folder() -> Option<std::path::PathBuf> {
     if cfg!(test) {
         return crate::profile::data_dir()
@@ -460,8 +406,6 @@ fn login_folder() -> Option<std::path::PathBuf> {
     autostart::folder()
 }
 
-/// The login entry's name: a development build's is its own, so it never replaces the installed
-/// app's.
 fn entry_name() -> &'static str {
     let development = kchess_host::dev_overrides();
     if cfg!(target_os = "macos") {
@@ -483,8 +427,6 @@ fn entry_name() -> &'static str {
     }
 }
 
-/// The login entry for this KChess: its executable (the Snap's or AppImage's own launcher, whose
-/// path stays the same across updates), started quietly, on the profile this one uses.
 pub(crate) fn login_entry() -> Option<autostart::Entry> {
     let var = |name: &str| kchess_host::env::var(name).filter(|value| !value.is_empty());
     let program = if cfg!(target_os = "linux") && var("SNAP").is_some() {
@@ -494,8 +436,6 @@ pub(crate) fn login_entry() -> Option<autostart::Entry> {
     } else {
         std::env::current_exe().ok()?
     };
-    // A profile picked for this run (development, tests) goes with it, where the entry can
-    // carry it; a Windows shortcut cannot.
     let env = var("KCHESS_USER_DATA_DIR")
         .filter(|_| !cfg!(windows))
         .map(|dir| vec![("KCHESS_USER_DATA_DIR".to_string(), dir)])

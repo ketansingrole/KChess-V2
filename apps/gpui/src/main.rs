@@ -1,6 +1,3 @@
-//! KChess as a GPUI Kit application over the Rust core: the profile's games, settings and
-//! accounts, drawn natively.
-
 #![cfg_attr(
     test,
     allow(
@@ -8,14 +5,11 @@
         reason = "tests write their fixtures as JSON"
     )
 )]
-// A Windows GUI program: release builds open no console window beside the app (logs go to the
-// profile's log file). Debug builds keep the console for `cargo run` output.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![warn(unreachable_pub)]
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 
-// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 
 mod account_menu;
@@ -53,25 +47,18 @@ mod theme;
 mod updates;
 mod whats_new;
 mod window_state;
-// Only the app itself stamps the shortcuts: a test run would change its runner's.
 
 use gpui_kit::*;
 use kchess_contracts::Level;
 use kchess_ui::text;
-// The design system (`crates/kchess-ui`), under the names the app's modules use.
 use kchess_ui::{dates, motion, quick_pick};
-// The app's services (`crates/kchess-ui-app`), under the names the app's modules use.
 use kchess_ui_app::{
     accounts, lichess_engines, log, network, played, prefs, quit, reviews, settings, slow_calls,
     studies, timer,
 };
-// The board and the games on it (`crates/kchess-ui-board`).
 use kchess_ui_board::{ai, export, game, sound, voice, widgets};
-// The lists and databases (`crates/kchess-ui-data`).
 use kchess_ui_data::{game_db, player_search, puzzle_db};
-// The pages as the shell drives them (`crates/kchess-ui-nav`).
 use kchess_ui_nav::{interface_zoom, part, swipe};
-// The live Lichess game, which the whole app reads (`crates/kchess-page-online`).
 use pages::online::state as online;
 
 fn main() {
@@ -103,7 +90,6 @@ fn main() {
         return;
     }
     let app = gpui_kit::application().with_assets(assets::Assets);
-    // macOS keeps KChess running with no window; the Dock icon brings one back.
     app.on_reopen(|cx| {
         if cx.windows().is_empty() {
             if cx.has_global::<startup::Started>() {
@@ -137,8 +123,6 @@ fn core_ready(data_dir: &std::path::Path, cx: &mut App) {
     startup::start(cx);
 }
 
-/// The models, from the profile the core has read (its settings and library read once for
-/// them), then the window.
 fn start_models(profile: startup::Profile, cx: &mut App) {
     let startup::Profile {
         settings,
@@ -163,7 +147,6 @@ fn start_models(profile: startup::Profile, cx: &mut App) {
         signed_out: Some(pages::puzzles::signed_out),
         restart_pages: Some(shell::restart_pages),
     });
-    // What Settings shows of the app's own: its updater, its tray icon, its version and folder.
     cx.set_global(pages::settings::host::Host {
         version: Some(updates::current_version),
         install_path: Some(updates::install_path),
@@ -177,7 +160,6 @@ fn start_models(profile: startup::Profile, cx: &mut App) {
         open_privacy: Some(|window, cx| help::open(Some("privacy"), window, cx)),
         quit: Some(|cx| cx.dispatch_action(&menu::Quit)),
     });
-    // A player's name opens their profile on the Players page, a FIDE id their FIDE card.
     cx.set_global(player_search::OpenPlayer(pages::players::open_player));
     cx.set_global(player_search::OpenFidePlayer(
         pages::players::open_fide_player,
@@ -190,9 +172,7 @@ fn start_models(profile: startup::Profile, cx: &mut App) {
     game_db::init(cx);
     updates::init(cx);
     sound::init(cx);
-    // Before the online state, which checks Lichess again when the network returns.
     network::init(cx);
-    // The live game's alerts, with their system notification's buttons.
     cx.set_global(pages::online::host::Alerts {
         desktop: |kind, title, body, cx| {
             notifications::desktop(kind, title, body, cx);
@@ -209,7 +189,6 @@ fn start_models(profile: startup::Profile, cx: &mut App) {
     notifications::alert_on_following(cx);
     voice::init(cx);
     cx.set_global(startup::Started);
-    // After the online state and settings, whose state its menu shows.
     background::init(cx);
     if background::starts_hidden(cx) {
         background::went_to_background(cx);
@@ -218,17 +197,14 @@ fn start_models(profile: startup::Profile, cx: &mut App) {
     }
 }
 
-/// A blank stand-in window for the dialog below.
-struct Blank;
+struct BlankPromptWindow;
 
-impl Render for Blank {
+impl Render for BlankPromptWindow {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div()
     }
 }
 
-/// The core could not open the profile (another KChess release has it open, naming the app to
-/// update; `docs/shared-core.md`): say so in a dialog, then quit.
 fn explain_and_quit(message: String, cx: &mut App) {
     if let Some(window) = launch::current(cx) {
         let asked = window.update(cx, |_, window, cx| {
@@ -266,7 +242,7 @@ fn explain_and_quit(message: String, cx: &mut App) {
             cx.update(|cx| cx.quit());
         })
         .detach();
-        cx.new(|_| Blank)
+        cx.new(|_| BlankPromptWindow)
     });
     when_open(opened, cx, |opened, cx| {
         if opened.is_err() {
@@ -275,8 +251,6 @@ fn explain_and_quit(message: String, cx: &mut App) {
     });
 }
 
-/// Hands `done` the window `opening` opens, or why it could not: GPUI opens a window on a later
-/// turn of the loop.
 fn when_open<V: 'static>(
     opening: Task<Result<(AnyWindowHandle, Entity<V>)>>,
     cx: &mut App,
@@ -289,7 +263,6 @@ fn when_open<V: 'static>(
     .detach();
 }
 
-/// `when_open`, writing to the log, under `what`, a window that could not open.
 fn log_unless_open<V: 'static>(
     opening: Task<Result<(AnyWindowHandle, Entity<V>)>>,
     what: &'static str,
@@ -308,7 +281,6 @@ fn log_unless_open<V: 'static>(
     });
 }
 
-/// The window, where and as it was left.
 fn main_window_options(cx: &mut App) -> WindowOptions {
     main_window_options_at(window_state::bounds(cx).0)
 }
@@ -318,8 +290,6 @@ fn main_window_options_at(window_bounds: Option<WindowBounds>) -> WindowOptions 
         titlebar: Some(TitlebarOptions {
             title: Some(profile::APP_NAME.into()),
             appears_transparent: true,
-            // Beside the sidebar toggle; `interface_zoom::apply` keeps them on the
-            // top bar's middle at every interface size.
             traffic_light_position: Some(point(px(12.), px(21.))),
         }),
         window_bounds,
@@ -328,9 +298,6 @@ fn main_window_options_at(window_bounds: Option<WindowBounds>) -> WindowOptions 
             px(window_state::MIN_SIZE.1),
         )),
         app_id: Some("com.kchess.app".into()),
-        // The window draws its own title bar, which moves and zooms it (`shell::title_bar`,
-        // GPUI Kit's `TitleBar`); otherwise macOS answers a double click on its top 28px too,
-        // zooming the window a second time, and delays clicks there to tell double ones apart.
         app_owns_titlebar_drag: true,
         ..WindowOptions::default()
     }
@@ -340,7 +307,6 @@ fn open_main_window(cx: &mut App) {
     open_main_window_then(cx, |_, _| {});
 }
 
-/// `open_main_window`, running `then` in the window once it is open.
 fn open_main_window_then(cx: &mut App, then: impl FnOnce(AnyWindowHandle, &mut App) + 'static) {
     launch::present(
         cx,

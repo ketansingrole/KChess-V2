@@ -20,6 +20,10 @@ the top bar inside GPUI Kit's `TitleBar`.
 - macOS centres its traffic lights by their own height, and that height differs between its
   releases, so a centre left to macOS drifts off the top bar from one release to the next.
 
+Unless the app owns the title bar's drags, macOS also answers a double click on the window's top 28
+points itself: with GPUI Kit's `TitleBar` zooming the window too, one double click zooms it twice,
+and macOS delays clicks there to tell double ones apart.
+
 ## Decision
 - A control on a title bar is wrapped in `over_title_bar`, which occludes the drag area under it,
   so it takes its own press.
@@ -40,6 +44,15 @@ the top bar inside GPUI Kit's `TitleBar`.
   `Window::set_traffic_light_centre`, each time the zoom is applied (`traffic_lights`,
   `TRAFFIC_LIGHT_X`).
 
+On macOS the sidebar's 1 px edge leaves the header row and is drawn only on the body below it,
+where it would otherwise cut through the traffic lights; elsewhere the whole sidebar carries it
+(`Workspace::render_sidebar`). The app's name beside the sidebar toggle is a `drag_area` over the
+sidebar's header, which alone answers its presses (`Workspace::render_sidebar_toggle`).
+The main window is opened with `app_owns_titlebar_drag`, so only KChess's own title bar
+(`shell::title_bar`, GPUI Kit's `TitleBar`) moves and zooms it. The window opens with its traffic
+lights 12 points in and 21 down, beside the sidebar toggle; `interface_zoom::apply` then keeps them
+on the top bar's middle at every interface size.
+
 ## Consequences
 A new control on the top bar or the sidebar's header goes through `over_title_bar`, or it is
 dead on Windows. A second element answering presses on a title bar brings back the zoom that
@@ -49,3 +62,5 @@ interface size.
 ## Where
 - `apps/gpui/src/shell.rs`: `over_title_bar`, `drag_area`, `title_bar`, `toggle_left`, `toggle_style`, `Workspace::render_topbar`, `Workspace::render_topbar_content`, `Workspace::render_topbar_right`, `window_title`
 - `crates/kchess-ui-nav/src/interface_zoom.rs`: `apply`, `traffic_lights`, `TRAFFIC_LIGHT_X`
+- `apps/gpui/src/shell/sidebar.rs`: `Workspace::render_sidebar`, `Workspace::render_sidebar_toggle`
+- `apps/gpui/src/main.rs`: `main_window_options_at`

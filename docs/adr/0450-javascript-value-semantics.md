@@ -27,6 +27,9 @@ leftover of the TypeScript core:
   a fraction (`3`, not `3.0`) and NaN and the infinities as `null`, and orders object keys as
   JavaScript does: canonical array indices (digits without a leading zero, below 2^32 − 1)
   ascending, then the other keys in insertion order.
+- **`typeof`.** The validators the checks replaced tested `typeof value === 'object'` on a value
+  that is not `null`, which holds of a list as well as an object; the rules corpus pins the
+  answers that follow from accepting a list there.
 
 ## Decision
 Every crate takes these semantics from `kchess_domain::js` rather than keeping its own copy:
@@ -51,3 +54,5 @@ change. A new place that needs one of these semantics uses this module.
 - `crates/kchess-domain/src/js.rs`: `is_space`, `trim`, `is_blank`, `utf16_len`, `slice_utf16`, `falsy`, `truthy`, `round`, `max`, `min`, `to_number`, `string_to_number`, `exact_plain_digits`, `to_string`, `number_to_string`, `number_to_json`, `stringify`, `property_order`, `array_index`, `number`, `integral`, `whole`
 - `crates/kchess-core-store/src/store/import.rs`: its JavaScript conversions
 - `crates/kchess-domain/tests/rules_corpus.rs`
+- `crates/kchess-contracts/src/check.rs`: `is_object`, `max_chars`, `min_chars` (lengths in
+  UTF-16 units)

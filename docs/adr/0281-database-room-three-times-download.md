@@ -19,3 +19,4 @@ download that would have fit.
 ## Where
 - `crates/kchess-ui-data/src/game_db.rs`: `GROWTH`, `grown`, `with_room`
 - `crates/kchess-ui-data/src/room.rs`: `with_room`
+- `crates/kchess-page-database/src/lib.rs`: `install_masters`, `install_tcec`

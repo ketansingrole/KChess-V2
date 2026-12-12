@@ -52,12 +52,19 @@ Lichess, which is cheaper to ask for than to compute.
   review), unless the job was cancelled and is only winding down: such a job ends without
   queueing itself again, so the request is queued afresh. Letting the cancelled job serve it lost
   the request, and a command line waiting for the review waited forever.
+- The automatic queue reads the store's games to review (`reviews::games_to_review`) as
+  `GameToReview`, whose `created_at` is an `i64`. The store must answer `createdAt` as an
+  integer: a floating-point value fails the whole pass ("expected i64") and automatic reviews
+  stop for every game, not just that one.
 
 ## Consequences
 A change to the scheduling must keep requested reviews ahead of automatic ones, keep automatic
 reviews off a busy or battery-powered computer, and keep a newer request the only thing a
 running review yields to. Lowering the quick pass's limits makes first labels sooner and rougher;
 raising `FULL_DEPTH` changes which moves can be labelled brilliant (0143 asks for depth 18).
+
+A change to the games-to-review query or to `GameToReview` must keep the two agreeing on every
+field's type; `games_to_review_rows_parse_as_the_queue_expects` holds this.
 
 ## Where
 - `crates/kchess-core-engine/src/engine/review/mod.rs`: `ReviewHost`, `Job`, `State`, `Shared`,
@@ -68,3 +75,4 @@ raising `FULL_DEPTH` changes which moves can be labelled brilliant (0143 asks fo
 - `crates/kchess-core-engine/src/engine/bridge.rs`: `ReviewBridge`, `FetchLichess`,
   `COMPUTER_GAME_GOES_ON_MS`
 - `crates/kchess-core-engine/src/engine/review/service.rs`: `Reviews::request_review`
+- `crates/kchess-core/tests/core/store_reviews.rs`: `games_to_review_rows_parse_as_the_queue_expects`

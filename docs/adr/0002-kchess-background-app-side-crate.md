@@ -18,3 +18,5 @@ Its platform code checks for every target from any machine.
 
 ## Where
 - `crates/kchess-background/src/lib.rs`: crate docs
+- `apps/gpui/src/background.rs`: the icon belongs to this process and the login entry starts this
+  executable from a folder of the person's session, not the profile, so neither is a core method
