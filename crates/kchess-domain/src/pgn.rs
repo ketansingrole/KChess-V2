@@ -1138,7 +1138,11 @@ mod tests {
         );
     }
 
-    fn played(time_control: &str, result: GameResult, started_at: f64) -> crate::library::PlayedGame {
+    fn played(
+        time_control: &str,
+        result: GameResult,
+        started_at: f64,
+    ) -> crate::library::PlayedGame {
         crate::library::PlayedGame {
             id: "one".into(),
             source: crate::misc::constants::HistoryKind::Computer,

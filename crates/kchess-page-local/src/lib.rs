@@ -389,16 +389,6 @@ impl LocalPage {
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    pub fn turned_faces(&self) -> Vec<std::sync::Arc<RenderImage>> {
-        let mut faces: Vec<_> = self.turned.iter().collect();
-        faces.sort_by_key(|(index, _)| **index);
-        faces
-            .into_iter()
-            .map(|(_, (_, image))| image.clone())
-            .collect()
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
     pub fn resumed(&self) -> bool {
         self.saver.loaded()
     }

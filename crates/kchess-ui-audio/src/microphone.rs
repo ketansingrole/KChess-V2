@@ -74,11 +74,6 @@ pub fn host(cx: &App) -> Host {
 }
 
 #[cfg(any(test, feature = "test-support"))]
-pub fn host_reads() -> usize {
-    HOST_READS.get()
-}
-
-#[cfg(any(test, feature = "test-support"))]
 thread_local! {
     static HOST_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }

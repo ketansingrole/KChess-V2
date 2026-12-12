@@ -67,12 +67,6 @@ impl Repertoire {
         self.adopt_misses(turn, library, cx);
     }
 
-    /// Records a miss at `fen` in the repertoire drilled, as a wrong move does.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn miss_at(&mut self, fen: String, cx: &mut Context<Self>) {
-        self.record_miss(fen, cx);
-    }
-
     pub(super) fn record_miss(&mut self, fen: String, cx: &mut Context<Self>) {
         let key = self.miss_key(cx);
         let table = self.misses.entry(&key);

@@ -253,16 +253,6 @@ fn release(dropped: Vec<Arc<RenderImage>>, cx: &mut App) {
     });
 }
 
-#[cfg(any(test, feature = "test-support"))]
-pub fn kept_images(pixels: u32, cx: &mut App) -> Vec<Arc<RenderImage>> {
-    cx.default_global::<PieceImages>()
-        .images
-        .iter()
-        .filter(|((_, size), _)| *size == pixels)
-        .map(|(_, image)| Arc::clone(image))
-        .collect()
-}
-
 const PIECES_IN_A_SET: usize = 12;
 
 const SETS_KEPT: usize = 2;

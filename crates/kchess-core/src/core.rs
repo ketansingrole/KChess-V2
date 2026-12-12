@@ -455,83 +455,14 @@ impl Core {
 
     #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
-    pub async fn panic_for_tests(&self, connection: u64) -> Result<Value> {
-        caught_as(connection, "a panicking call", async {
-            panic!("a panicking call")
-        })
-        .await
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    #[doc(hidden)]
-    pub fn set_engines_busy_for_tests(&self, online: bool) {
-        self.busy.store(online, Ordering::SeqCst);
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    #[doc(hidden)]
-    pub fn reviews_changed_for_tests(&self) {
-        self.reviews.reviews_changed();
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    #[doc(hidden)]
-    pub fn engine_threads_for_tests(&self) -> usize {
-        self.search.engine_threads()
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    #[doc(hidden)]
     pub fn analysis_running_for_tests(&self) -> bool {
         self.analysis.analysis_running()
     }
 
     #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
-    pub async fn managed_engine_for_tests(
-        &self,
-        install: bool,
-        id: u64,
-        dir: Option<PathBuf>,
-        release_url: Option<String>,
-    ) -> Result<Value> {
-        let mutation = if install {
-            Mutation::Install
-        } else {
-            Mutation::Delete
-        };
-        let location = LocationOverride { dir, release_url };
-        self.managed_request(id, mutation, &location).await
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    #[doc(hidden)]
-    pub async fn install_puzzles_for_tests(&self, url: &str) -> Result<Value> {
-        json(self.puzzles.install(url.into()).await?)
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    #[doc(hidden)]
-    pub async fn hold_storage_for_tests(&self) -> Result<impl Drop + use<>> {
-        self.database.hold_execution().await
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    #[doc(hidden)]
     pub async fn own_games_settled_for_tests(&self) -> crate::gamedb::own::Report {
         self.gamedb.settle_own().await
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    #[doc(hidden)]
-    pub fn own_hold_for_tests(&self) -> &tokio::sync::watch::Sender<crate::gamedb::own::Held> {
-        self.gamedb.own_hold()
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    #[doc(hidden)]
-    pub fn scope_for_tests(&self) -> &crate::tasks::Scope {
-        &self.scope
     }
 
     #[cfg(any(test, feature = "test-support"))]

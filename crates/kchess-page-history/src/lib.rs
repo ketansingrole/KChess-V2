@@ -475,27 +475,6 @@ impl HistoryPage {
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    pub fn open_first_lichess(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(game) = self.lichess.games.first().cloned() {
-            self.open_lichess(game, window, cx);
-        }
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn first_lichess(&self) -> Option<LichessGame> {
-        self.lichess.games.first().cloned()
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn lichess_open(&self) -> (Option<String>, Vec<String>) {
-        let id = |game: &LichessGame| game.id.clone();
-        (
-            self.lichess.open.as_ref().map(|(game, _)| id(game)),
-            self.lichess.games.iter().map(id).collect(),
-        )
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
     pub fn lichess_listed(&self) -> Option<(usize, Vec<String>)> {
         let tab = &self.lichess;
         (!tab.loading.busy()).then(|| {

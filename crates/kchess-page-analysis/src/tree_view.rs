@@ -40,18 +40,17 @@ pub(super) fn move_menu(
     let annotate = {
         let (page, at) = (page.clone(), at.clone());
         move |menu: PopupMenu, _: &mut Window, _: &mut Context<PopupMenu>| {
-            notes::move_glyphs()
-                .fold(menu, |menu, (nag, glyph, label)| {
-                    let (page, at) = (page.clone(), at.clone());
-                    menu.item(
-                        PopupMenuItem::new(format!("{glyph}  {label}"))
-                            .checked(current == Some(nag))
-                            .on_click(move |_, _, cx| {
-                                page.update(cx, |page, cx| page.toggle_glyph(&at, nag, cx))
-                                    .ok();
-                            }),
-                    )
-                })
+            notes::move_glyphs().fold(menu, |menu, (nag, glyph, label)| {
+                let (page, at) = (page.clone(), at.clone());
+                menu.item(
+                    PopupMenuItem::new(format!("{glyph}  {label}"))
+                        .checked(current == Some(nag))
+                        .on_click(move |_, _, cx| {
+                            page.update(cx, |page, cx| page.toggle_glyph(&at, nag, cx))
+                                .ok();
+                        }),
+                )
+            })
         }
     };
     let (promote_at, delete_at, line_at, fen) =

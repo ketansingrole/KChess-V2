@@ -68,16 +68,6 @@ impl PuzzleDb {
         self.status(cx).installed
     }
 
-    /// Show `busy` as the profile's state until it is read again: another window's download,
-    /// for the tests.
-    #[doc(hidden)]
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn show_busy(&mut self, busy: bool, cx: &mut Context<Self>) {
-        self.status.update(cx, |status, cx| {
-            status.edit(|status| status.busy = busy, cx)
-        });
-    }
-
     /// A download's progress, whichever window started it.
     fn progressed(&mut self, progress: &PuzzleDbProgress, cx: &mut Context<Self>) {
         // A download that ended is no longer running, whatever an earlier status read said, and

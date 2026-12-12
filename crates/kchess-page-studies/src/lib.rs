@@ -638,31 +638,6 @@ impl StudiesPage {
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    pub fn grid_layout(&self) -> (Vec<Pixels>, Pixels) {
-        (
-            self.row_heights.borrow().heights.clone(),
-            self.grid.bounds().size.height,
-        )
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn scroll_to_top(&self) {
-        self.scroll.set_offset(point(px(0.), px(0.)));
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn kept_summaries(&self) -> Vec<String> {
-        let mut kept: Vec<String> = self
-            .summaries
-            .borrow()
-            .values()
-            .map(|kept| kept.pgn.clone())
-            .collect();
-        kept.sort();
-        kept
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
     pub fn summaries_made(&self) -> usize {
         self.summaries_made.get()
     }

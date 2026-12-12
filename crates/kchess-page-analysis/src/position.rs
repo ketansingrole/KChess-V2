@@ -123,9 +123,4 @@ impl AnalysisPage {
         self.threat = !self.threat;
         self.engine_changed(cx);
     }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn threat_shown(&self) -> Option<String> {
-        self.threat_position()
-    }
 }

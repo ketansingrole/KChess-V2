@@ -9,12 +9,12 @@ use serde_json::{Map, Value, json};
 
 use std::sync::Arc;
 
-use super::{Database, StoreContext};
 use super::decode::{Listed, Loose, Object, into_object, object, present};
 use super::games::{
     GameRows, MAX_GAMES, keep_pending, save_settings, settings_from_stored, sql_json, to_sql,
 };
 use super::sql::{Sql as _, transaction};
+use super::{Database, StoreContext};
 use crate::host::Level;
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::Settings;
@@ -459,10 +459,7 @@ impl LoginSealer for kchess_core_base::capabilities::Capabilities {
     }
 }
 
-pub async fn seal_legacy_logins(
-    database: &Arc<Database>,
-    sealer: &impl LoginSealer,
-) -> Result<()> {
+pub async fn seal_legacy_logins(database: &Arc<Database>, sealer: &impl LoginSealer) -> Result<()> {
     let logins = database.write_async(due_legacy_logins).await?;
     let mut done = logins.done;
     if !logins.due.is_empty() && sealer.available().await? {

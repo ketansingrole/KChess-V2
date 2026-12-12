@@ -314,14 +314,6 @@ impl WatchPage {
         }
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn watched_game(&self) -> Option<&str> {
-        match &self.target {
-            Some(Target::Game(id)) => Some(id),
-            _ => None,
-        }
-    }
-
     pub(crate) fn watch_game(&mut self, id: &str, cx: &mut Context<Self>) {
         if self.tab != Tab::Friends {
             self.tab = Tab::Friends;
@@ -330,24 +322,6 @@ impl WatchPage {
             self.follow_players_games(cx);
         }
         self.watch(Target::Game(id.to_string()), cx);
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn online(&self, name: &str) -> bool {
-        self.presence
-            .get(&name.to_lowercase())
-            .is_some_and(|presence| presence.online)
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn board_game(&self) -> Option<String> {
-        self.live.frame.as_ref().map(|frame| frame.game_id.clone())
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn show_channels(&mut self, channels: Vec<TvChannel>, cx: &mut Context<Self>) {
-        self.channels = channels;
-        cx.notify();
     }
 
     pub(crate) fn other_channels(&self, cx: &App) -> Vec<(String, String)> {

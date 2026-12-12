@@ -14,8 +14,8 @@ use crate::store::sql::Sql as _;
 use crate::tasks::lock;
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::{
-    ExplorerGame, GameDbPage, GameDbQueryFields, GameDbSide, LookupMove,
-    LookupOptionsFields, PositionLookupKind, SavedLookup,
+    ExplorerGame, GameDbPage, GameDbQueryFields, GameDbSide, LookupMove, LookupOptionsFields,
+    PositionLookupKind, SavedLookup,
 };
 use kchess_domain::gamedb;
 use kchess_domain::result::GameResult;
@@ -711,9 +711,7 @@ pub(crate) fn games_at(
     };
     let mut order: Vec<&Reached> = games.iter().collect();
     let sort = search::Order::of(query.sort);
-    order.sort_unstable_by(|a, b| {
-        sort.compare((a.date, a.rating, a.id), (b.date, b.rating, b.id))
-    });
+    order.sort_unstable_by(|a, b| sort.compare((a.date, a.rating, a.id), (b.date, b.rating, b.id)));
     let start = (query.offset as usize).min(order.len());
     let end = start.saturating_add(query.limit as usize).min(order.len());
     let mut select = db.prepare_cached(&search::one_game()).sql()?;
