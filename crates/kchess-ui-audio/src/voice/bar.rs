@@ -1,7 +1,3 @@
-//! The compact voice bar: the Voice toggle, the level meter, one line
-//! saying the most urgent thing (an error, what is being heard, the page's answer, what was heard),
-//! the page's choices, and Hold to speak with push to talk.
-
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -15,30 +11,19 @@ use super::{ErrorKind, State};
 use crate::theme::{Palette, radii};
 use kchess_ui::icon;
 
-/// What a page puts in its bar.
 pub(crate) struct Bar {
     pub id: &'static str,
     pub owner: u64,
     pub enabled: bool,
-    /// The page takes phrases now (its turn, a question asked).
     pub active: bool,
-    /// What to say, shown while listening.
     pub hint: SharedString,
-    /// The page's answer to the last phrase.
     pub feedback: Option<SharedString>,
-    /// What was heard last, kept until the next phrase.
     pub heard: Option<SharedString>,
-    /// Choices the page offers (numbered moves), and Cancel.
     pub extra: Vec<AnyElement>,
-    /// The line sits in the bar; else the page shows `voice_line` where it has the room.
     pub inline: bool,
-    /// The bar sits at its row's end (beside the move box): the Voice button goes last, so what
-    /// appears beside it once voice is on grows away from it rather than pushing it from under
-    /// the pointer that turned it on.
     pub end: bool,
 }
 
-/// What the bar has to say while it is `bar.owner`'s, and whether that is an error.
 fn status(bar: &Bar, cx: &App) -> Option<(SharedString, bool)> {
     let voice = super::handle(cx).read(cx);
     if voice.owner() != Some(bar.owner) || !bar.enabled {
@@ -63,8 +48,6 @@ fn status(bar: &Bar, cx: &App) -> Option<(SharedString, bool)> {
     Some((line, voice.state == State::Error))
 }
 
-/// The bar's line on a row of its own, wrapping rather than cut off, with what recovers from
-/// an error after it.
 pub(crate) fn voice_line(bar: &Bar, cx: &App) -> Option<AnyElement> {
     let palette = *cx.global::<Palette>();
     let actions = recovery(bar.id, cx);
@@ -93,8 +76,6 @@ pub(crate) fn voice_line(bar: &Bar, cx: &App) -> Option<AnyElement> {
     })
 }
 
-/// Privacy settings (while the system blocks the microphone) and Try again, while voice
-/// failed for the page.
 fn recovery(id: &'static str, cx: &App) -> Vec<AnyElement> {
     let voice = super::handle(cx).read(cx);
     if voice.state != State::Error {
@@ -122,7 +103,6 @@ fn recovery(id: &'static str, cx: &App) -> Vec<AnyElement> {
     actions
 }
 
-/// The bar; `toggle` turns voice on or off for the page.
 pub(crate) fn voice_bar(
     bar: Bar,
     toggle: impl Fn(bool, &mut Window, &mut App) + 'static,
@@ -141,7 +121,6 @@ pub(crate) fn voice_bar(
             .small()
             .when(enabled, |button| button.primary())
             .when(!enabled, |button| button.ghost())
-            // The speech model loading: a spinner turns, and the button still turns voice off.
             .map(|button| match state {
                 State::Loading => {
                     crate::widgets::spinner(crate::widgets::SpinnerSize::BesideText).on(button, cx)
@@ -149,8 +128,6 @@ pub(crate) fn voice_bar(
                 State::Error => button.icon(icon("mic-off")),
                 _ => button.icon(icon("mic")),
             })
-            // Named "Voice" on and off alike: dropped to its icon once on, the button shrank
-            // 68 px away from the pointer that turned it on, and the next click missed it.
             .label(text::audio::VOICE)
             .tooltip(if enabled {
                 text::audio::TURN_OFF_VOICE_INPUT
@@ -196,8 +173,6 @@ pub(crate) fn voice_bar(
                     .child(line)
             }))
             .children(bar.extra)
-            // Beside the move box, the line and what recovers from an error go under the
-            // board instead (`voice_line`): in the line's 60% they pushed the bar past its end.
             .when(bar.inline, |row| row.children(recovery(bar.id, cx)))
             .when(
                 push && bar.active && matches!(state, State::Paused | State::Listening),

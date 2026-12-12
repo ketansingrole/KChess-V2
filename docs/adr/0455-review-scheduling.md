@@ -56,6 +56,8 @@ Lichess, which is cheaper to ask for than to compute.
   `GameToReview`, whose `created_at` is an `i64`. The store must answer `createdAt` as an
   integer: a floating-point value fails the whole pass ("expected i64") and automatic reviews
   stop for every game, not just that one.
+- A Chess.com game (id starting `cc-`) has no Lichess analysis to look up, so
+  `reviews::games_to_review` answers it as already checked and the queue reviews it locally.
 
 ## Consequences
 A change to the scheduling must keep requested reviews ahead of automatic ones, keep automatic
@@ -76,3 +78,5 @@ field's type; `games_to_review_rows_parse_as_the_queue_expects` holds this.
   `COMPUTER_GAME_GOES_ON_MS`
 - `crates/kchess-core-engine/src/engine/review/service.rs`: `Reviews::request_review`
 - `crates/kchess-core/tests/core/store_reviews.rs`: `games_to_review_rows_parse_as_the_queue_expects`
+- `crates/kchess-core-store/src/store/reviews.rs`: `games_to_review` (answers `createdAt` as an
+  integer, as `GameToReview::created_at` needs; counts a `cc-` game as checked)

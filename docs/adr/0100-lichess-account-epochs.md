@@ -41,6 +41,10 @@ between, and whatever that work then writes would belong to an account that is g
   nothing for a request whose account is already gone (sent just before its logout or removal) or
   whose epoch moved while it read storage, and links its game through `write_review_if`, which
   checks the epoch again before it writes.
+- The tests' in-memory store (`MemoryStore`) answers `current` as the real store does:
+  `write_api_cache` skips a write a logout overtook and returns success, as
+  `kchess-core-lichess`'s adapter does (the account's cache is gone with it), while the other
+  writes refuse with a cancellation.
 
 ## Consequences
 A new Lichess write takes `current` and passes it to the store; a new long-running read notes
@@ -60,3 +64,4 @@ usernames, as the Following list compares them.
   when a logout ran since it began, checked before and inside the store's save)
 - `crates/kchess-core-engine/src/engine/review/service.rs`: `Reviews::discard_account_reviews`,
   `Reviews::request_review`
+- `crates/kchess-core-testkit/src/lichess_http.rs`: `MemoryStore`

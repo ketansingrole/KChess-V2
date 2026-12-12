@@ -57,7 +57,9 @@ Bulk pairings (Lichess's `/api/bulk-pairing`)
   login, and KChess holds only its own accounts' logins. Its `clock` or `days` (a move, for
   correspondence) is set; `fen` is a starting position for standard chess; `pair_at` unset means
   now; `start_clocks_at` unset means the clocks start when the players move; `message` carries
-  `{game}` (and `{opponent}`), is Lichess's own when unset and none when `{noMessage}`.
+  `{game}` (and `{opponent}`), is Lichess's own when unset and none when `{noMessage}`. The
+  pairing form's message switch on leaves `message` unset, so Lichess sends each player its own
+  message with the game's link; off sends `{noMessage}`, and no message goes.
 
 ## Consequences
 A change to any of these meanings is a wire change: the core, the frontends, the checks in
@@ -69,3 +71,4 @@ and the wire schema change together. A field keeps its name; a new meaning gets 
   `TournamentList`, `TournamentStanding`, `TeamBattle`, `TournamentClocks`, `TournamentExtras`,
   `TournamentDetail`, `NewArena`, `NewSwiss`, `BulkPairing`, `NewBulkPairing`
 - `crates/kchess-core-lichess/src/lichess/tournaments/arena.rs`
+- `crates/kchess-page-tournaments/src/pairings.rs`: `Form::message`, `BulkPairings::pairing`

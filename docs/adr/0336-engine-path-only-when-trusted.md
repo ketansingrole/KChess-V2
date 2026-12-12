@@ -21,3 +21,4 @@ check guards against mistakes, not against a client with the token.
 ## Where
 - `crates/kchess-core/src/facade.rs`: `Core::persist_settings`
 - `crates/kchess-core-engine/src/engine/search.rs`: `is_trusted_engine_path`
+- `crates/kchess-page-settings/src/engine.rs`: `SettingsPage::choose_engine`

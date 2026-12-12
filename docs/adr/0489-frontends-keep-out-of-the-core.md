@@ -16,6 +16,10 @@ sees, and breaks only the app as it ships (found 2026-12-03).
 The core owns networking. The updater is the one exception: the app replaces itself, which a core
 it may be sharing with other windows cannot do for it.
 
+Until 2026-12-03 the app, finding no service beside it, ran a core of its own and linked the
+whole core to do so; leaving it out took the macOS release app from 87.6 MB to 69.4 MB
+(`docs/shared-core.md`, "Size").
+
 ## Decision
 `tooling/xtask/src/boundaries.rs` reads the shipped code of the frontends (`FRONTENDS`: the app's
 sources, the updater's and the CLI's) and refuses, line by line, each `RULES` needle outside the
@@ -31,6 +35,12 @@ the inline test module, which `shipped` cuts off. `shipped` finds that module by
 relies on it coming last in the file, which `every_test_module_comes_after_the_code` holds; it
 accepts the marker with CRLF line ends, as a Windows checkout has them.
 
+A build without `embedded-core` (and not a test) embeds no core: its `embed` refuses, and `mode`
+turns a layout that asks for a core in this process into "the core service is missing", rather
+than run a core the command line and other windows cannot share. When a service is beside it and
+a development run asked for one (`KCHESS_CORE_MODE=embedded`), it says instead that this build has
+none (`NOT_EMBEDDED`).
+
 ## Consequences
 A new file that must start the core or make its own requests is added to its rule's allowed list,
 with the reason here. A new frontend crate is added to `FRONTENDS`, or the check does not read it.
@@ -41,6 +51,7 @@ with the reason here. A new frontend crate is added to `FRONTENDS`, or the check
 - `tooling/xtask/src/boundaries.rs`: `Rule`, `FRONTENDS`, `RULES`, `is_test_file`, `shipped`,
   `offences`, `check_in`, `the_app_names_the_service_only_where_it_starts_the_core`
 - `tooling/xtask/src/boundaries/tests_last.rs`: `every_test_module_comes_after_the_code`
-- `apps/gpui/src/core.rs`
+- `apps/gpui/src/core.rs`: `embed`, `EMBEDS`, `mode`, `NOT_EMBEDDED`, `no_service`,
+  `a_build_that_embeds_no_core_says_the_service_is_missing`
 - `apps/cli/src/core.rs`
 - `crates/kchess-updater/src/download.rs`

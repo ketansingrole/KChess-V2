@@ -1,7 +1,3 @@
-//! Settings → Chess engine: which
-//! Stockfish is in use (the bundled one, the one KChess downloaded, or a file chosen), downloading
-//! and deleting it, and the background game review.
-
 use crate::log::ResultExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Disableable as _, Sizable as _, v_flex};
@@ -25,8 +21,6 @@ use crate::theme::Palette;
 use crate::widgets::{self, Look};
 use kchess_ui::icon;
 
-/// Which games are reviewed automatically.
-/// What a Stockfish download takes: an archive of about 50 MB and the program it unpacks.
 const ENGINE_TAKES: u64 = 200 * 1024 * 1024;
 
 const REVIEW_AUTO: [(ReviewAuto, kchess_ui::text::Message); 3] = [
@@ -35,7 +29,6 @@ const REVIEW_AUTO: [(ReviewAuto, kchess_ui::text::Message); 3] = [
     (ReviewAuto::All, text::settings::ALL),
 ];
 
-/// Which Stockfish is in use.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Source {
     Bundled,
@@ -43,7 +36,6 @@ enum Source {
     Custom,
 }
 
-/// The bundled one (no path), the one KChess downloaded, or a chosen file.
 fn source(settings: &SettingsFields, status: Option<&EngineStatus>) -> Source {
     let path = &settings.core.engine_path;
     if path.is_empty() {
@@ -55,7 +47,6 @@ fn source(settings: &SettingsFields, status: Option<&EngineStatus>) -> Source {
     }
 }
 
-/// Which Stockfish is in use, in words; empty until it is found ready.
 pub(crate) fn engine_name(status: Option<&EngineStatus>) -> String {
     let Some(status) = status.filter(|status| status.ready) else {
         return String::new();
@@ -72,7 +63,6 @@ pub(crate) fn engine_name(status: Option<&EngineStatus>) -> String {
     }
 }
 
-/// What the background review is doing.
 fn review_text(status: &ReviewStatus, auto: ReviewAuto) -> String {
     let waiting = status.waiting;
     if let Some(current) = &status.current {
@@ -97,7 +87,6 @@ fn review_text(status: &ReviewStatus, auto: ReviewAuto) -> String {
 }
 
 impl SettingsPage {
-    /// Ask the core which engine it finds.
     pub(super) fn refresh_engine(&mut self, cx: &mut Context<Self>) {
         let read = self.engine_reads.start();
         let status = cx
@@ -117,8 +106,6 @@ impl SettingsPage {
         self.engine_reads.hold(task);
     }
 
-    /// Set the engine path, then check the engine once the core has it; `chosen` says when a
-    /// chosen file did not start as an engine.
     pub(crate) fn set_engine_path(
         &mut self,
         path: String,
@@ -157,7 +144,6 @@ impl SettingsPage {
         .detach();
     }
 
-    /// Any file may be picked; the core trusts it as an engine path.
     fn choose_engine(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let chosen = cx.prompt_for_paths(PathPromptOptions {
             files: true,
@@ -189,7 +175,6 @@ impl SettingsPage {
         .detach();
     }
 
-    /// Download Stockfish (`install_engine`) once the disk has room for it.
     pub(super) fn install_engine_with_room(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.engine_busy {
             return;
@@ -207,8 +192,6 @@ impl SettingsPage {
         );
     }
 
-    /// Check for the latest native Stockfish and download it if needed. A first download becomes
-    /// the engine in use; updating an existing copy leaves the current choice alone.
     fn install_engine(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.engine_busy {
             return;
@@ -285,7 +268,6 @@ impl SettingsPage {
         );
     }
 
-    /// Delete the downloaded engine; when it was in use, the bundled one takes over.
     fn delete_engine(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let managed = self
             .engine
@@ -329,7 +311,6 @@ impl SettingsPage {
         .detach();
     }
 
-    /// One engine, its badge ("In use"), and its buttons.
     pub(super) fn engine_option(
         &self,
         title: impl Into<SharedString>,
@@ -356,7 +337,6 @@ impl SettingsPage {
                     }),
             )
             .child(widgets::caption(description, palette));
-        // The buttons wrap rather than run past a narrow window.
         let controls = h_flex().flex_wrap().gap(space::S).children(buttons);
         if self.narrow() {
             v_flex()
@@ -369,7 +349,6 @@ impl SettingsPage {
         }
     }
 
-    /// Using an engine found at `path`; the bundled one's is empty.
     fn use_button(&self, id: &'static str, path: String, cx: &Context<Self>) -> AnyElement {
         let busy = self.engine_busy;
         Button::new(id)
@@ -383,7 +362,6 @@ impl SettingsPage {
             .into_any_element()
     }
 
-    /// The downloaded Stockfish's buttons: use it, download or update it, delete it.
     fn downloaded_buttons(
         &self,
         managed: Option<&kchess_contracts::types::EngineManaged>,
@@ -438,7 +416,6 @@ impl SettingsPage {
         downloaded_buttons
     }
 
-    /// `#settings-review`: game review's title and status above its rows.
     fn review_card(
         &self,
         settings: &SettingsFields,
@@ -551,8 +528,6 @@ impl SettingsPage {
             bundled_buttons,
             palette,
         ));
-        // The App Store's KChess runs only the Stockfish it comes with: the store forbids
-        // downloading programs, and the sandbox cannot keep a chosen executable across launches.
         if !kchess_host::app_store() {
             rows.rows.push(self.engine_option(
                 text::settings::DOWNLOADED_STOCKFISH_2,
@@ -569,7 +544,6 @@ impl SettingsPage {
                 palette,
             ));
         }
-        // `#settings-review`: one card, its title and status above the rows.
         v_flex()
             .gap(space::L)
             .child(rows.card(palette))

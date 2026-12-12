@@ -44,4 +44,4 @@ simulation with it.
 - `crates/kchess-core/tests/core/simulation/bulk.rs`: `random_bulk_pairings_bring_every_game_to_the_board`, `simulate`, `read_ongoing_games_on_change`
 - `crates/kchess-core-lichess/src/lichess/bulk_pairing.rs`: `Lichess::settle_schedule`
 - `crates/kchess-core-lichess/src/lichess/online/session/watchers.rs`: `State::others_watched`
-- `crates/kchess-page-tournaments/src/pairings.rs`: `pairing`, `refresh`
+- `crates/kchess-page-tournaments/src/pairings.rs`: `pairing`, `refresh`, `BulkPairings::act`

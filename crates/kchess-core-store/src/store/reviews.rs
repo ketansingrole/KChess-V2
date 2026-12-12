@@ -1,6 +1,3 @@
-//! Game reviews on disk. A review is the scores of every
-//! position; the summary beside it (accuracy and counts per side) is what the game list shows.
-
 use rusqlite::{Connection, OptionalExtension, params, types::Value as Sql};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -14,7 +11,6 @@ use kchess_contracts::types::{Keyed, ReviewSource, ReviewSummary, ReviewUpdate, 
 use kchess_domain::js::truthy;
 use kchess_domain::review::GameAnalysis;
 
-/// `parse` for a stored review or summary: a failure is logged.
 fn parse_logged<T: DeserializeOwned>(host: &dyn Host, text: &str) -> Option<T> {
     match serde_json::from_str(text) {
         Ok(value) => Some(value),
@@ -29,7 +25,6 @@ fn parse_logged<T: DeserializeOwned>(host: &dyn Host, text: &str) -> Option<T> {
     }
 }
 
-/// A stored review's row: the review, and its summary when one is stored.
 struct Stored {
     review: StoredReview,
     summary: Option<ReviewSummary>,
@@ -47,31 +42,25 @@ fn read_stored(host: &dyn Host, db: &Connection, key: &str) -> Result<Option<Sto
     let Some((data, summary)) = row else {
         return Ok(None);
     };
-    // A row that is not a review reads as none: a review written over it replaces it.
     let Some(review) = parse_logged(host, &data) else {
         return Ok(None);
     };
-    // A summary that cannot be read is worked out again.
     let summary = parse_logged::<Option<ReviewSummary>>(host, &summary).flatten();
     Ok(Some(Stored { review, summary }))
 }
 
-/// The stored review, or None.
 pub fn read_review(host: &dyn Host, db: &Connection, key: &str) -> Result<Option<StoredReview>> {
     Ok(read_stored(host, db, key)?.map(|stored| stored.review))
 }
 
-/// The line a stored review covers and when it was written, without its scores.
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ReviewLine {
     pub fen: String,
-    /// UCI, from `fen`.
     pub moves: Vec<String>,
     pub updated_at: i64,
 }
 
-/// `read_review`'s line alone: the scores, most of a review, are skipped rather than read.
 pub(crate) fn read_review_line(
     host: &dyn Host,
     db: &Connection,
@@ -88,18 +77,14 @@ pub(crate) fn read_review_line(
     Ok(data.and_then(|data| parse_logged(host, &data)))
 }
 
-/// Which review to keep: Lichess's own beats ours, a finished one beats one in progress.
 fn rank(review: &StoredReview) -> u8 {
     2 * u8::from(review.complete) + u8::from(review.source == ReviewSource::Lichess)
 }
 
-/// The scores a review keeps for the game list, which fails for a review the core could not
-/// have written.
 pub(crate) fn summarize_stored(review: &StoredReview) -> Result<ReviewSummary> {
     kchess_domain::review::summarize(review).map_err(cannot_analyse)
 }
 
-/// Labels, accuracy and chances for every move of a stored review.
 pub fn analyse_stored(review: &StoredReview) -> Result<GameAnalysis> {
     kchess_domain::review::analyse(review).map_err(cannot_analyse)
 }
@@ -118,7 +103,6 @@ fn to_text(value: &impl serde::Serialize) -> Result<String> {
         })
 }
 
-/// Save `review` unless a better one is stored; returns what is stored.
 pub fn write_review(
     host: &dyn Host,
     db: &Connection,
@@ -185,7 +169,6 @@ pub fn write_review(
     })
 }
 
-/// Save a batch atomically; a failure or cancellation keeps the previous batch.
 pub fn write_reviews(
     host: &dyn Host,
     db: &Connection,
@@ -199,10 +182,8 @@ pub fn write_reviews(
     })
 }
 
-/// A JSON number as a SQLite value (integers stay integers).
 use super::sql::number as sql_number;
 
-/// The summaries of these Lichess games' reviews, by game id.
 pub fn review_summaries(
     host: &dyn Host,
     db: &Connection,
@@ -241,8 +222,6 @@ pub fn review_summaries(
     Ok(result)
 }
 
-/// Whether this account is still on this device: a Lichess account, or a Chess.com player
-/// (`name@chess.com`).
 pub fn has_account(db: &Connection, username: &str) -> Result<bool> {
     let (query, username) = match kchess_domain::chesscom::username_of(username) {
         Some(player) => (
@@ -261,7 +240,6 @@ pub fn has_account(db: &Connection, username: &str) -> Result<bool> {
     Ok(row.is_some())
 }
 
-/// Remember that Lichess was asked for these games' analysis.
 pub fn mark_checked(db: &Connection, ids: &[String], at: f64) -> Result<()> {
     if ids.is_empty() {
         return Ok(());
@@ -278,7 +256,6 @@ pub fn mark_checked(db: &Connection, ids: &[String], at: f64) -> Result<()> {
     })
 }
 
-/// The accounts' finished games with no finished review, newest first.
 pub fn games_to_review(
     db: &Connection,
     accounts: &[String],
@@ -290,7 +267,6 @@ pub fn games_to_review(
     }
     let marks = vec!["?"; accounts.len()].join(", ");
     let sql = format!(
-        // A Chess.com game (`cc-`) has no Lichess analysis to look up: it counts as checked.
         "SELECT g.id, g.account, g.moves, g.pgn, g.perf, g.createdAt,
            (c.id IS NOT NULL OR substr(g.id, 1, 3) = 'cc-') AS checked
          FROM games g
@@ -315,8 +291,6 @@ pub fn games_to_review(
                 "moves": row.get::<_, String>(2)?,
                 "pgn": row.get::<_, Option<String>>(3)?,
                 "perf": row.get::<_, String>(4)?,
-                // The queue parses this row as `GameToReview` (`created_at: i64`); a floating
-                // point reading fails the whole pass with "expected i64".
                 "createdAt": row.get::<_, i64>(5)?,
                 "checked": row.get::<_, i64>(6)? == 1,
             }))

@@ -1,7 +1,3 @@
-//! Game reviews, as the core works them out: the reviews seen lately, kept in
-//! memory, and the review queue's progress. Updates stream in as core events (`review:update`,
-//! `review:status`).
-
 use kchess_contracts::calls;
 use std::collections::VecDeque;
 use std::rc::Rc;
@@ -13,13 +9,8 @@ use kchess_contracts::types::{ReviewCurrent, ReviewSide, ReviewStatus, StoredRev
 
 use crate::core::{AppCore, ClientEvent, CoreEvent};
 
-/// Full reviews kept in memory, least recently seen dropped first; the core keeps them all.
-const CACHE_SIZE: usize = 24;
+const REVIEWS_KEPT_IN_MEMORY: usize = 24;
 
-/// The reviews seen lately, least recently seen first; the pinned one stays however many others
-/// come in. Each is shared ([`ReviewCache::shared`]), and a review that changes is a new one: a
-/// view that worked something out from a review tells whether it still holds by its identity
-/// (`Rc::ptr_eq`), without copying or comparing every move's evaluation.
 #[derive(Default)]
 pub struct ReviewCache {
     reviews: VecDeque<Rc<StoredReview>>,
@@ -31,7 +22,6 @@ impl ReviewCache {
         self.shared(key).map(|review| &**review)
     }
 
-    /// The review of `key`, shared: the same `Rc` until the review changes.
     pub(crate) fn shared(&self, key: &str) -> Option<&Rc<StoredReview>> {
         self.reviews.iter().find(|review| review.key == key)
     }
@@ -39,7 +29,7 @@ impl ReviewCache {
     pub fn remember(&mut self, review: StoredReview) {
         self.reviews.retain(|known| known.key != review.key);
         self.reviews.push_back(Rc::new(review));
-        while self.reviews.len() > CACHE_SIZE {
+        while self.reviews.len() > REVIEWS_KEPT_IN_MEMORY {
             let Some(index) = self
                 .reviews
                 .iter()
@@ -54,14 +44,11 @@ impl ReviewCache {
 
 pub struct ReviewStore {
     pub cache: ReviewCache,
-    /// `ReviewStatus`: the review being worked on, the queue, the last failure.
     pub status: ReviewStatus,
-    /// Status events received, so a status read never replaces one that streamed in meanwhile.
     status_events: u64,
     _events: Subscription,
 }
 
-/// How views reach the reviews: `cx.global::<ReviewHandle>().0`.
 #[derive(Clone)]
 pub struct ReviewHandle(pub Entity<ReviewStore>);
 
@@ -84,7 +71,6 @@ pub fn init(cx: &mut App) {
                     this.status = status.clone();
                     cx.notify();
                 }
-                // The events missed meanwhile are not sent again.
                 ClientEvent::Reconnected => this.resynchronize(cx),
                 _ => {}
             }
@@ -95,20 +81,18 @@ pub fn init(cx: &mut App) {
 }
 
 impl ReviewStore {
-    /// How many status reports the review queue has sent: none before it first looks for work.
     #[cfg(any(test, feature = "test-support"))]
     pub fn status_events(&self) -> u64 {
         self.status_events
     }
 
-    /// Read the queue's status, unless a status event arrives first.
     fn read_status(&mut self, cx: &mut Context<Self>) {
-        let seen = self.status_events;
+        let events_before_read = self.status_events;
         let status = cx.global::<AppCore>().request(calls::ReviewStatus {});
         cx.spawn(async move |this, cx| match status.await {
             Ok(status) => {
                 this.update(cx, |store, cx| {
-                    if store.status_events == seen {
+                    if store.status_events == events_before_read {
                         store.status = status;
                         cx.notify();
                     }
@@ -124,8 +108,6 @@ impl ReviewStore {
         .detach();
     }
 
-    /// After reconnecting, read the status and the board's unfinished review once more. Nothing
-    /// is reviewed again.
     fn resynchronize(&mut self, cx: &mut Context<Self>) {
         self.read_status(cx);
         let Some(review) = self.cache.get(&self.cache.pinned).cloned() else {
@@ -144,7 +126,6 @@ impl ReviewStore {
         cx.spawn(async move |this, cx| match found.await {
             Ok(Some(found)) => {
                 this.update(cx, |store, cx| {
-                    // A review that streamed in meanwhile is at least as new.
                     let known = store.cache.get(&found.key);
                     if known.is_none_or(|known| known.updated_at == review.updated_at) {
                         store.cache.remember(found);
@@ -167,17 +148,14 @@ impl ReviewStore {
         self.cache.get(key)
     }
 
-    /// The review of `key`, shared (`ReviewCache::shared`).
     pub fn shared(&self, key: &str) -> Option<Rc<StoredReview>> {
         self.cache.shared(key).cloned()
     }
 
-    /// Keep the review on the board whatever else streams in.
     pub fn pin(&mut self, key: &str) {
         self.cache.pinned = key.to_string();
     }
 
-    /// The review being worked on (`current`), when it is this one.
     pub fn progress(&self, key: &str) -> Option<&ReviewCurrent> {
         self.status
             .current
@@ -185,7 +163,6 @@ impl ReviewStore {
             .filter(|current| current.key == key)
     }
 
-    /// Why the review asked for could not be done, when it is this one.
     pub fn failure(&self, key: &str) -> Option<String> {
         self.status
             .failed
@@ -195,8 +172,6 @@ impl ReviewStore {
     }
 }
 
-/// "2 blunders", worst first, leaving out the kinds that did not happen, from a
-/// side's counts.
 pub fn judgment_counts(side: &ReviewSide) -> Vec<(&'static str, String)> {
     [
         ("blunder", "blunders", side.blunder),

@@ -591,6 +591,12 @@ the old one's status `Superseded by NNNN`.
 | [0593](0593-app-follows-each-platforms-app-lifecycle.md) | The app opens no console on Windows and lives on without a window on macOS |
 | [0594](0594-app-models-start-in-dependency-order.md) | The app's models start in the order they read each other |
 | [0595](0595-tablebase-tables-opened-on-a-blocking-thread.md) | The offline tablebases are opened on a blocking thread |
+| [0613](0613-app-review-store-reconciles-reads-with-events.md) | The app keeps the reviews seen lately in memory and re-reads them after a reconnect without overwriting what streamed in |
+| [0614](0614-headless-page-benchmarks-over-a-full-profile.md) | The headless page benchmarks run over a profile filled to the library's limits |
+| [0615](0615-bulk-pairing-scheduled-once-and-settled.md) | A bulk pairing is scheduled once with its players' own logins, and a lost answer is settled from the account's pairings |
+| [0616](0616-stockfish-download-asks-for-room.md) | A Stockfish download asks the disk for 200 MB of room |
+| [0617](0617-review-store-reads-unreadable-rows-leniently.md) | A stored review that cannot be read reads as none, and a summary that cannot be read is worked out again |
+| [0618](0618-online-board-stream-events-read-once-and-sent-typed.md) | An online game's stream events are read once, leniently, and sent on typed |
 | [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |
