@@ -599,6 +599,8 @@ the old one's status `Superseded by NNNN`.
 | [0593](0593-app-follows-each-platforms-app-lifecycle.md) | The app opens no console on Windows and lives on without a window on macOS |
 | [0594](0594-app-models-start-in-dependency-order.md) | The app's models start in the order they read each other |
 | [0595](0595-tablebase-tables-opened-on-a-blocking-thread.md) | The offline tablebases are opened on a blocking thread |
+| [0596](0596-corpus-sessions-replay-recorded-read-protocol.md) | The corpus drives the typed game sessions through the recorded read-by-read protocol |
+| [0597](0597-analysis-move-list-scoresheet.md) | The analysis move list is a scoresheet, its variations in blocks under the row they branch from |
 | [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

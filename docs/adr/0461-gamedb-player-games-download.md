@@ -35,6 +35,10 @@ Cancel comes, the site's request may end in an error, a partial answer or succes
 - **Search cache forgotten.** After the import, the last position search's results are forgotten
   (`inner.listed.forget()`), since they may be this database's old games.
 
+When the dialog opens for an update, it takes the stored request's months even when its period is
+no longer one the dialog offers (from an earlier release): the period list then shows none chosen,
+and the download asks for the stored months unchanged (`PlayerDialog::new`).
+
 ## Consequences
 Changing `id` orphans every downloaded player's database. Dropping clocks or evals from the
 Lichess query empties Insights' time use and mistakes for downloaded players. A new way to end a
@@ -46,3 +50,4 @@ the listed search results.
   `chesscom_from`, `chesscom_keeps`, `Sink`, `Partial`, `GameDbService::player_install`,
   `bring_player`
 - `crates/kchess-core-gamedb/src/gamedb/schema.rs`: `set_player`
+- `crates/kchess-page-database/src/player.rs`: `PlayerDialog::new`

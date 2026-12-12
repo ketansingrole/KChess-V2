@@ -73,7 +73,6 @@ crates/kchess-contracts/src/api.rs 1
 crates/kchess-contracts/src/check/accounts.rs 23
 crates/kchess-contracts/src/check/ai.rs 3
 crates/kchess-contracts/src/check/broadcasts.rs 9
-crates/kchess-contracts/src/check/decoder.rs 31
 crates/kchess-contracts/src/check/engine.rs 15
 crates/kchess-contracts/src/check/gamedb.rs 30
 crates/kchess-contracts/src/check/lookups.rs 6
@@ -355,7 +354,6 @@ crates/kchess-domain/tests/corpus/mod.rs 12
 crates/kchess-domain/tests/corpus/online_game.rs 9
 crates/kchess-domain/tests/corpus/records.rs 8
 crates/kchess-domain/tests/corpus/rules.rs 9
-crates/kchess-domain/tests/corpus/sessions.rs 31
 crates/kchess-domain/tests/corpus/sidecar.rs 5
 crates/kchess-domain/tests/corpus/trainer.rs 12
 crates/kchess-domain/tests/corpus/training.rs 15
@@ -393,7 +391,6 @@ crates/kchess-page-analysis/src/tests/opens.rs 11
 crates/kchess-page-analysis/src/tests/practice.rs 2
 crates/kchess-page-analysis/src/tests/review.rs 3
 crates/kchess-page-analysis/src/tests/study.rs 15
-crates/kchess-page-analysis/src/tree_view.rs 31
 crates/kchess-page-books/src/engine.rs 8
 crates/kchess-page-books/src/pages.rs 30
 crates/kchess-page-books/src/panel.rs 12
@@ -406,7 +403,6 @@ crates/kchess-page-computer/src/page.rs 14
 crates/kchess-page-computer/src/record.rs 12
 crates/kchess-page-computer/src/search.rs 19
 crates/kchess-page-computer/src/state.rs 18
-crates/kchess-page-computer/src/tests.rs 31
 crates/kchess-page-computer/src/voice.rs 4
 crates/kchess-page-database/src/draw.rs 10
 crates/kchess-page-database/src/event.rs 19
@@ -414,12 +410,10 @@ crates/kchess-page-database/src/follow.rs 19
 crates/kchess-page-database/src/lichess.rs 17
 crates/kchess-page-database/src/manage.rs 17
 crates/kchess-page-database/src/merge.rs 6
-crates/kchess-page-database/src/player.rs 31
 crates/kchess-page-database/src/report.rs 7
 crates/kchess-page-database/src/search.rs 28
 crates/kchess-page-database/src/tidy.rs 11
 crates/kchess-page-history/src/account_games.rs 21
-crates/kchess-page-history/src/lichess.rs 31
 crates/kchess-page-history/src/list.rs 21
 crates/kchess-page-history/src/replay.rs 14
 crates/kchess-page-history/src/tests.rs 11
@@ -591,7 +585,6 @@ crates/kchess-ui-data/src/database_target.rs 18
 crates/kchess-ui-data/src/event_rows.rs 9
 crates/kchess-ui-data/src/game_db_list.rs 8
 crates/kchess-ui-data/src/lib.rs 10
-crates/kchess-ui-data/src/puzzle_db.rs 31
 crates/kchess-ui-data/src/room.rs 12
 crates/kchess-ui-data/src/test_app.rs 4
 crates/kchess-ui-explorer/src/draw.rs 26
