@@ -444,11 +444,14 @@ fn holding_the_shortcut_modifier_reveals_pages_and_search(cx: &mut gpui_kit::Tes
         app.cx.run_until_parked();
     };
     let hold = std::time::Duration::from_millis(310);
+    assert!(!app.shows("search-shortcut"));
     modifier(&mut app, true);
     assert!(!app.shows("held-shortcuts"));
+    assert!(!app.shows("search-shortcut"));
     modifier(&mut app, false);
     app.cx.executor().advance_clock(hold);
     assert!(!app.shows("held-shortcuts"));
+    assert!(!app.shows("search-shortcut"));
     modifier(&mut app, true);
     app.cx.executor().advance_clock(hold);
     app.find("held-shortcuts");
@@ -467,6 +470,7 @@ fn holding_the_shortcut_modifier_reveals_pages_and_search(cx: &mut gpui_kit::Tes
     );
     modifier(&mut app, false);
     assert!(!app.shows("held-shortcuts"));
+    assert!(!app.shows("search-shortcut"));
     assert!(!app.shows(("page-shortcut", 1usize)));
     app.with_window(crate::shell::toggle_sidebar);
     modifier(&mut app, true);
@@ -475,4 +479,5 @@ fn holding_the_shortcut_modifier_reveals_pages_and_search(cx: &mut gpui_kit::Tes
     app.press("secondary-k");
     app.find("palette-prefixes");
     assert!(!app.shows("held-shortcuts"));
+    assert!(!app.shows("search-shortcut"));
 }

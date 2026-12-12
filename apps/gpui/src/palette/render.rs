@@ -25,7 +25,7 @@ impl Render for CommandPalette {
         let open = self.open;
         let results = open.then(|| self.render_results(&palette, cx));
         let shortcut = !open && self.hints;
-        let field = self.render_field(open, window, &palette, cx);
+        let field = self.render_field(open, shortcut, &palette, cx);
         // One bordered box, the input on top; open, it grows down over the
         // page with the results and keys beneath, up to 560px.
         let tall = (window.viewport_size().height - px(16.)).min(px(560.));
@@ -215,7 +215,7 @@ impl CommandPalette {
     fn render_field(
         &self,
         open: bool,
-        window: &Window,
+        shortcut: bool,
         palette: &Palette,
         cx: &Context<Self>,
     ) -> Div {
@@ -267,7 +267,7 @@ impl CommandPalette {
                     .aria_label(text::app::SEARCH_PAGES_AND_COMMANDS),
             )
             .when_some(
-                (!open && (self.hints || crate::shell::top_bar_roomy(window)))
+                shortcut
                     .then(|| crate::menu::keys(&crate::menu::Search, cx))
                     .flatten(),
                 |field, keys| {
