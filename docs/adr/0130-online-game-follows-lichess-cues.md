@@ -20,3 +20,6 @@ A cue changed here should match what lichess.org does.
 
 ## Where
 - `crates/kchess-page-online/src/state/mod.rs`: `OnlineState::transition`, `OnlineState::sync_phase`, `OnlineState::receive`, `OnlineState::live_game_on`, `OnlineState::context`
+- `apps/gpui/src/menu.rs`: `unless_leaving_a_game` (asks before quitting or closing a window
+  while `live_game_on`: the clock keeps running on Lichess once KChess is gone, and the game is
+  lost on time)

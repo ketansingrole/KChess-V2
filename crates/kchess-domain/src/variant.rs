@@ -174,6 +174,14 @@ impl Setup {
     pub fn position(&self) -> Option<shakmaty::variant::VariantPosition> {
         crate::rules::setup_start(self.variant, &self.fen)
     }
+
+    pub fn startable(&self) -> bool {
+        if self.variant.standard_rules() {
+            crate::position::fen_problem(&self.fen).is_none()
+        } else {
+            self.position().is_some()
+        }
+    }
 }
 
 pub fn pgn_analysable(pgn: &str) -> bool {
@@ -199,6 +207,21 @@ pub fn pgn_variant(pgn: &str) -> Option<Variant> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_game_starts_only_from_a_position_its_rules_and_the_engine_take() {
+        assert!(Setup::standard().startable());
+        assert!(!Setup::standard_at("not a fen").startable());
+        assert!(!Setup::standard_at("qqqqkqqq/qqqqqqqq/q7/8/8/8/8/4K3 w - - 0 1").startable());
+        assert!(Setup::of(Variant::Horde).startable());
+        assert!(
+            !Setup {
+                variant: Variant::Horde,
+                fen: "not a fen".into(),
+            }
+            .startable()
+        );
+    }
 
     #[test]
     fn each_variant_reads_back_from_its_pgn_name() {

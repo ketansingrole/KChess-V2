@@ -92,3 +92,6 @@ check must keep a failed check retried by the app, or help stays locked for good
 - `crates/kchess-page-books/src/lib.rs`: `BooksPage::new`
 - `crates/kchess-ui-board/src/live_game.rs`: `Refused`, `Refused::watch`, `Refused::answered`, `init`
 - `crates/kchess-page-watch/src/broadcast_engine.rs`: `assistance` (no broadcast engine help during the player's own Lichess game)
+- `apps/cli/src/play.rs`: `computer_game` (asks `ResumeOnline` before a game against the
+  computer starts, so the core checks for a live Lichess game and refuses engine help on every
+  search while one is live)

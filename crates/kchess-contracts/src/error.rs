@@ -1,12 +1,6 @@
-//! What the core and its frontends share about failures and logging: a core error as it crosses
-//! to a frontend (a message, whether it was a cancellation, its kind and the cause behind it for
-//! the log), and the level of a log line. Frontends that only talk to the core use these without
-//! depending on `kchess-core`.
-
 use std::fmt;
 use std::sync::Arc;
 
-/// How serious a log line is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Level {
     Debug,
@@ -30,33 +24,16 @@ pub use kchess_domain::misc::constants::ErrorKind;
 
 use crate::said::{self, Said};
 
-/// A failure of the core's, as a person is told it and as the log keeps it.
-///
-/// In the process that made it, the error behind it is kept too (`with_cause`, `caused_by`) and
-/// reached through [`std::error::Error::source`], so a caller can still ask what it was (an I/O
-/// error's kind, SQLite's code). It never crosses to another process: what crosses is `detail`,
-/// that error written out with its own causes, so two errors that read the same compare equal
-/// whether or not one still holds its source.
 #[derive(Debug, Clone)]
 pub struct CoreError {
-    /// What a person is told: plain words, never a status, an endpoint or a response body.
     pub message: String,
     pub said: Said,
     pub aborted: bool,
     pub kind: Option<ErrorKind>,
-    /// What only the log is told: the low-level failure behind `message`, such as SQLite's or the
-    /// file system's own words. It is never shown to a person, but it crosses to a frontend with
-    /// the rest (`kchess_client::protocol::Answer`) so the app's and the CLI's logs keep it; the
-    /// core logs it too when a call fails with one (`CoreApi::failed`). `{:#}` writes the error
-    /// with it, as a log line does.
     pub detail: Option<String>,
-    /// The error behind this one, in this process alone (`source()`): never written to the wire,
-    /// and not compared.
     cause: Option<Arc<dyn std::error::Error + Send + Sync + 'static>>,
 }
 
-/// Errors are equal when they read the same: the in-process cause is not compared, so an error
-/// that crossed from another process (without it) equals the one that was sent.
 impl PartialEq for CoreError {
     fn eq(&self, other: &CoreError) -> bool {
         self.message == other.message
@@ -99,18 +76,12 @@ impl CoreError {
         self
     }
 
-    /// This error with the low-level failure behind it, for the log alone. A cause that has a
-    /// cause of its own (a `CoreError` with its detail, an error chain) keeps it: the cause is
-    /// written as a log line writes it (`{:#}`).
     #[must_use]
     pub fn with_detail(mut self, detail: impl std::fmt::Display) -> CoreError {
         self.detail = Some(format!("{detail:#}"));
         self
     }
 
-    /// This error with `cause`, the error behind it, kept: its words and those of every error
-    /// beneath it go to the log (`detail`), and the error itself stays reachable in this process
-    /// through `source()`. Prefer it to `with_detail` whenever the cause is an error.
     #[must_use]
     pub fn with_cause(
         mut self,
@@ -121,7 +92,6 @@ impl CoreError {
         self
     }
 
-    /// This error with another message, its kind, cancellation and cause kept.
     #[must_use]
     pub fn with_message(mut self, said: impl Into<Said>) -> CoreError {
         self.said = said.into();
@@ -129,17 +99,10 @@ impl CoreError {
         self
     }
 
-    /// A low-level failure with what was being attempted: `message` is what a person is told, in
-    /// plain words ("Could not save the games."), and `err` goes to the log alone (`detail`).
-    /// Use it at `map_err` sites when the cause is only text; an error is `caused_by`.
     pub fn wrap(said: impl Into<Said>, err: impl std::fmt::Display) -> CoreError {
         CoreError::new(said).with_detail(err)
     }
 
-    /// A low-level failure with what was being attempted, the error behind it kept
-    /// (`with_cause`): `message` is what a person is told, in plain words ("Could not save the
-    /// games."), and `cause` is the log's and stays reachable through `source()`. Use it at
-    /// `map_err` sites, so the person reads what failed and the log reads why.
     pub fn caused_by(
         said: impl Into<Said>,
         cause: impl std::error::Error + Send + Sync + 'static,
@@ -153,17 +116,11 @@ impl CoreError {
         CoreError::new(said).with_cause(cause)
     }
 
-    /// This error with a failed `ROLLBACK` added to its cause, so the log that reports the error
-    /// also shows the connection may still be inside the transaction. The person is told what
-    /// failed, as before.
     #[must_use]
     pub fn with_rollback_failure(self, rollback: impl std::fmt::Display) -> CoreError {
         self.with_failed_step("rollback", rollback)
     }
 
-    /// This error with the failure of `step`, taken to undo or clean up after it, added to its
-    /// cause: the log that reports the error also shows what it left behind. The person is told
-    /// what failed, as before.
     #[must_use]
     pub fn with_failed_step(mut self, step: &str, failure: impl std::fmt::Display) -> CoreError {
         let failed = format!("{step} failed: {failure:#}");
@@ -194,8 +151,6 @@ impl CoreError {
     }
 }
 
-/// `{}` is what a person is told, the message alone; `{:#}` is what a log line says, the message
-/// with the cause behind it: `"{message} ({detail})"`.
 impl fmt::Display for CoreError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.message)?;
@@ -214,9 +169,6 @@ impl std::error::Error for CoreError {
     }
 }
 
-/// `error` as the log writes it: its own words as a log line writes them (`{:#}`), then the words
-/// of each error beneath it (`source()`) that they do not already hold, joined by `": "`. A
-/// `CoreError` beneath already writes its detail, and many errors repeat the one beneath them.
 fn chain(error: &(dyn std::error::Error + 'static)) -> String {
     let mut text = format!("{error:#}");
     let mut next = error.source();
