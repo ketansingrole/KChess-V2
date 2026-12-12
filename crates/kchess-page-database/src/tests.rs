@@ -1,10 +1,3 @@
-//! The Database page over a scripted core, in a shell holding only it: the databases and their
-//! games listed, searched, paged and opened; a database renamed, deleted and tidied of its copies
-//! and its players' spellings; a player's report and an event's table read from a game's menu;
-//! games deleted, copied, saved and merged into a study; the downloads of a player's games and of
-//! a month of strong Lichess games; and the list of databases to manage. The app's end-to-end
-//! tests (`apps/gpui/src/e2e/database.rs`) drive the same over a real core.
-
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -19,7 +12,6 @@ use kchess_ui_board::testing::{PageWindow, RecordingBoard, Started};
 
 use super::DatabasePage;
 
-/// The database most tests show: a PGN file imported.
 const TATA: &str = "tata";
 
 fn database(id: &str, name: &str, source: DatabaseSource, games: u64) -> DatabaseInfo {
@@ -59,7 +51,6 @@ fn game(id: u64, white: &str, black: &str, result: GameResult) -> GameDbRow {
     }
 }
 
-/// The games every search finds, newest first.
 fn games() -> Vec<GameDbRow> {
     vec![
         game(2, "Gukesh D", "Carlsen, Magnus", GameResult::Draw),
@@ -68,8 +59,6 @@ fn games() -> Vec<GameDbRow> {
     ]
 }
 
-/// The core's side of the test: the databases it lists, the number of games its searches find
-/// and the searches asked of it.
 #[derive(Clone, Default)]
 struct Core {
     databases: Arc<Mutex<Vec<DatabaseInfo>>>,
@@ -91,8 +80,6 @@ impl Core {
     }
 }
 
-/// The page as its tests drive it (`PageWindow`), the analysis board it opens games on, and the
-/// core it reads.
 struct Database {
     driver: PageWindow<DatabasePage>,
     _board: RecordingBoard,
@@ -117,8 +104,6 @@ fn size() -> gpui_kit::Size<Pixels> {
     gpui_kit::size(gpui_kit::px(1400.), gpui_kit::px(1000.))
 }
 
-/// The page shown over a scripted core listing `databases`, each of whose searches finds
-/// `games()`: three games, unless the test says otherwise (`Core::set_total`).
 fn open(cx: &mut gpui_kit::TestAppContext, databases: Vec<DatabaseInfo>) -> Database {
     let (mut app, script) = Started::scripted(cx);
     let core = Core::default();
@@ -169,7 +154,6 @@ fn open(cx: &mut gpui_kit::TestAppContext, databases: Vec<DatabaseInfo>) -> Data
 }
 
 impl Database {
-    /// The search sent last.
     fn searched(&self) -> GameDbQueryFields {
         self.core
             .searches
@@ -180,7 +164,6 @@ impl Database {
             .expect("a search")
     }
 
-    /// Let a dialog's closing animation end.
     fn after_animations(&mut self) {
         self.wait(Duration::from_secs(1));
     }
@@ -189,7 +172,6 @@ impl Database {
         self.in_window(|window, cx| window.has_active_dialog(cx))
     }
 
-    /// The text typed in the page's field `field`.
     fn typed(
         &mut self,
         field: impl Fn(&DatabasePage) -> gpui_kit::Entity<gpui_kit::component::input::InputState>,
@@ -228,7 +210,7 @@ fn a_page_of_200_games_draws_only_the_rows_in_view(cx: &mut gpui_kit::TestAppCon
     assert!(page.shows(("database-game", 199usize)));
     assert!(!page.shows(("database-game", 0usize)));
 }
-/// Delete database asks first, then deletes the database shown; the page shows the one left.
+
 #[gpui_kit::test]
 fn a_database_is_deleted_after_asking(cx: &mut gpui_kit::TestAppContext) {
     let master = database("master", "Broadcast games", DatabaseSource::Master, 10);
@@ -250,7 +232,6 @@ fn a_database_is_deleted_after_asking(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(page.searched().database, "master");
 }
 
-/// A game's menu deletes it after asking; the search's menu deletes every game it finds.
 #[gpui_kit::test]
 fn games_are_deleted_one_or_all_found_after_asking(cx: &mut gpui_kit::TestAppContext) {
     let mut page = open(cx, vec![tata()]);
@@ -286,7 +267,6 @@ fn games_are_deleted_one_or_all_found_after_asking(cx: &mut gpui_kit::TestAppCon
     assert_eq!(deleted[1][2]["offset"], serde_json::json!(0));
 }
 
-/// A game's menu copies it to another database, picked in a dialog.
 #[gpui_kit::test]
 fn a_game_is_copied_to_another_database(cx: &mut gpui_kit::TestAppContext) {
     let master = database("master", "Broadcast games", DatabaseSource::Master, 10);
@@ -306,7 +286,6 @@ fn a_game_is_copied_to_another_database(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(copied[0][1], serde_json::json!([2]));
 }
 
-/// A game's menu → Save as PGN asks where, then writes it there.
 #[gpui_kit::test]
 fn a_game_is_saved_as_a_pgn_file(cx: &mut gpui_kit::TestAppContext) {
     let mut page = open(cx, vec![tata()]);
@@ -327,8 +306,6 @@ fn a_game_is_saved_as_a_pgn_file(cx: &mut gpui_kit::TestAppContext) {
     assert_eq!(saved[0][2], serde_json::json!([1]));
 }
 
-/// Add games → Player's games downloads the name typed, on the site, period and speeds chosen;
-/// once in, the page shows the player's database filtered by their name.
 #[gpui_kit::test]
 fn a_player_s_games_are_downloaded_and_shown(cx: &mut gpui_kit::TestAppContext) {
     let mut page = open(cx, vec![tata()]);
@@ -378,7 +355,6 @@ fn a_player_s_games_are_downloaded_and_shown(cx: &mut gpui_kit::TestAppContext) 
     assert_eq!(page.typed(|page| page.player_input.clone()), "hikaru");
     assert_eq!(page.searched().player.as_deref(), Some("hikaru"));
 
-    // Update games asks again with what was asked before.
     page.after_animations();
     page.click("database-update-player");
     page.click("player-download");
