@@ -20,7 +20,8 @@ use kchess_domain::result::GameResult;
 
 const GAMES_PER_COMMIT: u64 = 5_000;
 
-const MAX_CACHED_NAMES: usize = 1_000_000;
+const NAME_CACHE_BYTES: usize = 32 << 20;
+const CACHED_NAME_OVERHEAD: usize = 97;
 
 pub(crate) enum Target {
     New {
@@ -383,6 +384,7 @@ struct Names {
     table: &'static str,
     words: &'static str,
     ids: HashMap<String, i64>,
+    cached_bytes: usize,
 }
 
 impl Names {
@@ -391,6 +393,15 @@ impl Names {
             table,
             words,
             ids: HashMap::new(),
+            cached_bytes: 0,
+        }
+    }
+
+    fn cache(&mut self, name: &str, id: i64) {
+        let cost = name.len() + CACHED_NAME_OVERHEAD;
+        if self.cached_bytes + cost <= NAME_CACHE_BYTES {
+            self.cached_bytes += cost;
+            self.ids.insert(name.to_string(), id);
         }
     }
 
@@ -422,9 +433,7 @@ impl Names {
                 add.execute(params![word, id]).sql()?;
             }
         }
-        if self.ids.len() < MAX_CACHED_NAMES {
-            self.ids.insert(name.to_string(), id);
-        }
+        self.cache(name, id);
         Ok(id)
     }
 }
@@ -915,6 +924,19 @@ mod tests {
     use rusqlite::OpenFlags;
 
     use super::*;
+
+    #[test]
+    fn the_name_cache_stops_growing_at_its_memory_budget() {
+        let mut names = Names::new("players", "player_words");
+        let name = "x".repeat(NAME_CACHE_BYTES / 2 - CACHED_NAME_OVERHEAD);
+        names.cache(&name, 1);
+        names.cache(&format!("{name}y"), 2);
+        names.cache("z", 3);
+        assert_eq!(names.ids.get(name.as_str()), Some(&1));
+        assert_eq!(names.ids.get(format!("{name}y").as_str()), None);
+        assert_eq!(names.ids.get("z"), Some(&3));
+        assert!(names.cached_bytes <= NAME_CACHE_BYTES);
+    }
 
     #[test]
     fn an_undo_that_fails_joins_the_imports_error() {
