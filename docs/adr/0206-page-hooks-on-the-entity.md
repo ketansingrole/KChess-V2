@@ -32,3 +32,6 @@ the page's or the workspace's `update` brings the double borrow back.
 - `apps/gpui/src/shell.rs`: `current_handle`, `copy_on_page`, `new_on_page`
 - `crates/kchess-page-puzzles/src/lib.rs`: `PuzzlesPage::analyse`
 - `crates/kchess-page-analysis/src/view.rs`: `leave_page`, `play_from`
+- `crates/kchess-page-watch/src/broadcasts/navigate.rs`: `WatchPage::analyse_broadcast` (opens the
+  analysis board with `window.defer`, once Watch is no longer being updated, since leaving Watch
+  tells it it is hidden)

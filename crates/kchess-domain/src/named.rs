@@ -1,36 +1,20 @@
-//! A value Lichess names by a key: one KChess knows, or the key as Lichess sent it.
-//!
-//! Lichess adds speeds and perfs over time. A field typed as the enum alone would refuse a whole
-//! answer over one new key, and a `#[serde(other)]` variant would lose the key a player is shown;
-//! `Named` keeps it and writes it back unchanged.
-
 use std::borrow::Cow;
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-/// An enum whose every value has a wire key (every `union!` is one).
 pub trait WireKey: Copy + 'static {
-    /// The value `key` names; `None` for a key it does not know.
     fn from_key(key: &str) -> Option<Self>;
-    /// Its wire key.
     fn as_str(self) -> &'static str;
 }
 
-/// A value of `T` Lichess names, or the key it sent when KChess does not know it. On the wire it
-/// is the key alone, as `T` would be, so a known key reads and writes exactly as `T` does.
-///
-/// Build one from a key with `Named::from`: a key `T` knows is always `Known`, so two values
-/// naming the same key are equal.
 #[derive(Clone, Debug)]
 pub enum Named<T> {
     Known(T),
-    /// A key no value of `T` has, kept as Lichess sent it.
     Other(String),
 }
 
 impl<T: WireKey> Named<T> {
-    /// The value, when KChess knows it.
     pub fn known(&self) -> Option<T> {
         match self {
             Named::Known(value) => Some(*value),
@@ -38,7 +22,6 @@ impl<T: WireKey> Named<T> {
         }
     }
 
-    /// The key as on the wire.
     pub fn as_str(&self) -> &str {
         match self {
             Named::Known(value) => value.as_str(),
@@ -47,7 +30,6 @@ impl<T: WireKey> Named<T> {
     }
 }
 
-/// The empty key: a field Lichess left out, read as the empty string it always was.
 impl<T> Default for Named<T> {
     fn default() -> Self {
         Named::Other(String::new())
@@ -72,7 +54,6 @@ impl<T: WireKey> From<String> for Named<T> {
     }
 }
 
-/// Equal when they name the same key, however they were built.
 impl<T: WireKey> PartialEq for Named<T> {
     fn eq(&self, other: &Self) -> bool {
         self.as_str() == other.as_str()
@@ -115,7 +96,6 @@ impl<'de, T: WireKey> Deserialize<'de> for Named<T> {
     }
 }
 
-/// Its schema: one of `T`'s keys, or any other string.
 impl<T: WireKey + schemars::JsonSchema> schemars::JsonSchema for Named<T> {
     fn schema_name() -> Cow<'static, str> {
         format!("Named_{}", T::schema_name()).into()
@@ -128,8 +108,6 @@ impl<T: WireKey + schemars::JsonSchema> schemars::JsonSchema for Named<T> {
     }
 }
 
-/// An optional `Named` written as its key, and absence as the empty string, for a field that
-/// has always been a string empty while unknown (`#[serde(with = "…::empty_as_none")]`).
 pub mod empty_as_none {
     use super::{Named, WireKey};
     use serde::{Deserialize, Serialize};
@@ -178,7 +156,6 @@ mod tests {
     use super::*;
     use crate::perf::{Perf, Speed};
 
-    /// A key KChess does not know is neither refused nor lost.
     #[test]
     fn an_unknown_key_round_trips() {
         for key in ["hyperBullet", "puzzle", "", "Blitz"] {
@@ -191,8 +168,12 @@ mod tests {
             assert_eq!(perf.as_str(), key);
             assert_eq!(serde_json::to_string(&perf).unwrap(), json);
         }
-        // Not a string is still refused, as a `String` field would refuse it.
+    }
+
+    #[test]
+    fn a_key_that_is_not_a_string_is_refused_as_a_string_field_would_be() {
         assert!(serde_json::from_str::<Named<Speed>>("3").is_err());
+        assert!(serde_json::from_str::<String>("3").is_err());
     }
 
     #[test]

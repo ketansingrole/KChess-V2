@@ -27,6 +27,13 @@ board reopens it only when it holds no unsaved edits to it. Edits made while the
 are not replaced by it: the board saves them (`flush_study`), and that save, based on the chapter
 the board read and refused against the new copy, keeps them as an unsaved copy.
 
+On the analysis board, a chapter write refused as stale (`is_stale`) while the board still shows
+that study and chapter unlinks the board from them: `AnalysisPage::persist_study` clears `study`,
+`chapter` and `study_pgn` and shows `STALE_COPY`, so the board keeps its moves as an unsaved copy
+rather than overwriting the other window's moves or having every later save refused.
+`AnalysisPage::close_study` writes the board again when an edit landed while it saved, but stops,
+keeping the board, once the board is no longer linked to its study: that copy is not written.
+
 before a downloaded cloud copy is kept, the Studies page
 saves the board's own edits first (`kchess_ui_board::analysis::save_study`) and waits for that
 save, so they reach the library before the cloud copy is merged in.
@@ -44,3 +51,5 @@ them.
 - `docs/shared-core.md`
 - `crates/kchess-page-analysis/src/load.rs`: `study_changed`
 - `crates/kchess-page-studies/src/lichess.rs`: `StudiesPage::fetch`
+- `crates/kchess-page-analysis/src/study.rs`: `AnalysisPage::persist_study`, `AnalysisPage::close_study`
+- `crates/kchess-page-analysis/src/lib.rs`: `STALE_COPY`

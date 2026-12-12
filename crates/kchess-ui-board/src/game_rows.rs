@@ -1,6 +1,3 @@
-//! A played game as the pages list it: its result as a badge, its opponent, its opening and its
-//! length (History, Home), and a synced Lichess game's row (History, Home, Practice).
-
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -18,13 +15,10 @@ use shakmaty::Color;
 use crate::widgets::{self, KeyboardFocus as _, Look, Pressable as _};
 use kchess_ui::theme::{Palette, radii};
 
-/// Whether openings are named (Settings → Gameplay → _Show opening names_).
 pub fn opening_names_shown(cx: &App) -> bool {
     kchess_ui_app::settings::frontend(cx).show_opening_name
 }
 
-/// A played game's opening, with its ECO code ("C20 King's Pawn Game"); none for a variant or a
-/// line no opening names.
 pub fn opening_name(game: &PlayedGame) -> Option<String> {
     if game.setup.variant != Variant::Standard {
         return None;
@@ -33,7 +27,6 @@ pub fn opening_name(game: &PlayedGame) -> Option<String> {
     Some(format!("{} {}", opening.eco, opening.name))
 }
 
-/// The label, look and winning side of an outcome.
 fn badge_of(outcome: &str) -> (&'static str, Look, Option<Color>) {
     match outcome {
         "win" => (text::board::WIN.as_str(), Look::Success, None),
@@ -55,10 +48,8 @@ fn badge_of(outcome: &str) -> (&'static str, Look, Option<Color>) {
     }
 }
 
-/// The width of a column of result badges: "In progress", the longest, fits.
 pub const BADGE_WIDTH: Pixels = px(96.);
 
-/// A game's result as a badge, at least `width` wide: never narrower than its label.
 pub fn badge(outcome: &str, width: Option<Pixels>, palette: &Palette) -> impl IntoElement {
     let (label, look, side) = badge_of(outcome);
     widgets::badge(label, look, palette)
@@ -67,12 +58,10 @@ pub fn badge(outcome: &str, width: Option<Pixels>, palette: &Palette) -> impl In
         .children(side.map(widgets::side_dot))
 }
 
-/// Full moves, a lone white move counting as one.
 pub fn move_count(plies: usize) -> String {
     text::board::moves_count(text::Count::of(plies.div_ceil(2) as f64))
 }
 
-/// Who the game was against: the engine for computer games, both names at the board.
 pub fn opponent(game: &PlayedGame) -> String {
     match game.player_side() {
         Some(Color::White) => game.black.as_str().to_string(),
@@ -81,7 +70,6 @@ pub fn opponent(game: &PlayedGame) -> String {
     }
 }
 
-/// The game from the account's side: "win", "loss" or "draw".
 pub fn result_of(game: &LichessGame) -> &'static str {
     match game.winner {
         None => "draw",
@@ -90,20 +78,13 @@ pub fn result_of(game: &LichessGame) -> &'static str {
     }
 }
 
-/// How much a game row says (`detailed`, with or without accuracy).
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum RowDetail {
-    /// Result, opponent, mode and date.
     Brief,
-    /// Also the opening and rating, the rating change, and the review's accuracy and worst
-    /// mistakes (`side`).
     Full,
-    /// `Full` without the review.
     NoReview,
 }
 
-/// The opponent's name, with their rating on a brief row and under it the opening and rating
-/// (`sub`) on a detailed one.
 fn name_column(
     game: &LichessGame,
     opponent: String,
@@ -126,7 +107,6 @@ fn name_column(
                         .truncate()
                         .child(opponent),
                 )
-                // A brief row keeps the opponent's rating on the name's line.
                 .when(!detailed, |name| {
                     name.children(game.opponent_rating.map(|rating| {
                         div()
@@ -148,7 +128,6 @@ fn name_column(
         })
 }
 
-/// A brief row's rating change, signed, in the result's colour.
 fn brief_rating_change(diff: Option<i64>, palette: &Palette) -> Div {
     let muted = palette.text_muted;
     div()
@@ -169,7 +148,6 @@ fn brief_rating_change(diff: Option<i64>, palette: &Palette) -> Div {
         })
 }
 
-/// A full row's review: the accuracy, or a dash before one, and the worst mistakes.
 fn review_column(side: Option<&ReviewSide>, palette: &Palette) -> Div {
     let muted = palette.text_muted;
     let accuracy = match side {
@@ -197,7 +175,6 @@ fn review_column(side: Option<&ReviewSide>, palette: &Palette) -> Div {
         }))
 }
 
-/// A game from its account's side, in as much detail as asked for.
 pub fn game_row(
     id: impl Into<ElementId>,
     game: &LichessGame,
@@ -248,7 +225,6 @@ pub fn game_row(
             row.child(brief_rating_change(diff, palette))
         })
         .child(
-            // One line each, never wrapped: "Correspondence" broke in two and doubled the row.
             v_flex()
                 .w(px(if detailed { 112. } else { 56. }))
                 .flex_none()

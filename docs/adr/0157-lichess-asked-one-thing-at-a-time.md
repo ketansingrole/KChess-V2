@@ -65,5 +65,8 @@ a time, but would send Lichess every slow read twice; that was not taken.
 - `crates/kchess-core-lichess/tests/lichess/lichess_bad_networks.rs`: the HTTP/2 scenarios
 - `crates/kchess-core-lichess/src/lichess/social.rs`: `Lichess::timeline`, which reads each
   followed player's activity one after another
+- `crates/kchess-core-lichess/src/lichess/tournaments/list.rs`: `team_events`, `TIMELINE_TEAMS`,
+  which read each team's Swiss events and arenas one after another, for at most `TIMELINE_TEAMS`
+  teams
 - `crates/kchess-core/examples/http_compression.rs`: `live`, `LICHESS_PAUSE_BETWEEN_REQUESTS`,
   which waits 1.5 s after each request the benchmark makes to lichess.org

@@ -1,5 +1,3 @@
-//! The arguments of the settings, accounts, Chess.com, synced games and player methods.
-
 use serde::{Deserialize, Serialize};
 
 use kchess_domain::js;
@@ -14,10 +12,6 @@ use crate::types::{
     Settings, SettingsFields,
 };
 
-/* ── Names and ids ── */
-
-/// The account synced games are kept under: a Lichess username, or a Chess.com player's
-/// `name@chess.com`. Trimmed.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct GameAccount(String);
@@ -39,7 +33,6 @@ fn game_account(text: &str, path: &str) -> Result<String, Refusal> {
 
 const CHESSCOM_USERNAME: crate::said::Said = crate::said::CHECK_ENTER_A_VALID_CHESS_COM_USERNAME;
 
-/// A Chess.com username, trimmed.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct ChesscomUsername(String);
@@ -61,7 +54,6 @@ impl TryFrom<Value> for ChesscomUsername {
     }
 }
 
-/// Players to add or look up at once: 1 to 1,000 Lichess usernames, each trimmed.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct FriendList(Vec<String>);
@@ -89,7 +81,6 @@ impl TryFrom<Value> for FriendList {
     }
 }
 
-/// A private message to send, trimmed: 1 to 8,000 characters.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct MessageText(String);
@@ -111,7 +102,6 @@ impl TryFrom<Value> for MessageText {
     }
 }
 
-/// A private note about a player, trimmed: 1 to 2,000 characters.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct NoteText(String);
@@ -133,7 +123,6 @@ impl TryFrom<Value> for NoteText {
     }
 }
 
-/// A FIDE player's id: a whole number from 1 to 999,999,999.
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct FideId(u64);
@@ -149,7 +138,6 @@ impl TryFrom<Value> for FideId {
     }
 }
 
-/// A FIDE player's name to search for, trimmed: at most 100 characters.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct FideQuery(String);
@@ -171,8 +159,6 @@ impl TryFrom<Value> for FideQuery {
         Ok(FideQuery(text.to_owned()))
     }
 }
-
-/* ── Settings ── */
 
 const NOTIFY: crate::said::Said = crate::said::CHECK_INVALID_NOTIFICATION_SETTING;
 
@@ -223,13 +209,11 @@ fn settings_messages(keys: &[&str]) -> Msg {
     })
 }
 
-/// A wire value of a settings choice the checks passed, as its enum.
 fn chosen<T: serde::de::DeserializeOwned>(text: String) -> Result<T, Refusal> {
     serde_json::from_value(serde_json::Value::String(text))
         .map_err(|error| crate::said::Said::data(error.to_string()))
 }
 
-/// The core's settings as sent: their strings checked one by one, for their messages.
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 #[serde(rename_all = "camelCase")]
@@ -245,8 +229,6 @@ struct SentCoreSettings {
     voice_history: bool,
 }
 
-/// The core's settings after the engine path, checked in their order. The computer levels are
-/// kept in the ladder's order, without repeats; at least one must be chosen.
 fn core_settings(sent: SentCoreSettings) -> Result<CoreSettingsFields, Refusal> {
     max_chars(
         &sent.engine_path,
@@ -302,7 +284,6 @@ impl TryFrom<Value> for CoreSettings {
     }
 }
 
-/// Every setting as sent, in the frontends' order.
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 #[serde(rename_all = "camelCase")]
@@ -348,12 +329,10 @@ struct SentSettings {
     swipe_navigation: bool,
     swipe_indicator: bool,
     puzzle_auto_next: bool,
-    /// Newer than the other settings: a frontend that does not send it keeps the default, on.
     #[serde(default = "on")]
     confirm_correspondence: bool,
     #[serde(default)]
     figurine_notation: bool,
-    /// Newer still: a frontend that does not send them keeps their defaults.
     #[serde(default)]
     open_at_login: bool,
     #[serde(default = "platform_close")]
@@ -506,8 +485,6 @@ impl TryFrom<Value> for Settings {
     }
 }
 
-/* ── Synced games ── */
-
 const GAME_SEARCH: crate::said::Said = crate::said::CHECK_INVALID_GAME_SEARCH;
 const MAX_SAFE: u64 = 9_007_199_254_740_991;
 
@@ -550,7 +527,6 @@ impl TryFrom<Value> for GamePageQuery {
     }
 }
 
-/// The insights filter as sent: its strings checked one by one, for their messages.
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 struct SentInsightsQuery {
@@ -577,7 +553,6 @@ impl TryFrom<Value> for InsightsQuery {
     }
 }
 
-/// A game database player's insights filter as sent.
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(expecting = "an object")]
 struct SentInsightsFilters {
@@ -600,8 +575,6 @@ impl TryFrom<Value> for InsightsFilters {
     }
 }
 
-/// The insights filters, each checked: a speed of the explorer's, a period of 1 to 3650 days
-/// and a variant KChess plays.
 fn insights_filters(
     speed: Option<String>,
     rated: Option<bool>,

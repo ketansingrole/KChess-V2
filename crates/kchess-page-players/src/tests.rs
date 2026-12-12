@@ -1,8 +1,3 @@
-//! The Players page over a scripted core, in a shell holding only it: the leaderboards and their
-//! title filter, a Lichess player looked up with their record, games, tournaments and notes, the
-//! buttons that follow, message, block, challenge and watch them, a Chess.com player and a FIDE
-//! card, and the answers that fail or come out of order.
-
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -19,13 +14,9 @@ use serde_json::json;
 
 use super::PlayersPage;
 
-/// The account signed in, connected to Lichess.
 const ACCOUNT: &str = "alice";
-/// The player looked up, who is playing now.
 const RIVAL: &str = "Rival";
-/// The arena Rival played.
 const ARENA: &str = "arena1";
-/// A FIDE player's id.
 const FIDE_ID: u64 = 46_616_543;
 
 fn entry(username: &str, title: Option<&str>, rating: f64) -> LeaderboardEntry {
@@ -38,8 +29,7 @@ fn entry(username: &str, title: Option<&str>, rating: f64) -> LeaderboardEntry {
     }
 }
 
-/// Blitz's leaderboard: two GMs with an untitled player and an IM between them.
-fn board() -> Vec<LeaderboardEntry> {
+fn blitz_leaderboard() -> Vec<LeaderboardEntry> {
     vec![
         entry("GrandA", Some("GM"), 3100.),
         entry("Plain", None, 3000.),
@@ -48,8 +38,7 @@ fn board() -> Vec<LeaderboardEntry> {
     ]
 }
 
-/// Bullet's and blitz's top ten, ten players each.
-fn tops() -> Vec<TopList> {
+fn bullet_and_blitz_top_tens() -> Vec<TopList> {
     let ten = |name: &str, best: f64| {
         (0..10)
             .map(|place| entry(&format!("{name}{place}"), None, best - f64::from(place)))
@@ -67,7 +56,6 @@ fn tops() -> Vec<TopList> {
     ]
 }
 
-/// A Lichess player's profile: 1900 in blitz over ten games, three games in all.
 fn profile(username: &str) -> LichessUser {
     serde_json::from_value(json!({
         "username": username,
@@ -129,7 +117,6 @@ fn fide_player() -> FidePlayer {
     }
 }
 
-/// The accounts the page reads: alice, connected to Lichess, in kid mode when `kid` says.
 fn app_data() -> AppData {
     AppData {
         settings: kchess_contracts::defaults::default_settings().core(),
@@ -144,10 +131,6 @@ fn app_data() -> AppData {
     }
 }
 
-/// What the page and the accounts read, answered: alice's accounts, the blitz leaderboard and
-/// the top tens, Rival (playing now) with a blitz record, a score of 2½–1½ against alice, two
-/// points of rating history, no games or activity, one arena played, no notes yet, Chess.com and
-/// FIDE players, and each write taken.
 fn script_core(script: &Script, kid: &Arc<AtomicBool>) {
     let kid = kid.clone();
     script
@@ -162,8 +145,8 @@ fn script_core(script: &Script, kid: &Arc<AtomicBool>) {
         .answer::<calls::LoginChecks>(Vec::new())
         .on::<calls::AccountKid>(move |_| Ok(Reply::Done(kid.load(Ordering::SeqCst))))
         .answer::<calls::SetViewPreference>(())
-        .answer::<calls::Leaderboard>(board())
-        .answer::<calls::TopPlayers>(tops())
+        .answer::<calls::Leaderboard>(blitz_leaderboard())
+        .answer::<calls::TopPlayers>(bullet_and_blitz_top_tens())
         .on::<calls::Profile>(|call| Ok(profile(call.username.as_str())))
         .on::<calls::Presence>(|call| {
             Ok(PresenceReport {
@@ -230,7 +213,6 @@ fn script_core(script: &Script, kid: &Arc<AtomicBool>) {
         });
 }
 
-/// The page as its tests drive it (`PageWindow`).
 struct Players(PageWindow<PlayersPage>);
 
 impl std::ops::Deref for Players {
@@ -247,9 +229,6 @@ impl std::ops::DerefMut for Players {
     }
 }
 
-/// The page in a window of its own, wide and tall enough to show every card, in a shell holding
-/// only it, over a scripted core that answers as `script_core` does; `prepare` runs first, on
-/// the script and the app (a call that fails, a preference kept).
 fn open_with(
     cx: &mut gpui_kit::TestAppContext,
     kid: bool,
@@ -262,7 +241,6 @@ fn open_with(
         kchess_ui_app::accounts::handle(cx).update(cx, |accounts, cx| accounts.refresh(cx))
     });
     app.cx().run_until_parked();
-    // Kid mode is read with the connected logins' permissions.
     app.with_window(|_, cx| {
         kchess_ui_app::accounts::handle(cx).update(cx, |accounts, cx| accounts.check_logins(cx))
     });
@@ -278,14 +256,11 @@ fn open(cx: &mut gpui_kit::TestAppContext) -> Players {
 }
 
 impl Players {
-    /// Look `name` up on Lichess, as a profile link does.
     fn show(&mut self, name: &str) {
         self.on_page(|page, window, cx| page.show_player(name, window, cx));
     }
 }
 
-/// Block, in the more menu, asks first; then the player is blocked, and Unblock undoes it at
-/// once.
 #[gpui_kit::test]
 fn block_asks_first_and_unblock_does_not(cx: &mut gpui_kit::TestAppContext) {
     let mut players = open(cx);

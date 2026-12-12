@@ -1,6 +1,3 @@
-//! The lists: the timeline's tournaments (with the account's teams' arenas and Swiss events),
-//! a team's latest events, and the arenas a player made or played.
-
 use super::arena::arena_summary;
 use super::swiss::swiss_read;
 use super::{RawArena, RawArenaList, RawPlayed, RawSwiss};
@@ -15,8 +12,6 @@ use kchess_contracts::types::{
     UsageKind,
 };
 
-/// A short reason for the Swiss list, never Lichess's raw response. Only a refused login asks
-/// to connect again: a 403 for another reason did, and reconnecting changed nothing.
 fn team_problem(cause: &CoreError) -> &'static str {
     match cause.kind {
         Some(ErrorKind::Login) => "login",
@@ -25,9 +20,6 @@ fn team_problem(cause: &CoreError) -> &'static str {
     }
 }
 
-/// The tournaments of the timeline (`tournaments`). Arenas are listed for everyone; with an
-/// account, its teams' upcoming arenas and Swiss events are listed too (signed in), and the teams
-/// it leads.
 pub async fn tournaments(lichess: &Lichess, account: &str) -> CoreResult<TournamentList> {
     let raw: Loose<RawArenaList> = lichess
         .client()
@@ -42,7 +34,6 @@ pub async fn tournaments(lichess: &Lichess, account: &str) -> CoreResult<Tournam
         created,
         finished,
     } = raw.0.unwrap_or_default();
-    // Recently finished arenas stay on the timeline, faded, for context.
     let mut arenas: Vec<TournamentSummary> = [started, created, finished]
         .into_iter()
         .flat_map(|list| list.0.into_iter().flatten())
@@ -60,7 +51,6 @@ pub async fn tournaments(lichess: &Lichess, account: &str) -> CoreResult<Tournam
         led_teams,
         mut problems,
     } = events;
-    // A team's arena the public list also has is listed once, as the team's.
     arenas.retain(|arena| !team_arenas.iter().any(|team| team.id == arena.id));
     arenas.extend(team_arenas);
     if let Err(cause) = teams {
@@ -84,7 +74,6 @@ pub async fn tournaments(lichess: &Lichess, account: &str) -> CoreResult<Tournam
     })
 }
 
-/// What the account's teams add to the timeline.
 #[derive(Default)]
 struct TeamEvents {
     arenas: Vec<TournamentSummary>,
@@ -93,12 +82,11 @@ struct TeamEvents {
     problems: Vec<Said>,
 }
 
-/// The upcoming arenas and Swiss events of the account's teams (the first eight teams), and the
-/// teams it leads. A team whose events cannot be read adds a problem and the others still load.
+const TIMELINE_TEAMS: usize = 8;
+
 async fn team_events(lichess: &Lichess, account: &str, events: &mut TeamEvents) -> CoreResult<()> {
     let teams = super::teams::teams_of(lichess, account, UsageKind::Tournament).await?;
-    // Lichess asks for one request at a time; a few teams are plenty.
-    for raw_team in teams.into_iter().take(8) {
+    for raw_team in teams.into_iter().take(TIMELINE_TEAMS) {
         let leads = raw_team
             .leaders
             .iter()
@@ -111,9 +99,8 @@ async fn team_events(lichess: &Lichess, account: &str, events: &mut TeamEvents) 
             events.led_teams.push(team.clone());
         }
         let upcoming = |summary: &TournamentSummary| summary.status != TournamentStatus::Finished;
-        // A malformed line fails the team's read as it arrives.
         let outcome = team_swiss(lichess, account, &team.id, Some(&team)).await;
-        let swiss_failed = outcome.is_err();
+        let team_already_named = outcome.is_err();
         match outcome {
             Ok(summaries) => events.swiss.extend(summaries.into_iter().filter(upcoming)),
             Err(cause) => {
@@ -137,8 +124,7 @@ async fn team_events(lichess: &Lichess, account: &str, events: &mut TeamEvents) 
                     "tournaments",
                     &format!("Could not load team arenas: {} {}", team.id, cause.message),
                 );
-                // One line a team: a failed Swiss list already named it.
-                if swiss_failed {
+                if team_already_named {
                     continue;
                 }
                 events.problems.push(said::could_not_load_arenas_of(
@@ -151,11 +137,8 @@ async fn team_events(lichess: &Lichess, account: &str, events: &mut TeamEvents) 
     Ok(())
 }
 
-/// How many of a team's latest arenas and Swiss events are read.
 const TEAM_EVENTS: &str = "10";
 
-/// The latest Swiss events of the team `id` (ten at most), finished ones too, counted against
-/// `account`; each names `team` when given. An unreadable event is left out.
 pub(crate) async fn team_swiss(
     lichess: &Lichess,
     account: &str,
@@ -176,8 +159,6 @@ pub(crate) async fn team_swiss(
         .await
 }
 
-/// The latest arenas of the team `id` (ten at most), finished ones too, as `team_swiss` reads
-/// its Swiss events.
 pub(crate) async fn team_arenas(
     lichess: &Lichess,
     account: &str,
@@ -200,10 +181,8 @@ pub(crate) async fn team_arenas(
         .await
 }
 
-/// How many of a player's arenas are listed.
 const PLAYER_ARENAS: usize = 30;
 
-/// The arenas `username` made, the last starting first.
 pub async fn created_tournaments(
     lichess: &Lichess,
     username: &str,
@@ -220,7 +199,6 @@ pub async fn created_tournaments(
         .await
 }
 
-/// The arenas `username` played, the last first, with their rank, score and performance.
 pub async fn played_tournaments(
     lichess: &Lichess,
     username: &str,
