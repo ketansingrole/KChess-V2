@@ -582,6 +582,8 @@ the old one's status `Superseded by NNNN`.
 | [0580](0580-running-in-the-background.md) | Closing the last window keeps KChess running only where something shows it runs |
 | [0581](0581-sidebar-lichess-game-mark.md) | The Lichess game's mark is a dot in a round halo beside Play, and a ringed dot on the rail icon's corner |
 | [0582](0582-frame-benchmark-drives-and-measures-the-app.md) | The frame benchmark drives the app through its own methods and measures what a person meets |
+| [0596](0596-corpus-sessions-replay-recorded-read-protocol.md) | The corpus drives the typed game sessions through the recorded read-by-read protocol |
+| [0597](0597-analysis-move-list-scoresheet.md) | The analysis move list is a scoresheet, its variations in blocks under the row they branch from |
 | [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |
