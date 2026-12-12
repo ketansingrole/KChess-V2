@@ -13,6 +13,11 @@ release; none runs `brew install asc`.
 ## Consequences
 A newer asc arrives only when the pin moves.
 
+asc's two releases are also pinned in `tooling/xtask/src/pinned.rs`
+(`ASC_MACOS_ARM64`, `ASC_MACOS_X64`), so the weekly Pins workflow reports a newer asc; a test holds
+the action to exactly those URLs and digests, so moving a pin moves what CI runs.
+
 ## Where
 - `.github/actions/install-asc/action.yml`
 - `tooling/xtask/src/workflows.rs`: `asc_is_installed_at_its_pinned_release`
+- `tooling/xtask/src/pinned.rs`: `ASC_MACOS_ARM64`, `ASC_MACOS_X64`, `the_asc_action_installs_the_pinned_releases`

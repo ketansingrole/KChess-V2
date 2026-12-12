@@ -62,6 +62,24 @@ left out.
 - `trailing_icon` exists because a kit button's own icon goes before its label, and text drawn as
   a child names nothing, so a button reading a label with a glyph after it (Next →, Show all →)
   is named with `accessibility_label(label)`.
+- `dropped_failure` knows a core call by its name and its one argument, the call itself
+  (`core.request(calls::Library {})`): `request`, `request_now` or `lookup`. An HTTP client's
+  `request(method, url)` takes two, so it is not taken for one.
+- A value is a core answer when it is the call, awaited or not, a closure's answer
+  (`this.update(cx, |_, cx| core.request(…))`), a block's or a branch's last value, one wrapped
+  (`Some(core.request(…))`), or one of several calls made at once in a tuple and awaited later by
+  position (`calls.0.await`). A value merely computed after a call asked the core
+  (`let rebuilt = { let rated = core.request(…).await…; Some(series(rated)) }`) is not one, and
+  a named field (`saved.profile` in `Ok(saved) =>`) is a value already answered.
+- An answer passed to any call (`loading.settle(turn, area, &answer)`, `this.show(answer)`) is
+  that call's to handle and no longer the function's. A function nested inside another is read
+  as its own.
+- A failure is thrown away by `let _ = answer.await`; by `let Ok(x) = answer else { … }` whose
+  `else` does not log; by `if let Ok(x) = answer` (alone or joined with `&&`) with no `else`; by
+  `.ok()`, `.unwrap_or(…)`, `.unwrap_or_default()`, or `.unwrap_or_else(|_| …)` that does not
+  log (`|cause|` may log it, `|_|` cannot); and by an `Err(_)` arm that does not log, unless a
+  guarded arm that binds the failure comes before it (`Err(cause) if !cause.aborted => …`), so
+  `Err(_)` is only what that one leaves (a cancelled search).
 
 ## Consequences
 The lints see names, not types: a rename of `render_…` helpers, `trailing_icon`, the guard types
@@ -80,3 +98,4 @@ finding and give its reason.
 - `tooling/xtask/src/gpui_lints/icon_per_label.rs`: `mixed_icons`
 - `crates/kchess-ui-app/src/loading.rs`: `failure`
 - `crates/kchess-ui/src/widgets/panel.rs`: `text_button`, `trailing_icon`
+- `tooling/xtask/src/gpui_lints/dropped_failure.rs`: `is_core_call`, `asks_core`, `Answers`
