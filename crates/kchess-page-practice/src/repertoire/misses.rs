@@ -48,21 +48,6 @@ impl Repertoire {
         }
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn start_misses_read(&mut self) -> crate::loading::Turn {
-        self.misses_read.start()
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn answer_misses_read(
-        &mut self,
-        turn: crate::loading::Turn,
-        library: Library,
-        cx: &mut Context<Self>,
-    ) {
-        self.adopt_misses(turn, library, cx);
-    }
-
     pub(super) fn record_miss(&mut self, fen: String, cx: &mut Context<Self>) {
         let key = self.miss_key(cx);
         let table = self.misses.entry(&key);
