@@ -486,7 +486,7 @@ crates/kchess-page-tournaments/src/pairings.rs 25
 crates/kchess-page-tournaments/src/swiss.rs 13
 crates/kchess-page-watch/src/broadcasts/alerts.rs 16
 crates/kchess-page-watch/src/broadcasts/directory.rs 18
-crates/kchess-page-watch/src/broadcasts/draw.rs 17
+crates/kchess-page-watch/src/broadcasts/draw.rs 16
 crates/kchess-page-watch/src/broadcasts/navigate.rs 22
 crates/kchess-page-watch/src/broadcasts/tour.rs 17
 crates/kchess-page-watch/src/draw.rs 9

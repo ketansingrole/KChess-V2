@@ -356,8 +356,10 @@ impl TournamentsPage {
         div().relative().child(measured).child(
             div()
                 .id("arena-schedule")
+                .test_support()
                 .track_scroll(&self.schedule)
                 .overflow_x_scroll()
+                .restrict_scroll_to_axis()
                 .on_scroll(cx.listener(|_, event: &ScrollEvent, _, cx| {
                     let delta = event.delta.pixel_delta(px(16.));
                     if delta.x.abs() > delta.y.abs() {

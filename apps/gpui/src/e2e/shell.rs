@@ -64,6 +64,8 @@ fn help_opens_at_an_article_quick_pick_finds(cx: &mut gpui_kit::TestAppContext) 
             article.label() == Some("Puzzles: Train, Storm, Streak and Rush")
         })
     });
+    let first = app.find(("help-topic", 0usize)).bounds().left();
+    assert_eq!(app.find(("help-topic", 1usize)).bounds().left(), first);
 }
 
 #[gpui_kit::test]

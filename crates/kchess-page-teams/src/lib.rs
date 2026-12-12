@@ -449,7 +449,7 @@ impl Render for TeamsPage {
             let search = widgets::search_input(&self.search, text::teams::SEARCH_TEAMS);
             v_flex()
                 .gap(space::L)
-                .child(kchess_ui_data::player_search::centred_search(search, None))
+                .child(kchess_ui_data::player_search::centred_search(search))
                 .children(self.mine_card(cx, &palette))
                 .children(self.updates_card(cx, &palette))
                 .child(self.found_card(cx, &palette))
@@ -485,6 +485,21 @@ impl PageView for TeamsPage {
     const PAGE: Page = Page::Teams;
 
     type Action = std::convert::Infallible;
+
+    fn can_step(&self, direction: kchess_ui_nav::swipe::Direction, _cx: &App) -> bool {
+        direction < 0 && self.view.id.is_some()
+    }
+
+    fn step(
+        &mut self,
+        direction: kchess_ui_nav::swipe::Direction,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.can_step(direction, cx) {
+            self.close_team(cx);
+        }
+    }
 
     fn create(window: &mut Window, cx: &mut Context<Self>) -> Self {
         TeamsPage::new(window, cx)

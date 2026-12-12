@@ -900,16 +900,29 @@ impl Render for TournamentsPage {
             }))
             .takes_keys(&self.focus)
             .size_full()
-            .overflow_y_scroll()
+            .overflow_hidden()
             .child(
                 v_flex()
+                    .size_full()
                     .gap(space::L)
                     .px(side_padding(window))
                     .pt(PAGE_TOP)
                     .pb(PAGE_BOTTOM)
-                    .child(header)
+                    .child(header.flex_none())
                     .children(reconnect)
-                    .child(body),
+                    .child(
+                        div()
+                            .id(if showing_event {
+                                "event-body"
+                            } else {
+                                "schedule-body"
+                            })
+                            .flex_1()
+                            .min_h_0()
+                            .overflow_y_scroll()
+                            .restrict_scroll_to_axis()
+                            .child(body),
+                    ),
             )
     }
 }
@@ -1012,6 +1025,21 @@ impl PageView for TournamentsPage {
     const PAGE: kchess_ui_nav::page::Page = kchess_ui_nav::page::Page::Tournaments;
 
     type Action = Action;
+
+    fn can_step(&self, direction: kchess_ui_nav::swipe::Direction, _cx: &App) -> bool {
+        direction < 0 && self.open.is_some()
+    }
+
+    fn step(
+        &mut self,
+        direction: kchess_ui_nav::swipe::Direction,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.can_step(direction, cx) {
+            self.close_event(cx);
+        }
+    }
 
     fn create(window: &mut Window, cx: &mut Context<Self>) -> Self {
         TournamentsPage::new(window, cx)

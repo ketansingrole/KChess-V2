@@ -28,8 +28,9 @@ fn a_chesscom_player_is_synced_listed_counted_and_removed(cx: &mut gpui_kit::Tes
     app.click(("history-source", 2usize));
     listed(&mut app, "the Chess.com games", |total| total == 2);
     app.click(("lichess-game", 0usize));
-    app.find("lichess-all-games");
-    app.click("lichess-all-games");
+    app.find("lichess-previous-game");
+    app.click("go-back");
+    app.find(("lichess-game", 0usize));
 
     // Insights count them for that account.
     app.open("Insights");

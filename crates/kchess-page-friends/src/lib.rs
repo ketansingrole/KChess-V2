@@ -1033,7 +1033,7 @@ impl FriendsPage {
         let actions = self.header_actions(friends, accounts, cx);
         let header = v_flex()
             .gap(space::M)
-            .child(player_search::centred_search(search, None))
+            .child(player_search::centred_search(search))
             .when(!actions.is_empty(), |header| {
                 header.child(h_flex().justify_row_end().gap(space::S).children(actions))
             });

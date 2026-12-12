@@ -1059,6 +1059,23 @@ impl PageView for PlayersPage {
 
     type Action = Action;
 
+    fn can_step(&self, direction: kchess_ui_nav::swipe::Direction, cx: &App) -> bool {
+        direction < 0
+            && (self.profile.is_some() || self.fide.is_some())
+            && kchess_ui_app::network::online(cx)
+    }
+
+    fn step(
+        &mut self,
+        direction: kchess_ui_nav::swipe::Direction,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.can_step(direction, cx) {
+            self.show_leaderboard(window, cx);
+        }
+    }
+
     fn create(window: &mut Window, cx: &mut Context<Self>) -> Self {
         PlayersPage::new(window, cx)
     }

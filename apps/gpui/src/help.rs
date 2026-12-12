@@ -296,9 +296,22 @@ impl Render for HelpView {
                     .ghost()
                     .small()
                     .w_full()
-                    .justify_row_start()
-                    .icon(icon(article.icon))
-                    .label(article.title())
+                    .accessibility_label(article.title())
+                    .child(
+                        h_flex()
+                            .w_full()
+                            .min_w_0()
+                            .gap(space::XS)
+                            .child(icon(article.icon).small())
+                            .child(
+                                div()
+                                    .id(("help-topic", index))
+                                    .test_support()
+                                    .min_w_0()
+                                    .truncate()
+                                    .child(article.title()),
+                            ),
+                    )
                     .selected(selected)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.shown = index;

@@ -36,7 +36,7 @@ pub(crate) enum Then {
 }
 
 impl BooksPage {
-    fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         crate::prefs::set(cx, ViewPreference::BookPath(Some(String::new())));
         self.book = None;
         self.page = 0;
@@ -301,11 +301,7 @@ impl BooksPage {
         });
     }
 
-    pub(crate) fn render_toolbar(
-        &self,
-        palette: &Palette,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
+    pub(crate) fn render_toolbar(&self, palette: &Palette) -> impl IntoElement {
         let title = self
             .book
             .as_ref()
@@ -318,14 +314,6 @@ impl BooksPage {
             .gap(space::S)
             .border_b_1()
             .border_color(palette.border)
-            .child(
-                Button::new("books-close")
-                    .small()
-                    .ghost()
-                    .icon(icon("arrow-left"))
-                    .label(text::books::YOUR_BOOKS)
-                    .on_click(cx.listener(|this, _, window, cx| this.close(window, cx))),
-            )
             .children(title.map(|title| {
                 div()
                     .min_w_0()

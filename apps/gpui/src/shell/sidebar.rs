@@ -15,14 +15,6 @@ pub(super) fn nav_item(label: impl Into<SharedString>, glyph: Icon) -> SidebarMe
         .gap_x(space::S)
 }
 
-fn current_mark(item: SidebarMenuItem, color: Hsla) -> SidebarMenuItem {
-    item.border_start(CURRENT_MARK)
-        .border_color(color)
-        .pad_start(NAV_INSET - CURRENT_MARK)
-}
-
-const CURRENT_MARK: Pixels = px(3.);
-
 pub(crate) fn nav_groups() -> Vec<(NavGroup, Vec<Page>)> {
     let mut groups: Vec<(NavGroup, Vec<Page>)> = Vec::new();
     for (page, group) in
@@ -178,7 +170,6 @@ impl SidebarInputs {
 impl Workspace {
     fn nav_blocks(&self, open: bool, cx: &mut Context<Self>) -> Vec<NavBlock> {
         let current = self.shown_page();
-        let marker = cx.global::<Palette>().primary;
         let workspace = cx.entity().downgrade();
         let sidebar_shown = self.shown();
         nav_groups()
@@ -202,7 +193,6 @@ impl Workspace {
                                 nav_item(shown, icon(info.icon))
                                     .accessibility_label(label)
                                     .active(current == page)
-                                    .when(current == page, |item| current_mark(item, marker))
                                     .when_some(marked, |item, mark| {
                                         item.accessibility_label(match mark {
                                             GameMark::Turn => text::page_your_move(label),
@@ -231,7 +221,7 @@ impl Workspace {
             })
             .collect::<Vec<_>>()
             .into_iter()
-            .chain([self.more_block(open, current, marker, cx)])
+            .chain([self.more_block(open, current, cx)])
             .collect()
     }
 
@@ -239,13 +229,7 @@ impl Workspace {
         self.more_open || self.shown_page().under_more()
     }
 
-    fn more_block(
-        &self,
-        open: bool,
-        current: Page,
-        marker: Hsla,
-        cx: &mut Context<Self>,
-    ) -> NavBlock {
+    fn more_block(&self, open: bool, current: Page, cx: &mut Context<Self>) -> NavBlock {
         let shown = self.more_shown();
         let toggle = nav_item(
             if shown {
@@ -261,7 +245,6 @@ impl Workspace {
             nav_item(if open { info.short } else { info.label }, icon(info.icon))
                 .accessibility_label(info.label)
                 .active(current == page)
-                .when(current == page, |item| current_mark(item, marker))
                 .on_click(cx.listener(move |this, _, window, cx| this.choose(page, window, cx)))
         });
         NavBlock::Menu(

@@ -525,6 +525,21 @@ impl PageView for OpeningsPage {
 
     type Action = Action;
 
+    fn can_step(&self, direction: kchess_ui_nav::swipe::Direction, _cx: &App) -> bool {
+        direction < 0 && self.line.is_some()
+    }
+
+    fn step(
+        &mut self,
+        direction: kchess_ui_nav::swipe::Direction,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.can_step(direction, cx) {
+            self.show_line(None, window, cx);
+        }
+    }
+
     fn create(window: &mut Window, cx: &mut Context<Self>) -> Self {
         OpeningsPage::new(window, cx)
     }

@@ -139,23 +139,12 @@ impl PlayersPage {
             palette,
             cx,
         );
-        let open = self.profile.is_some() || self.fide.is_some();
-        let back = (open && online).then(|| {
-            Button::new("players-back")
-                .ghost()
-                .icon(icon("arrow-left"))
-                .label(text::players::LEADERBOARD)
-                .on_click(cx.listener(|this, _, window, cx| this.show_leaderboard(window, cx)))
-        });
         let site_pills = self.site_pills(palette, cx);
         v_flex()
             .w_full()
             .gap(space::S)
             .child(h_flex().justify_center().child(site_pills))
-            .child(player_search::centred_search(
-                search,
-                back.map(IntoElement::into_any_element),
-            ))
+            .child(player_search::centred_search(search))
             .children(
                 self.profile_loading
                     .error()

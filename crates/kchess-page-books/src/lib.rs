@@ -287,10 +287,7 @@ impl Render for BooksPage {
                             .child(div().size_full().child(self.render_panel(&palette, cx))),
                     ),
             );
-        let toolbar = self
-            .book
-            .is_some()
-            .then(|| self.render_toolbar(&palette, cx));
+        let toolbar = self.book.is_some().then(|| self.render_toolbar(&palette));
         v_flex()
             .size_full()
             .track_focus(&self.focus)
@@ -311,6 +308,21 @@ impl PageView for BooksPage {
     const PAGE: kchess_ui_nav::page::Page = kchess_ui_nav::page::Page::Books;
 
     type Action = std::convert::Infallible;
+
+    fn can_step(&self, direction: kchess_ui_nav::swipe::Direction, _cx: &App) -> bool {
+        direction < 0 && self.book.is_some()
+    }
+
+    fn step(
+        &mut self,
+        direction: kchess_ui_nav::swipe::Direction,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.can_step(direction, cx) {
+            self.close(window, cx);
+        }
+    }
 
     fn create(window: &mut Window, cx: &mut Context<Self>) -> Self {
         BooksPage::new(window, cx)

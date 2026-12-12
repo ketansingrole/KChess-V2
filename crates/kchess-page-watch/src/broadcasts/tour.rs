@@ -331,7 +331,7 @@ impl WatchPage {
                             .ghost()
                             .small()
                             .size(kchess_ui::widgets::ICON_TARGET)
-                            .icon(icon("arrow-left"))
+                            .icon(icon("users"))
                             .accessibility_label(text::PAGE_PLAYERS)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.broadcasts.tabs.player = None;

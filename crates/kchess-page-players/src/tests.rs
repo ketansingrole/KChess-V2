@@ -338,3 +338,17 @@ fn the_title_filter_relabels_itself_when_the_language_changes(cx: &mut gpui_kit:
     assert_ne!(all_in_german, "All players");
     assert_eq!(german, Some(all_in_german));
 }
+
+#[gpui_kit::test]
+fn toolbar_back_returns_from_a_profile_to_the_leaderboard(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_ui_nav::page::PageView as _;
+    let mut players = open(cx);
+    players.show(RIVAL);
+    players.on_page(|page, window, cx| {
+        assert!(page.can_step(-1, cx));
+        assert!(!page.can_step(1, cx));
+        page.step(-1, window, cx);
+        assert!(page.profile.is_none());
+        assert!(!page.can_step(-1, cx));
+    });
+}
