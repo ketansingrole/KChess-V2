@@ -40,3 +40,4 @@ core falls out of step.
 - `crates/kchess-voice/src/main.rs`: `serve`
 - `crates/kchess-voice/src/main.rs`: `main`
 - `crates/kchess-voice/src/vosk.rs`: `Vosk::load`
+- `crates/kchess-core-voice/src/voice/recognizer.rs`: `VoiceRecognizer::accept`
