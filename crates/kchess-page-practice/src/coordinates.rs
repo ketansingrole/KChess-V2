@@ -405,11 +405,6 @@ impl Coordinates {
         self.voice_heard(&heard, cx);
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn target_for_test(&self) -> &str {
-        &self.target
-    }
-
     fn typed(&mut self, square: &str, cx: &mut Context<Self>) {
         if self.mode == Mode::Name {
             self.pending_file = None;

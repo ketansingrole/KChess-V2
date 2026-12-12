@@ -25,6 +25,57 @@ pub mod tag {
 
 pub const HISTORY_COMPUTER_EVENT: &str = "KChess computer game";
 pub const HISTORY_OTB_EVENT: &str = "KChess over-the-board game";
+pub const UNKNOWN_DATE: &str = "????.??.??";
+
+pub fn utc_date(millis: f64) -> String {
+    let day = (millis / 86_400_000.0).floor();
+    day.is_finite()
+        .then(|| crate::calendar::civil_from_days(day as i64))
+        .flatten()
+        .filter(|(year, _, _)| (0..=9999).contains(year))
+        .map_or_else(
+            || UNKNOWN_DATE.to_string(),
+            |(year, month, day)| format!("{year:04}.{month:02}.{day:02}"),
+        )
+}
+
+pub fn played_game_pgn(game: &crate::library::PlayedGame) -> Option<String> {
+    let mut clocks = game.time_control.split(" / ");
+    let white_clock = clocks.next().unwrap_or_default();
+    let black_clock = clocks.next().filter(|black| *black != white_clock);
+    let date = utc_date(game.started_at);
+    let event = if game.source == crate::misc::constants::HistoryKind::Computer {
+        HISTORY_COMPUTER_EVENT
+    } else {
+        HISTORY_OTB_EVENT
+    };
+    let termination = if game.result.is_decided() {
+        game.reason.as_str()
+    } else {
+        "unterminated"
+    };
+    let mut headers = vec![
+        (tag::EVENT, event),
+        (tag::WHITE, game.white.as_str()),
+        (tag::BLACK, game.black.as_str()),
+        (tag::RESULT, game.result.as_str()),
+        (tag::DATE, date.as_str()),
+        (
+            tag::TIME_CONTROL,
+            if black_clock.is_some() {
+                "-"
+            } else {
+                white_clock
+            },
+        ),
+        (tag::TERMINATION, termination),
+    ];
+    if let Some(black_clock) = black_clock {
+        headers.push((tag::WHITE_TIME_CONTROL, white_clock));
+        headers.push((tag::BLACK_TIME_CONTROL, black_clock));
+    }
+    setup_pgn(game.setup.variant, &game.setup.fen, &game.moves, &headers).ok()
+}
 
 #[derive(Clone)]
 pub enum San {
@@ -1093,6 +1144,68 @@ mod tests {
             rules::pgn_variant(Some("King of the Hill")),
             Some(shakmaty::variant::Variant::KingOfTheHill)
         );
+    }
+
+    fn played(
+        time_control: &str,
+        result: GameResult,
+        started_at: f64,
+    ) -> crate::library::PlayedGame {
+        crate::library::PlayedGame {
+            id: "one".into(),
+            source: crate::misc::constants::HistoryKind::Computer,
+            started_at,
+            updated_at: started_at,
+            white: "You".into(),
+            black: "Stockfish".into(),
+            result,
+            reason: "checkmate".into(),
+            finished: true,
+            setup: crate::variant::Setup::standard(),
+            moves: vec!["e2e4".into(), "e7e5".into()],
+            time_control: time_control.into(),
+            clock_summary: None,
+        }
+    }
+
+    #[test]
+    fn a_played_game_names_its_clocks_end_and_day() {
+        let pgn = played_game_pgn(&played("5+3", GameResult::WhiteWins, 1_790_812_800_000.0))
+            .expect("a legal game");
+        for header in [
+            "[Event \"KChess computer game\"]",
+            "[Date \"2026.10.01\"]",
+            "[TimeControl \"5+3\"]",
+            "[Termination \"checkmate\"]",
+            "[Result \"1-0\"]",
+        ] {
+            assert!(pgn.contains(header), "{header} in {pgn}");
+        }
+        assert!(!pgn.contains("WhiteTimeControl"), "{pgn}");
+        assert!(pgn.contains("1. e4 e5"), "{pgn}");
+    }
+
+    #[test]
+    fn a_played_game_with_uneven_clocks_names_each_sides() {
+        let pgn = played_game_pgn(&played("5+3 / 3+2", GameResult::Unknown, f64::NAN))
+            .expect("a legal game");
+        for header in [
+            "[TimeControl \"-\"]",
+            "[WhiteTimeControl \"5+3\"]",
+            "[BlackTimeControl \"3+2\"]",
+            "[Termination \"unterminated\"]",
+            "[Date \"????.??.??\"]",
+        ] {
+            assert!(pgn.contains(header), "{header} in {pgn}");
+        }
+    }
+
+    #[test]
+    fn a_utc_date_is_unknown_past_the_years_pgn_writes() {
+        assert_eq!(utc_date(0.0), "1970.01.01");
+        assert_eq!(utc_date(-1.0), "1969.12.31");
+        assert_eq!(utc_date(1e17), UNKNOWN_DATE);
+        assert_eq!(utc_date(f64::INFINITY), UNKNOWN_DATE);
     }
 
     #[test]

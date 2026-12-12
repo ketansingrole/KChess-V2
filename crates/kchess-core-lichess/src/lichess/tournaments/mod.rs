@@ -2,7 +2,6 @@ use serde::Deserialize;
 use serde_json::Number;
 
 use super::decode::{Entries, List, Loose, Millis, Text, present};
-use super::teams;
 use kchess_contracts::types::TournamentSystem;
 pub use kchess_contracts::types::{
     NewArena, NewSwiss, PlayedTournament, TeamBattle, TeamPlayer, TeamStanding, TournamentClock,

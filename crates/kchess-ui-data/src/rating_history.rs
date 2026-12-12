@@ -36,9 +36,6 @@ fn range_label(range: &str) -> String {
     }
 }
 
-fn fit_select(label: &str) -> Pixels {
-    px(label.chars().count() as f32 * 7. + 40.)
-}
 pub const DAY_MS: f64 = 86_400_000.;
 const RATING_PAD: f64 = 15.;
 const YEARS_SPAN_MS: f64 = 400. * DAY_MS;
@@ -325,7 +322,7 @@ impl RatingHistory {
 }
 
 impl Render for RatingHistory {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *cx.global::<Palette>();
         let values = self.values();
         let change = (values.len() >= 2).then(|| values[values.len() - 1] - values[0]);
@@ -364,19 +361,26 @@ impl Render for RatingHistory {
                             .gap(space::S)
                             .when(self.mode_picker, |selects| {
                                 selects.child(
-                                    div().w(fit_select(&self.mode_label())).child(
-                                        Select::new(&self.mode_select)
-                                            .small()
-                                            .accessibility_label(text::data::SPEED),
-                                    ),
+                                    div()
+                                        .w(widgets::small_select_width(&self.mode_label(), window))
+                                        .child(
+                                            Select::new(&self.mode_select)
+                                                .small()
+                                                .accessibility_label(text::data::SPEED),
+                                        ),
                                 )
                             })
                             .child(
-                                div().w(fit_select(&range_label(self.range))).child(
-                                    Select::new(&self.range_select)
-                                        .small()
-                                        .accessibility_label(text::data::PERIOD),
-                                ),
+                                div()
+                                    .w(widgets::small_select_width(
+                                        &range_label(self.range),
+                                        window,
+                                    ))
+                                    .child(
+                                        Select::new(&self.range_select)
+                                            .small()
+                                            .accessibility_label(text::data::PERIOD),
+                                    ),
                             ),
                     ),
             )

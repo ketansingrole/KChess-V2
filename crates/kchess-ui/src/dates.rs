@@ -75,10 +75,6 @@ pub fn today_pgn() -> String {
     pgn_date(ZonedDateTime::now().date())
 }
 
-pub fn utc_pgn_date(millis: f64) -> Option<String> {
-    utc_date_time(millis).map(|moment| pgn_date(moment.date()))
-}
-
 pub fn pgn_date(date: Date) -> String {
     format!("{:04}.{:02}.{:02}", date.year(), date.month(), date.day())
 }

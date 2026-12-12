@@ -282,23 +282,6 @@ impl Visualise {
         }
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn expected_for_test(&self) -> Option<Expected> {
-        let round = self.round.as_ref()?;
-        Some(match round.answer {
-            Answer::Square(square) => Expected::Square(square.to_string()),
-            answer => Expected::Choice {
-                right: round.choices.iter().position(|choice| *choice == answer)?,
-                count: round.choices.len(),
-            },
-        })
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn asked_for_test(&self) -> u32 {
-        self.asked
-    }
-
     fn redraw(&mut self, cx: &mut Context<Self>) {
         let mut state = match &self.round {
             Some(round) if self.run.stage != Stage::Idle => {

@@ -18,10 +18,7 @@ use crate::shell;
 const START_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const WARM_UP: Duration = Duration::from_secs(5);
 const DRAIN_EVERY: Duration = Duration::from_millis(250);
-const RUY_LOPEZ: [&str; 24] = [
-    "e2e4", "e7e5", "g1f3", "b8c6", "f1b5", "a7a6", "b5a4", "g8f6", "e1g1", "f8e7", "f1e1", "b7b5",
-    "a4b3", "d7d6", "c2c3", "e8g8", "h2h3", "c6a5", "b3c2", "c7c5", "d2d4", "d8c7", "b1d2", "c5d4",
-];
+const RUY_LOPEZ: [&str; 24] = kchess_domain::training::openings::RUY_LOPEZ_CHIGORIN;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Scenario {

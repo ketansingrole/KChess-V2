@@ -59,11 +59,6 @@ impl AnalysisPage {
         paths
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn review_marks_built(&self) -> usize {
-        self.review.memo.borrow().marks_built
-    }
-
     pub(crate) fn follow_review(&mut self, cx: &mut Context<Self>) {
         let key = self.mainline_key();
         let store = cx.global::<ReviewHandle>().0.clone();

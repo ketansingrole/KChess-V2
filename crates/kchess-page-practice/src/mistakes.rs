@@ -318,11 +318,6 @@ impl Mistakes {
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    pub fn due_count(&self) -> usize {
-        self.due().len()
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
     pub fn board(&self) -> &Entity<PuzzleBoard> {
         &self.puzzle
     }

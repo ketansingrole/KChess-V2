@@ -101,6 +101,12 @@ fn inputs(chapters: &[StudyChapter]) -> Vec<ChapterInput> {
         .collect()
 }
 
+#[derive(Clone, Copy)]
+enum Place {
+    First,
+    Kept,
+}
+
 struct Studies {
     items: Vec<Stored>,
     now: f64,
@@ -127,9 +133,24 @@ impl Studies {
     }
 
     fn commit(&mut self, candidate: Study) -> Result<String> {
+        self.place(candidate, Place::First)
+    }
+
+    fn place(&mut self, candidate: Study, place: Place) -> Result<String> {
         let id = candidate.id.clone();
-        let mut next = vec![Stored::Read(candidate)];
-        next.extend(self.items.iter().filter(|item| item.id() != id).cloned());
+        let next: Vec<Stored> = match place {
+            Place::First => std::iter::once(Stored::Read(candidate))
+                .chain(self.items.iter().filter(|item| item.id() != id).cloned())
+                .collect(),
+            Place::Kept => {
+                let mut next = self.items.clone();
+                match next.iter_mut().find(|item| item.id() == id) {
+                    Some(item) => *item = Stored::Read(candidate),
+                    None => next.insert(0, Stored::Read(candidate)),
+                }
+                next
+            }
+        };
         if next.len() > MAX_STUDIES || self.text_size(&next) > STUDY_LIBRARY_MAX_TEXT {
             return Err(CoreError::new(
                 kchess_contracts::said::THE_STUDY_LIBRARY_IS_FULL_EXPORT_AND,
@@ -260,18 +281,29 @@ pub(crate) fn study_command(
 ) -> Result<StudyCommandResult> {
     let restored = restored_study(command)?;
     migrate_studies(db)?;
-    let sizes = stored_sizes(db)?;
     let original: Vec<Stored> = if incremental {
         read_command_studies(db, command)?
     } else {
         read_studies(db)?.into_iter().map(Stored::Read).collect()
     };
+    change_studies(db, original, now, incremental, |studies| {
+        apply(studies, command, restored)
+    })
+}
+
+fn change_studies(
+    db: &Connection,
+    original: Vec<Stored>,
+    now: f64,
+    incremental: bool,
+    change: impl FnOnce(&mut Studies) -> Result<StudyCommandResult>,
+) -> Result<StudyCommandResult> {
     let mut studies = Studies {
         items: original.clone(),
         now,
-        sizes,
+        sizes: stored_sizes(db)?,
     };
-    let result = apply(&mut studies, command, restored)?;
+    let result = change(&mut studies)?;
     finish_studies(db, studies, result, &original, incremental)
 }
 
@@ -295,7 +327,7 @@ fn apply(
             result.id = Some(studies.save(name, pgn, id.as_deref(), chapter_id.as_deref())?);
         }
         StudyCommandFields::AddChapter { id, name } => {
-            result.id = studies.add_chapter(id, name)?;
+            result.id = Some(studies.add_chapter(id, name, "*")?);
         }
         StudyCommandFields::RenameChapter {
             id,
@@ -335,7 +367,7 @@ fn apply(
                 downloaded_at: Some(now),
                 lichess_modified: None,
             };
-            mark_cloud(studies, id, cloud);
+            studies.mark_cloud(id, cloud)?;
         }
         StudyCommandFields::Offline {
             account,
@@ -491,22 +523,46 @@ impl Studies {
             })
     }
 
-    fn add_chapter(&mut self, id: &str, name: &str) -> Result<Option<String>> {
+    fn add_chapter(&mut self, id: &str, name: &str, pgn: &str) -> Result<String> {
         let chapter_name = js::trim(name).to_string();
-        let Some(study) = self.find(id).filter(|_| !chapter_name.is_empty()) else {
+        if chapter_name.is_empty() {
             return Err(CoreError::new(kchess_contracts::said::NAME_THE_NEW_CHAPTER));
+        }
+        let Some(study) = self.find(id) else {
+            return Err(CoreError::new(
+                kchess_contracts::said::THAT_STUDY_NO_LONGER_EXISTS,
+            ));
         };
+        if study.chapters.len() >= MAX_CHAPTERS {
+            return Err(CoreError::new(
+                kchess_contracts::said::A_STUDY_CAN_CONTAIN_UP_TO_64,
+            ));
+        }
         let (study_id, study_name) = (study.id.clone(), study.name.clone());
         let mut chapters = inputs(&study.chapters);
         chapters.push(ChapterInput {
             name: chapter_name,
-            pgn: "*".into(),
+            pgn: pgn.to_string(),
         });
         self.save_chapters(&study_name, &chapters, Some(&study_id))?;
-        Ok(self
-            .find(&study_id)
+        self.find(&study_id)
             .and_then(|saved| saved.chapters.last())
-            .map(|chapter| chapter.id.clone()))
+            .map(|chapter| chapter.id.clone())
+            .ok_or_else(|| CoreError::new(kchess_contracts::said::THE_STUDY_COULD_NOT_BE_SAVED))
+    }
+
+    fn mark_cloud(&mut self, id: &str, cloud: StudyCloud) -> Result<()> {
+        let Some(study) = self.find(id).cloned() else {
+            return Ok(());
+        };
+        self.place(
+            Study {
+                cloud: Some(cloud),
+                ..study
+            },
+            Place::Kept,
+        )?;
+        Ok(())
     }
 
     fn duplicate_chapter(&mut self, id: &str, chapter_id: &str) -> Result<String> {
@@ -602,16 +658,6 @@ impl Studies {
     }
 }
 
-fn mark_cloud(studies: &mut Studies, id: &str, cloud: StudyCloud) {
-    for item in studies.items.iter_mut() {
-        if let Stored::Read(study) = item
-            && study.id == id
-        {
-            study.cloud = Some(cloud.clone());
-        }
-    }
-}
-
 fn cloud_copy_name(name: &str) -> String {
     format!("{name} (cloud copy)")
 }
@@ -666,7 +712,7 @@ fn offline(
         downloaded_at: Some(now),
         lichess_modified: modified,
     };
-    mark_cloud(studies, &id, cloud);
+    studies.mark_cloud(&id, cloud)?;
     result.id = Some(id);
     result.conflict = Some(conflict);
     Ok(())
@@ -729,35 +775,16 @@ pub fn save_chapter(
         return Ok((result, id, chapter));
     };
     migrate_studies(db)?;
-    let study = read_study_rows(db, StudyBodies::Only(Some(id)))?
-        .into_iter()
-        .filter_map(Stored::into_study)
-        .find(|study| study.id == id)
-        .ok_or_else(|| CoreError::new(kchess_contracts::said::THAT_STUDY_NO_LONGER_EXISTS))?;
-    if study.chapters.len() >= MAX_CHAPTERS {
-        return Err(CoreError::new(
-            kchess_contracts::said::A_STUDY_CAN_CONTAIN_UP_TO_64,
-        ));
-    }
-    let mut chapters = inputs(&study.chapters);
-    chapters.push(ChapterInput {
-        name: name.to_string(),
-        pgn: pgn.to_string(),
-    });
-    let command = StudyCommandFields::SaveChapters {
-        name: study.name.clone(),
-        chapters,
-        id: Some(study.id.clone()),
-    };
-    let result = study_command(db, &command, now, true)?;
-    let chapter = result
-        .studies
-        .iter()
-        .find(|saved| saved.id == study.id)
-        .and_then(|saved| saved.chapters.last())
-        .map(|chapter| chapter.id.clone())
-        .ok_or_else(unsaved)?;
-    Ok((result, study.id, chapter))
+    let original = read_study_rows(db, StudyBodies::Only(Some(id)))?;
+    let mut chapter = None;
+    let result = change_studies(db, original, now, true, |studies| {
+        chapter = Some(studies.add_chapter(id, name, pgn)?);
+        Ok(StudyCommandResult {
+            id: Some(id.to_string()),
+            ..StudyCommandResult::default()
+        })
+    })?;
+    Ok((result, id.to_string(), chapter.ok_or_else(unsaved)?))
 }
 
 fn finish_studies(
@@ -800,17 +827,8 @@ fn finish_studies(
             (study.id.as_str(), (study, units))
         })
         .collect();
-    let mut text_units: usize = 2 + studies.items.len().saturating_sub(1);
-    for item in studies.items.iter() {
-        text_units += match item {
-            Stored::Read(study) => encoded
-                .get(study.id.as_str())
-                .map_or(0, |(_, units)| *units as usize),
-            Stored::Unread(id) => studies.sizes.get(id).copied().unwrap_or(0),
-        };
-    }
     let overhead = utf16_len("{\"version\":2,\"items\":}");
-    if overhead + text_units > MAX_DOCUMENT {
+    if overhead + studies.text_size(&studies.items) > MAX_DOCUMENT {
         return Err(CoreError::new(
             kchess_contracts::said::THIS_STUDY_IS_TOO_LARGE_TO_SAVE,
         ));
@@ -1328,35 +1346,41 @@ mod tests {
         }
     }
 
+    fn stored_units(db: &Connection, id: &str) -> usize {
+        db.query_row(
+            "SELECT textUnits FROM studies WHERE id = ?1",
+            params![id],
+            |row| row.get::<_, i64>(0),
+        )
+        .expect("units") as usize
+    }
+
+    fn set_stored_units(db: &Connection, id: &str, units: usize) {
+        db.execute(
+            "UPDATE studies SET textUnits = ?1 WHERE id = ?2",
+            params![units as i64, id],
+        )
+        .expect("size");
+    }
+
     #[test]
     fn the_library_fills_its_document_to_the_last_unit() {
         let db = database();
         let big = create(&db, "Big", "1. e4 *");
         let small = create(&db, "Small", "1. d4 *");
-        let units = |id: &str| -> usize {
-            db.query_row(
-                "SELECT textUnits FROM studies WHERE id = ?1",
-                params![id],
-                |row| row.get::<_, i64>(0),
-            )
-            .expect("units") as usize
-        };
-        let link = |baseline: &str| {
-            run(
-                &db,
-                json!({ "op": "markCloud", "id": small, "account": "Alice", "remoteId": "wxyzWXYZ", "baseline": baseline }),
-            )
-        };
-        link("Small 1").expect("link");
+        let spares = [
+            create(&db, "Spare", "1. c4 *"),
+            create(&db, "Other spare", "1. b3 *"),
+        ];
         let overhead = utf16_len("{\"version\":2,\"items\":}");
-        let fits = MAX_DOCUMENT - overhead - 3 - units(&small);
-        for (size, kept) in [(fits, true), (fits + 1, false)] {
-            db.execute(
-                "UPDATE studies SET textUnits = ?1 WHERE id = ?2",
-                params![size as i64, big],
-            )
-            .expect("size");
-            let answer = link(if kept { "Small 2" } else { "Small 3" });
+        for (index, (past, kept)) in [(0, true), (1, false)].into_iter().enumerate() {
+            let left: Vec<&String> = std::iter::once(&small)
+                .chain(spares.iter().skip(index + 1))
+                .collect();
+            let others: usize = left.iter().map(|id| stored_units(&db, id)).sum();
+            let size = MAX_DOCUMENT - overhead - (2 + left.len()) - others + past;
+            set_stored_units(&db, &big, size);
+            let answer = run(&db, json!({ "op": "remove", "id": spares[index] }));
             match answer {
                 Ok(_) => assert!(kept, "{size} units are past the document"),
                 Err(cause) => {
@@ -1368,6 +1392,38 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_cloud_link_meets_the_librarys_own_limit_and_keeps_its_place() {
+        let db = database();
+        let big = create(&db, "Big", "1. e4 *");
+        let small = create(&db, "Small", "1. d4 *");
+        let link = |baseline: &str| {
+            run(
+                &db,
+                json!({ "op": "markCloud", "id": big, "account": "Alice", "remoteId": "wxyzWXYZ", "baseline": baseline }),
+            )
+        };
+        link("1. e4 *").expect("link");
+        let order: Vec<String> = all(&db)
+            .iter()
+            .map(|study| study["id"].as_str().expect("id").to_string())
+            .collect();
+        assert_eq!(order, [small.clone(), big.clone()]);
+        assert_eq!(study(&db, &big)["cloud"]["id"], "wxyzWXYZ");
+
+        set_stored_units(
+            &db,
+            &small,
+            STUDY_LIBRARY_MAX_TEXT - stored_units(&db, &big),
+        );
+        let refused = link("1. e4 e5 *").expect_err("past the library's limit");
+        assert_eq!(
+            refused.message,
+            "The study library is full. Export and remove a study before saving another."
+        );
+        assert_eq!(study(&db, &big)["cloud"]["downloadedPgn"], "1. e4 *");
     }
 
     #[derive(Clone, Debug)]

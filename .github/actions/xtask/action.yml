@@ -39,7 +39,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: target/debug/xtask${{ runner.os == 'Windows' && '.exe' || '' }}
-        key: xtask-${{ runner.os }}-${{ runner.arch }}-${{ steps.image.outputs.name }}-${{ hashFiles('tooling/xtask/**', 'crates/kchess-delta/**', 'crates/kchess-upstream/**', 'crates/kchess-hack/**', 'crates/kchess-host/**', 'crates/kchess-testkit/**', 'crates/kchess-standin/**', 'crates/kchess-voice/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml') }}
+        key: xtask-${{ runner.os }}-${{ runner.arch }}-${{ steps.image.outputs.name }}-${{ hashFiles('tooling/xtask/**', 'crates/kchess-delta/**', 'crates/kchess-upstream/**', 'crates/kchess-hack/**', 'crates/kchess-host/**', 'crates/kchess-testkit/**', 'crates/kchess-standin/**', 'crates/kchess-domain/**', 'crates/kchess-voice/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml') }}
     - if: steps.cache.outputs.cache-hit != 'true' && inputs.build == 'true'
       shell: bash
       run: cargo build -p xtask --locked

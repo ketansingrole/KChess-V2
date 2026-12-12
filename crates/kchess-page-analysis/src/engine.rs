@@ -187,11 +187,6 @@ impl AnalysisPage {
         (self.search.started(), self.search.busy)
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn engine_target(&self) -> (String, String) {
-        (self.engine_fen(), self.engine_context())
-    }
-
     pub(super) fn receive(&mut self, update: AnalysisUpdate, cx: &mut Context<Self>) {
         if !self.search.receive(&update) {
             return;

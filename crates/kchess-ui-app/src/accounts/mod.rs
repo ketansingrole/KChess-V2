@@ -113,6 +113,10 @@ impl Accounts {
         &self.chesscom
     }
 
+    pub fn can_sync(&self) -> bool {
+        !self.all().is_empty() || !self.chesscom().is_empty()
+    }
+
     pub fn connected(&self) -> Vec<String> {
         self.all()
             .iter()

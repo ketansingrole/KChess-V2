@@ -201,21 +201,6 @@ impl FriendsPage {
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    pub fn reload_profiles(&mut self, cx: &mut Context<Self>) {
-        self.load_profiles("the test", cx);
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn profile_reads() -> Vec<String> {
-        PROFILE_READS.with_borrow(Clone::clone)
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn loading_profiles(&self) -> bool {
-        self.loading
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
     pub fn online(&self, name: &str) -> bool {
         self.status
             .get(&key(name))
@@ -225,14 +210,6 @@ impl FriendsPage {
     #[cfg(any(test, feature = "test-support"))]
     pub fn import_error(&self, cx: &App) -> Option<String> {
         self.importer.as_ref()?.read(cx).error()
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn import_problems(&self, cx: &App) -> Vec<String> {
-        self.importer
-            .as_ref()
-            .map(|dialog| dialog.read(cx).problems())
-            .unwrap_or_default()
     }
 
     #[cfg(any(test, feature = "test-support"))]

@@ -303,3 +303,55 @@ async fn a_lookup_its_caller_leaves_stops_asking_lichess() {
         "the request outlived its lookup"
     );
 }
+
+#[tokio::test]
+async fn a_line_past_a_missing_wikibooks_page_asks_for_none_of_its_own() {
+    let fixture = serve(|_| {
+        Reply::Json(
+            200,
+            json!({ "query": { "pages": [{ "ns": 0, "title": "Missing", "missing": true }] } })
+                .to_string(),
+        )
+    })
+    .await;
+    let lookups = lookups(&fixture.base, 1_000);
+    let shuffle: Vec<&str> = ["g1f3", "g8f6", "f3g1", "f6g8"]
+        .into_iter()
+        .cycle()
+        .take(42)
+        .collect();
+    let deep = lookups
+        .service
+        .opening_description(&line(&shuffle))
+        .await
+        .unwrap();
+    assert!(deep.is_none());
+    assert_eq!(
+        fixture.requests().len(),
+        1,
+        "a line past 40 plies is looked up"
+    );
+
+    assert!(
+        lookups
+            .service
+            .opening_description(&line(&["e2e4"]))
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(fixture.requests().len(), 2);
+    assert!(
+        lookups
+            .service
+            .opening_description(&line(&["e2e4", "e7e5"]))
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(
+        fixture.requests().len(),
+        2,
+        "Chess_Opening_Theory/1._e4 has no page, so neither has 1...e5 under it"
+    );
+}

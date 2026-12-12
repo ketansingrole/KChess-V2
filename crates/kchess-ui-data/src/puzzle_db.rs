@@ -60,14 +60,6 @@ impl PuzzleDb {
         self.status(cx).installed
     }
 
-    #[doc(hidden)]
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn show_busy(&mut self, busy: bool, cx: &mut Context<Self>) {
-        self.status.update(cx, |status, cx| {
-            status.edit(|status| status.busy = busy, cx)
-        });
-    }
-
     fn progressed(&mut self, progress: &PuzzleDbProgress, cx: &mut Context<Self>) {
         if progress.phase.is_terminal() {
             self.progress = None;

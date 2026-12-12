@@ -295,16 +295,6 @@ impl KnightPaths {
         cx.notify();
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn knight_for_test(&self) -> &str {
-        &self.knight
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn goal_for_test(&self) -> &str {
-        &self.goal
-    }
-
     fn skip(&mut self, cx: &mut Context<Self>) {
         if self.knight != self.goal {
             self.missed += 1;
