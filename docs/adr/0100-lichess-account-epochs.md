@@ -79,3 +79,8 @@ usernames, as the Following list compares them.
   `ReviewStore::mark_checked_if` (each reads `current` once the database admits the write, in
   `Database::write_admitted`'s prepare; when it no longer holds nothing is written, and
   `write_review_if` answers None, `mark_checked_if` false)
+- `crates/kchess-core-lichess/tests/lichess/lichess_accounts.rs`:
+  `data_cleared_while_the_play_times_are_read_stops_the_sync` (regression of 2026-11-15: the sync
+  once took the account's epoch only after waiting on the players' play times, so data cleared
+  meanwhile went unseen and the sync went on from the cursor read before the clear;
+  `Lichess::sync_games` now copies the epochs first)

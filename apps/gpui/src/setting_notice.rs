@@ -1,17 +1,11 @@
-//! The notice a settings change brings up, with Undo: a setting changed anywhere (Settings,
-//! Quick Pick, a key, a page's own settings) can be tried and taken back without remembering
-//! what it was. A newer change's notice replaces the one before.
-
 use gpui_kit::{App, Window};
 
 use crate::pages::settings::defaults;
 use crate::settings::Edit;
 use kchess_ui::text;
 
-// The notice itself, which the pages show too (`crates/kchess-ui-app`).
 pub(crate) use kchess_ui_app::setting_notice::{offer, switched};
 
-/// Show the person's settings change `edit`, whose Undo takes it back.
 pub(crate) fn edited(edit: &Edit, window: &mut Window, cx: &mut App) {
     let id = edit.id;
     offer(
@@ -22,8 +16,6 @@ pub(crate) fn edited(edit: &Edit, window: &mut Window, cx: &mut App) {
     );
 }
 
-/// "Premoves off", "Board theme changed"; "Defaults restored" or "Settings changed" for
-/// several at once.
 fn title(edit: &Edit) -> String {
     let [change] = edit.changes.as_slice() else {
         let restored = edit

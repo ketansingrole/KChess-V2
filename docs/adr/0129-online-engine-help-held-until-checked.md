@@ -147,3 +147,7 @@ check must keep a failed check retried by the app, or help stays locked for good
 - `crates/kchess-contracts/src/types/review.rs`: `Assistance`
 - `crates/kchess-core/tests/core/gamedb_player.rs`: `check_no_game_is_live` (asks
   `resumeOnline` first, since `gameDbGames` is withheld until the core knows no game is live)
+- `crates/kchess-core/src/facade/engine.rs`: `Core::configured_engine` (asks `assistance_allowed`
+  again after reading the settings, since a game can start while they are read),
+  `EngineApi::start_analysis` (a Lichess engine is refused during a live game before Lichess is
+  asked anything)

@@ -1,9 +1,3 @@
-//! Starting the service binary (`connect_or_start`): the first app starts it from this
-//! release's copy in the runtime folder, the second reuses it, and it stops when both are gone.
-//!
-//! It points the runtime folder at a test folder (`Start::runtime`), which the service it starts
-//! is given too.
-
 #![allow(
     clippy::disallowed_types,
     reason = "tests write their fixtures as JSON"
@@ -25,7 +19,6 @@ fn window(kind: &str) -> Hello {
 async fn the_first_app_starts_the_service_and_the_second_reuses_it() {
     let profile = tempfile::tempdir().expect("profile");
     let runtime = tempfile::tempdir().expect("runtime");
-    // An earlier release's copy, which the started service removes.
     let earlier = runtime.path().join("core").join("1999.1.0");
     std::fs::create_dir_all(&earlier).expect("earlier release");
     let start = Start {
@@ -56,7 +49,6 @@ async fn the_first_app_starts_the_service_and_the_second_reuses_it() {
     assert_ne!(gpui.connection(), second.connection());
     second.call("library", vec![]).await.expect("works");
 
-    // Both gone: the service stops after its idle period (10 s by default).
     drop((gpui, second));
     let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
     while discovery::read_info(profile.path()).is_some() {

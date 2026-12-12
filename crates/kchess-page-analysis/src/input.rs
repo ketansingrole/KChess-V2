@@ -17,9 +17,6 @@ impl AnalysisPage {
         }
     }
 
-    /// ← → ↑ ↓ (and Home, End) step, Shift → and Shift ← go into and out of a variation, F flips,
-    /// L turns the engine on or off, E shows the explorer, Space plays the best move, Delete or
-    /// Backspace deletes from the move shown (its notice's Undo, or ⌘Z, brings it back).
     pub(super) fn key(
         &mut self,
         event: &KeyDownEvent,
@@ -60,7 +57,6 @@ impl AnalysisPage {
                     let nag = key.parse::<i64>().unwrap_or_default();
                     self.toggle_glyph(&self.path.clone(), nag, cx)
                 }
-                // Push to talk holds Space for the microphone.
                 Some(AnalysisKey::Best) if !crate::settings::frontend(cx).voice_push_to_talk => {
                     self.play_best(cx)
                 }
@@ -70,7 +66,6 @@ impl AnalysisPage {
         cx.stop_propagation();
     }
 
-    /// The moves that led here, so that phrases said here learn which move was then played.
     fn voice_line(&self) -> Vec<String> {
         self.root
             .nodes_along(&self.path)
@@ -96,7 +91,6 @@ impl AnalysisPage {
             variant: self.root.variant(),
             fen: self.node().fen.clone(),
         };
-        // The threat's best move is the opponent's: "best move" waits for the position's own.
         let best = (Self::assistance_allowed(cx)
             && !self.hides_engine()
             && self.threat_position().is_none())

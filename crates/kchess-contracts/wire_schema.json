@@ -2478,13 +2478,9 @@
           "name": "message",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/TeamJoinMessage"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         },
@@ -2492,13 +2488,9 @@
           "name": "password",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/TeamPassword"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         }
@@ -4452,13 +4444,9 @@
           "name": "text",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/TeamQuery"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         },
@@ -17137,9 +17125,6 @@
         "teams"
       ]
     },
-    "TeamJoinMessage": {
-      "type": "string"
-    },
     "TeamJoinRequest": {
       "type": "object",
       "properties": {
@@ -17218,9 +17203,6 @@
         "name"
       ]
     },
-    "TeamPassword": {
-      "type": "string"
-    },
     "TeamPlayer": {
       "type": "object",
       "properties": {
@@ -17243,9 +17225,6 @@
       "required": [
         "name"
       ]
-    },
-    "TeamQuery": {
-      "type": "string"
     },
     "TeamStanding": {
       "type": "object",

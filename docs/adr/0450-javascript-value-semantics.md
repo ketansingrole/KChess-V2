@@ -30,6 +30,13 @@ leftover of the TypeScript core:
 - **`typeof`.** The validators the checks replaced tested `typeof value === 'object'` on a value
   that is not `null`, which holds of a list as well as an object; the rules corpus pins the
   answers that follow from accepting a list there.
+- **Keyed objects.** `Keyed` is a JSON object read and written in its keys' order, every value a
+  `V` (values by game id, by kind). A key read twice keeps its first place and its last value, as a
+  JavaScript object does, because stored documents were written by JavaScript.
+- **Arguments.** The rules corpus reads an argument as JSON carries it (`typed`): `undefined`
+  properties left out, NaN, the infinities and binary data as `null`. The recorded suites called an
+  optional argument's check with absent passing and null not (`optional`), and an empty tournament
+  entry code meant none (`tournament_password`).
 - **Stored rows.** A voice log row is stored as earlier builds wrote it: the words as
   `JSON.stringify` wrote them (a whole confidence without a fraction) and absent fields as NULL.
 
@@ -63,3 +70,7 @@ change. A new place that needs one of these semantics uses this module.
   `tests::a_saved_phrase_is_stored_as_before`
 - `crates/kchess-core-lichess/src/lichess/decode.rs`: `Text` (its `MAX` counts UTF-16 units, so
   one astral character counts twice)
+- `crates/kchess-domain/src/keyed.rs`: `Keyed`
+- `crates/kchess-domain/tests/corpus/misc.rs`: `typed`, `optional`, `tournament_password`,
+  `validator`, `call` (each method's first argument is the sidecar of the values JSON cannot
+  carry)

@@ -1,6 +1,3 @@
-//! The ChatGPT connection (tokens sealed by the credential store) with the model and effort every
-//! AI feature uses, and the explanations already paid for.
-
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -11,10 +8,8 @@ use kchess_contracts::error::Result;
 
 const CONNECTION: &str = "ai:connection";
 const EXPLANATIONS: &str = "ai:explanations";
-/// Explanations kept, oldest dropped first.
 const MAX_EXPLANATIONS: usize = 200;
 
-/// The stored connection's text, when there is one.
 pub fn connection(ctx: &StoreContext) -> Result<Option<String>> {
     read_document_text(ctx.db, CONNECTION)
 }
@@ -29,8 +24,6 @@ pub fn save_connection(ctx: &StoreContext, connection: &Value) -> Result<()> {
     .map(|_| ())
 }
 
-/// A stored explanation: its key and text, each of any shape, null when absent. The list keeps
-/// each entry as it was written, one that is not an object included.
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct Explanation {
@@ -38,7 +31,6 @@ struct Explanation {
     text: Value,
 }
 
-/// An entry's key: null when it has none, or is not an object.
 fn key_of(entry: &Value) -> Value {
     #[derive(Default, Deserialize)]
     #[serde(default)]

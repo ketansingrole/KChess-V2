@@ -25,7 +25,10 @@ players the spectators' chat only once their game is over.
   that account can withdraw it; the clock, variant and rating come from `options`. Options naming
   an opponent (a target or a computer level) are refused; a colour in the options is dropped,
   because whoever opens a colour link plays that colour. `cancelGameLink` answers `false` when
-  Lichess no longer has it (someone joined, or it expired). `showChallenge` reads a challenge by
+  Lichess no longer has it (someone joined, or it expired): `Lichess::cancel_game_link` reads
+  Lichess's not-found answer as `Outcome::Done(false)`, nothing was withdrawn, and any other
+  failure stays an error. The page drops the link from view on either answer; an error once kept
+  it on the page for good, with nothing left to withdraw. `showChallenge` reads a challenge by
   its link as `account`; one still open to the account joins the pending challenges, where it is
   accepted or declined. `ongoingGames` lists the connected accounts' games most urgent first;
   `openGame` opens one on the online board.
@@ -83,3 +86,6 @@ watch.
 - `crates/kchess-page-online/src/state/tests.rs`: `a_lost_move_is_never_sent_again`
 - `crates/kchess-core-lichess/src/lichess/play.rs`: `Lichess::create_game_link`,
   `Lichess::cancel_game_link`, `Lichess::show_challenge`
+- `crates/kchess-core-lichess/tests/lichess/lichess_play.rs`:
+  `a_game_link_is_made_and_withdrawn_as_the_account` (a link Lichess no longer has answers `false`)
+- `crates/kchess-page-online/src/game_link.rs`: `OnlinePage::cancel_game_link`

@@ -4,6 +4,7 @@ Status: Accepted. Recorded from code comments, 2026-12-10.
 
 ## Context
 - Lichess keeps no notes and allows no messages for an account in kid mode.
+- Lichess lists a player's private notes newest first.
 - Lichess sometimes answers "not found" for every player's recent games.
 - Lichess sometimes sends no rating history for a player who has rated games.
 - Lichess finds the game a player is playing, given only the player.
@@ -11,7 +12,10 @@ Status: Accepted. Recorded from code comments, 2026-12-10.
 
 ## Decision
 - In kid mode Players reads no notes (`PlayersPage::load_account_extras`) and offers no Message
-  action (`PlayersPage::actions`, `PlayersPage::open_message`).
+  action (`PlayersPage::actions`, `PlayersPage::open_message`). The notes card is not built in kid
+  mode, nor for the account looking at itself (`PlayersPage::notes_card`).
+- A note added is inserted at the front of the shown notes (`PlayersPage::note_added`), so the
+  list keeps reading as Lichess lists it.
 - A failed read of recent games is shown beside the profile (`games_error`), never as a failed
   lookup.
 - When Lichess sends no rating history, `PlayersPage::load_activity` rebuilds one from the
@@ -33,3 +37,4 @@ Chess.com change these behaviours, the workarounds can go.
 - `crates/kchess-ui-data/src/player_search.rs`: `remember`
 - `crates/kchess-ui-app/src/accounts/details.rs`: `Accounts::kid_mode` (the online account in kid
   mode on Lichess: KChess then hides chat, messages and notes, as Lichess does)
+- `crates/kchess-page-players/src/notes.rs`: `PlayersPage::note_added`, `PlayersPage::notes_card`

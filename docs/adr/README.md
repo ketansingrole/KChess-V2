@@ -734,6 +734,13 @@ the old one's status `Superseded by NNNN`.
 | [0728](0728-library-delete-chapter-on-lichess.md) | A chapter is deleted on Lichess only while the study is as it was downloaded, and the study is linked again afterwards |
 | [0729](0729-release-version-format.md) | A release version is YEAR.MONTH.COUNTER without zero padding, and only that form is read |
 | [0730](0730-store-json-text-keeps-earlier-bytes.md) | Stored JSON text keeps the bytes earlier releases wrote |
+| [0731](0731-speech-model-download-asks-for-250-mib.md) | The offline speech model download asks the disk for 250 MiB of room |
+| [0732](0732-test-waits-ceiling.md) | The tests' shared waits poll every 10 ms and fail after a generous ceiling |
+| [0733](0733-team-text-limits.md) | Team text arguments carry Lichess's limits |
+| [0734](0734-uci-handshake-deadline-tests.md) | UCI lifecycle tests wait for the engine's handshake with the core's own deadline |
+| [0735](0735-zstd-decodes-every-frame.md) | Zstandard streams are decoded over ruzstd, frame by frame, with checksums verified |
+| [0736](0736-gpui-dock-icon-set-at-runtime.md) | The macOS Dock icon is set at runtime, and other systems take it from the package |
+| [0737](0737-gpui-profile-test-data-dir.md) | A test's profile is a thread-local, not KCHESS_USER_DATA_DIR |
 | [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

@@ -1,8 +1,3 @@
-//! Accounts, profiles and game sync over local fixtures: the
-//! sync and export-authentication scenarios (paging,
-//! cursor, pending games, sync cancelled by logout or removal, token fallback), plus the
-//! reconnect, stale-token, profile-cache and log-redaction rules.
-
 use crate::fixtures;
 
 use std::sync::{Arc, OnceLock};
@@ -93,9 +88,6 @@ async fn syncing_pages_backwards_and_saves_each_page() {
     assert!(store.cursors.lock().unwrap().contains_key("alice"));
 }
 
-/// 2026-11-15: the sync read its accounts, then waited on the players' play times, and only then
-/// took the account's epoch: data cleared meanwhile went unseen, and the sync went on from the
-/// cursor read before the clear, so the older games never came back.
 #[tokio::test]
 async fn data_cleared_while_the_play_times_are_read_stops_the_sync() {
     let slot: Arc<OnceLock<Arc<Lichess>>> = Arc::new(OnceLock::new());

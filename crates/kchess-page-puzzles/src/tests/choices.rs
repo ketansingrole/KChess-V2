@@ -1,7 +1,3 @@
-//! What the Train tab trains: the theme, difficulty, side and account chosen, an opening's
-//! puzzles, missed puzzles to review, an earlier puzzle tried again, the mistakes failed on
-//! Lichess replayed, the session's tally and a puzzle left unfinished at quit.
-
 use super::train::deal;
 use super::{Page, Tab, mate_in_one, open};
 
@@ -11,8 +7,6 @@ fn practice(cx: &mut gpui_kit::TestAppContext) -> Page {
     })
 }
 
-/// A puzzle left after a wrong move is logged as the app quits, as another replacing it would
-/// log it.
 #[gpui_kit::test]
 fn a_puzzle_left_unfinished_is_logged_at_quit(cx: &mut gpui_kit::TestAppContext) {
     let mut page = open(cx, Tab::Train, |core| {
@@ -28,8 +22,6 @@ fn a_puzzle_left_unfinished_is_logged_at_quit(cx: &mut gpui_kit::TestAppContext)
     assert_eq!(logged[0]["win"], false);
 }
 
-/// Signing out of the last account forgets the account, the rated mode and the tab; another
-/// account left keeps the mode.
 #[gpui_kit::test]
 fn signing_out_forgets_the_account(cx: &mut gpui_kit::TestAppContext) {
     use kchess_contracts::types::PuzzleTrainMode;
