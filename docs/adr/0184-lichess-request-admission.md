@@ -68,5 +68,5 @@ itself back on drop. Cooldown tests pause and advance the Tokio clock.
 
 ## Where
 - `crates/kchess-core-lichess/src/lichess/policy.rs`: `Policy`, `Lane`, `Policy::admit`, `Policy::answered`, `Policy::cooldown_left`, `Policy::for_lookups`, `cooldown_for`, `monotonic_clock`, `pump`, `Slot`, `BulkWait`, `BulkHold`
-- `crates/kchess-core-lichess/src/lichess/services.rs`
+- `crates/kchess-core-lichess/src/lichess/services.rs`: `Services::new`
 - `crates/kchess-core-lichess/src/lichess/client.rs`: `http_client_builder`, `Request::body_text`, `Request::heartbeats`, `Request::follow`, `Request::chunks`, `BODY_CEILING`, `MAX_BODY`

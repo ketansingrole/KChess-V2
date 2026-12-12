@@ -16,6 +16,11 @@ A new file needs no journal because nothing reads it until it is renamed into pl
 failure throws it away; `finish` builds its indexes, runs `ANALYZE` and turns its journal to WAL,
 as every reader expects.
 
+The import's argument is the chosen file's path, never its text, as the file may be gigabytes: the
+contract checks only that the path is absolute, at most 4,096 bytes, without NUL and ends in
+`.pgn`, `.pgn.zst`, `.pgn.bz2`, `.zip` or `.7z` (`PgnFilePath`); the core opens it itself and
+checks there that it is a readable regular file outside the profile (`Source::chosen`).
+
 ## Consequences
 A change to the import must keep every write before `finish_import` invisible, and the tree and position index written only in that final transaction. Leftover unfinished imports cost a delete at the start of the next import.
 
@@ -24,3 +29,4 @@ A change to the import must keep every write before `finish_import` invisible, a
 - `crates/kchess-core-gamedb/src/gamedb/schema.rs`: `create`, `finish`
 - `crates/kchess-core-gamedb/src/gamedb/search.rs`: `visible`
 - `crates/kchess-core-gamedb/src/gamedb/mod.rs`: `Inner::new_target`, `Inner::run_import`, `Inner::sweep`
+- `crates/kchess-contracts/src/check/gamedb.rs`: `PgnFilePath`

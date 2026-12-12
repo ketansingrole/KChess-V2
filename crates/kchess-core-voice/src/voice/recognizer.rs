@@ -1,12 +1,3 @@
-//! Offline speech recognition through the `kchess-voice` helper (`crates/kchess-voice`), which
-//! runs the Vosk library in its own process: a native crash or a bad model file ends the helper,
-//! never the core. The core starts it on the first `voiceStart`, keeps it while voice input is in
-//! use, and stops it on `voiceStop`, a failure or close.
-//!
-//! Requests are framed on the helper's stdin and each is answered with one JSON line
-//! (`kchess_voice::protocol`). Calls are serialized, so audio reaches the recognizer in the order
-//! it was sent.
-
 use std::path::PathBuf;
 use std::process::Stdio;
 use std::sync::Arc;
@@ -27,10 +18,7 @@ use tokio::sync::Mutex;
 use crate::host::{Host, Level};
 use kchess_contracts::error::{CoreError, Result};
 
-/// Loading the model reads about 40 MB; a slow disk gets a generous bound. Taking a grammar
-/// (compiling it into the recognizer's graph) is part of starting and shares this bound.
 const STARTUP_DEADLINE: Duration = Duration::from_secs(60);
-/// A 100 ms chunk is recognized in milliseconds; anything this slow has hung.
 const REQUEST_DEADLINE: Duration = Duration::from_secs(10);
 
 const UNAVAILABLE: kchess_contracts::said::Said =
@@ -41,8 +29,7 @@ const STOPPED: kchess_contracts::said::Said =
     kchess_contracts::said::SPEECH_RECOGNITION_STOPPED_TRY_AGAIN;
 
 struct Helper {
-    // Held for `kill_on_drop`: dropping the helper ends the process.
-    _child: Child,
+    _killed_on_drop: Child,
     stdin: ChildStdin,
     stdout: BufReader<ChildStdout>,
 }
@@ -76,7 +63,6 @@ impl Helper {
     }
 }
 
-/// The recognizer service: one helper process at a time.
 pub struct VoiceRecognizer {
     host: Arc<dyn Host>,
     helper_path: Option<PathBuf>,
@@ -87,8 +73,6 @@ pub struct VoiceRecognizer {
 }
 
 impl VoiceRecognizer {
-    /// `helper_path` is the `kchess-voice` executable (`CorePlatform.voiceHelperPath`), with
-    /// libvosk beside it; `model_dir` is the prepared model folder.
     pub fn new(host: Arc<dyn Host>, helper_path: Option<PathBuf>, model_dir: PathBuf) -> Self {
         VoiceRecognizer {
             host,
@@ -100,7 +84,6 @@ impl VoiceRecognizer {
         }
     }
 
-    /// Shorter bounds for model loading and for each request (tests).
     #[cfg(any(test, feature = "test-support"))]
     #[doc(hidden)]
     pub fn with_deadlines(mut self, startup: Duration, request: Duration) -> Self {
@@ -143,7 +126,7 @@ impl VoiceRecognizer {
             return Err(CoreError::new(UNAVAILABLE));
         };
         let mut helper = Helper {
-            _child: child,
+            _killed_on_drop: child,
             stdin,
             stdout: BufReader::new(stdout),
         };
@@ -172,13 +155,8 @@ impl VoiceRecognizer {
         }
     }
 
-    /// One request to the running helper, answered within `deadline`. A broken pipe, a timeout or
-    /// an unreadable answer ends the helper; the next `start` launches a new one.
     async fn exchange(&self, tag: Tag, payload: &[u8], deadline: Duration) -> Result<Answer> {
         let mut slot = self.helper.lock().await;
-        // Out of its slot until its answer is read: a call cancelled after sending would leave
-        // the answer in the pipe, and every later request would read the one before it. Dropped
-        // instead, the helper ends, and the next `start` launches a new one.
         let mut helper = slot
             .take()
             .ok_or_else(|| CoreError::new(kchess_contracts::said::VOICE_INPUT_ISNT_LISTENING))?;
@@ -206,8 +184,6 @@ impl VoiceRecognizer {
         }
     }
 
-    /// Starts recognizing `grammar` (the phrases that may be said) at `sample_rate`, launching
-    /// the helper when it is not running. Any utterance in progress is discarded.
     pub async fn start(&self, grammar: &[String], sample_rate: f64) -> Result<()> {
         {
             let mut slot = self.helper.lock().await;
@@ -215,7 +191,6 @@ impl VoiceRecognizer {
                 *slot = Some(self.spawn().await?);
             }
         }
-        // The helper takes rates from 8 kHz to 192 kHz, exact in f32.
         let grammar = Grammar {
             sample_rate: sample_rate as f32,
             grammar: grammar.to_vec(),
@@ -226,8 +201,6 @@ impl VoiceRecognizer {
                 kchess_contracts::said::INVALID_VOICE_GRAMMAR,
             ));
         }
-        // Not the per-chunk bound: a new helper's first request and a large grammar take longer
-        // than a chunk of audio, and a helper that is merely slow to set up has not hung.
         match self
             .exchange(Tag::Grammar, &payload, self.startup_deadline)
             .await?
@@ -237,8 +210,6 @@ impl VoiceRecognizer {
         }
     }
 
-    /// Feeds base64 16-bit little-endian mono PCM, answering the words heard so far or, at the
-    /// end of an utterance, the result.
     pub async fn accept(&self, audio: &str) -> Result<Heard> {
         let pcm = STANDARD
             .decode(audio)
@@ -252,7 +223,6 @@ impl VoiceRecognizer {
         )
     }
 
-    /// Ends the utterance (push-to-talk released) and answers what it said.
     pub async fn finish(&self) -> Result<Heard> {
         heard(
             self.exchange(Tag::Final, &[], self.request_deadline)
@@ -260,7 +230,6 @@ impl VoiceRecognizer {
         )
     }
 
-    /// Stops the helper, releasing the model's memory.
     pub async fn stop(&self) {
         self.helper.lock().await.take();
     }
