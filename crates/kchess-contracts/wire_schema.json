@@ -199,7 +199,10 @@
           "name": "ids",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameIds"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       ],
@@ -4207,7 +4210,10 @@
           "name": "ids",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameIds"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       ],
@@ -5908,7 +5914,10 @@
           "name": "ids",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameIds"
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       ],
@@ -10432,12 +10441,6 @@
             }
           ]
         }
-      }
-    },
-    "GameIds": {
-      "type": "array",
-      "items": {
-        "type": "string"
       }
     },
     "GameLibraryOverview": {

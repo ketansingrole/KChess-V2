@@ -1,17 +1,12 @@
-//! The default preferences, as data.
-
 use crate::types::{
     Appearance, CloseAction, CoordinateMode, CoreSettingsFields, FrontendPreferences,
     PieceAnimation, PromotionMode, ReviewAuto, Settings, SettingsFields,
 };
 use kchess_domain::training::engine_levels;
 
-/// Minutes between correspondence-game polls.
 const DEFAULT_CORRESPONDENCE_POLL_MINUTES: f64 = 5.0;
-/// Default sound volume (0.0–1.0).
 const DEFAULT_SOUND_VOLUME: f64 = 0.7;
 
-/// The default preferences. The engine levels are the domain's data (`training` data).
 pub fn default_settings() -> Settings {
     let engine_levels = engine_levels::default_levels().to_vec();
     Settings(SettingsFields {
@@ -37,8 +32,6 @@ pub fn default_settings() -> Settings {
             sound_enabled: true,
             sound_volume: DEFAULT_SOUND_VOLUME,
             premove: true,
-            // As on Lichess: a premove cannot stop to ask, so it becomes a queen; a move made on
-            // your turn still asks.
             promotion: PromotionMode::Premove,
             show_legal_moves: true,
             notifications_enabled: true,

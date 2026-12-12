@@ -1,5 +1,3 @@
-//! Online play and challenges.
-
 use kchess_contracts::check::{
     ChatText, FullFen, GameId, OnlineGameOptions, PresenceUsers, Uci, Username,
 };
@@ -13,16 +11,11 @@ use crate::core::Core;
 use kchess_contracts::error::{CoreError, ErrorKind, Result};
 
 impl Core {
-    /// The open challenge `id`, or the error it is no longer open.
     fn known_challenge(&self, id: &str) -> Result<ChallengeInfo> {
         let found = self.services.online().challenges().get(id);
         found.ok_or_else(|| CoreError::new(NO_LONGER_OPEN))
     }
 
-    /// An answer to challenge `id` that went through takes it out of the inbox, and so does one
-    /// Lichess no longer has: withdrawn or answered elsewhere meanwhile, while the event stream
-    /// that says so was down (2026-12-03: a challenge declined as its sender withdrew it stayed in
-    /// the inbox, refused each time it was answered).
     fn answered(&self, id: &str, outcome: Result<()>) -> Result<()> {
         let gone = match &outcome {
             Ok(()) => true,

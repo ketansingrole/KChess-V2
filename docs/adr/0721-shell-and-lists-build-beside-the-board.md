@@ -8,7 +8,12 @@ databases, player search, downloads, rating history, Lichess activity and tourna
 on the design system (`kchess-ui`) and the app's services (`kchess-ui-app`). Every page waits for
 them, and `kchess-ui-board` is the heaviest crate to compile: a crate that depended on it would
 build only after it. [0714](0714-sounds-and-voice-crate-beside-the-board.md) records the same for
-the sounds and voice.
+the sounds and voice. The reason was measured when the board's crates were split (2026-12-03):
+each UI crate that depended on `kchess-ui-board` was one more crate built after it, one after
+another, before any page could start. `BESIDE_THE_BOARD` keeps a reason for each crate:
+`kchess-ui-nav` is the shell and the board pages' layout (a page's board is the page's),
+`kchess-ui-audio` is sounds and voice (the board plays them), and `kchess-ui-data` is the lists and
+databases (the board links to their players and its tests start them).
 
 A board takes the arrows, Enter, Space and Escape and passes every other key on to its page, so a
 page's keys reach it when the page is focused or when the focused element inside it is a board. The

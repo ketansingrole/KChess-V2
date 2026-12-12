@@ -1,13 +1,9 @@
-//! Settings' categories and the groups the sidebar lists them in, as any page names one to open
-//! Settings at (`shell::open_settings`).
-
 use gpui_kit::component::Icon;
 use kchess_ui::icon;
 use kchess_ui::text;
 
 pub use kchess_contracts::types::SettingsSection as Section;
 
-/// The groups of categories the sidebar lists while Settings is open, in order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SectionGroup {
     Interface,
@@ -36,7 +32,6 @@ impl SectionGroup {
         }
     }
 
-    /// Its categories, in the sidebar's order.
     pub fn sections(self) -> impl Iterator<Item = Section> {
         Section::ALL
             .iter()
@@ -81,7 +76,6 @@ impl SectionExt for Section {
     }
 }
 
-/// Its icon and group, said once.
 fn describe(section: Section) -> (&'static str, SectionGroup) {
     use SectionGroup as G;
     match section {

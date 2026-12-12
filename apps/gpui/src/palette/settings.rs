@@ -1,5 +1,3 @@
-//! Settings toggles and choices, and the Settings categories.
-
 use gpui_kit::*;
 
 use super::command::{Command, Kind};
@@ -13,7 +11,6 @@ fn on_off(on: bool) -> Option<String> {
     Some(if on { text::app::ON } else { text::app::OFF }.into())
 }
 
-/// A yes/no setting, as its Settings row names it.
 fn setting(toggle: &'static Toggle, quick: &'static Quick, cx: &App) -> Command {
     let (on, set) = (toggle.on, toggle.set);
     let settings = &cx.global::<SettingsHandle>().0.read(cx).settings;
@@ -28,7 +25,6 @@ fn setting(toggle: &'static Toggle, quick: &'static Quick, cx: &App) -> Command 
     .kbds(quick.page_key.and_then(|keys| keys(cx)))
 }
 
-/// The toggles Quick Pick offers; `page` the settings of the page in view alone.
 pub(super) fn toggles(page: bool, cx: &App) -> impl Iterator<Item = Command> + '_ {
     crate::pages::settings::TOGGLES
         .iter()
@@ -37,7 +33,6 @@ pub(super) fn toggles(page: bool, cx: &App) -> impl Iterator<Item = Command> + '
         .map(move |(toggle, quick)| setting(toggle, quick, cx))
 }
 
-/// Settings toggles and choices, and the Settings sections.
 pub(super) fn settings_commands(cx: &App) -> Vec<Command> {
     let settings = cx.global::<SettingsHandle>().0.read(cx).settings.clone();
     let front = &settings.frontend;
@@ -141,8 +136,6 @@ fn looks(front: &kchess_contracts::types::FrontendPreferences) -> Vec<Command> {
     boards.chain(pieces).collect()
 }
 
-/// The rows that find a Settings category as their own results: all but the toggles ⌘K offers
-/// itself, whose result switches them.
 fn searched_rows(section: Section) -> Vec<&'static str> {
     crate::pages::settings::section_rows(section)
         .into_iter()

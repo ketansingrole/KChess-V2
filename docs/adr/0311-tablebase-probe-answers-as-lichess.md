@@ -30,6 +30,9 @@ the fifty-move rule may spoil is not a sure result.
   The scan stops at the first slip, since what follows comes of it. Your endgames
   (`gamedb::endgames`) lists those moves, and Insights (`store::insights`) counts the endgames
   reached and the slips that match their goal.
+- `position_lookup` asks the tablebases on this computer only for standard chess and Chess960
+  (Chess960 endgames are standard ones); Lichess's tablebase answers the rest and every other
+  variant. A game database lookup is local and is answered before, with nothing to keep.
 
 ## Consequences
 The offline and online answers of a lookup can be swapped without the player seeing a
@@ -43,3 +46,4 @@ numbers `outcome` returns, so their meaning cannot change without it.
 - `crates/kchess-core-store/src/store/insights.rs`
 - `crates/kchess-core-engine/src/engine/review/scores.rs`: `tablebase_evals`
 - `crates/kchess-core-lichess/src/lichess/lookups.rs`
+- `crates/kchess-core/src/facade/studies.rs`: `position_lookup`

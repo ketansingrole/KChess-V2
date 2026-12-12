@@ -13,6 +13,8 @@ score moves the same way Lichess does. Facts about Lichess the code cannot show 
 - In Lichess's analysis of a game, entry i scores the position after move i+1, and its `best`
   (with `variation`) is what should have been played instead of move i+1; only numbers are
   scores, and a mate outranks an eval.
+- Lichess's analysis has no entry for the mating move, since the final position speaks for itself,
+  so the position after a mate's last move has no score (`None`).
 
 ## Decision
 - Labels and accuracy follow Lichess's winning-chances curve and thresholds; in a Lichess review,
@@ -37,3 +39,5 @@ Lichess's alike, and parts them from what Lichess shows for the same game.
 - `crates/kchess-core-lichess/src/lichess/reviews.rs`: `review_from_lichess`, `INITIAL_FEN`
 - `crates/kchess-core-store/src/store/reviews.rs`: `write_review`, `rank`
 - `crates/kchess-core-engine/src/engine/review/store.rs`: `ReviewStore::write_review_if`
+- `crates/kchess-core-lichess/tests/lichess/lichess_reviews.rs`:
+  `maps_scores_the_better_move_and_the_labels_onto_the_positions`

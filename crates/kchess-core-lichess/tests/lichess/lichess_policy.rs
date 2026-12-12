@@ -1,6 +1,3 @@
-//! Lichess request admission: the rate-limit, priority, deadline and accounting rules, over local
-//! fixtures.
-
 use crate::fixtures;
 
 use std::sync::Arc;
@@ -21,12 +18,10 @@ fn policy_with(host: Arc<Recording>, timeout: Duration) -> Arc<Policy> {
     )
 }
 
-/// Traffic counted against nobody.
 fn nobody(policy: &Policy) -> Usage {
     policy.usage("", UsageKind::Other)
 }
 
-/// A gzip body as a compressing server sends it.
 fn gzipped(text: &str) -> Vec<u8> {
     use std::io::Write;
     let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
@@ -72,7 +67,6 @@ async fn ordinary_calls_accept_gzip_and_live_streams_ask_for_an_uncompressed_bod
         }
     };
 
-    // The compressed answer arrives decoded.
     let answer = send("/api/account", Lane::Background).await;
     assert_eq!(answer.text().await.unwrap(), account);
     let encoding = |path: &str| {
@@ -82,7 +76,6 @@ async fn ordinary_calls_accept_gzip_and_live_streams_ask_for_an_uncompressed_bod
     };
     assert!(encoding("/api/account").is_some_and(|value| value.contains("gzip")));
 
-    // A live stream must not wait on a compressor's buffer; a bulk export may.
     let _ = send("/api/stream/event", Lane::Live).await.text().await;
     assert_eq!(encoding("/api/stream/event").as_deref(), Some("identity"));
     let _ = send("/api/games/user/Alice", Lane::Export)

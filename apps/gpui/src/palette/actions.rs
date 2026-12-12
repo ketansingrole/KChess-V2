@@ -1,5 +1,3 @@
-//! Playing (Stockfish, online, a new board), the app's own commands and followed players.
-
 use gpui_kit::*;
 use kchess_domain::color::ColorChoice;
 
@@ -8,7 +6,6 @@ use crate::assets::icon;
 use crate::settings::SettingsHandle;
 use kchess_ui::text;
 
-/// Stockfish at each level and side, online games, a new analysis board.
 pub(super) fn play_commands(cx: &App) -> Vec<Command> {
     let levels = cx
         .global::<SettingsHandle>()
@@ -119,7 +116,6 @@ pub(super) fn help_commands(whole: bool) -> Vec<Command> {
         .collect()
 }
 
-/// Syncing or connecting Lichess, and the sidebar.
 pub(super) fn app_commands(cx: &App) -> Vec<Command> {
     let connected = !crate::accounts::handle(cx).read(cx).connected().is_empty();
     let sidebar = crate::shell::sidebar_open(cx);
@@ -184,7 +180,6 @@ pub(super) fn app_commands(cx: &App) -> Vec<Command> {
         .keywords("release notes changelog update version"),
     ];
     list.extend(window_commands(cx));
-    // A development build's own: every shared widget in each state.
     #[cfg(debug_assertions)]
     list.push(
         Command::new(
@@ -195,7 +190,6 @@ pub(super) fn app_commands(cx: &App) -> Vec<Command> {
         )
         .keywords("widgets components design system"),
     );
-    // Studies' Lichess tab is there only with an account.
     if connected {
         list.push(
             Command::new(
@@ -284,7 +278,6 @@ fn window_commands(cx: &App) -> Vec<Command> {
     list
 }
 
-/// Followed players' profiles and challenges.
 pub(super) fn player_commands(cx: &App) -> Vec<Command> {
     let accounts = crate::accounts::handle(cx).read(cx);
     let connected = !accounts.connected().is_empty();

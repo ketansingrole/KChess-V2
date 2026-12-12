@@ -82,3 +82,5 @@ to repeat.
 - `crates/kchess-core-lichess/src/lichess/bulk_pairing.rs`: `Lichess::start_game_clocks`
 - `crates/kchess-core-lichess/src/lichess/watch/organise.rs`: `create`, `update`, `create_round`, `update_round`, `reset_round`, `push`
 - `crates/kchess-core-lichess/tests/lichess/lichess_lookups.rs`: `a_lookup_429_pauses_its_origin_for_its_retry_after_on_the_tokio_clock`, `RateLimitedOnceInProcess`
+- `crates/kchess-core-lichess/tests/lichess/lichess_policy.rs`:
+  `ordinary_calls_accept_gzip_and_live_streams_ask_for_an_uncompressed_body`

@@ -50,6 +50,8 @@ Board and play
 - `FrontendPreferences.notify_active` alerts in the app while KChess is the window in use;
   `notify_background` sends a system notification while it is unfocused, minimised or hidden;
   `notify_sound` lets the system play its own sound, apart from KChess's game sounds.
+- `FrontendPreferences.promotion` defaults to `PromotionMode::Premove`, as on Lichess: a premove
+  cannot stop to ask which piece, so it becomes a queen, while a move made on your turn still asks.
 - `FrontendPreferences.update_install_on_quit` applies a downloaded update when the user quits and
   never restarts during play.
 

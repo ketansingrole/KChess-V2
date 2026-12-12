@@ -1,10 +1,6 @@
-//! The page the browser lands on after a sign-in, in KChess's colours: Lichess's and the AI
-//! coach's (`kchess-core`'s `facade/ai.rs`), whose sign-ins share this module's redirect server.
-
 use kchess_contracts::said::{self, Said};
 use serde_json::{Value, json};
 
-/// KChess's look: its light and dark colours.
 pub fn look() -> Value {
     json!({
         "appearance": "system",
@@ -48,13 +44,10 @@ fn colours(look: &Value) -> String {
     )
 }
 
-/// A self-contained callback page. It loads nothing external and
-/// carries no credentials or callback values.
 pub fn callback_page(authorized: bool, look: &Value, accept_language: &str) -> String {
     connection_page(authorized, look, "Lichess", accept_language)
 }
 
-/// The page the browser lands on after signing in to `service`.
 pub fn connection_page(
     authorized: bool,
     look: &Value,

@@ -23,8 +23,10 @@ same log at once.
 
 ## Consequences
 A new behaviour is a new `mode` value, never an environment variable. A change to the tests'
-deadlines in `recognizer` keeps the slow modes on the same side of them. Each log line stays one
-write.
+deadlines in `recognizer` keeps the slow modes on the same side of them. Those deadlines are 10
+seconds to start and 1 second per request: a healthy answer is a pipe round trip, so a second is
+ample even on a loaded runner, and short enough that the hung-helper case stays quick. Each log
+line stays one write.
 
 ## Where
 - `crates/kchess-core-voice/tests/support/fake_voice.rs`: `main`
