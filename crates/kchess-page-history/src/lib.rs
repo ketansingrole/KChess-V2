@@ -9,8 +9,6 @@
     )
 )]
 
-use kchess_domain::pgn::tag;
-use kchess_domain::pgn::{HISTORY_COMPUTER_EVENT, HISTORY_OTB_EVENT};
 use kchess_hack as _;
 use kchess_ui::notice::PushNotice as _;
 use kchess_ui::relabel::Placeholder as _;
@@ -240,41 +238,7 @@ fn details(game: &PlayedGame) -> String {
 }
 
 fn pgn(game: &PlayedGame) -> Option<String> {
-    let clocks: Vec<&str> = game.time_control.as_str().split(" / ").collect();
-    let split = clocks.len() > 1 && clocks[0] != clocks[1];
-    let date = date_header(game.started_at);
-    let mut headers = vec![
-        (
-            tag::EVENT,
-            if game.source == HistoryKind::Computer {
-                HISTORY_COMPUTER_EVENT
-            } else {
-                HISTORY_OTB_EVENT
-            },
-        ),
-        (tag::WHITE, game.white.as_str()),
-        (tag::BLACK, game.black.as_str()),
-        (tag::RESULT, game.result.as_str()),
-        (tag::DATE, date.as_str()),
-        (tag::TIME_CONTROL, if split { "-" } else { clocks[0] }),
-        (
-            tag::TERMINATION,
-            if !game.result.is_decided() {
-                "unterminated"
-            } else {
-                game.reason.as_str()
-            },
-        ),
-    ];
-    if split {
-        headers.push((tag::WHITE_TIME_CONTROL, clocks[0]));
-        headers.push((tag::BLACK_TIME_CONTROL, clocks[1]));
-    }
-    crate::game::setup_pgn(&game.setup, &game.moves, &headers)
-}
-
-fn date_header(millis: f64) -> String {
-    crate::dates::utc_pgn_date(millis).unwrap_or_else(|| "????.??.??".into())
+    kchess_domain::pgn::played_game_pgn(game)
 }
 
 enum Redo {
@@ -508,27 +472,6 @@ impl HistoryPage {
     ) {
         self.choose_source(Source::Lichess, cx);
         self.set_lichess_account(account, window, cx);
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn open_first_lichess(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(game) = self.lichess.games.first().cloned() {
-            self.open_lichess(game, window, cx);
-        }
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn first_lichess(&self) -> Option<LichessGame> {
-        self.lichess.games.first().cloned()
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn lichess_open(&self) -> (Option<String>, Vec<String>) {
-        let id = |game: &LichessGame| game.id.clone();
-        (
-            self.lichess.open.as_ref().map(|(game, _)| id(game)),
-            self.lichess.games.iter().map(id).collect(),
-        )
     }
 
     #[cfg(any(test, feature = "test-support"))]
@@ -1085,7 +1028,7 @@ impl PageView for HistoryPage {
         }
         let accounts = crate::accounts::handle(cx).read(cx);
         let mut actions = Vec::new();
-        let syncable = !accounts.all().is_empty() || !accounts.chesscom().is_empty();
+        let syncable = accounts.can_sync();
         if syncable && !accounts.busy {
             actions.push(Action::Sync);
         }

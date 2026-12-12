@@ -146,6 +146,71 @@ pub trait EngineHandoff: Send + Sync {
 
 pub(crate) type EngineGuard = Box<dyn Send>;
 
+type FolderOwners = Vec<(PathBuf, std::sync::Weak<dyn EngineHandoff>)>;
+
+static FOLDER_OWNERS: std::sync::Mutex<FolderOwners> = std::sync::Mutex::new(Vec::new());
+
+fn folder_key(dir: &Path) -> PathBuf {
+    std::path::absolute(dir).unwrap_or_else(|_| dir.to_path_buf())
+}
+
+fn same_owner(a: &Arc<dyn EngineHandoff>, b: &Arc<dyn EngineHandoff>) -> bool {
+    std::ptr::addr_eq(Arc::as_ptr(a), Arc::as_ptr(b))
+}
+
+#[must_use]
+pub struct FolderUse {
+    dir: PathBuf,
+    owner: std::sync::Weak<dyn EngineHandoff>,
+}
+
+impl FolderUse {
+    pub fn new(dir: &Path, owner: &Arc<dyn EngineHandoff>) -> FolderUse {
+        let dir = folder_key(dir);
+        let owner = Arc::downgrade(owner);
+        let mut owners = crate::tasks::lock(&FOLDER_OWNERS);
+        owners.retain(|(_, held)| held.strong_count() > 0);
+        owners.push((dir.clone(), owner.clone()));
+        FolderUse { dir, owner }
+    }
+}
+
+impl Drop for FolderUse {
+    fn drop(&mut self) {
+        crate::tasks::lock(&FOLDER_OWNERS).retain(|(dir, held)| {
+            held.strong_count() > 0 && !(*dir == self.dir && held.ptr_eq(&self.owner))
+        });
+    }
+}
+
+fn owners_of(location: &ManagedLocation) -> Vec<Arc<dyn EngineHandoff>> {
+    let key = folder_key(&location.dir);
+    let mut owners: Vec<Arc<dyn EngineHandoff>> = location.handoff.iter().cloned().collect();
+    let sharing: Vec<Arc<dyn EngineHandoff>> = crate::tasks::lock(&FOLDER_OWNERS)
+        .iter()
+        .filter(|(dir, _)| *dir == key)
+        .filter_map(|(_, owner)| owner.upgrade())
+        .collect();
+    for owner in sharing {
+        if !owners.iter().any(|known| same_owner(known, &owner)) {
+            owners.push(owner);
+        }
+    }
+    owners
+}
+
+async fn suspend_owners(location: &ManagedLocation) -> Result<Vec<EngineGuard>> {
+    let mut guards = Vec::new();
+    for owner in owners_of(location) {
+        guards.push(
+            tokio::time::timeout(location.exit_deadline, owner.suspend())
+                .await
+                .map_err(|_| CoreError::new(super::uci::EXIT_TIMEOUT_MESSAGE))??,
+        );
+    }
+    Ok(guards)
+}
+
 pub(crate) use kchess_contracts::types::EngineManaged as ManagedEngine;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -217,14 +282,7 @@ pub async fn delete_managed_engine(host: &dyn Host, location: &ManagedLocation) 
 
 async fn delete(location: &ManagedLocation) -> Result<()> {
     let held = dir_lock(&location.dir).lock_owned().await;
-    let suspended = match &location.handoff {
-        Some(handoff) => Some(
-            tokio::time::timeout(location.exit_deadline, handoff.suspend())
-                .await
-                .map_err(|_| CoreError::new(super::uci::EXIT_TIMEOUT_MESSAGE))??,
-        ),
-        None => None,
-    };
+    let suspended = suspend_owners(location).await?;
     let dir = location.dir.clone();
     let keep_alive = location.keep_alive.clone();
     tokio::task::spawn_blocking(move || {
@@ -472,21 +530,12 @@ async fn publish(
     pending_version: PathBuf,
     path: &Path,
 ) -> Result<()> {
-    let suspended = match &location.handoff {
-        Some(handoff) => {
-            let suspended = tokio::time::timeout(location.exit_deadline, handoff.suspend())
-                .await
-                .map_err(|_| CoreError::new(super::uci::EXIT_TIMEOUT_MESSAGE))
-                .and_then(|suspended| suspended);
-            match suspended {
-                Ok(suspended) => Some(suspended),
-                Err(error) => {
-                    discard(&[pending, pending_version]).await;
-                    return Err(error);
-                }
-            }
+    let suspended = match suspend_owners(location).await {
+        Ok(suspended) => suspended,
+        Err(error) => {
+            discard(&[pending, pending_version]).await;
+            return Err(error);
         }
-        None => None,
     };
     let renamed = {
         let (pending, path) = (pending.clone(), path.to_path_buf());

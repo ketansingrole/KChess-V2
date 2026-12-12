@@ -1282,6 +1282,22 @@ fn a_position_past_the_tree_is_found_in_every_game_that_reached_it() {
                             assert_eq!(names.len(), pages.len(), "each game once: {fen}");
                             assert_eq!(&names, wanted, "{fen}");
                             let ids: Vec<u64> = pages.iter().map(|row| row.id).collect();
+                            let unpositioned: Vec<u64> = search::games(
+                                &db,
+                                &GameDbQueryFields {
+                                    database: id.clone(),
+                                    sort: Some(sort),
+                                    limit: u32::MAX,
+                                    ..filter.clone()
+                                },
+                            )
+                            .unwrap()
+                            .games
+                            .iter()
+                            .map(|row| row.id)
+                            .filter(|game| ids.contains(game))
+                            .collect();
+                            assert_eq!(ids, unpositioned, "as a search without a position: {fen}");
                             let mut by_id = ids.clone();
                             by_id.sort_unstable();
                             match sort {

@@ -25,22 +25,11 @@ struct Rule {
     allowed: &'static [&'static str],
 }
 
-const FRONTENDS: [&str; 14] = [
-    APP_SOURCES[0],
-    APP_SOURCES[1],
-    APP_SOURCES[2],
-    APP_SOURCES[3],
-    APP_SOURCES[4],
-    APP_SOURCES[5],
-    APP_SOURCES[6],
-    APP_SOURCES[7],
-    APP_SOURCES[8],
-    APP_SOURCES[9],
-    APP_SOURCES[10],
-    APP_SOURCES[11],
-    "crates/kchess-updater/src",
-    "apps/cli/src",
-];
+const OTHER_FRONTENDS: [&str; 2] = ["crates/kchess-updater/src", "apps/cli/src"];
+
+fn frontends() -> impl Iterator<Item = &'static str> {
+    APP_SOURCES.into_iter().chain(OTHER_FRONTENDS)
+}
 
 const RULES: [Rule; 3] = [
     Rule {
@@ -64,11 +53,8 @@ const RULES: [Rule; 3] = [
     Rule {
         needle: "reqwest",
         why: "the core owns networking: a frontend asks it by `CoreApi` method, and only the \
-          updater and Lichess's pictures make their own requests (tooling/xtask/src/boundaries.rs)",
-        allowed: &[
-            "crates/kchess-updater/src/download.rs",
-            "crates/kchess-page-watch/src/remote_image.rs",
-        ],
+          updater makes its own requests (tooling/xtask/src/boundaries.rs)",
+        allowed: &["crates/kchess-updater/src/download.rs"],
     },
 ];
 
@@ -111,7 +97,7 @@ fn offences(rule: &Rule, files: &[(String, String)]) -> Vec<String> {
 
 fn check_in(repo: &Path) -> Result {
     let mut files = Vec::new();
-    for dir in FRONTENDS {
+    for dir in frontends() {
         sources_under(repo, dir, &mut files)?;
     }
     let found: Vec<String> = RULES
@@ -179,7 +165,7 @@ fn a_test_module_ends_the_shipped_code_with_either_line_ending() {
 fn a_repository_that_crosses_a_boundary_fails() {
     let repo = std::env::temp_dir().join(format!("kchess-boundaries-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&repo);
-    for dir in FRONTENDS {
+    for dir in frontends() {
         std::fs::create_dir_all(repo.join(dir).join("pages")).unwrap();
     }
     std::fs::write(

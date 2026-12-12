@@ -239,11 +239,6 @@ impl ChessBoard {
         &self.state
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn drawn_shapes(&self) -> &[Drawn] {
-        &self.drawn
-    }
-
     pub fn set_state(&mut self, state: BoardState, cx: &mut Context<Self>) {
         if state == self.given {
             return;

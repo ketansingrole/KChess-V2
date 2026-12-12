@@ -32,8 +32,10 @@ numer = "numer"
 adhoc = "adhoc"
 # Lichess's API spells a broadcast round's study flag `writeable` (`/api/broadcast/my-rounds`).
 writeable = "writeable"
-# Chess notation: knight and bishop moves (`Nd2`, `Ba4`), a rook's file (`Rhe1`), a pocket's pawns.
+# Chess notation: knight and bishop moves (`Nd2`, `Ba4`), a knight's or rook's file (`Ned7`,
+# `Rhe1`), a pocket's pawns.
 Nd = "Nd"
+Ned = "Ned"
 Ba = "Ba"
 Rhe = "Rhe"
 Pn = "Pn"

@@ -8,6 +8,7 @@ use crate::host::Level;
 use crate::lichess::accounts::{Lichess, path_segment};
 use crate::lichess::client::Lane;
 use crate::lichess::decode::Loose;
+use crate::lichess::teams::teams_of;
 use kchess_contracts::error::{CoreError, ErrorKind, Result as CoreResult};
 use kchess_contracts::said::{self, Said};
 use kchess_contracts::types::{
@@ -96,7 +97,7 @@ struct TeamEvents {
 /// The upcoming arenas and Swiss events of the account's teams (the first eight teams), and the
 /// teams it leads. A team whose events cannot be read adds a problem and the others still load.
 async fn team_events(lichess: &Lichess, account: &str, events: &mut TeamEvents) -> CoreResult<()> {
-    let teams = super::teams::teams_of(lichess, account, UsageKind::Tournament).await?;
+    let teams = teams_of(lichess, account, UsageKind::Tournament).await?;
     // Lichess asks for one request at a time; a few teams are plenty.
     for raw_team in teams.into_iter().take(8) {
         let leads = raw_team

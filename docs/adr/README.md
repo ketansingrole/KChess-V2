@@ -611,3 +611,7 @@ the old one's status `Superseded by NNNN`.
 | [0904](0904-core-messages-carry-ids.md) | Core messages carry ids the app words |
 | [0905](0905-domain-sentences-and-kept-failures-are-said.md) | kchess-domain's sentences and the pages' kept failures are `Said` |
 | [0906](0906-argument-check-refusals-are-said.md) | The contracts' argument-check refusals are `Said` |
+| [0907](0907-a-lesson-visit-search-stops-at-20000-positions.md) | A lesson's visit search stops at 20,000 positions, and says so |
+| [0908](0908-managed-stockfish-suspends-every-core-using-its-folder.md) | Replacing managed Stockfish suspends every core that uses its folder |
+| [0909](0909-the-game-import-name-cache-is-bounded-by-memory.md) | The game database import's name cache is bounded by 32 MiB, first come first kept |
+| [0910](0910-the-explorer-replays-games-in-batches-of-1024.md) | The explorer hands its replaying threads 1,024 games at a time, as measured |

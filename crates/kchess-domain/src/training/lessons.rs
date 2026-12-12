@@ -422,8 +422,16 @@ fn targets_left(task: &Task, landed: &[Square]) -> Vec<Square> {
     }
 }
 
-fn shortest_visit(pos: &Chess, targets: &[Square], limit: u32) -> Option<(u32, String)> {
-    const MOST: usize = 200_000;
+#[derive(Debug, PartialEq, Eq)]
+enum Visit {
+    Found { first: String, seen: usize },
+    Unreachable,
+    TooCostly,
+}
+
+const MOST_VISIT_STATES: usize = 20_000;
+
+fn shortest_visit(pos: &Chess, targets: &[Square], limit: u32) -> Visit {
     let all = (1u32 << targets.len()) - 1;
     let reached = |square: Square, mask: u32| {
         targets
@@ -434,7 +442,7 @@ fn shortest_visit(pos: &Chess, targets: &[Square], limit: u32) -> Option<(u32, S
     let mut seen: std::collections::HashSet<(Board, u32)> = std::collections::HashSet::new();
     let mut frontier: Vec<(Chess, u32, Option<String>)> = vec![(pos.clone(), 0, None)];
     seen.insert((pos.board().clone(), 0));
-    for depth in 1..=limit {
+    for _ in 1..=limit {
         let mut next_frontier = Vec::new();
         for (at, mask, first) in &frontier {
             for (uci, m) in sorted_moves(at) {
@@ -446,19 +454,22 @@ fn shortest_visit(pos: &Chess, targets: &[Square], limit: u32) -> Option<(u32, S
                 let mask = reached(landing(&m), *mask);
                 let first = first.clone().unwrap_or(uci);
                 if mask == all {
-                    return Some((depth, first));
+                    return Visit::Found {
+                        first,
+                        seen: seen.len(),
+                    };
                 }
                 if seen.insert((next.board().clone(), mask)) {
                     next_frontier.push((next, mask, Some(first)));
                 }
             }
-            if seen.len() > MOST {
-                return None;
+            if seen.len() > MOST_VISIT_STATES {
+                return Visit::TooCostly;
             }
         }
         frontier = next_frontier;
     }
-    None
+    Visit::Unreachable
 }
 
 fn sorted_moves(pos: &Chess) -> Vec<(String, Move)> {
@@ -619,12 +630,14 @@ pub fn hint<S: AsRef<str>>(fen: &str, task: &Task, moves: &[S]) -> Result<Option
     Ok(match task {
         Task::Line { moves: line } => line.get(moves.len()).cloned(),
         Task::Mate { within } => quickest_mate(&r.pos, within.saturating_sub(r.played)),
-        Task::Visit { within, .. } => shortest_visit(
+        Task::Visit { within, .. } => match shortest_visit(
             &r.pos,
             &targets_left(task, &r.landed),
             within.saturating_sub(r.played),
-        )
-        .map(|(_, first)| first),
+        ) {
+            Visit::Found { first, .. } => Some(first),
+            Visit::Unreachable | Visit::TooCostly => None,
+        },
         _ => None,
     })
 }
@@ -792,10 +805,13 @@ fn visit_problems(start: &Chess, squares: &[String], within: u32) -> Vec<String>
         return vec!["a marked square holds your own piece".into()];
     }
     match shortest_visit(start, &targets, within) {
-        None => vec![format!(
+        Visit::Unreachable => vec![format!(
             "the squares cannot all be reached in {within} moves"
         )],
-        Some(_) => Vec::new(),
+        Visit::TooCostly => vec![format!(
+            "finding a walk over the squares looks at over {MOST_VISIT_STATES} positions, too many for a hint"
+        )],
+        Visit::Found { .. } => Vec::new(),
     }
 }
 
@@ -805,6 +821,57 @@ mod tests {
 
     fn m(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| (*s).to_string()).collect()
+    }
+
+    #[test]
+    fn every_course_visit_is_found_within_a_tenth_of_what_a_hint_may_cost() {
+        for course in &data().courses {
+            for chapter in &course.chapters {
+                for step in &chapter.steps {
+                    let Task::Visit { squares, within } = &step.task else {
+                        continue;
+                    };
+                    let start = chess(&step.fen).unwrap();
+                    match shortest_visit(&start, &squares_of(squares), *within) {
+                        Visit::Found { seen, .. } => assert!(
+                            seen <= MOST_VISIT_STATES / 10,
+                            "{}: {seen} positions",
+                            chapter.id
+                        ),
+                        other => panic!("{}: {other:?}", chapter.id),
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_visit_past_what_a_hint_may_cost_is_too_costly_not_unreachable() {
+        let start = chess("4k3/8/8/8/8/8/8/Q3K3 w - - 0 1").unwrap();
+        let far: Vec<Square> = [
+            "h8", "a8", "h1", "b7", "g2", "c6", "f3", "d5", "e4", "a2", "h7",
+        ]
+        .iter()
+        .filter_map(|name| rules::parse_square(name))
+        .collect();
+        assert_eq!(shortest_visit(&start, &far, 30), Visit::TooCostly);
+        assert_eq!(
+            visit_problems(
+                &start,
+                &m(&[
+                    "h8", "a8", "h1", "b7", "g2", "c6", "f3", "d5", "e4", "a2", "h7"
+                ]),
+                30
+            ),
+            [format!(
+                "finding a walk over the squares looks at over {MOST_VISIT_STATES} positions, too many for a hint"
+            )]
+        );
+        let walled = chess("4k3/8/8/8/8/8/PPP5/KB6 w - - 0 1").unwrap();
+        assert_eq!(
+            shortest_visit(&walled, &squares_of(&m(&["h8"])), 2),
+            Visit::Unreachable
+        );
     }
 
     #[test]

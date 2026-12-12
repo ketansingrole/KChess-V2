@@ -317,18 +317,6 @@ impl KnightPaths {
         cx.notify();
     }
 
-    /// Where the knight stands.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn knight_for_test(&self) -> &str {
-        &self.knight
-    }
-
-    /// Where the knight is to go.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn goal_for_test(&self) -> &str {
-        &self.goal
-    }
-
     fn skip(&mut self, cx: &mut Context<Self>) {
         // The goal is already reached: only move on sooner.
         if self.knight != self.goal {

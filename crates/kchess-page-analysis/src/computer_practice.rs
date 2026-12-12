@@ -483,20 +483,6 @@ impl AnalysisPage {
             .child(actions)
             .into_any_element()
     }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn computer_practice_for_test(&self) -> Option<(Vec<String>, Option<Rating>)> {
-        let practice = &self.computer.as_ref()?.practice;
-        let rating = practice.last_move().and_then(|(_, rating)| rating);
-        Some((practice.moves().to_vec(), rating))
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn computer_busy_for_test(&self) -> bool {
-        self.computer
-            .as_ref()
-            .is_some_and(|computer| computer.practice.busy())
-    }
 }
 
 fn glyph_after(rating: Rating, glyph: &'static str) -> &'static str {

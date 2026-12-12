@@ -39,9 +39,9 @@ pub struct Store {
     dir: TempDir,
     legacy: Option<PathBuf>,
     pub host: Arc<Recording>,
-    pub db: Database,
+    pub db: Arc<Database>,
     pub secrets: Secrets,
-    legacy_logins_sealed: std::sync::atomic::AtomicBool,
+    migrated: std::sync::Mutex<bool>,
 }
 
 pub fn profile() -> Store {
@@ -56,14 +56,17 @@ impl Store {
 
     pub fn in_dir(dir: TempDir, legacy: Option<PathBuf>, secrets: Secrets) -> Store {
         let host = Arc::new(Recording::default());
-        let db = Database::new(config(dir.path(), legacy.clone()), host.clone());
+        let db = Arc::new(Database::new(
+            config(dir.path(), legacy.clone()),
+            host.clone(),
+        ));
         Store {
             dir,
             legacy,
             host,
             db,
             secrets,
-            legacy_logins_sealed: std::sync::atomic::AtomicBool::new(false),
+            migrated: std::sync::Mutex::new(false),
         }
     }
 
@@ -100,53 +103,30 @@ impl Store {
         self.db.write(work).and_then(games::as_json)
     }
 
-    pub fn read_direct<T: Serialize>(
-        &self,
-        work: impl FnOnce(&StoreContext) -> Result<T, CoreError>,
-    ) -> Result<Value, CoreError> {
-        self.db.read(work).and_then(games::as_json)
-    }
-
-    pub fn write_direct<T: Serialize>(
-        &self,
-        work: impl FnOnce(&StoreContext) -> Result<T, CoreError>,
-    ) -> Result<Value, CoreError> {
-        self.db.write(work).and_then(games::as_json)
-    }
-
     fn migrate(&self) {
-        if self.db.write(import::migrate).is_err()
-            || self
-                .legacy_logins_sealed
-                .swap(true, std::sync::atomic::Ordering::SeqCst)
-        {
-            return;
+        let mut migrated = self
+            .migrated
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if !*migrated {
+            *migrated = self.db.write(import::migrate).is_ok() && self.seal_legacy_logins().is_ok();
         }
-        let Ok(logins) = self.db.write(import::due_legacy_logins) else {
-            return;
-        };
-        let mut done = logins.done;
-        if self.secrets.available {
-            for entry in logins.due {
-                let Some(account) = entry.account else {
-                    continue;
-                };
-                let sealed = encrypt(&entry.token);
-                if self
-                    .db
-                    .write(|c| import::restore_legacy_login(c.db, &account, &sealed))
-                    .is_ok()
-                {
-                    done.push(Some(account));
-                }
-            }
-        }
-        if done.is_empty() {
-            return;
-        }
-        if let Ok(true) = self.db.read(|c| import::scrub_legacy_tokens(c, &done)) {
-            let _ = self.db.write(|c| import::forget_legacy_logins(c.db, &done));
-        }
+    }
+
+    fn seal_legacy_logins(&self) -> Result<(), CoreError> {
+        let sealer = FixtureSealer(self.secrets);
+        std::thread::scope(|scope| {
+            scope
+                .spawn(|| {
+                    tokio::runtime::Builder::new_current_thread()
+                        .enable_all()
+                        .build()
+                        .expect("a runtime for the store's migration")
+                        .block_on(import::seal_legacy_logins(&self.db, &sealer))
+                })
+                .join()
+                .expect("the store's migration")
+        })
     }
 
     pub fn save_login(
@@ -238,6 +218,18 @@ fn config(dir: &Path, legacy: Option<PathBuf>) -> Config {
     let mut config = Config::new(dir.to_path_buf());
     config.legacy_database_path = legacy;
     config
+}
+
+struct FixtureSealer(Secrets);
+
+impl import::LoginSealer for FixtureSealer {
+    async fn available(&self) -> Result<bool, CoreError> {
+        Ok(self.0.available)
+    }
+
+    async fn seal(&self, token: &str) -> Result<String, CoreError> {
+        Ok(encrypt(token))
+    }
 }
 
 pub fn encrypt(plain: &str) -> String {

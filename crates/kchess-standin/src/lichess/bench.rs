@@ -5,6 +5,7 @@ use std::net::TcpStream;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use kchess_domain::training::openings::RUY_LOPEZ_CHIGORIN;
 use serde_json::{Value, json};
 
 use super::{Handle, Lichess, START_FEN, Session, stream};
@@ -28,18 +29,10 @@ pub(super) const BENCH_CODE: &str = "bench";
 /// How often a scripted line moves: the benchmark's line lasts its warm-up and a 30 s run.
 pub const LINE_MOVE_EVERY: Duration = Duration::from_millis(1500);
 
-/// A stand-in of its own for one benchmark scenario, playing `line` (UCI moves, each with the FEN
-/// it reaches): `Bench` signs in with the code the benchmark's login returns.
-pub fn bench(
-    script: Script,
-    line: &'static [(&'static str, &'static str)],
-) -> std::io::Result<Lichess> {
-    let moves: &'static [&'static str] = Box::leak(
-        line.iter()
-            .map(|(uci, _)| *uci)
-            .collect::<Vec<_>>()
-            .into_boxed_slice(),
-    );
+/// A stand-in of its own for one benchmark scenario, playing the benchmark's line
+/// (`RUY_LOPEZ_CHIGORIN`): `Bench` signs in with the code the benchmark's login returns.
+pub fn bench(script: Script) -> std::io::Result<Lichess> {
+    let moves: &'static [&'static str] = &RUY_LOPEZ_CHIGORIN;
     let session = Handle(Arc::new(Mutex::new(Session {
         username: BENCH_USERNAME.to_string(),
         game: script == Script::Game,
@@ -48,8 +41,20 @@ pub fn bench(
     })));
     let lichess = Lichess::start(&[])?;
     kchess_host::lock(&lichess.stand.sessions).insert(BENCH_CODE.to_string(), session);
-    *kchess_host::lock(&lichess.stand.tv_line) = (script == Script::Tv).then_some(line);
+    *kchess_host::lock(&lichess.stand.tv_line) =
+        (script == Script::Tv).then(|| line_positions(moves));
     Ok(lichess)
+}
+
+pub(super) fn line_positions(line: &[&'static str]) -> &'static [(&'static str, &'static str)] {
+    let fens = kchess_domain::replay::replay_positions(START_FEN, line);
+    Box::leak(
+        line.iter()
+            .zip(fens.into_iter().skip(1))
+            .map(|(uci, position)| (*uci, &*Box::leak(position.fen.into_boxed_str())))
+            .collect::<Vec<_>>()
+            .into_boxed_slice(),
+    )
 }
 
 /// A TV feed playing `line` from the usual start, one move every `LINE_MOVE_EVERY` from when it

@@ -1070,14 +1070,6 @@ impl PageView for TournamentsPage {
     }
 }
 
-#[cfg(any(test, feature = "test-support"))]
-pub fn open_tournament(id: &str, window: &mut Window, cx: &mut App) {
-    let id = id.to_string();
-    kchess_ui_nav::shell::show::<TournamentsPage>(window, cx, move |page, _, cx| {
-        page.show_known_event(&id, cx)
-    });
-}
-
 pub fn open_event(system: &'static str, id: &str, window: &mut Window, cx: &mut App) {
     let id = id.to_string();
     kchess_ui_nav::shell::show::<TournamentsPage>(window, cx, move |page, _, cx| {

@@ -85,12 +85,6 @@ impl OnlineSession {
         }
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    #[doc(hidden)]
-    pub fn lists_challenges(&self) -> bool {
-        !crate::tasks::lock(&self.inner.listing_challenges).is_empty()
-    }
-
     pub fn challenges(&self) -> &ChallengeInbox {
         &self.inner.challenges
     }
