@@ -54,7 +54,6 @@ apps/gpui/src/links.rs 32
 apps/gpui/src/main.rs 33
 apps/gpui/src/menu.rs 39
 apps/gpui/src/notifications/centre.rs 19
-apps/gpui/src/notifications/move_reply.rs 25
 apps/gpui/src/notifications/windows_shortcuts.rs 13
 apps/gpui/src/pages/mod.rs 4
 apps/gpui/src/palette/actions.rs 6
@@ -79,7 +78,6 @@ apps/gpui/src/window_state.rs 20
 crates/kchess-client/build.rs 2
 crates/kchess-client/src/lib.rs 14
 crates/kchess-client/src/runtime.rs 11
-crates/kchess-client/src/transport.rs 25
 crates/kchess-contracts/src/api.rs 1
 crates/kchess-contracts/src/check.rs 49
 crates/kchess-contracts/src/check/accounts.rs 23
@@ -116,7 +114,6 @@ crates/kchess-contracts/src/types/online.rs 13
 crates/kchess-contracts/src/types/puzzles.rs 50
 crates/kchess-contracts/src/types/review.rs 18
 crates/kchess-contracts/src/types/runs.rs 13
-crates/kchess-contracts/src/types/studies.rs 25
 crates/kchess-contracts/src/types/tablebase.rs 13
 crates/kchess-contracts/src/types/teams.rs 19
 crates/kchess-contracts/src/types/tests.rs 4
@@ -211,7 +208,6 @@ crates/kchess-core-lichess/src/lichess/tournaments/list.rs 23
 crates/kchess-core-lichess/src/lichess/tournaments/standings.rs 4
 crates/kchess-core-lichess/src/lichess/tournaments/swiss.rs 12
 crates/kchess-core-lichess/src/lichess/tournaments/team_battle.rs 5
-crates/kchess-core-lichess/src/lichess/watch.rs 28
 crates/kchess-core-lichess/src/lichess/watch/following.rs 17
 crates/kchess-core-lichess/src/lichess/watch/organise.rs 25
 crates/kchess-core-lichess/tests/lichess/lichess_accounts.rs 7
@@ -264,7 +260,6 @@ crates/kchess-core-voice/tests/voice/main.rs 4
 crates/kchess-core-voice/tests/voice/voice_model.rs 7
 crates/kchess-core-voice/tests/voice/voice_recognizer.rs 6
 crates/kchess-core/examples/fetch_stockfish.rs 7
-crates/kchess-core/examples/http_compression.rs 28
 crates/kchess-core/src/downloads.rs 16
 crates/kchess-core/src/facade/accounts.rs 3
 crates/kchess-core/src/facade/ai.rs 23
@@ -339,7 +334,6 @@ crates/kchess-domain/src/chesscom.rs 17
 crates/kchess-domain/src/color.rs 6
 crates/kchess-domain/src/embedded.rs 5
 crates/kchess-domain/src/gamedb/names.rs 11
-crates/kchess-domain/src/gamedb/standings.rs 28
 crates/kchess-domain/src/games/archive.rs 28
 crates/kchess-domain/src/games/otb_clock.rs 22
 crates/kchess-domain/src/games/session.rs 15
@@ -446,7 +440,6 @@ crates/kchess-page-database/src/merge.rs 6
 crates/kchess-page-database/src/player.rs 31
 crates/kchess-page-database/src/report.rs 7
 crates/kchess-page-database/src/search.rs 28
-crates/kchess-page-database/src/tests.rs 24
 crates/kchess-page-database/src/tidy.rs 11
 crates/kchess-page-history/src/account_games.rs 21
 crates/kchess-page-history/src/lichess.rs 31
@@ -469,7 +462,6 @@ crates/kchess-page-online/src/lists.rs 14
 crates/kchess-page-online/src/state/assistance.rs 10
 crates/kchess-page-online/src/state/challenges.rs 20
 crates/kchess-page-online/src/state/tests.rs 26
-crates/kchess-page-online/src/tests.rs 24
 crates/kchess-page-players/src/chesscom.rs 13
 crates/kchess-page-players/src/fide.rs 20
 crates/kchess-page-players/src/message.rs 6
@@ -514,7 +506,6 @@ crates/kchess-page-settings/src/lichess_engines.rs 6
 crates/kchess-page-settings/src/lichess_prefs.rs 13
 crates/kchess-page-settings/src/speech_model.rs 7
 crates/kchess-page-settings/src/tablebases.rs 10
-crates/kchess-page-settings/src/tests.rs 28
 crates/kchess-page-settings/src/tests/accounts.rs 7
 crates/kchess-page-settings/src/tests/choices.rs 4
 crates/kchess-page-settings/src/tests/engine.rs 3
@@ -566,7 +557,6 @@ crates/kchess-standin/src/lichess/showcase.rs 15
 crates/kchess-standin/src/lichess/social.rs 22
 crates/kchess-standin/src/lichess/studies.rs 8
 crates/kchess-standin/src/lichess/teams.rs 13
-crates/kchess-standin/src/lichess/tournaments.rs 28
 crates/kchess-ui-app/src/accounts/chesscom.rs 6
 crates/kchess-ui-app/src/accounts/details.rs 22
 crates/kchess-ui-app/src/accounts/login.rs 13
@@ -585,7 +575,6 @@ crates/kchess-ui-app/src/lib.rs 14
 crates/kchess-ui-app/src/lichess_engines.rs 15
 crates/kchess-ui-app/src/log.rs 19
 crates/kchess-ui-app/src/reviews.rs 24
-crates/kchess-ui-app/src/runs.rs 24
 crates/kchess-ui-app/src/setting_notice.rs 10
 crates/kchess-ui-app/src/slow_calls.rs 13
 crates/kchess-ui-app/src/timer.rs 6
@@ -656,7 +645,6 @@ crates/kchess-ui/src/widgets/pager.rs 16
 crates/kchess-ui/src/widgets/tests.rs 1
 crates/kchess-updater/src/log.rs 15
 crates/kchess-updater/src/patch.rs 22
-crates/kchess-updater/src/tests/tools.rs 24
 crates/kchess-upstream/src/stockfish.rs 8
 tooling/xtask/src/boundaries/apart.rs 6
 tooling/xtask/src/boundaries/beside_board.rs 5
@@ -673,7 +661,6 @@ tooling/xtask/src/deb.rs 22
 tooling/xtask/src/engines.rs 14
 tooling/xtask/src/gpui_lints/buttons.rs 8
 tooling/xtask/src/gpui_lints/drawn_through.rs 15
-tooling/xtask/src/gpui_lints/dropped_failure.rs 27
 tooling/xtask/src/gpui_lints/icon_per_label.rs 4
 tooling/xtask/src/gpui_lints/render.rs 20
 tooling/xtask/src/gpui_lints/unguarded_answer.rs 12
@@ -684,7 +671,6 @@ tooling/xtask/src/logs.rs 6
 tooling/xtask/src/main.rs 15
 tooling/xtask/src/package/binaries.rs 4
 tooling/xtask/src/package/linux.rs 20
-tooling/xtask/src/pinned.rs 27
 tooling/xtask/src/pins.rs 18
 tooling/xtask/src/review_guard.rs 19
 tooling/xtask/src/sums.rs 6

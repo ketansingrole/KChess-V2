@@ -1,6 +1,3 @@
-//! Timed runs as the core keeps them (Puzzle Rush, the practice trainers): a run to save, the
-//! best score saved, and the saved runs a page shows (`Records`).
-
 use gpui_kit::Context;
 use kchess_contracts::calls;
 use kchess_contracts::types::{
@@ -11,15 +8,10 @@ use kchess_contracts::{CoreError, Level};
 use crate::core::AppCore;
 use crate::loading::Epoch;
 
-/// The best score of a variant in a summary.
 pub fn best(summary: Option<&RunSummary>, variant: &str) -> Option<f64> {
     Some(summary?.best.get(variant)?.score)
 }
 
-/// A page's saved runs of one kind: read when it opens (`runSummary`), then the summary each save
-/// answers (`saveRun`). The core answers in any order, so only the latest request's summary is
-/// kept: the opening read answered after a save, or one save's answer after the next's, once put
-/// back a summary without the later run, and its best score and tick with it.
 #[derive(Default)]
 pub struct Records {
     summary: Option<RunSummary>,
@@ -27,7 +19,6 @@ pub struct Records {
 }
 
 impl Records {
-    /// Records that start from `summary`, already read (a lesson opened from its course).
     pub fn new(summary: Option<RunSummary>) -> Self {
         Self {
             summary,
@@ -35,26 +26,19 @@ impl Records {
         }
     }
 
-    /// The saved runs; `None` until the first answer.
     pub fn summary(&self) -> Option<&RunSummary> {
         self.summary.as_ref()
     }
 
-    /// The best score of a variant in the saved runs.
     pub fn best(&self, variant: &str) -> Option<f64> {
         best(self.summary.as_ref(), variant)
     }
 
-    /// Keep `summary`, a save's answer heard from elsewhere (a lesson's, told to its course
-    /// list): reads and saves sent before it no longer count.
     pub fn adopt(&mut self, summary: RunSummary) {
         self.requests.invalidate();
         self.summary = Some(summary);
     }
 
-    /// Read the saved runs of `kind`, unless a later read or save is sent before the answer.
-    /// `slot` finds these records in the view again; a failure is logged under `area` and the
-    /// summary shown stays.
     pub fn load<V: 'static>(
         &mut self,
         kind: RunKind,
@@ -84,9 +68,6 @@ impl Records {
         self.requests.hold(task);
     }
 
-    /// Save a finished run. Its answer is kept, and `saved` hears it (whether the run is a best,
-    /// or why it was not saved), only while no later read or save was sent: a later save's answer
-    /// holds this run too. A failure is logged under `area`; the summary shown stays.
     pub fn save<V: 'static>(
         &mut self,
         run: RunInputFields,
@@ -128,11 +109,8 @@ impl Records {
     }
 }
 
-/// One of the numbers, words and flags shown with a run's score.
 pub(crate) use kchess_contracts::types::RunDetailValue as Detail;
 
-/// A finished run of `kind` to save, with its detail (each value a number, word or flag: `87.5`,
-/// `"white"`, `true`, converted with `.into()`) in the order it is shown.
 pub fn input<const N: usize>(
     kind: RunKind,
     variant: impl Into<String>,
@@ -146,7 +124,6 @@ pub fn input<const N: usize>(
         detail: Keyed(
             detail
                 .into_iter()
-                // A number that is not one (NaN) is left out: the core refuses it.
                 .filter(|(_, value)| value.as_f64().is_none_or(f64::is_finite))
                 .map(|(name, value)| (name.to_string(), value))
                 .collect(),
@@ -154,12 +131,10 @@ pub fn input<const N: usize>(
     }
 }
 
-/// A saved run's number `name` (its accuracy, …).
 pub fn number(run: &RunRecord, name: &str) -> Option<f64> {
     run.detail.get(name)?.as_f64()
 }
 
-/// A saved run's word `name` (the side played, …).
 pub fn text<'a>(run: &'a RunRecord, name: &str) -> Option<&'a str> {
     run.detail.get(name)?.as_str()
 }
