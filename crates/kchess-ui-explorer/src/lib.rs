@@ -665,19 +665,12 @@ impl PositionExplorer {
 
     fn guess_game(&mut self, game: ExplorerGame, window: &mut Window, cx: &mut Context<Self>) {
         let call = self.game_pgn(&game.id, cx);
-        let side = if game.winner == Some(Color::Black) {
-            Color::Black
-        } else {
-            Color::White
-        };
+        let winner = game.winner;
         self.latest_guess = Some(cx.spawn_in(window, async move |_, cx| {
             let outcome = call.await;
             cx.update(|window, cx| match outcome {
                 Ok(pgn) => kchess_ui_nav::link::follow(
-                    Link::GuessMoves {
-                        pgn,
-                        side: Some(side),
-                    },
+                    Link::guess_moves_as_winner(pgn, winner),
                     window,
                     cx,
                 ),

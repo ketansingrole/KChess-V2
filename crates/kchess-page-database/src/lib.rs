@@ -1,10 +1,3 @@
-//! The Database page: the games of a game database on this computer, searched by player, side,
-//! event, years, rating, result and position, a page at a time, newest, oldest or best rated
-//! first; each opened on the analysis board. PGN files, or zip and 7z archives of them, are imported here
-//! (picked or dropped), a player's games downloaded from Lichess or Chess.com to prepare against
-//! them (`player`), and a database renamed or deleted.
-
-// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![warn(unreachable_pub)]
@@ -16,7 +9,6 @@
     )
 )]
 
-// Only for its features (`crates/kchess-hack`); naming it tells Cargo the dependency is used.
 use kchess_hack as _;
 use kchess_ui::relabel::Placeholder as _;
 use kchess_ui::space;
@@ -107,16 +99,12 @@ const STRUCTURES: [(&str, kchess_ui::text::Message); 6] = [
     ("maroczyBind", text::database::MAROCZY_BIND),
     ("stonewall", text::database::STONEWALL),
 ];
-/// The most moves a moves field takes.
 const MOST_MOVES: u32 = 600;
-/// The broadcast games: Lichess's broadcast archive, some 770 MB to download in all (2026-11).
 const MASTERS_LABEL: kchess_ui::text::Message = text::database::BROADCAST_GAMES_770_MB;
 const MASTERS_BYTES: u64 = 770 * 1024 * 1024;
-/// TCEC's engine games: its compact release, some 27 MB to download (2026-06).
 const TCEC_LABEL: kchess_ui::text::Message = text::database::ENGINE_GAMES_27_MB;
 const TCEC_BYTES: u64 = 27 * 1024 * 1024;
 
-/// What the page keeps between runs: the database shown, the order and the page size.
 fn stored(cx: &App) -> DatabasePreferences {
     prefs::get(cx).database.clone().unwrap_or_default()
 }
@@ -129,12 +117,8 @@ fn store(cx: &mut App, change: impl FnOnce(&mut DatabasePreferences)) {
 
 pub struct DatabasePage {
     focus: FocusHandle,
-    /// The database shown; the first listed when the one kept is gone.
     database: Option<String>,
-    /// The databases the picker lists (id, name), to fill it only when they change.
     listed: Vec<(String, String)>,
-    /// The games count and last change of the database the games shown were read from: when
-    /// either changes (games added, deleted or replaced), the page is read again.
     read_from: Option<(u64, i64)>,
     database_select: Entity<SelectState<Vec<Choice>>>,
     player_input: Entity<InputState>,
@@ -143,7 +127,6 @@ pub struct DatabasePage {
     from_input: Entity<InputState>,
     to_input: Entity<InputState>,
     rating_select: Entity<SelectState<Vec<Choice>>>,
-    /// The filters that replay each game, shown under the others.
     more: bool,
     min_moves_input: Entity<InputState>,
     max_moves_input: Entity<InputState>,
@@ -159,23 +142,15 @@ pub struct DatabasePage {
     min_elo: Option<u32>,
     sort: GameDbSort,
     result: Option<GameDbResult>,
-    /// Only the games that reached this position (a FEN), from the analysis board.
     position: Option<String>,
     page: usize,
     page_size: usize,
     games: Vec<GameDbRow>,
     total: usize,
-    /// `gameDbGames`'s load: answers to an earlier page or filter are dropped.
     loading: Loading,
-    /// The search last sent, until it failed: typing that leaves it as it was (a year half
-    /// typed) does not send it again.
     asked: Option<GameDbQueryFields>,
-    /// Typing's wait for it to settle (`player_search::SEARCH_WAIT`), replaced at each key.
     typing: Option<Task<()>>,
-    /// Its games were refused while help was held back: listed once it is lent.
     refused: Refused,
-    /// The game asked for last to guess the moves of, until it opens: replaced, an earlier one
-    /// asked for answers to no one. Game A asked for, then game B, once opened B and then A.
     guessing: Option<Task<()>>,
     rows: ListState,
     _subscriptions: Vec<Subscription>,
@@ -380,7 +355,6 @@ impl DatabasePage {
     }
 }
 
-/// What the page offers to Quick Pick and the menus.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
     Import,
@@ -498,7 +472,6 @@ impl PageView for DatabasePage {
     }
 }
 
-/// Opens game `row` of database `database` on the analysis board.
 pub(crate) fn open_game(database: String, row: &GameDbRow, window: &mut Window, cx: &mut App) {
     open_game_by_id(
         database,
@@ -510,7 +483,6 @@ pub(crate) fn open_game(database: String, row: &GameDbRow, window: &mut Window, 
     );
 }
 
-/// Opens game `game` of database `database`, between `white` and `black`, on the analysis board.
 fn open_game_by_id(
     database: String,
     game: u64,
@@ -522,8 +494,6 @@ fn open_game_by_id(
     kchess_ui_board::analysis::open_database_game(database, game, white, black, window, cx);
 }
 
-/// The Database page with the table of game `game`'s event `event` from database `database`
-/// (the screenshots).
 #[cfg(feature = "test-support")]
 pub fn event_table(database: String, game: u64, event: String, window: &mut Window, cx: &mut App) {
     kchess_ui_nav::shell::show::<DatabasePage>(window, cx, move |_, window, cx| {
@@ -531,12 +501,10 @@ pub fn event_table(database: String, game: u64, event: String, window: &mut Wind
     });
 }
 
-/// Import a PGN file dropped on the Database page, once the disk has room for it.
 pub fn import_dropped(path: std::path::PathBuf, window: &mut Window, cx: &mut App) {
     game_db::import_with_room(path, window, cx);
 }
 
-/// Download the broadcast games (or their newer months), once the disk has room for them.
 pub(crate) fn install_masters(window: &mut Window, cx: &mut App) {
     game_db::with_room(
         Some(MASTERS_BYTES),
@@ -550,7 +518,6 @@ pub(crate) fn install_masters(window: &mut Window, cx: &mut App) {
     );
 }
 
-/// Download TCEC's engine games, once the disk has room for them.
 pub(crate) fn install_tcec(window: &mut Window, cx: &mut App) {
     game_db::with_room(
         Some(TCEC_BYTES),
