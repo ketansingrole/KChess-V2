@@ -42,6 +42,10 @@ A real-time game Lichess starts beside the board's game (`Started::ListedOnly`) 
 `started_elsewhere` and locks help until it ends, as a game the Board API cannot play does;
 otherwise the board's game ending would lend help in the middle of it.
 
+The lock is reported on each change and once: locked while the check runs, still locked when it
+fails, lent once a check finds no game (the failed check of the Context is a regression of
+2026-11-20).
+
 ## Consequences
 Every path that ends a live or protected game must call `refresh_assistance` after releasing the
 state lock. A new reader of whether help is blocked inside the hook must read it under the turn.
@@ -52,3 +56,4 @@ told.
 - `crates/kchess-core-lichess/src/lichess/online/session/play.rs`: `OnlineSession::begin_game`, `OnlineSession::on_game_event`, `OnlineSession::started_elsewhere`, `OnlineSession::open_queued`, `OnlineSession::refresh_assistance`, `OnlineSession::run_state_hook`, `OnlineSession::report_assistance`, `OnlineSession::assistance`
 - `crates/kchess-core-lichess/src/lichess/online/state.rs`: `State::stream_ended`, `State::started_elsewhere`, `State::finished_elsewhere`
 - `crates/kchess-core-lichess/src/lichess/online/session.rs`: `OnlineSession::on_event_stream`
+- `crates/kchess-core-lichess/tests/lichess/lichess_online.rs`: `each_change_of_the_assistance_lock_is_reported_once`

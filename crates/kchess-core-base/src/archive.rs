@@ -1,43 +1,28 @@
-//! Unpacking the verified downloads (`engine::managed` and `voice`) and their SHA-256 digests.
-//! Only regular files and folders are written, each strictly inside the target folder and within
-//! a size budget; links, devices and absolute or `..` paths fail the whole extraction.
-
 use std::fs;
 use std::io::{self, Read, Seek};
 use std::path::{Component, Path, PathBuf};
 
 use tokio_util::sync::CancellationToken;
 
-/// Where and how much an archive may unpack.
 pub struct Unpack<'a> {
     pub root: &'a Path,
-    /// The bytes the files may take in all.
     pub budget: u64,
-    /// When given, every file must be under this folder (`name/`); folders outside it are
-    /// skipped.
     pub prefix: Option<&'a str>,
-    /// Stops the extraction at the next member.
     pub cancel: Option<&'a CancellationToken>,
 }
 
-/// Why an archive was not unpacked.
 #[derive(Debug)]
 pub enum Refusal {
-    /// The archive cannot be read.
     Unreadable(String),
     Link,
     UnsafePath,
-    /// A device, a FIFO or another entry that is neither a file nor a folder.
     Unsupported,
-    /// A file outside the required prefix.
     Outside,
     TooLarge,
     Cancelled,
-    /// Writing a member failed.
     Io(io::Error),
 }
 
-/// Unpacks a zip; the number of files written.
 pub fn unpack_zip(reader: impl Read + Seek, to: &Unpack) -> Result<usize, Refusal> {
     let unreadable = |cause: zip::result::ZipError| Refusal::Unreadable(cause.to_string());
     let mut archive = zip::ZipArchive::new(reader).map_err(unreadable)?;
@@ -58,7 +43,6 @@ pub fn unpack_zip(reader: impl Read + Seek, to: &Unpack) -> Result<usize, Refusa
     Ok(writer.files)
 }
 
-/// Unpacks a tar stream; the number of files written.
 pub fn unpack_tar(reader: impl Read, to: &Unpack) -> Result<usize, Refusal> {
     let unreadable = |cause: io::Error| Refusal::Unreadable(cause.to_string());
     let mut archive = tar::Archive::new(reader);
@@ -140,11 +124,7 @@ impl<'a> Writer<'a> {
     }
 }
 
-/// A member name as a path inside the archive root. Absolute paths, `..`, drive prefixes and
-/// backslashes (a separator on Windows) are refused (`None`); `.` components are dropped.
 pub fn safe_relative(name: &str) -> Option<PathBuf> {
-    // A backslash is a separator on Windows, and a colon there names a drive or an NTFS
-    // alternate data stream (`kchess.exe:hidden`).
     if name.contains('\\') || (cfg!(windows) && name.contains(':')) {
         return None;
     }
@@ -159,21 +139,19 @@ pub fn safe_relative(name: &str) -> Option<PathBuf> {
     Some(relative)
 }
 
-/// `S_IFLNK` in the Unix mode bits of an archive entry marks a symbolic link.
+const S_IFMT: u32 = 0o170000;
+const S_IFLNK: u32 = 0o120000;
+
 fn is_symlink_mode(mode: u32) -> bool {
-    mode & 0o170000 == 0o120000
+    mode & S_IFMT == S_IFLNK
 }
 
-/// The outcome of `write_member`.
 #[derive(Debug, PartialEq, Eq)]
 enum Member {
     Written,
-    /// The member expands beyond the remaining budget; nothing more is kept from it.
     OverBudget,
 }
 
-/// Write one regular file under `root`, creating its parent folders. Its bytes are charged to
-/// `budget`, the bytes the archive may still expand to; a member larger than that is not kept.
 fn write_member(
     root: &Path,
     relative: &Path,
