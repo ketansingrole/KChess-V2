@@ -23,3 +23,6 @@ variant by its own rules; the tests `analyze_reads_moves_and_keeps_their_history
 
 ## Where
 - `apps/cli/src/main.rs`: `analysis_request`, `variant_analysis_request`, `standard_analysis_request`, `three_lines`
+- `apps/cli/src/play.rs`: `computer_game` (a `play` variant with rules other than standard
+  chess's is played by Fairy-Stockfish, so Stockfish not being ready does not stop it; the core
+  says so if Fairy-Stockfish is missing)

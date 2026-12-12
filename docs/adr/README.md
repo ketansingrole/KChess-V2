@@ -586,6 +586,14 @@ the old one's status `Superseded by NNNN`.
 | [0580](0580-running-in-the-background.md) | Closing the last window keeps KChess running only where something shows it runs |
 | [0581](0581-sidebar-lichess-game-mark.md) | The Lichess game's mark is a dot in a round halo beside Play, and a ringed dot on the rail icon's corner |
 | [0582](0582-frame-benchmark-drives-and-measures-the-app.md) | The frame benchmark drives the app through its own methods and measures what a person meets |
+| [0583](0583-core-error-message-detail-and-cause.md) | A core error tells a person its message, the log its detail, and keeps its cause in-process only |
+| [0584](0584-core-host-requests-bounded-and-answered-by-the-asked-client.md) | A core's host request is bounded, refused once the core closes, forgotten however its wait ends, and answered only by the client it was sent to |
+| [0585](0585-engine-wire-meanings.md) | Engine lines are scored from White's side, an analysis sends its history, and the engine status's empty fields have a meaning |
+| [0586](0586-lookups-wire-meanings.md) | The position lookups' wire types carry Lichess's verdicts, each database's filters and meanings of absence |
+| [0587](0587-app-shortcuts-follow-each-platform.md) | The app's shortcuts take each platform's own keys, bound through `KeyBinding::load` |
+| [0588](0588-window-actions-run-after-dispatch.md) | An action on the window in front runs just after the dispatch that brought it |
+| [0589](0589-closing-a-window-saves-first-and-only-kchess-quits.md) | Closing a window saves first, and only KChess decides that closing the last one quits |
+| [0590](0590-title-bar-update-button.md) | The title bar's update button stays out of a real-time game and keeps its right edge still |
 | [0591](0591-study-commands-newer-than-the-rules-corpus.md) | Study commands added after the rules corpus was recorded are told apart before the recorded ones |
 | [0592](0592-database-guess-latest-game-wins.md) | The Database page opens only the game asked for last to guess its moves |
 | [0593](0593-app-follows-each-platforms-app-lifecycle.md) | The app opens no console on Windows and lives on without a window on macOS |
