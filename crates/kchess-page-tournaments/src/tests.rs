@@ -365,3 +365,18 @@ fn scrolling_the_schedule_keeps_the_legend_in_place(cx: &mut gpui_kit::TestAppCo
     assert_eq!(after.0, before.0);
     assert!(after.1 < before.1);
 }
+
+#[gpui_kit::test]
+fn forward_restores_the_event_and_its_system(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_ui_nav::page::PageView as _;
+    let mut tournaments = open(cx, &[ACCOUNT], false);
+    tournaments.open_event("swiss", SWISS);
+    tournaments.on_page(|page, window, cx| {
+        page.step(-1, window, cx);
+        assert!(page.open.is_none());
+        page.step(1, window, cx);
+        let event = page.open.as_ref().expect("restored tournament");
+        assert_eq!(event.id, SWISS);
+        assert_eq!(event.system, "swiss");
+    });
+}

@@ -58,6 +58,7 @@ impl PlayersPage {
         if fide == self.fide_search {
             return;
         }
+        self.redo = None;
         self.fide_search = fide;
         // A Chess.com player open goes with its search.
         self.chesscom = None;
@@ -112,6 +113,7 @@ impl PlayersPage {
             return;
         }
         // A FIDE player replaces a Lichess one, and any look-up of one on its way.
+        self.redo = None;
         self.profile_loading.stop();
         self.profile = None;
         self.names.clear();

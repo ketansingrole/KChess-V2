@@ -56,6 +56,7 @@ pub struct TeamsPage {
     updates_page: usize,
     updates_loading: Loading,
     view: TeamView,
+    redo: Option<String>,
     focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
@@ -187,6 +188,7 @@ impl TeamsPage {
             updates_page: 0,
             updates_loading: Loading::default(),
             view: TeamView::default(),
+            redo: None,
             focus: cx.focus_handle(),
             _subscriptions: subscriptions,
         }
@@ -288,6 +290,7 @@ impl TeamsPage {
     }
 
     pub(crate) fn show_team(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.redo = None;
         if self.view.id.as_deref() != Some(id) {
             self.view.reset(Some(id.to_string()));
         }
@@ -487,7 +490,12 @@ impl PageView for TeamsPage {
     type Action = std::convert::Infallible;
 
     fn can_step(&self, direction: kchess_ui_nav::swipe::Direction, _cx: &App) -> bool {
-        direction < 0 && self.view.id.is_some()
+        let open = self.view.id.is_some();
+        if direction < 0 {
+            open
+        } else {
+            !open && self.redo.is_some()
+        }
     }
 
     fn step(
@@ -496,8 +504,14 @@ impl PageView for TeamsPage {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.can_step(direction, cx) {
+        if !self.can_step(direction, cx) {
+            return;
+        }
+        if direction < 0 {
+            self.redo = self.view.id.clone();
             self.close_team(cx);
+        } else if let Some(saved) = self.redo.take() {
+            self.show_team(&saved, cx);
         }
     }
 

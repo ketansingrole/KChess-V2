@@ -174,6 +174,7 @@ pub struct TournamentsPage {
     loading: kchess_ui_app::loading::Loading,
     joined: Entity<Live<calls::JoinedTournaments>>,
     open: Option<Open>,
+    redo: Option<(String, String)>,
     password: Entity<InputState>,
     acting: kchess_ui_app::loading::Loading,
     saving_trf: bool,
@@ -256,6 +257,7 @@ impl TournamentsPage {
             loading: Default::default(),
             joined,
             open: None,
+            redo: None,
             password,
             acting: Default::default(),
             saving_trf: false,
@@ -349,6 +351,7 @@ impl TournamentsPage {
     }
 
     pub(crate) fn show_event(&mut self, system: &str, id: &str, cx: &mut Context<Self>) {
+        self.redo = None;
         let same = self
             .open
             .as_ref()
@@ -1027,7 +1030,12 @@ impl PageView for TournamentsPage {
     type Action = Action;
 
     fn can_step(&self, direction: kchess_ui_nav::swipe::Direction, _cx: &App) -> bool {
-        direction < 0 && self.open.is_some()
+        let open = self.open.is_some();
+        if direction < 0 {
+            open
+        } else {
+            !open && self.redo.is_some()
+        }
     }
 
     fn step(
@@ -1036,8 +1044,17 @@ impl PageView for TournamentsPage {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.can_step(direction, cx) {
+        if !self.can_step(direction, cx) {
+            return;
+        }
+        if direction < 0 {
+            self.redo = self
+                .open
+                .as_ref()
+                .map(|event| (event.system.clone(), event.id.clone()));
             self.close_event(cx);
+        } else if let Some(saved) = self.redo.take() {
+            self.show_event(&saved.0, &saved.1, cx);
         }
     }
 

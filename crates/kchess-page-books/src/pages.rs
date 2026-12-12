@@ -70,6 +70,7 @@ impl BooksPage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.redo = None;
         let opened = cx.background_spawn({
             let path = path.clone();
             async move { book::open(&path) }

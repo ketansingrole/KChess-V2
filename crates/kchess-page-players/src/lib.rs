@@ -119,6 +119,11 @@ fn follow(name: String, window: &mut Window, cx: &mut App) {
     });
 }
 
+enum PlayerTarget {
+    Online(GameSite, String),
+    Fide(u64),
+}
+
 pub struct PlayersPage {
     site: GameSite,
     chesscom: Option<kchess_contracts::types::ChesscomPlayer>,
@@ -126,6 +131,7 @@ pub struct PlayersPage {
     list_scroll: widgets::NestedScroll,
     input: Entity<InputState>,
     profile: Option<LichessUser>,
+    redo: Option<PlayerTarget>,
     status: Option<UserPresence>,
     perf: String,
     perf_select: Entity<SelectState<Vec<Choice>>>,
@@ -300,6 +306,7 @@ impl PlayersPage {
             list_scroll: widgets::NestedScroll::new(),
             input,
             profile: None,
+            redo: None,
             status: None,
             perf: "blitz".into(),
             perf_select,
@@ -452,12 +459,17 @@ impl PlayersPage {
     fn show_leaderboard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.profile_loading.stop();
         self.profile = None;
+        self.chesscom = None;
         self.fide_loading.stop();
         self.fide = None;
         self.names.clear();
         self.input
             .update(cx, |input, cx| input.set_value("", window, cx));
-        if self.board.is_none() && self.tops.is_none() && !self.board_loading.busy() {
+        if self.site == GameSite::Lichess
+            && self.board.is_none()
+            && self.tops.is_none()
+            && !self.board_loading.busy()
+        {
             self.load_board(cx);
         }
         cx.notify();
@@ -481,6 +493,7 @@ impl PlayersPage {
             cx.notify();
             return;
         }
+        self.redo = None;
         let turn = self.profile_loading.start();
         self.fide_loading.stop();
         self.fide = None;
@@ -1060,9 +1073,12 @@ impl PageView for PlayersPage {
     type Action = Action;
 
     fn can_step(&self, direction: kchess_ui_nav::swipe::Direction, cx: &App) -> bool {
-        direction < 0
-            && (self.profile.is_some() || self.fide.is_some())
-            && kchess_ui_app::network::online(cx)
+        let open = self.profile.is_some() || self.fide.is_some() || self.chesscom.is_some();
+        if direction < 0 {
+            open
+        } else {
+            !open && self.redo.is_some() && kchess_ui_app::network::online(cx)
+        }
     }
 
     fn step(
@@ -1071,8 +1087,28 @@ impl PageView for PlayersPage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.can_step(direction, cx) {
+        if !self.can_step(direction, cx) {
+            return;
+        }
+        if direction < 0 {
+            self.redo = self
+                .fide
+                .as_ref()
+                .map(|player| PlayerTarget::Fide(player.id))
+                .or_else(|| {
+                    self.shown_name()
+                        .map(|name| PlayerTarget::Online(self.site, name))
+                });
             self.show_leaderboard(window, cx);
+        } else if let Some(saved) = self.redo.take() {
+            match saved {
+                PlayerTarget::Fide(id) => self.show_fide(id, window, cx),
+                PlayerTarget::Online(site, name) => {
+                    self.choose_fide(false, window, cx);
+                    self.choose_site(site, window, cx);
+                    self.pick_name(name, window, cx);
+                }
+            }
         }
     }
 
