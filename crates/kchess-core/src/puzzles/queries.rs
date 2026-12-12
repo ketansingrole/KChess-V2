@@ -64,25 +64,24 @@ pub(crate) fn read_status(db: &Connection, busy: bool) -> Result<PuzzleDbStatus>
     struct Meta {
         imported_at: i64,
         count: i64,
-        bytes: i64,
     }
     let mut statement = db
-        .prepare("SELECT importedAt, count, bytes FROM puzzle_meta WHERE id = 1")
+        .prepare("SELECT importedAt, count FROM puzzle_meta WHERE id = 1")
         .sql()?;
     let meta = statement
         .query_row([], |row| {
             Ok(Meta {
                 imported_at: row.get(0)?,
                 count: row.get(1)?,
-                bytes: row.get(2)?,
             })
         })
         .optional()
         .sql()?;
+    let installed = meta.as_ref().is_some_and(|meta| meta.count > 0);
     Ok(PuzzleDbStatus {
-        installed: meta.as_ref().is_some_and(|meta| meta.count > 0),
+        installed,
         count: meta.as_ref().map_or(0, |meta| meta.count),
-        bytes: meta.as_ref().map_or(0, |meta| meta.bytes),
+        bytes: if installed { file_bytes(db)? } else { 0 },
         imported_at: meta.as_ref().map(|meta| meta.imported_at),
         busy,
     })
@@ -109,7 +108,6 @@ fn write_sample(
 ) -> Result<usize> {
     db.execute_batch("DELETE FROM puzzles").sql()?;
     let mut count: usize = 0;
-    let mut bytes: i64 = 0;
     for row in rows {
         if puzzle_from_db(row).is_none() {
             continue;
@@ -132,9 +130,6 @@ fn write_sample(
             ])
             .sql()?;
         count += changes;
-        if changes > 0 {
-            bytes += i64::try_from(stored_text_bytes(row)).unwrap_or(i64::MAX);
-        }
     }
     if count == 0 {
         return Err(CoreError::new(
@@ -147,15 +142,20 @@ fn write_sample(
         ));
     }
     db.execute(
-        "INSERT OR REPLACE INTO puzzle_meta (id, importedAt, count, bytes) VALUES (1, ?, ?, ?)",
-        params![now_ms(), i64::try_from(count).unwrap_or(i64::MAX), bytes],
+        "INSERT OR REPLACE INTO puzzle_meta (id, importedAt, count) VALUES (1, ?, ?)",
+        params![now_ms(), i64::try_from(count).unwrap_or(i64::MAX)],
     )
     .sql()?;
     Ok(count)
 }
 
-fn stored_text_bytes(row: &DbPuzzle) -> usize {
-    row.id.len() + row.fen.len() + row.moves.len() + row.themes.len() + row.openings.len() + 24
+fn file_bytes(db: &Connection) -> Result<i64> {
+    db.query_row(
+        "SELECT page_count * page_size FROM pragma_page_count(), pragma_page_size()",
+        [],
+        |row| row.get(0),
+    )
+    .sql()
 }
 
 pub(crate) fn clear_stored(db: &Connection) -> Result<()> {
@@ -606,7 +606,7 @@ mod tests {
     }
 
     #[test]
-    fn store_sample_drops_unplayable_rows_and_counts_bytes() {
+    fn store_sample_drops_unplayable_rows_and_reports_the_files_size() {
         let db = Connection::open_in_memory().expect("in-memory database");
         create_schema(&db).expect("schema");
         let mut bad_move = row("bad", 1200.0, "mate");
@@ -615,15 +615,19 @@ mod tests {
         no_solution.moves = "e2e4".to_string();
         let good = row("good", 1200.0, "mate");
         let count =
-            store_sample(&db, &[bad_move, no_solution, good.clone()], &|| false).expect("store");
+            store_sample(&db, &[bad_move, no_solution, good], &|| false).expect("store");
         assert_eq!(count, 1);
         let status = read_status(&db, false).expect("status");
         assert!(status.installed);
         assert_eq!(status.count, 1);
-        assert_eq!(
-            status.bytes,
-            (good.id.len() + good.fen.len() + good.moves.len() + good.themes.len() + 24) as i64
-        );
+        let pages: i64 = db
+            .query_row("PRAGMA page_count", [], |row| row.get(0))
+            .expect("pages");
+        let page: i64 = db
+            .query_row("PRAGMA page_size", [], |row| row.get(0))
+            .expect("page size");
+        assert!(pages > 1);
+        assert_eq!(status.bytes, pages * page);
     }
 
     #[test]

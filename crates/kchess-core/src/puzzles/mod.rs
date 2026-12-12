@@ -382,13 +382,13 @@ impl PuzzleService {
         let counted = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let count = Arc::clone(&counted);
         let sampling =
-            tokio::task::spawn_blocking(move || -> Result<(Vec<queries::DbPuzzle>, usize)> {
+            tokio::task::spawn_blocking(move || -> Result<Vec<queries::DbPuzzle>> {
                 let mut sampler = Sampler::new(Random::new(seed()));
                 crate::zst::decode(crate::zst::ChannelReader::new(receive), |chunk| {
                     sampler.push(chunk).map_err(|e| {
                         std::io::Error::new(std::io::ErrorKind::InvalidData, e.english())
                     })?;
-                    count.store(sampler.count(), Ordering::Relaxed);
+                    count.store(sampler.rating_bucket_rows(), Ordering::Relaxed);
                     Ok(())
                 })
                 .map_err(|e| {
@@ -412,7 +412,7 @@ impl PuzzleService {
                         game_id: row.game_id.clone(),
                     })
                     .collect();
-                Ok((rows, sampler.count()))
+                Ok(rows)
             });
         let fed: Result<()> = async {
             while let Some(chunk) = body.next().await? {
@@ -431,16 +431,15 @@ impl PuzzleService {
             CoreError::new(kchess_contracts::said::PUZZLE_SERVICE_STOPPED_RETRY_THE_OPERATION)
         })?;
         fed?;
-        let (rows, kept) = sampled?;
+        let rows = sampled?;
         if download.cancel.is_cancelled() {
             return Err(cancelled());
         }
-        progress.report(Phase::Importing, kept, true);
+        progress.report(Phase::Importing, rows.len(), true);
         let cancel = download.cancel.clone();
         self.inner
             .with_db(move |db| queries::store_sample(db, &rows, &|| cancel.is_cancelled()))
-            .await?;
-        Ok(kept)
+            .await
     }
 }
 
@@ -556,6 +555,7 @@ mod tests {
         let status = puzzles.install(url).await.unwrap();
         assert!(status.installed);
         assert_eq!(status.count, 3);
+        assert!(status.bytes > 0);
         assert!(!status.busy);
         assert!(status.imported_at.is_some());
         let phases = phases(&host);
