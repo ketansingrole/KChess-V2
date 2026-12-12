@@ -1,18 +1,14 @@
-//! `Import a study`: its dialog, and the chapters and name read from the PGN pasted in it.
-
 use super::*;
 use kchess_ui::dialog_size::DialogSize;
 use kchess_ui::space;
 use kchess_ui::text;
 use kchess_ui::theme::font;
 
-/// Why an import was refused.
 pub(super) const INVALID_IMPORT: kchess_ui::text::Message =
     text::studies::PASTE_VALID_PGN_WITH_UP_TO;
 pub(super) const VARIANT_IMPORT: kchess_ui::text::Message =
     text::studies::A_CHAPTER_IS_IN_A_VARIANT;
 
-/// An import's chapters: each game named by its `ChapterName`, or numbered.
 pub(super) fn import_chapters(
     text: &str,
 ) -> Result<Vec<(String, String)>, kchess_ui::text::Message> {
@@ -31,11 +27,7 @@ pub(super) fn import_chapters(
             (name, game.pgn)
         })
         .collect();
-    // A game read under rules other than its own would show positions it never had.
-    if chapters
-        .iter()
-        .any(|(_, pgn)| !crate::game::pgn_analysable(pgn))
-    {
+    if any_not_analysable(&chapters) {
         return Err(VARIANT_IMPORT);
     }
     let valid = !chapters.is_empty()
@@ -50,7 +42,12 @@ pub(super) fn import_chapters(
     }
 }
 
-/// An imported study's name when none is given: its players, else its event.
+fn any_not_analysable(chapters: &[(String, String)]) -> bool {
+    chapters
+        .iter()
+        .any(|(_, pgn)| !crate::game::pgn_analysable(pgn))
+}
+
 pub(super) fn import_name(first: &str) -> Option<String> {
     let tree = TreeNode::from_pgn(first)?;
     let header = |key: &str| {
@@ -72,8 +69,6 @@ impl StudiesPage {
         Self::open_import_with(None, window, cx);
     }
 
-    /// The import dialog holding `pgn` already, as a file of several games dropped on the window
-    /// offers it.
     pub fn open_import_with(pgn: Option<String>, window: &mut Window, cx: &mut App) {
         let import = cx.new(|cx| ImportStudy::new(window, cx));
         if let Some(pgn) = pgn {
@@ -92,12 +87,10 @@ impl StudiesPage {
     }
 }
 
-/// `Import a study`: a name (taken from the PGN when left empty) and PGN chapters.
 pub(super) struct ImportStudy {
     name: Entity<InputState>,
     text: Entity<TextareaState>,
     error: Option<kchess_contracts::said::Said>,
-    /// The study is being saved: Import again would save it a second time.
     saving: bool,
     _subscription: Subscription,
 }

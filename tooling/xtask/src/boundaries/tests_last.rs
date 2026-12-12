@@ -1,10 +1,5 @@
-//! Tests come last in every file, so `shipped` reads all of a file's code.
-
 use super::*;
 
-/// Each item of `files` after a test module, as `path:line` of its first line: code after the
-/// tests is code the boundary rules above do not read (`shipped`), and code a reader of the file
-/// looks for above them. Further test modules may follow.
 fn code_after_tests(files: &[(String, String)]) -> Vec<String> {
     let mut found = Vec::new();
     for (path, text) in files {
@@ -20,7 +15,6 @@ fn code_after_tests(files: &[(String, String)]) -> Vec<String> {
                 index = module_end(&lines, index + 2);
             } else if tested && starts_item(line) {
                 found.push(format!("{path}:{}", index + 1));
-                // Its other attributes and its first line are the same item.
                 while lines.get(index).is_some_and(|line| line.starts_with("#[")) {
                     index += 1;
                 }
@@ -31,8 +25,6 @@ fn code_after_tests(files: &[(String, String)]) -> Vec<String> {
     found
 }
 
-/// The line that closes a module whose body starts at `from`: the first `}` at the left edge
-/// outside a raw string (tests hold whole sources in `r#"…"#`, closings and all).
 fn module_end(lines: &[&str], from: usize) -> usize {
     let mut raw = false;
     for (index, line) in lines.iter().enumerate().skip(from) {
@@ -47,12 +39,10 @@ fn module_end(lines: &[&str], from: usize) -> usize {
     lines.len()
 }
 
-/// Whether `line` begins an item at the top of a file: code, not a comment, a blank or a closing.
 fn starts_item(line: &str) -> bool {
     !line.is_empty() && !line.starts_with([' ', '\t', '}', ')', ']']) && !line.starts_with("//")
 }
 
-/// Tests come last in every file of the workspace, so `shipped` reads all of a file's code.
 #[test]
 fn every_test_module_comes_after_the_code() {
     let repo = root();

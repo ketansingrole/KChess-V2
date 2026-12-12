@@ -69,3 +69,6 @@ unit may use.
 ## Where
 - `tooling/xtask/src/superseded.rs`: `current`, `unit`, `droppable`, `removed`, `LEFT_BEHIND`, `session_start`, `cache_superseded`, `flat`, `nested`, `plan`
 - `tooling/xtask/src/sweep.rs`: `superseded`
+- `tooling/xtask/tests/commands.rs`: `replaced_build` (the `.fingerprint`/`deps` layout),
+  `replaced_nested_build` (the Cargo 1.100 layout: each build under `build/<package>/<hash>` beside
+  its `fingerprint`, the profile folder known by Cargo's lock)

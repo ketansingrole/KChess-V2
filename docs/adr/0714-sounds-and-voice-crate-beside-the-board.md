@@ -21,3 +21,4 @@ path and make a cycle with the re-export. Code that needs the board stays in the
 ## Where
 - `crates/kchess-ui-audio/src/lib.rs`: crate root
 - `crates/kchess-ui-board/src/lib.rs`: `pub use kchess_ui_audio::{SpaceTalks, microphone, sound, voice}`
+- `tooling/xtask/src/boundaries/beside_board.rs`: `BESIDE_THE_BOARD`

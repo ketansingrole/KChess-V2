@@ -1,14 +1,5 @@
-//! The crates the app is built from compile for the app's tests as for their own: no item
-//! but a test module is compiled only for a crate's own tests.
-
 use super::*;
 
-/// Each item of a UI crate the app is built from compiled only for that crate's own tests, as
-/// `path:line`: the app's tests build the crate without `cfg(test)`, so such an item is missing
-/// from them. A test module is the only test-only item; anything the app's tests use sits behind
-/// the crate's `test-support` feature as well, or `real-core`, which turns `test-support` on and
-/// adds a real core for the crates' own tests (the app's tests embed theirs). History's `search_lichess`, test-only on macOS,
-/// failed only the macOS build (2026-11-19), and a `cfg(test)` check once went quiet unseen.
 fn test_only_items(files: &[(String, String)]) -> Vec<String> {
     let mut found = Vec::new();
     for (path, text) in files {
@@ -26,7 +17,6 @@ fn test_only_items(files: &[(String, String)]) -> Vec<String> {
                 .iter()
                 .map(|next| next.trim())
                 .find(|next| !next.starts_with("#["));
-            // A test module at any visibility: `pub(crate)` where the crate's other tests read it.
             let module = item.is_some_and(|item| {
                 ["mod ", "pub mod ", "pub(crate) mod "]
                     .iter()

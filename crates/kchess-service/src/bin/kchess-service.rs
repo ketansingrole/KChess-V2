@@ -1,10 +1,3 @@
-//! `kchess-service serve --profile <dir> [--config <json>] [--idle-ms <ms>]`: the shared core
-//! of one KChess profile. `kchess-service version` prints the release and protocol a client of
-//! this build sends (`docs/shared-core.md`). Apps start it through
-//! `kchess_service::connect_or_start`; it stops on its own once no app has used it for the idle
-//! period.
-
-// A failure is an answer, never a panic: no `unwrap` or `expect` outside tests (`check`).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 #![cfg_attr(not(test), warn(clippy::too_many_lines))]
 #![cfg_attr(
@@ -23,10 +16,8 @@ use kchess_core::Config;
 use kchess_service::protocol::StartReport;
 use kchess_service::server::{ServeOptions, start};
 
-/// The default wait after the last client leaves (a window reloading, an app restarting).
-const IDLE: Duration = Duration::from_secs(10);
+const IDLE_AFTER_LAST_CLIENT: Duration = Duration::from_secs(10);
 
-/// What `version` prints: what a client of this build sends in `hello`.
 #[derive(serde::Serialize)]
 struct Version<R, P> {
     release: R,
@@ -37,7 +28,6 @@ fn main() -> std::process::ExitCode {
     let mut args = std::env::args().skip(1);
     match args.next().as_deref() {
         Some("serve") => {}
-        // What a client of this build sends in `hello`.
         Some("version") => {
             let version = Version {
                 release: kchess_service::protocol::release(),
@@ -109,7 +99,8 @@ struct Serve {
 }
 
 fn serve_arguments(mut args: impl Iterator<Item = String>) -> Result<Serve, String> {
-    let (mut profile, mut config, mut idle, mut runtime) = (None, Config::default(), IDLE, None);
+    let (mut profile, mut config, mut idle, mut runtime) =
+        (None, Config::default(), IDLE_AFTER_LAST_CLIENT, None);
     while let Some(flag) = args.next() {
         let value = args.next();
         match (flag.as_str(), value) {

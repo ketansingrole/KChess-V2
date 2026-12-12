@@ -720,6 +720,13 @@ the old one's status `Superseded by NNNN`.
 | [0718](0718-online-chat-docked-over-the-game.md) | The online game chat is a dock over the page's bottom corner, its unread count kept outside drawing |
 | [0719](0719-voice-attempt-wire-meanings.md) | A logged voice phrase's wire fields carry fixed meanings |
 | [0720](0720-database-page-download-row.md) | The Database page's download row keeps three weights, and Manage is always in it |
+| [0721](0721-shell-and-lists-build-beside-the-board.md) | The shell and the lists build beside the board, so whether a page has the keys is decided without it |
+| [0722](0722-reentrant-update-lint-skips-async.md) | The reentrant-update lint ignores async closures and blocks inside an update |
+| [0723](0723-setting-undo-notice-autohides.md) | A setting's Undo notice hides on its own |
+| [0724](0724-xtask-test-only-items.md) | A crate the app's tests build holds no test-only item but a test module |
+| [0725](0725-watch-page-retry-and-toolbar-row.md) | The Watch page offers a retry only for a feed that dropped, and gives an open broadcast's toolbar its own row |
+| [0726](0726-lichess-race-results-reload.md) | A running Lichess race's results are read again a second after it ends |
+| [0727](0727-kchess-page-analysis-chart-rounded-corners.md) | The evaluation chart rounds its own corners |
 | [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

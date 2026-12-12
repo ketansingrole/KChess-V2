@@ -1,13 +1,7 @@
-//! The keys bound to an action, as the app shows them: "⇧⌘P" on macOS, "Ctrl+Shift+P" elsewhere.
-
 use gpui_kit::{Action, App, FocusHandle, KeyBinding, Modifiers, Window};
 
-/// The key context a board's element (`kchess_ui_board::board`) carries while it has the keys.
 pub const BOARD_CONTEXT: &str = "ChessBoard";
 
-/// Whether a page's keys reach it: the page itself has them, or the board on it does (a board
-/// takes the arrows, Enter, Space and Escape and passes every other key on to its page). Here
-/// rather than with the board, so the shell (`kchess_ui_nav::page`) asks it without the board.
 pub fn page_has_keys(page: &FocusHandle, window: &Window, cx: &App) -> bool {
     page.is_focused(window)
         || (page.contains_focused(window, cx)
@@ -17,9 +11,6 @@ pub fn page_has_keys(page: &FocusHandle, window: &Window, cx: &App) -> bool {
                 .is_some_and(|context| context.contains(BOARD_CONTEXT)))
 }
 
-/// The keys bound to `action`, as the shortcuts list, Quick Pick and tooltips show them; a space
-/// parts a sequence. The first binding made for it outside any context wins (`init`
-/// makes the one to show first), else its first.
 pub fn keys(action: &dyn Action, cx: &App) -> Option<String> {
     let keymap = cx.key_bindings();
     let keymap = keymap.borrow();
@@ -31,7 +22,6 @@ pub fn keys(action: &dyn Action, cx: &App) -> Option<String> {
         .or(first)
 }
 
-/// Every binding of `action`, in the order `init` makes them.
 pub fn all_keys(action: &dyn Action, cx: &App) -> Vec<String> {
     let keymap = cx.key_bindings();
     let keymap = keymap.borrow();

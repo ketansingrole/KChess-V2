@@ -1,10 +1,3 @@
-//! Game review keys, ratings, studies, game results, time controls, accounts, challenges and
-//! analysis contexts.
-//!
-//! They stay in the domain as pure records and readers, with no I/O, shared by the core, the
-//! contracts and the pages. Readers only the Lichess service calls (its stream events and failed
-//! responses) are `kchess-readers`'.
-
 pub mod accounts;
 pub mod challenge;
 pub mod context;
@@ -14,7 +7,6 @@ pub mod review;
 pub mod studies;
 pub mod time_control;
 
-/// The label of each rating category.
 pub use ratings::DISPLAY_NAMES as RATING_DISPLAY_NAMES;
 
 #[cfg(test)]
@@ -23,8 +15,6 @@ mod tests {
     use crate::rules::INITIAL_FEN;
     use crate::variant::Variant;
 
-    /// A review is kept by its moves and start; a variant not played by standard rules makes the
-    /// same moves another game, and Chess960 (standard rules) does not.
     #[test]
     fn a_review_key_names_a_variant_only_when_its_rules_differ() {
         let key = |variant| review::review_key(INITIAL_FEN, &["e2e4", "e7e5"], variant);
