@@ -561,6 +561,10 @@ the old one's status `Superseded by NNNN`.
 | [0555](0555-build-downloads-pinned-by-version-and-digest.md) | Every file the build downloads is pinned by version and SHA-256 in one list that a weekly check compares with upstream |
 | [0556](0556-page-tests-import-by-name.md) | A page's test module imports the page's items by name, not with `super::*` |
 | [0557](0557-event-editions-and-fide-performance.md) | An event's edition is its games no 60-day gap separates, and performance follows FIDE's table |
+| [0558](0558-wire-schema-checked-in-shapes-only.md) | The wire schema is checked in, holds shapes only, and lists the written form only where it differs |
+| [0559](0559-fairy-stockfish-built-from-pinned-source.md) | Fairy-Stockfish is built from its pinned source, for the app's macOS minimum, with Git's Bash and MinGW on Windows |
+| [0560](0560-time-use-from-clock-comments.md) | Time use counts no increment on a side's first move, and short of time is under a tenth of the start |
+| [0561](0561-updater-tests-serialise-processes-and-lock-checks.md) | Updater tests that start processes or check a lock is free run one at a time |
 | [0562](0562-core-answers-compared-with-recorded-bytes.md) | Core tests compare a method's answer with its recorded JSON bytes |
 | [0563](0563-page-opened-after-a-wait-leaves-the-keys.md) | A page opened after a wait leaves the keys where the person has put them since |
 | [0564](0564-puzzle-attempt-log.md) | The puzzle attempt log is append-only, outlives the puzzles, derives its totals on read, and is read through its indexes |

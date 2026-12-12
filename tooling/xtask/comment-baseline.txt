@@ -122,7 +122,6 @@ crates/kchess-contracts/src/types/teams.rs 19
 crates/kchess-contracts/src/types/tests.rs 4
 crates/kchess-contracts/src/types/voice.rs 10
 crates/kchess-contracts/src/voice.rs 8
-crates/kchess-contracts/src/wire.rs 27
 crates/kchess-contracts/tests/contracts.rs 4
 crates/kchess-contracts/tests/core_api.rs 19
 crates/kchess-contracts/tests/wire_schema.rs 11
@@ -362,7 +361,6 @@ crates/kchess-domain/src/records/studies.rs 14
 crates/kchess-domain/src/records/time_control.rs 9
 crates/kchess-domain/src/result.rs 18
 crates/kchess-domain/src/squares.rs 5
-crates/kchess-domain/src/time_use.rs 27
 crates/kchess-domain/src/trainer.rs 3
 crates/kchess-domain/src/training.rs 6
 crates/kchess-domain/src/training/board_vision.rs 15
@@ -562,7 +560,6 @@ crates/kchess-service/tests/service_start.rs 7
 crates/kchess-standin/src/lib.rs 7
 crates/kchess-standin/src/lichess/account.rs 14
 crates/kchess-standin/src/lichess/bench.rs 19
-crates/kchess-standin/src/lichess/board.rs 26
 crates/kchess-standin/src/lichess/broadcasts.rs 15
 crates/kchess-standin/src/lichess/engines.rs 5
 crates/kchess-standin/src/lichess/players.rs 23
@@ -587,7 +584,6 @@ crates/kchess-ui-app/src/jitter.rs 20
 crates/kchess-ui-app/src/lib.rs 14
 crates/kchess-ui-app/src/lichess_engines.rs 15
 crates/kchess-ui-app/src/log.rs 19
-crates/kchess-ui-app/src/notifications.rs 27
 crates/kchess-ui-app/src/reviews.rs 24
 crates/kchess-ui-app/src/runs.rs 24
 crates/kchess-ui-app/src/setting_notice.rs 10
@@ -614,7 +610,6 @@ crates/kchess-ui-board/src/game/history.rs 7
 crates/kchess-ui-board/src/game/low_time.rs 7
 crates/kchess-ui-board/src/game/mod.rs 30
 crates/kchess-ui-board/src/game/new_game.rs 16
-crates/kchess-ui-board/src/game/played.rs 26
 crates/kchess-ui-board/src/game/puzzle.rs 4
 crates/kchess-ui-board/src/game/tree.rs 18
 crates/kchess-ui-board/src/game/view.rs 22
@@ -661,7 +656,6 @@ crates/kchess-ui/src/widgets/pager.rs 16
 crates/kchess-ui/src/widgets/tests.rs 1
 crates/kchess-updater/src/log.rs 15
 crates/kchess-updater/src/patch.rs 22
-crates/kchess-updater/src/tests.rs 27
 crates/kchess-updater/src/tests/tools.rs 24
 crates/kchess-upstream/src/stockfish.rs 8
 tooling/xtask/src/boundaries/apart.rs 6
@@ -678,7 +672,6 @@ tooling/xtask/src/boundaries/typed_calls.rs 7
 tooling/xtask/src/calls_corpus.rs 6
 tooling/xtask/src/deb.rs 22
 tooling/xtask/src/engines.rs 14
-tooling/xtask/src/fairy.rs 26
 tooling/xtask/src/gpui_lints/buttons.rs 8
 tooling/xtask/src/gpui_lints/drawn_through.rs 15
 tooling/xtask/src/gpui_lints/icon_per_label.rs 4

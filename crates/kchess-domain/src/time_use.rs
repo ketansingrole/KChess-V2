@@ -1,7 +1,3 @@
-//! How a game's clock was used, read from its PGN: the time control (`TimeControl`), the clock
-//! left after every move (`[%clk h:mm:ss]`, which Lichess and Chess.com both write) and where
-//! the middlegame and the endgame began, so time can be told apart by phase.
-
 use crate::pgn::{Game, parse_pgn};
 use crate::position::{comment_clock, starting_position};
 use crate::review::phase_starts;
@@ -9,7 +5,6 @@ use crate::rules;
 use shakmaty::Position as _;
 
 crate::union!(
-    /// A part of the game the clock is told apart by.
     Phase {
         Opening = "opening",
         Middlegame = "middlegame",
@@ -17,27 +12,19 @@ crate::union!(
     }
 );
 
-/// The opening, the middlegame and the endgame, in game order.
 pub const PHASES: [Phase; 3] = [Phase::Opening, Phase::Middlegame, Phase::Endgame];
 
-/// A game's clock, move by move.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TimeUse {
-    /// Each side's starting time, in seconds.
     pub initial: f64,
-    /// Seconds added after each move.
     pub increment: f64,
-    /// The mover's clock after each ply of the main line, in seconds; None where the PGN has none.
     pub clocks: Vec<Option<f64>>,
-    /// The plies where the middlegame and the endgame begin (`clocks.len()` when never reached).
     pub middlegame: usize,
     pub endgame: usize,
-    /// Whether White played the first ply (false for a set-up position with Black to move).
     pub white_starts: bool,
 }
 
 impl TimeUse {
-    /// The clock the side playing ply `ply` had before it.
     pub(crate) fn before(&self, ply: usize) -> Option<f64> {
         if ply < 2 {
             Some(self.initial)
@@ -46,19 +33,16 @@ impl TimeUse {
         }
     }
 
-    /// Seconds spent on ply `ply`. A side's first move gets no increment from either site.
     pub fn spent(&self, ply: usize) -> Option<f64> {
         let after = self.clocks.get(ply).copied().flatten()?;
         let increment = if ply < 2 { 0.0 } else { self.increment };
         Some((self.before(ply)? + increment - after).max(0.0))
     }
 
-    /// Whether White played ply `ply`.
     pub fn white(&self, ply: usize) -> bool {
         self.white_starts == ply.is_multiple_of(2)
     }
 
-    /// The phase ply `ply` was played in: an index of `PHASES`.
     pub fn phase(&self, ply: usize) -> usize {
         if ply >= self.endgame {
             2
@@ -69,28 +53,20 @@ impl TimeUse {
         }
     }
 
-    /// Whether the side playing `ply` was short of time before it: under a tenth of its start.
     pub fn short_before(&self, ply: usize) -> Option<bool> {
         self.before(ply).map(|clock| clock < self.initial / 10.0)
     }
 }
 
-/// `TimeControl` as Lichess and Chess.com write it (`180+2`, or `600`), read by
-/// `crate::time_control::parse`: the start and increment in seconds. None for correspondence
-/// (`-`, `1/259200`), periods, a clock that starts at nothing, or anything else.
 pub(crate) fn time_control(text: &str) -> Option<(f64, f64)> {
     let (base, increment) = crate::time_control::parse(text)?.clock()?;
-    // Seconds as written: far under f64's exact range in any real control.
     (base > 0).then_some((base as f64, increment as f64))
 }
 
-/// A game's clock use from its PGN; None without a real-time control, without a clock on any
-/// move, or with a main-line move that is not legal.
 pub fn time_use(pgn: &str) -> Option<TimeUse> {
     time_use_of(&parse_pgn(pgn).into_iter().next()?)
 }
 
-/// `time_use` of a game already read.
 pub fn time_use_of(game: &Game) -> Option<TimeUse> {
     let (initial, increment) = time_control(game.header("TimeControl")?)?;
     let (sans, clocks) = main_line(game);
@@ -112,7 +88,6 @@ pub fn time_use_of(game: &Game) -> Option<TimeUse> {
     })
 }
 
-/// The main line's moves and the clock after each.
 fn main_line(game: &Game) -> (Vec<String>, Vec<Option<f64>>) {
     let (mut sans, mut clocks) = (Vec::new(), Vec::new());
     for next in game.main_line() {
@@ -166,7 +141,6 @@ mod tests {
 
     #[test]
     fn the_endgame_begins_where_the_review_phases_say() {
-        // A position with a queen and a rook each: already the endgame.
         let pgn = "[TimeControl \"60\"]\n[FEN \"4k3/8/8/8/8/8/q6r/4K2R w - - 0 1\"]\n[SetUp \"1\"]\n\n\
             1. Rxh2 { [%clk 0:00:59] } 1-0";
         let time = time_use(pgn).expect("a clocked game");
@@ -175,8 +149,6 @@ mod tests {
         assert!(time.white(0));
     }
 
-    /// An empty `[FEN ""]`, as some exports write for a game from the usual start, is that start:
-    /// it once made the game's time use none.
     #[test]
     fn an_empty_fen_tag_is_the_usual_start() {
         let pgn = "[TimeControl \"180+2\"]\n[FEN \"\"]\n\n\

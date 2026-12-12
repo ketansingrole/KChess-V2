@@ -35,6 +35,18 @@ The stand-in also copies what Lichess does where the app's tests depend on it:
   its players are among the names asked for; `FOLLOWED_PAIR` is the only pair it lists a game for.
 - A team battle's detail sends each team as `[name, flair]` under `teamBattle.teams`, and in
   `joinWith` the battle's teams the signed-in account is in (`battle`), as ADR 0454 reads them.
+- A seek on the Board API (`POST /api/board/seek`) lasts while its request stays open, and the app
+  cancels it by hanging up. The stand-in records what the seek asks for and nobody takes it up.
+- The account's event stream announces only a game still under way, as Lichess does and as
+  `/api/account/playing` answers. A finished game announced again when a new seek reopened the
+  stream read as the seek's game: the core took it up and cancelled the seek, before the seek was
+  even sent when the run was slow (New opponent, Linux CI).
+- When the board stream is to be refused, the event stream announces the game only after the
+  refusal has been sent (waiting at most five seconds): announcing it first is the order that once
+  lost the refused game.
+- A board stream does not send again the chat lines said before it opened: as on Lichess, the
+  chat's own read brings them. Refusing a game later ends its open board stream, and the app's
+  reconnect gets the 400.
 
 ## Decision
 `Lichess::start` starts an HTTP/1.1 server of the test's own, on its own port, holding everything
@@ -75,3 +87,4 @@ must go through `signed_in`. Each test pays for a server of its own.
   `TV_BLITZ`, `TV_BULLET`, `TV_CLASSICAL`, `THINKING_GAME`
 - `crates/kchess-standin/src/lichess/tournaments.rs`: `battle`, `login_owner`, `paired_players`,
   `bulk_pairings`
+- `crates/kchess-standin/src/lichess/board.rs`: `own_games`, `wait_for_board_refusal`
