@@ -1,5 +1,3 @@
-//! What the core calls: asking for, cancelling, discarding and stopping reviews.
-
 use std::collections::HashSet;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
@@ -37,9 +35,7 @@ impl Reviews {
         }
     }
 
-    /// Judge endgames with `tablebases` while they are on this computer.
     pub fn use_tablebases(&self, tablebases: crate::tablebase::Tablebases) {
-        // Set once, as the core starts.
         if self.shared.tablebases.set(tablebases).is_err() {
             self.shared
                 .ctx
@@ -48,7 +44,6 @@ impl Reviews {
         }
     }
 
-    /// Installs the host and looks for automatic work soon.
     pub fn setup_reviews(&self, host: Arc<dyn ReviewHost>) {
         lock(&self.shared.state).host = Some(host);
         schedule_recheck(&self.shared, 10_000);
@@ -58,7 +53,6 @@ impl Reviews {
         review_status_of(&self.shared)
     }
 
-    /// The stored review of these moves, if any.
     pub async fn get_review(
         &self,
         fen: &str,
@@ -75,8 +69,6 @@ impl Reviews {
         self.shared.storage.read_review(&key).await
     }
 
-    /// Reviews a game now, ahead of automatic reviews. Returns what is
-    /// already stored (complete or not); updates arrive as the review goes on.
     pub async fn request_review(&self, request: ReviewRequest) -> Result<Option<StoredReview>> {
         let s = &self.shared;
         let (requested, epoch) = {
@@ -95,7 +87,6 @@ impl Reviews {
         };
         let current =
             || !job.cancelled.load(Ordering::SeqCst) && lock(&s.state).review_epoch == epoch;
-        // A request sent just before its account was logged out or removed stores nothing.
         if let Some(account) = &job.account
             && !s.storage.has_account(account).await?
         {
@@ -105,7 +96,6 @@ impl Reviews {
         if !current() {
             return Ok(None);
         }
-        // Link the requesting game even when cached output is returned or its search is queued.
         let stored = match &job.game_id {
             Some(game) => {
                 let mut base = cached.unwrap_or_else(|| empty_review(&job));
@@ -129,9 +119,6 @@ impl Reviews {
             if state.review_epoch != epoch || job.cancelled.load(Ordering::SeqCst) {
                 return Ok(stored);
             }
-            // A running job of the same line serves the request, unless it was cancelled and is
-            // only winding down: it ends without queueing itself again, and the request was lost
-            // with it (a command line waiting for the review waited for ever).
             if let Some(running) = state
                 .running
                 .clone()
@@ -143,7 +130,6 @@ impl Reviews {
             if let Some(queued) = state.asked.iter().position(|other| other.key == key) {
                 state.asked.remove(queued);
             }
-            // The game asked for most recently is the one being looked at: it goes first.
             state.asked.insert(0, Arc::clone(&job));
             state.skipped.remove(&key);
             if state.cancelled.as_ref() == Some(&key) {
@@ -162,7 +148,6 @@ impl Reviews {
         Ok(stored)
     }
 
-    /// Stops reviewing these moves (what is done so far is kept).
     pub fn cancel_review(&self, key: &str) {
         {
             let mut state = lock(&self.shared.state);
@@ -190,9 +175,6 @@ impl Reviews {
         send_status(&self.shared);
     }
 
-    /// Logout must prevent an interrupted review from restoring
-    /// deleted account data. Queued reviews of these accounts go, and the one running is
-    /// cancelled and its output dropped.
     pub fn discard_account_reviews(&self, accounts: &[String]) {
         let names: HashSet<String> = accounts
             .iter()
@@ -219,13 +201,10 @@ impl Reviews {
         send_status(&self.shared);
     }
 
-    /// Settings changed or a sync finished; look again for work.
     pub fn reviews_changed(&self) {
         kick(&self.shared);
     }
 
-    /// The engine was deleted or replaced. The review in progress stops,
-    /// keeping its work, and the engine is dropped.
     #[doc(hidden)]
     pub fn restart_review_engine(&self) {
         let stopped = {
@@ -234,7 +213,6 @@ impl Reviews {
                 running.cancelled.store(true, Ordering::SeqCst);
             });
             close_engine_locked(&self.shared, &state);
-            // A review someone asked for is named as stopped: `kchess-cli review` waited for it.
             let asked = stopped.filter(|job| !job.background.load(Ordering::SeqCst));
             if let Some(job) = &asked {
                 state.cancelled = Some(job.key.clone());
@@ -246,8 +224,6 @@ impl Reviews {
         }
     }
 
-    /// The app is quitting. The queue empties, the running review stops, and this
-    /// returns once no pump is running.
     pub async fn stop_reviews(&self) {
         let s = &self.shared;
         {

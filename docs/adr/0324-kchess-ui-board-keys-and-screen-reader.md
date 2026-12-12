@@ -34,6 +34,12 @@ board steps its tree with the same wheel. F turns the board through the app's ke
 (`FlipBoard`, bound outside text inputs), so every page that turns its board handles that action
 rather than binding F itself.
 
+The wheel is gathered in `Wheel` until it has turned 40 pixels (`Wheel::PIXELS_PER_MOVE`), then
+steps one move and starts again. As on Lichess, turning the wheel towards the player (a positive
+`deltaY` in a browser) moves on and away from them moves back; a scroll that is more sideways than
+vertical is left alone. The arrows step one ply, Up and Home go to the start, Down and End to the
+last move (`navigate`).
+
 ## Consequences
 The board must never take focus on a press. Anything drawn on the board that tells the player
 what to play must be added to `spoken_summary`. A preview board has no keys and no description.
@@ -47,3 +53,4 @@ board column in `surface::wheel` rather than handling the keys or wheel itself.
 - `crates/kchess-ui-board/src/board/state.rs`: `Arrow::spoken`, `Arrow::solution`, `Arrow::hint`
 - `crates/kchess-ui-board/src/game/surface.rs`: `TakesKeys`, `keys`, `wheel`, `Steps`
 - `apps/gpui/src/menu.rs`: the `FlipBoard` key binding
+- `crates/kchess-ui-board/src/game/view.rs`: `Wheel`, `Wheel::turn`, `navigate`, `Way`

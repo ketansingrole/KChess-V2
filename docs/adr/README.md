@@ -574,6 +574,9 @@ the old one's status `Superseded by NNNN`.
 | [0568](0568-saved-runs-latest-request-wins.md) | A page's saved runs keep only the latest read or save's answer |
 | [0569](0569-run-detail-drops-non-finite-numbers.md) | A run's detail drops a number that is not finite before it is saved |
 | [0570](0570-study-command-wire-meanings.md) | A study command's optional `id` chooses between a new study and a stored one, and its undo commands take back what the removal answered |
+| [0575](0575-xtask-reads-and-writes-deb.md) | The release tooling writes and reads `.deb` packages itself, root-owned, with xz program files |
+| [0576](0576-two-finger-swipe-between-pages.md) | A two-finger swipe goes back or forward a page, decided by the trackpad's touch phases |
+| [0577](0577-uci-info-lines-read-without-panicking.md) | A UCI `info` line is read without panicking, and only an exact score with a PV is taken |
 | [0583](0583-core-error-message-detail-and-cause.md) | A core error tells a person its message, the log its detail, and keeps its cause in-process only |
 | [0584](0584-core-host-requests-bounded-and-answered-by-the-asked-client.md) | A core's host request is bounded, refused once the core closes, forgotten however its wait ends, and answered only by the client it was sent to |
 | [0585](0585-engine-wire-meanings.md) | Engine lines are scored from White's side, an analysis sends its history, and the engine status's empty fields have a meaning |
