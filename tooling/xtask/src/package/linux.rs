@@ -1,9 +1,3 @@
-//! Linux: an AppImage (made with appimagetool, pinned by its digest) and a `.deb` written here.
-//!
-//! The `.deb` keeps the Electron app's: package `kchess`, the app in `/opt/KChess`, the
-//! `/usr/bin/kchess` link through update-alternatives, its desktop entry and icon, so installing
-//! it (or Electron's updater) upgrades the Electron package in place and dpkg removes its files.
-
 #![cfg_attr(target_os = "macos", allow(dead_code))]
 
 use std::path::{Path, PathBuf};
@@ -16,7 +10,6 @@ use crate::deb::{ar, gzip, tarball, xz};
 use crate::pinned::{APPIMAGE_RUNTIME, APPIMAGETOOL};
 use crate::util::{Result, download, pinned, root, run_with, say};
 
-/// What the app needs from the system (GPUI on X11 or Wayland with Vulkan, ALSA for sound).
 const DEPENDS: &str = "libc6 (>= 2.35), libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, \
 libvulkan1, libfontconfig1, libfreetype6, libx11-6, libx11-xcb1, libxcb1, libasound2t64 | libasound2, \
 libdbus-1-3";
@@ -45,8 +38,6 @@ fn appimage(identity: &Identity, built: &Built, stage: &Path, out: &Path) -> Res
     appimage_with(identity, built, stage, out, &tools)
 }
 
-/// Where the AppImage step keeps its pinned tools (`pinned.rs`), each as (URL, SHA-256), and how
-/// it fetches them.
 struct AppImageTools<F> {
     cache: PathBuf,
     appimagetool: (String, &'static str),
@@ -95,7 +86,6 @@ fn appimage_with(
     Ok(image)
 }
 
-/// appimagetool making `image` from `dir` around the pinned `runtime`, so it downloads nothing.
 fn appimagetool(tool: &Path, runtime: &Path, dir: &Path, image: &Path) -> Command {
     let mut command = Command::new(tool);
     command
@@ -105,7 +95,6 @@ fn appimagetool(tool: &Path, runtime: &Path, dir: &Path, image: &Path) -> Comman
         .arg(dir)
         .arg(image)
         .env("ARCH", "x86_64")
-        // Runners have no FUSE: the tool runs from its own extracted files.
         .env("APPIMAGE_EXTRACT_AND_RUN", "1");
     command
 }
@@ -230,10 +219,6 @@ pub fn package(
     Ok(vec![image, deb])
 }
 
-/// The Snap's recipe: the staged app folder dumped into the Snap, with the GNOME extension for the
-/// desktop libraries and Mesa's Vulkan drivers for GPUI. Its name, plugs and confinement are the
-/// Electron Snap's, and its profile (`$SNAP_USER_DATA/.config/KChess`) is the same folder, so the
-/// store's update replaces the Electron Snap with this app and keeps everything.
 pub fn snapcraft_yaml(version: &str) -> String {
     format!(
         r#"name: kchess
@@ -296,11 +281,6 @@ parts:
     )
 }
 
-/// snapcraft's pack of the staged project. CI packs straight on its Ubuntu 24.04 runner, the Snap's
-/// own base (`KCHESS_SNAP_DESTRUCTIVE=1`), as root, since snapcraft installs the stage packages
-/// with apt. In LXD, each run also downloaded Ubuntu's image to create the build instance (196
-/// builds to 2026-11-10: 1.5 minutes as a rule, 21 once) and fetched the packages from Ubuntu's
-/// archive rather than the runner's mirror. Elsewhere snapcraft chooses its build environment.
 fn snapcraft_pack(destructive: Option<&str>) -> Command {
     let destructive = destructive == Some("1");
     let mut command = if destructive {
@@ -337,7 +317,6 @@ fn snap(identity: &Identity, built: &Built, stage: &Path, out: &Path) -> Result<
     .map_err(|cause| cause.to_string())?;
     let package = out.join(identity.asset(Asset::Snap));
     say("Making the Snap…");
-    // snapcraft writes only inside its project folder; the package is moved out afterwards.
     let packed = project.join("kchess.snap");
     let mut snapcraft = snapcraft_pack(std::env::var("KCHESS_SNAP_DESTRUCTIVE").ok().as_deref());
     let status = snapcraft

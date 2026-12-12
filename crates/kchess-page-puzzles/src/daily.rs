@@ -1,7 +1,3 @@
-//! Puzzles → Daily: Lichess's puzzle of the day on its
-//! own board, with the status panel the Train tab uses. A later UTC day brings the next one.
-//! A lichess.org/training link opens its puzzle here instead, until Today's puzzle.
-
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -22,7 +18,6 @@ use crate::widgets;
 use kchess_ui::icon;
 use kchess_ui_nav::play_layout::{PANEL_MAX, PANEL_MIN, PlayLayout, tab_bar_height};
 
-/// The page's way out when the daily puzzle cannot be fetched.
 pub(crate) enum DailyEvent {
     UseDownloaded,
 }
@@ -33,26 +28,20 @@ pub(crate) struct DailyPuzzle {
     puzzle: Option<Puzzle>,
     error: Option<kchess_contracts::said::Said>,
     pub(crate) loading: bool,
-    /// The UTC day the puzzle was fetched on.
     day: String,
-    /// The id of a linked puzzle shown instead of the daily one.
     linked: Option<String>,
-    /// The latest fetch: an answer to an earlier one is dropped.
     request: kchess_ui_app::loading::Epoch,
     board: Entity<PuzzleBoard>,
     themes: Vec<Theme>,
     layout: PlayLayout,
-    /// Fetches the next day's puzzle once the day the shown one is from ends.
     rollover: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
 
-/// Today, in UTC: Lichess's puzzle of the day changes when it does.
 pub(crate) fn utc_day() -> String {
     crate::dates::utc_today_iso()
 }
 
-/// How long until the UTC day ends, and Lichess has a new puzzle of the day.
 fn until_tomorrow() -> std::time::Duration {
     const DAY: i64 = 24 * 60 * 60;
     let into = jiff::Timestamp::now().as_second().rem_euclid(DAY);
@@ -60,7 +49,6 @@ fn until_tomorrow() -> std::time::Duration {
 }
 
 impl DailyPuzzle {
-    /// The board, while it shows a puzzle.
     pub(super) fn shown_board(&self) -> Option<Entity<PuzzleBoard>> {
         self.puzzle.as_ref().map(|_| self.board.clone())
     }
@@ -88,11 +76,7 @@ impl DailyPuzzle {
         daily
     }
 
-    /// Fetch today's puzzle unless it is already shown (`force` fetches again): when the view is
-    /// made, when the Puzzles page is shown again, and when the day ends.
     pub(crate) fn load(&mut self, force: bool, cx: &mut Context<Self>) {
-        // A failed fetch stays on screen for Try again. One for the next day, with the day
-        // before's still shown, is not on screen: it is asked again (yesterday's puzzle stayed).
         if self.loading
             || self.linked.is_some()
             || (!force && self.error.is_some() && self.puzzle.is_none())
@@ -108,7 +92,6 @@ impl DailyPuzzle {
         self.fetch(daily, day, cx);
     }
 
-    /// Once the day the puzzle is from ends, the next day's.
     fn next_day(&mut self, cx: &mut Context<Self>) {
         let wait = until_tomorrow();
         self.rollover = Some(kchess_ui_app::timer::after(wait, cx, |this, cx| {
@@ -116,7 +99,6 @@ impl DailyPuzzle {
         }));
     }
 
-    /// Show the puzzle a lichess.org/training link names.
     pub(crate) fn open(&mut self, id: String, cx: &mut Context<Self>) {
         self.linked = Some(id.clone());
         self.loading = true;
@@ -131,11 +113,9 @@ impl DailyPuzzle {
         self.fetch(puzzle, String::new(), cx);
     }
 
-    /// Back to the puzzle of the day.
     fn today(&mut self, cx: &mut Context<Self>) {
         self.linked = None;
         self.puzzle = None;
-        // A linked puzzle still on its way is dropped when it arrives (`request`).
         self.loading = false;
         self.load(true, cx);
     }
@@ -159,7 +139,6 @@ impl DailyPuzzle {
         let task = cx.spawn(async move |this, cx| {
             let daily = request.await;
             this.update(cx, |this, cx| {
-                // An answer for a puzzle no longer asked for.
                 if !this.request.is_current(asked) {
                     return;
                 }

@@ -1,12 +1,3 @@
-//! Where a line leaves the games of the game databases: its first move that no game played from
-//! its position, as ChessBase marks a novelty. Each position of the line is looked up in every
-//! database at once (`explore::moves_from`, at any depth, transpositions included), so the line
-//! is known as far as any of them knows it.
-//!
-//! The line's own game is not counted against it: the game it was opened from, and a copy of it
-//! (the same players and moves) in any database. Each played its own moves where its line and
-//! the board's agree, so it is taken off there, one game a ply.
-
 use std::collections::HashMap;
 use std::sync::atomic::AtomicBool;
 
@@ -21,23 +12,17 @@ use kchess_contracts::types::{GameDbNovelty, NoveltyMove};
 use kchess_domain::gamedb;
 use kchess_domain::rules;
 
-/// The plies of a line looked at: a game known past its hundredth move is known.
 pub(crate) const PLIES: usize = 200;
-/// The other moves an answer names.
 const PLAYED: usize = 3;
 
-/// A line from the board, with what tells its own game.
 pub struct Line {
     pub fen: String,
     pub moves: Vec<String>,
     pub white: Option<String>,
     pub black: Option<String>,
-    /// The database and game it was opened from.
     pub from: Option<(String, u64)>,
 }
 
-/// The line's start and moves, played out; None for a line this looks nothing up for (not
-/// standard chess, or a move that is not legal).
 fn played(line: &Line) -> Option<(VariantPosition, Vec<VariantPosition>, Vec<Move>)> {
     let start = rules::standard_from_fen(&line.fen)?;
     let mut pos = start.clone();
@@ -51,8 +36,6 @@ fn played(line: &Line) -> Option<(VariantPosition, Vec<VariantPosition>, Vec<Mov
     Some((start, positions, moves))
 }
 
-/// The moves of the games in `db` that are the line's own: game `game` when given, and every
-/// game of its players with its very moves.
 fn own_games(
     db: &Connection,
     start: &VariantPosition,
@@ -98,7 +81,6 @@ fn own_games(
         .into_iter()
         .filter_map(|(fen, code)| {
             let from = gamedb::start_of(fen.as_deref())?;
-            // A game from another start shares none of the line's positions by its moves.
             (rules::make_fen(&from) == rules::make_fen(start))
                 .then(|| gamedb::decode_line(&from, &code))
                 .flatten()
@@ -106,7 +88,6 @@ fn own_games(
         .collect())
 }
 
-/// The line's first move no game of `databases` (each its id and connection) played.
 pub(crate) fn find(
     databases: &[(String, Connection)],
     line: &Line,
@@ -131,15 +112,7 @@ pub(crate) fn find(
                 *counts.entry(found.mv).or_default() += found.stats.games();
             }
         }
-        // The line's own game played here what its own line played.
-        for other in &own {
-            if other.len() > ply && other[..ply] == moves[..ply] {
-                let mv = gamedb::pack_move(&other[ply]);
-                if let Some(count) = counts.get_mut(&mv) {
-                    *count = count.saturating_sub(1);
-                }
-            }
-        }
+        uncount_own_games(&mut counts, &own, &moves[..ply]);
         let new = gamedb::pack_move(played);
         if counts.get(&new).copied().unwrap_or(0) > 0 {
             continue;
@@ -150,7 +123,6 @@ pub(crate) fn find(
             .collect();
         others.sort_by_key(|(mv, games)| (std::cmp::Reverse(*games), *mv));
         let games = others.iter().map(|(_, games)| games).sum();
-        // No game started from the line's start: it is no novelty, the databases lack it.
         if ply == 0 && games == 0 {
             break;
         }
@@ -173,4 +145,16 @@ pub(crate) fn find(
         });
     }
     Ok(GameDbNovelty::default())
+}
+
+fn uncount_own_games(counts: &mut HashMap<u16, u64>, own: &[Vec<Move>], line_so_far: &[Move]) {
+    let ply = line_so_far.len();
+    for other in own {
+        if other.len() > ply && other[..ply] == *line_so_far {
+            let mv = gamedb::pack_move(&other[ply]);
+            if let Some(count) = counts.get_mut(&mv) {
+                *count = count.saturating_sub(1);
+            }
+        }
+    }
 }

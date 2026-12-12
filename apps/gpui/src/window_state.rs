@@ -1,6 +1,3 @@
-//! Where the window opens: as it was left, in the view preference `kchess:window-state` the
-//! core keeps, unless no connected display can still show it.
-
 use std::path::Path;
 use std::time::Duration;
 
@@ -9,26 +6,19 @@ use gpui_kit::*;
 
 pub(crate) const DEFAULT_SIZE: (f32, f32) = (1320., 880.);
 pub(crate) const MIN_SIZE: (f32, f32) = kchess_ui_nav::interface_zoom::SMALLEST_WINDOW_AT_100;
-/// The top strip that must stay on a screen so the window can still be grabbed and moved.
-const GRAB_HEIGHT: f32 = 52.;
-const GRAB_WIDTH: f32 = 120.;
-/// Saved this long after the last move or resize.
+const TITLE_STRIP_HEIGHT: f32 = 52.;
+const TITLE_STRIP_MIN_WIDTH: f32 = 120.;
 const SAVE_DELAY: Duration = Duration::from_millis(500);
-/// Where releases before it was a view preference kept it.
 const LEGACY_FILE: &str = "window-state.json";
 
-/// How the window was left: its normal bounds and its mode.
 pub(crate) use kchess_contracts::types::WindowState;
 
-/// A rectangle as `x, y, width, height`.
 pub(crate) type Area = (f32, f32, f32, f32);
 
-/// A saved state, or `None` when it is damaged or empty.
 pub(crate) fn parse(text: &str) -> Option<WindowState> {
     usable(serde_json::from_str(text).ok()?)
 }
 
-/// `state` in whole points, or `None` when it has no size or is not a number.
 pub(crate) fn usable(state: WindowState) -> Option<WindowState> {
     let finite = [state.x, state.y, state.width, state.height]
         .iter()
@@ -42,18 +32,15 @@ pub(crate) fn usable(state: WindowState) -> Option<WindowState> {
     })
 }
 
-/// The display area that holds the window's title strip, if any still does.
-fn grabbable(state: &WindowState, areas: &[Area]) -> Option<Area> {
+fn title_strip_display(state: &WindowState, areas: &[Area]) -> Option<Area> {
     areas.iter().copied().find(|&(x, y, width, height)| {
         let overlap = (state.x + state.width).min(x + width) - state.x.max(x);
-        overlap >= GRAB_WIDTH.min(state.width)
+        overlap >= TITLE_STRIP_MIN_WIDTH.min(state.width)
             && state.y >= y
-            && state.y + GRAB_HEIGHT <= y + height
+            && state.y + TITLE_STRIP_HEIGHT <= y + height
     })
 }
 
-/// Where to open: the saved place, shrunk and slid onto its display; else the default size,
-/// centred. `None` for the position means centred.
 pub(crate) fn restored(
     saved: Option<&WindowState>,
     areas: &[Area],
@@ -65,7 +52,8 @@ pub(crate) fn restored(
             height.min(area.3).max(MIN_SIZE.1),
         )
     };
-    let Some((saved, area)) = saved.and_then(|saved| Some((saved, grabbable(saved, areas)?)))
+    let Some((saved, area)) =
+        saved.and_then(|saved| Some((saved, title_strip_display(saved, areas)?)))
     else {
         return (None, fit(DEFAULT_SIZE, primary));
     };
@@ -75,20 +63,16 @@ pub(crate) fn restored(
     (Some((x, y)), (width, height))
 }
 
-/// How the window was left, if that is known and usable.
 pub(crate) fn read(cx: &App) -> Option<WindowState> {
     crate::prefs::get(cx).window_state.and_then(usable)
 }
 
-/// Move the state out of the file an earlier release kept it in (`profile`'s
-/// `window-state.json`), once, after the view preferences are read and before the window opens.
 pub(crate) fn init(profile: &Path, cx: &mut App) {
     crate::prefs::take_file(cx, &profile.join(LEGACY_FILE), |text| {
         Some(ViewPreference::WindowState(Some(parse(text)?)))
     });
 }
 
-/// The window's options for opening where it was left.
 pub(crate) fn bounds(cx: &App) -> (Option<WindowBounds>, WindowState) {
     bounds_for(read(cx), cx)
 }
@@ -137,11 +121,7 @@ pub(crate) fn bounds_for(
     (Some(bounds), state)
 }
 
-/// Saves the window's bounds and mode shortly after each change, through the core, which writes
-/// one at a time for every app on the profile. (Each app writing its own file under one shared
-/// temporary name, two apps saving at once lost one of the saves.)
 pub(crate) fn track<V: 'static>(window: &mut Window, cx: &mut Context<V>) -> Subscription {
-    // The newest save replaces the one waiting, which is dropped and so never runs.
     let pending: std::rc::Rc<std::cell::RefCell<Option<Task<()>>>> = Default::default();
     cx.observe_window_bounds(window, move |_, window, cx| {
         let bounds = window.window_bounds();

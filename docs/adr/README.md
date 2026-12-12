@@ -631,6 +631,15 @@ the old one's status `Superseded by NNNN`.
 | [0642](0642-release-checksums-read-by-one-parser.md) | The release tooling and the app read checksums, their signature and the release key through one parser, which accepts exactly `sha256sum`'s two line forms |
 | [0643](0643-lichess-pictures-from-either-picture-host.md) | Pictures are taken from either of Lichess's picture hosts, over https only |
 | [0644](0644-usage-counted-in-memory-and-written-every-five-seconds.md) | Network usage is counted in memory per account and kind, and written at most every five seconds |
+| [0645](0645-icons-drawn-for-each-size.md) | Icons are Fluent UI System Icons drawn for each size, and KChess's own drawings are filled 16 px outlines |
+| [0646](0646-snap-packed-on-the-ci-runner.md) | CI packs the Snap on its own Ubuntu 24.04 runner, as root, in snapcraft's destructive mode |
+| [0647](0647-quick-pick-ranks-word-starts-and-whole-names.md) | Quick Pick ranks word starts, whole names and labels first, and highlights the text's own characters |
+| [0648](0648-settings-host-hooks.md) | Settings reaches what only the app has through a `Host` global the app sets |
+| [0649](0649-online-idle-stream-account.md) | The idle event stream is kept for a tournament's player first, and an unknown tournament list leaves it as it is |
+| [0650](0650-arena-summary-fills-what-lichess-leaves-out.md) | An arena's summary fills in what Lichess leaves out: its status from Lichess's numbers, a whole FEN for its featured game, its end from its start and length |
+| [0651](0651-engine-budget-one-lease.md) | The engine budget is one lease at a time, and a higher priority takes it at once |
+| [0652](0652-novelty-first-move-no-game-played.md) | A line's novelty is its first move no game of the databases played, its own game left out |
+| [0653](0653-window-reopens-where-its-title-strip-shows.md) | The window reopens where it was left while a display still shows its title strip, and saves its place half a second after it settles |
 | [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

@@ -1,7 +1,3 @@
-//! The shared engine budget: one active lease at a time, higher priorities preempt lower ones,
-//! and the thread budget yields on battery power. Each `Scheduler` is an independent budget; a
-//! core owns one, and tests create their own.
-
 use std::future::Future;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -13,7 +9,6 @@ use super::uci::search_cancelled;
 use crate::tasks::{aborted as signal_aborted, lock};
 use kchess_contracts::error::Result;
 
-/// Who holds the engine budget. A higher priority preempts a lower one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[doc(hidden)]
 pub enum Priority {
@@ -22,8 +17,6 @@ pub enum Priority {
     Computer,
 }
 
-/// Whether the machine runs on battery power. `refresh` runs before every lease and must not
-/// wait for the answer: the lease uses the latest reading.
 #[doc(hidden)]
 pub trait Power: Send + Sync {
     fn on_battery(&self) -> bool;
@@ -36,7 +29,6 @@ impl<F: Fn() -> bool + Send + Sync> Power for F {
     }
 }
 
-/// Shared by every clone of a `Scheduler` and by the leases it hands out.
 struct Shared {
     budget: usize,
     power: Box<dyn Power>,
@@ -48,6 +40,14 @@ struct Shared {
 struct State {
     active: Option<Active>,
     waiting: Vec<Waiting>,
+}
+
+impl State {
+    fn end_active(&mut self, id: u64) {
+        if self.active.as_ref().is_some_and(|active| active.id == id) {
+            self.active = None;
+        }
+    }
 }
 
 struct Active {
@@ -63,7 +63,6 @@ struct Waiting {
     grant: oneshot::Sender<Lease>,
 }
 
-/// The engine budget for a machine with `cpus` logical CPUs: one short of them, within 1..=4.
 pub fn default_budget(cpus: usize) -> usize {
     cpus.saturating_sub(1).clamp(1, 4)
 }
@@ -74,7 +73,6 @@ pub struct Scheduler {
 }
 
 impl Scheduler {
-    /// `power` is consulted on every `search_threads` call.
     pub fn new(power: impl Power + 'static) -> Scheduler {
         let cpus = kchess_host::env::cores();
         Scheduler::with_budget(default_budget(cpus), power)
@@ -91,12 +89,10 @@ impl Scheduler {
         }
     }
 
-    /// Whether the machine runs on battery power.
     pub(crate) fn on_battery(&self) -> bool {
         self.shared.power.on_battery()
     }
 
-    /// The full budget, or at most two threads on battery power.
     pub(crate) fn search_threads(&self) -> usize {
         if self.shared.power.on_battery() {
             self.shared.budget.min(2)
@@ -105,9 +101,6 @@ impl Scheduler {
         }
     }
 
-    /// Waits for the lease. A higher priority cancels the active lease's `token` at once, which
-    /// stops its search. Cancelling `token` while waiting removes the waiter and reports
-    /// `search_cancelled()`.
     #[doc(hidden)]
     pub async fn acquire(&self, priority: Priority, token: &CancellationToken) -> Result<Lease> {
         if token.is_cancelled() {
@@ -144,8 +137,6 @@ impl Scheduler {
         }
     }
 
-    /// Runs `work` while holding the lease. The lease is a guard owned by this future, so it is
-    /// released on success, failure, cancellation and panic alike.
     #[doc(hidden)]
     pub async fn with_lease<T>(
         &self,
@@ -164,7 +155,6 @@ impl Scheduler {
 }
 
 impl Shared {
-    /// Grants the next waiter when nothing is active. Never holds the lock while sending.
     fn pump(this: &Arc<Shared>) {
         loop {
             let next = {
@@ -189,23 +179,14 @@ impl Shared {
             match next.grant.send(lease) {
                 Ok(()) => return,
                 Err(mut lease) => {
-                    // The waiter left before the grant arrived: free the slot and try again.
                     lease.armed = false;
-                    let mut state = lock(&this.state);
-                    if state
-                        .active
-                        .as_ref()
-                        .is_some_and(|active| active.id == next.id)
-                    {
-                        state.active = None;
-                    }
+                    lock(&this.state).end_active(next.id);
                 }
             }
         }
     }
 }
 
-/// Removes a waiter that is still queued when its acquisition ends.
 struct Queued<'a> {
     shared: &'a Shared,
     id: u64,
@@ -219,7 +200,6 @@ impl Drop for Queued<'_> {
     }
 }
 
-/// Exclusive use of the engine budget. Dropping it releases the budget to the next waiter.
 #[must_use = "dropping the lease releases the engine budget"]
 pub struct Lease {
     shared: Arc<Shared>,
@@ -232,16 +212,7 @@ impl Drop for Lease {
         if !self.armed {
             return;
         }
-        {
-            let mut state = lock(&self.shared.state);
-            if state
-                .active
-                .as_ref()
-                .is_some_and(|active| active.id == self.id)
-            {
-                state.active = None;
-            }
-        }
+        lock(&self.shared.state).end_active(self.id);
         Shared::pump(&self.shared);
     }
 }

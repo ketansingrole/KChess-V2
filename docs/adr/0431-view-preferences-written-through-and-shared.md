@@ -12,6 +12,10 @@ success. Another app's change stayed unseen until restart. Reads of the saved pr
 cross with this app's own writes: a read begun before a change, or answered while a write of the
 same preference is still on its way, holds an older value.
 
+Before the window's place was a view preference, each app wrote its own `window-state.json` under
+one shared temporary file name, so two apps saving at once lost one of the saves. Saving through
+the core's single writer fixes this.
+
 ## Decision
 - `set` changes the shown value at once and queues the write; writes are sent in order by one
   `Writer` off the UI thread (`Saving`). Setting the value already shown writes nothing, unless
@@ -39,3 +43,4 @@ changing the same preference at once keep their own until the next read after bo
 - `crates/kchess-ui-app/src/prefs.rs`: `Preferences`, `Preferences::adopt`, `Saving`, `start`, `reload`, `set`, `used`, test `refused_writes_are_retried_at_quit_until_the_profile_keeps_them`, test `takes_another_apps_preferences_but_keeps_newer_local_changes`
 - `crates/kchess-ui-app/src/writer.rs`: `Store`, `Writer`
 - `crates/kchess-ui-app/src/quit.rs`: `on_quit`
+- `apps/gpui/src/window_state.rs`: `track` (saves the window's bounds and mode through `prefs::set`)

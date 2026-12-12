@@ -1,13 +1,9 @@
-//! Challenges and games in progress: the account's challenges, the event stream kept open for
-//! them, and the games waiting on a move.
 use kchess_ui::text;
 
 use super::*;
 
 impl OnlineState {
     pub fn refresh_ongoing(&mut self, cx: &mut Context<Self>) {
-        // A newer request either way: an answer still on its way (a poll overtaken by a change,
-        // or from before signing out) must not bring back older games, or their notifications.
         if crate::accounts::handle(cx).read(cx).connected().is_empty() {
             self.ongoing_loading.stop();
             self.ongoing.clear();
@@ -42,8 +38,6 @@ impl OnlineState {
         self.ongoing_loading.hold(task);
     }
 
-    /// The account whose event stream stays open while idle: one taking part in a tournament,
-    /// else the active one when challenges are wanted.
     #[doc(hidden)]
     pub fn stay_connected(&mut self, cx: &mut Context<Self>) {
         let wanted = cx
@@ -57,12 +51,9 @@ impl OnlineState {
             .unwrap_or_default();
         let core = cx.global::<AppCore>().clone();
         cx.spawn(async move |this, cx| {
-            // Unknown tournaments leave the stream as it is: read as none, a player's tournament
-            // stream would close.
             let Some(joined) = joined.await.warn_on_err() else {
                 return;
             };
-            // A later call names the account now: this one's would replace it.
             let current = this
                 .update(cx, |this, _| this.stay_connected_turns.is_current(turn))
                 .unwrap_or(false);
@@ -117,7 +108,6 @@ impl OnlineState {
         self.challenge_reads.hold(task);
     }
 
-    /// The account's challenges as Lichess lists them, after those opened by their link.
     pub(crate) fn set_challenges(&mut self, mut list: Vec<ChallengeInfo>) {
         for opened in self.opened_challenges.iter().rev() {
             if !list.iter().any(|known| known.id == opened.id) {
@@ -127,7 +117,6 @@ impl OnlineState {
         self.challenges = list;
     }
 
-    /// A challenge opened by its link: listed first until it is answered.
     pub(crate) fn open_challenge(&mut self, challenge: ChallengeInfo) {
         self.opened_challenges
             .retain(|known| known.id != challenge.id);
@@ -172,15 +161,10 @@ impl OnlineState {
         })
     }
 
-    /// Accept a challenge: a live one opens on the board; a correspondence one joins the games.
     pub fn accept(&mut self, challenge: &ChallengeInfo, cx: &mut Context<Self>) -> Task<bool> {
         let id = challenge.id.clone();
-        // A real-time game on the board stays there: the core refuses to open another, and the
-        // board moved to the challenge meanwhile dropped that game's moves until it answered.
         let live = matches!(challenge.time_control, ChallengeTimeControl::Clock { .. });
         let prepare = live && !self.live_game_on();
-        // The board's game before this one, put back if the core refuses the accept: the
-        // board would otherwise follow a game that never started and drop the one still on.
         let before = prepare.then(|| {
             (
                 self.model.online_account.clone(),
@@ -251,7 +235,6 @@ impl OnlineState {
         self.challenge_act(id, call, cx).detach();
     }
 
-    /// The opponent's rematch offer for the game just finished.
     pub(crate) fn rematch_offer(&self) -> Option<ChallengeInfo> {
         let last = self.model.last_game.as_ref()?.id.as_str();
         self.challenges
@@ -281,7 +264,6 @@ impl OnlineState {
     }
 }
 
-/// A challenge's clock as its card and notice name it: "5+3", "2 days per move", "∞".
 pub(crate) fn describe_control(control: &ChallengeTimeControl) -> String {
     match control {
         ChallengeTimeControl::Clock { limit, increment } => crate::widgets::time_control(
@@ -296,8 +278,6 @@ pub(crate) fn describe_control(control: &ChallengeTimeControl) -> String {
     }
 }
 
-/// A challenge's notification: who sent it, then its clock, variant and whether it is rated
-/// ("Alice (1800) challenges you", "5+3 · Standard · Rated").
 pub fn challenge_alert(challenge: &ChallengeInfo) -> (String, String) {
     let opponent = &challenge.opponent;
     let name = &opponent.name;

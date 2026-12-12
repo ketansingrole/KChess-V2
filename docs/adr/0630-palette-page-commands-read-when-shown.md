@@ -19,6 +19,11 @@ out of date. The palette is drawn again whenever a model it read while drawing c
   help 6. Results sort by score, and equal scores keep that order, so the page's commands follow
   the places.
 - A pasted position or game link is what was meant: its group comes before every scored result.
+- Each command shows once, in the first group that has it (`once_each`): a page's own command
+  can also be a setting (Zen mode).
+- Stockfish at a level as Black or a random side is `Kind::OtherSide`: the unsearched list shows
+  each level once, as White, and the other sides only in a search; `make` leaves `Kind::OtherSide`
+  out of the unsearched list.
 
 ## Consequences
 A new list in the search takes its own place number and leaves 1 to the page's commands. Moving
@@ -26,4 +31,4 @@ the page's commands into `make` would show stale study-bar commands.
 
 ## Where
 - `apps/gpui/src/palette/made.rs`: `Made`, `Made::shown`, `make`, `pasted_commands`, `Pasted`
-- `apps/gpui/src/palette/command.rs`: `Group::at`
+- `apps/gpui/src/palette/command.rs`: `Group::at`, `once_each`, `Kind`
