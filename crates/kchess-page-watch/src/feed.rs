@@ -64,6 +64,9 @@ impl WatchPage {
     /// `watch`: stream a channel or a game; its updates carry the session the core answers.
     pub(crate) fn watch(&mut self, target: Target, cx: &mut Context<Self>) {
         self.forget_player_lookup();
+        if self.target.as_ref() != Some(&target) {
+            self.games.expanded = false;
+        }
         self.target = Some(target.clone());
         self.start_feed(
             Pending::Watch,

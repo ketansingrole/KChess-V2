@@ -174,6 +174,7 @@ pub struct TournamentsPage {
     loading: kchess_ui_app::loading::Loading,
     joined: Entity<Live<calls::JoinedTournaments>>,
     open: Option<Open>,
+    redo: Option<(String, String)>,
     password: Entity<InputState>,
     acting: kchess_ui_app::loading::Loading,
     saving_trf: bool,
@@ -256,6 +257,7 @@ impl TournamentsPage {
             loading: Default::default(),
             joined,
             open: None,
+            redo: None,
             password,
             acting: Default::default(),
             saving_trf: false,
@@ -349,6 +351,7 @@ impl TournamentsPage {
     }
 
     pub(crate) fn show_event(&mut self, system: &str, id: &str, cx: &mut Context<Self>) {
+        self.redo = None;
         let same = self
             .open
             .as_ref()
@@ -900,16 +903,29 @@ impl Render for TournamentsPage {
             }))
             .takes_keys(&self.focus)
             .size_full()
-            .overflow_y_scroll()
+            .overflow_hidden()
             .child(
                 v_flex()
+                    .size_full()
                     .gap(space::L)
                     .px(side_padding(window))
                     .pt(PAGE_TOP)
                     .pb(PAGE_BOTTOM)
-                    .child(header)
+                    .child(header.flex_none())
                     .children(reconnect)
-                    .child(body),
+                    .child(
+                        div()
+                            .id(if showing_event {
+                                "event-body"
+                            } else {
+                                "schedule-body"
+                            })
+                            .flex_1()
+                            .min_h_0()
+                            .overflow_y_scroll()
+                            .restrict_scroll_to_axis()
+                            .child(body),
+                    ),
             )
     }
 }
@@ -1012,6 +1028,35 @@ impl PageView for TournamentsPage {
     const PAGE: kchess_ui_nav::page::Page = kchess_ui_nav::page::Page::Tournaments;
 
     type Action = Action;
+
+    fn can_step(&self, direction: kchess_ui_nav::swipe::Direction, _cx: &App) -> bool {
+        let open = self.open.is_some();
+        if direction < 0 {
+            open
+        } else {
+            !open && self.redo.is_some()
+        }
+    }
+
+    fn step(
+        &mut self,
+        direction: kchess_ui_nav::swipe::Direction,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.can_step(direction, cx) {
+            return;
+        }
+        if direction < 0 {
+            self.redo = self
+                .open
+                .as_ref()
+                .map(|event| (event.system.clone(), event.id.clone()));
+            self.close_event(cx);
+        } else if let Some(saved) = self.redo.take() {
+            self.show_event(&saved.0, &saved.1, cx);
+        }
+    }
 
     fn create(window: &mut Window, cx: &mut Context<Self>) -> Self {
         TournamentsPage::new(window, cx)

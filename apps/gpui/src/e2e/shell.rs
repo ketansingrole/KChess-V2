@@ -64,6 +64,8 @@ fn help_opens_at_an_article_quick_pick_finds(cx: &mut gpui_kit::TestAppContext) 
             article.label() == Some("Puzzles: Train, Storm, Streak and Rush")
         })
     });
+    let first = app.find(("help-topic", 0usize)).bounds().left();
+    assert_eq!(app.find(("help-topic", 1usize)).bounds().left(), first);
 }
 
 #[gpui_kit::test]
@@ -159,10 +161,7 @@ fn every_page_is_reached_from_the_sidebar_the_go_menu_and_quick_pick(
         .iter()
         .map(|(_, pages)| pages.len())
         .sum::<usize>();
-    assert_eq!(
-        shown_in_groups + Page::MORE.len(),
-        Page::in_sidebar().count()
-    );
+    assert_eq!(shown_in_groups, Page::in_sidebar().count());
     for page in Page::in_sidebar() {
         let label = page.info().label.as_str();
         assert!(
@@ -179,24 +178,17 @@ fn every_page_is_reached_from_the_sidebar_the_go_menu_and_quick_pick(
 }
 
 #[gpui_kit::test]
-fn more_keeps_its_pages_shown_once_opened_and_while_one_is_open(cx: &mut gpui_kit::TestAppContext) {
+fn numbered_destinations_stay_stable_when_books_is_in_train(cx: &mut gpui_kit::TestAppContext) {
+    use crate::pages::Page;
     let mut app = Harness::start(cx);
-    let more = crate::shell::nav_groups().len();
-    let teams = format!("{more}-5");
-    assert!(!app.shows(teams.clone()));
-    app.with_window(|window, cx| crate::shell::open(crate::pages::Page::Teams, window, cx));
-    assert!(app.shows(teams.clone()), "shown while its page is open");
-    app.open("Puzzles");
-    assert!(
-        !app.shows(teams.clone()),
-        "folded again once its page is left"
-    );
-    app.click(format!("{more}-0"));
-    assert!(app.shows(teams.clone()));
-    app.open("Puzzles");
-    assert!(app.shows(teams), "kept open as chosen");
-    let kept = app.with_window(|_, cx| crate::prefs::get(cx).sidebar_more);
-    assert_eq!(kept, Some(true));
+    for (key, page) in [
+        ("secondary-7", Page::Analysis),
+        ("secondary-8", Page::History),
+        ("secondary-9", Page::Studies),
+    ] {
+        app.press(key);
+        app.wait_for(key, |_, cx| crate::shell::current_page(cx) == Some(page));
+    }
 }
 
 #[gpui_kit::test]
@@ -427,4 +419,65 @@ fn a_problem_report_saves_what_happened_with_the_diagnostics(cx: &mut gpui_kit::
     assert_eq!(report["problem"], "The clock stopped after a premove");
     assert_eq!(report["client"], "gpui");
     assert!(report["logs"].is_array());
+}
+
+#[gpui_kit::test]
+fn holding_the_shortcut_modifier_reveals_pages_and_search(cx: &mut gpui_kit::TestAppContext) {
+    use gpui_kit::{InputEvent as _, Modifiers, ModifiersChangedEvent};
+    let mut app = Harness::start(cx);
+    let modifier = |app: &mut Harness, down: bool| {
+        app.with_window(|window, cx| {
+            let modifiers = if down {
+                Modifiers::secondary_key(cx)
+            } else {
+                Modifiers::default()
+            };
+            window.dispatch_event(
+                ModifiersChangedEvent {
+                    modifiers,
+                    ..Default::default()
+                }
+                .to_platform_input(),
+                cx,
+            );
+        });
+        app.cx.run_until_parked();
+    };
+    let hold = std::time::Duration::from_millis(310);
+    assert!(!app.shows("search-shortcut"));
+    modifier(&mut app, true);
+    assert!(!app.shows("held-shortcuts"));
+    assert!(!app.shows("search-shortcut"));
+    modifier(&mut app, false);
+    app.cx.executor().advance_clock(hold);
+    assert!(!app.shows("held-shortcuts"));
+    assert!(!app.shows("search-shortcut"));
+    modifier(&mut app, true);
+    app.cx.executor().advance_clock(hold);
+    app.find("held-shortcuts");
+    assert!(
+        app.find("search-shortcut")
+            .label()
+            .unwrap()
+            .to_uppercase()
+            .contains('K')
+    );
+    assert!(
+        app.find(("page-shortcut", 1usize))
+            .label()
+            .unwrap()
+            .contains('1')
+    );
+    modifier(&mut app, false);
+    assert!(!app.shows("held-shortcuts"));
+    assert!(!app.shows("search-shortcut"));
+    assert!(!app.shows(("page-shortcut", 1usize)));
+    app.with_window(crate::shell::toggle_sidebar);
+    modifier(&mut app, true);
+    app.cx.executor().advance_clock(hold);
+    app.find(("page-shortcut", 1usize));
+    app.press("secondary-k");
+    app.find("palette-prefixes");
+    assert!(!app.shows("held-shortcuts"));
+    assert!(!app.shows("search-shortcut"));
 }

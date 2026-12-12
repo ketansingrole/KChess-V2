@@ -260,7 +260,7 @@ impl GameFinder {
             .gap(space::M)
             .child(widgets::heading(text::practice::A_PLAYERS_GAMES, palette))
             // Centred, as Players' and Following's searches are.
-            .child(player_search::centred_search(search, None))
+            .child(player_search::centred_search(search))
             .children(self.error.as_ref().map(|error| {
                 let error = SharedString::from(text::said(error));
                 div()

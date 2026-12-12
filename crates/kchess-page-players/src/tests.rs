@@ -338,3 +338,50 @@ fn the_title_filter_relabels_itself_when_the_language_changes(cx: &mut gpui_kit:
     assert_ne!(all_in_german, "All players");
     assert_eq!(german, Some(all_in_german));
 }
+
+#[gpui_kit::test]
+fn toolbar_back_returns_from_a_profile_to_the_leaderboard(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_ui_nav::page::PageView as _;
+    let mut players = open(cx);
+    players.show(RIVAL);
+    players.on_page(|page, window, cx| {
+        assert!(page.can_step(-1, cx));
+        assert!(!page.can_step(1, cx));
+        page.step(-1, window, cx);
+        assert!(page.profile.is_none());
+        assert!(!page.can_step(-1, cx));
+    });
+}
+
+#[gpui_kit::test]
+fn forward_restores_the_player_from_each_directory(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_ui_nav::page::PageView as _;
+    let mut players = open(cx);
+    let round_trip = |players: &mut Players| {
+        players.on_page(|page, window, cx| page.step(-1, window, cx));
+        players.on_page(|page, window, cx| {
+            assert!(page.can_step(1, cx));
+            page.step(1, window, cx);
+        });
+    };
+    players.show(RIVAL);
+    round_trip(&mut players);
+    assert_eq!(players.read(|page| page.username()).as_deref(), Some(RIVAL));
+    players.on_page(|page, window, cx| page.show_fide(FIDE_ID, window, cx));
+    round_trip(&mut players);
+    assert_eq!(
+        players.read(|page| page.fide.as_ref().map(|p| p.id)),
+        Some(FIDE_ID)
+    );
+    players.on_page(|page, window, cx| {
+        page.step(-1, window, cx);
+        page.choose_fide(false, window, cx);
+        page.choose_site(super::GameSite::Chesscom, window, cx);
+        page.pick_name(RIVAL.to_string(), window, cx);
+    });
+    round_trip(&mut players);
+    assert_eq!(
+        players.read(|page| page.shown_name()).as_deref(),
+        Some(RIVAL)
+    );
+}

@@ -338,3 +338,45 @@ fn a_finished_arena_draws_one_page_of_results_after_a_later_one(cx: &mut gpui_ki
     assert!(page.shows(("standing", 24usize)));
     assert!(!page.shows(("standing", 25usize)));
 }
+
+#[gpui_kit::test]
+fn scrolling_the_schedule_keeps_the_legend_in_place(cx: &mut gpui_kit::TestAppContext) {
+    use gpui_kit::test::TestWindowExt as _;
+    use gpui_kit::{ScrollDelta, point, px, size};
+    let mut page = open(cx, &[ACCOUNT], false);
+    page.reopen(Some(size(px(1200.), px(280.))), TournamentsPage::new);
+    page.on_page(|page, _, cx| page.shown(cx));
+    page.draw_at_the_schedules_measured_width();
+    let positions = |window: &gpui_kit::Window| {
+        let legend = window.try_find("tournaments-legend").expect("legend");
+        let schedule = window.try_find("arena-schedule").expect("schedule");
+        (legend.bounds().top(), schedule.bounds().top())
+    };
+    let before = page.drawn(|window, cx| {
+        let before = positions(window);
+        window.scroll(
+            "arena-schedule",
+            ScrollDelta::Pixels(point(px(0.), px(-32.))),
+            cx,
+        );
+        before
+    });
+    let after = page.drawn(|window, _| positions(window));
+    assert_eq!(after.0, before.0);
+    assert!(after.1 < before.1);
+}
+
+#[gpui_kit::test]
+fn forward_restores_the_event_and_its_system(cx: &mut gpui_kit::TestAppContext) {
+    use kchess_ui_nav::page::PageView as _;
+    let mut tournaments = open(cx, &[ACCOUNT], false);
+    tournaments.open_event("swiss", SWISS);
+    tournaments.on_page(|page, window, cx| {
+        page.step(-1, window, cx);
+        assert!(page.open.is_none());
+        page.step(1, window, cx);
+        let event = page.open.as_ref().expect("restored tournament");
+        assert_eq!(event.id, SWISS);
+        assert_eq!(event.system, "swiss");
+    });
+}

@@ -256,6 +256,37 @@ impl PlayLayout {
         self.board_size_in(extra, px(0.), window, cx)
     }
 
+    pub fn board_size_with_list(
+        &self,
+        list: Pixels,
+        header: Pixels,
+        window: &Window,
+        cx: &App,
+    ) -> Pixels {
+        let inside = self.width(window) - side_padding(window) * 2.;
+        if inside >= list + LAYOUT_GAP * 2. + PANEL_MIN + px(260.) {
+            return self.board_size_in(list + LAYOUT_GAP, header, window, cx);
+        }
+        self.stacked_board(inside, px(0.), px(260.), window, cx)
+    }
+
+    fn stacked_board(
+        &self,
+        inside: Pixels,
+        extra: Pixels,
+        floor: Pixels,
+        window: &Window,
+        cx: &App,
+    ) -> Pixels {
+        let fit = inside
+            .min((window.viewport_size().height - px(STACKED_ROOM_BELOW_BOARD)).max(floor))
+            .min(px(STACKED_BOARD_MAX))
+            .max(px(160.));
+        let board = whole_squares(board_size::fitted(fit, window, cx), window.scale_factor());
+        self.stacked.set(Some(board + extra));
+        board
+    }
+
     pub fn board_size_in(
         &self,
         extra_width: Pixels,
@@ -293,13 +324,13 @@ impl PlayLayout {
         let class = crate::size_class::SizeClass::of(page_width);
         if class.is_compact() || (portrait && !class.is_expanded_or_larger()) {
             let floor = if portrait { px(260.) } else { px(0.) };
-            let fit = (width - side_padding(window) * 2.)
-                .min((viewport.height - px(STACKED_ROOM_BELOW_BOARD)).max(floor))
-                .min(px(STACKED_BOARD_MAX))
-                .max(px(160.));
-            let size = whole_squares(board_size::fitted(fit, window, cx), window.scale_factor());
-            self.stacked.set(Some(size + extra_width));
-            return size;
+            return self.stacked_board(
+                width - side_padding(window) * 2.,
+                extra_width,
+                floor,
+                window,
+                cx,
+            );
         }
         self.stacked.set(None);
         let chrome = PAGE_TOP + PAGE_BOTTOM + around;

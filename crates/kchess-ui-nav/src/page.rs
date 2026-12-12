@@ -50,18 +50,6 @@ pub trait PageExt: Sized {
 
     fn in_sidebar() -> impl Iterator<Item = Page>;
 
-    const MORE: [Page; 5] = [
-        Page::Books,
-        Page::Editor,
-        Page::Insights,
-        Page::Players,
-        Page::Teams,
-    ];
-
-    fn under_more(self) -> bool;
-
-    fn in_sidebar_groups() -> impl Iterator<Item = Page>;
-
     fn remembered() -> Option<Page>;
 
     fn remember(self);
@@ -78,14 +66,6 @@ impl PageExt for Page {
 
     fn in_sidebar() -> impl Iterator<Item = Page> {
         Page::all().filter(|page| page.info().group.is_some())
-    }
-
-    fn under_more(self) -> bool {
-        Page::MORE.contains(&self)
-    }
-
-    fn in_sidebar_groups() -> impl Iterator<Item = Page> {
-        Page::in_sidebar().filter(|page| !page.under_more())
     }
 
     fn remembered() -> Option<Page> {

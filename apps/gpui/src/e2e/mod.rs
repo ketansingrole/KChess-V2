@@ -416,17 +416,6 @@ impl Harness {
             !window.has_active_dialog(cx)
         });
         let groups = crate::shell::nav_groups();
-        if let Some(row) = crate::pages::Page::MORE
-            .iter()
-            .position(|page| page.info().label.as_str() == label)
-        {
-            let more = groups.len();
-            if !self.shows(format!("{more}-{}", row + 1)) {
-                self.click(format!("{more}-0"));
-            }
-            self.click(format!("{more}-{}", row + 1));
-            return;
-        }
         let (group, row) = groups
             .iter()
             .enumerate()

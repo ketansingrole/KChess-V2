@@ -100,6 +100,7 @@ pub struct OpeningsPage {
     previews: crate::board::Previews<(String, bool)>,
     area: Measured,
     line: Option<Vec<String>>,
+    redo: Option<Vec<String>>,
     board: Entity<ChessBoard>,
     layout: PlayLayout,
     orientation: Color,
@@ -189,6 +190,7 @@ impl OpeningsPage {
             previews: Default::default(),
             area: Measured::default(),
             line: None,
+            redo: None,
             board,
             layout: PlayLayout::new(cx),
             orientation: Color::White,
@@ -269,6 +271,7 @@ impl OpeningsPage {
             cx.notify();
             return;
         };
+        self.redo = None;
         if self.line.is_none() {
             self.query.clear();
             self.search_task.cancel();
@@ -524,6 +527,32 @@ impl PageView for OpeningsPage {
     const PAGE: Page = Page::Openings;
 
     type Action = Action;
+
+    fn can_step(&self, direction: kchess_ui_nav::swipe::Direction, _cx: &App) -> bool {
+        let open = self.line.is_some();
+        if direction < 0 {
+            open
+        } else {
+            !open && self.redo.is_some()
+        }
+    }
+
+    fn step(
+        &mut self,
+        direction: kchess_ui_nav::swipe::Direction,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.can_step(direction, cx) {
+            return;
+        }
+        if direction < 0 {
+            self.redo = self.line.take();
+            self.show_line(None, window, cx);
+        } else if let Some(saved) = self.redo.take() {
+            self.show_line(Some(saved), window, cx);
+        }
+    }
 
     fn create(window: &mut Window, cx: &mut Context<Self>) -> Self {
         OpeningsPage::new(window, cx)

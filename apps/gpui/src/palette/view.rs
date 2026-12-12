@@ -14,6 +14,7 @@ const RECENT_KEPT: usize = 8;
 
 pub(crate) struct CommandPalette {
     pub(super) input: Entity<InputState>,
+    pub(crate) hints: bool,
     pub(super) open: bool,
     pub(super) selected: usize,
     /// The results but the page's commands: made when the query or what they read changes, never
@@ -78,6 +79,7 @@ impl CommandPalette {
         )];
         CommandPalette {
             input,
+            hints: false,
             open: false,
             selected: 0,
             made: Made::Plain(Vec::new()),
