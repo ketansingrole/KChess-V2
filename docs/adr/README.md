@@ -577,6 +577,11 @@ the old one's status `Superseded by NNNN`.
 | [0575](0575-xtask-reads-and-writes-deb.md) | The release tooling writes and reads `.deb` packages itself, root-owned, with xz program files |
 | [0576](0576-two-finger-swipe-between-pages.md) | A two-finger swipe goes back or forward a page, decided by the trackpad's touch phases |
 | [0577](0577-uci-info-lines-read-without-panicking.md) | A UCI `info` line is read without panicking, and only an exact score with a PV is taken |
+| [0578](0578-puzzles-wire-meanings.md) | The puzzles' wire types carry meanings, units and Lichess's behaviour their names do not show |
+| [0579](0579-whats-new-shown-once-per-profile.md) | What's new shows each release's notes once per profile, tracked by a forward-only view preference |
+| [0580](0580-running-in-the-background.md) | Closing the last window keeps KChess running only where something shows it runs |
+| [0581](0581-sidebar-lichess-game-mark.md) | The Lichess game's mark is a dot in a round halo beside Play, and a ringed dot on the rail icon's corner |
+| [0582](0582-frame-benchmark-drives-and-measures-the-app.md) | The frame benchmark drives the app through its own methods and measures what a person meets |
 | [0591](0591-study-commands-newer-than-the-rules-corpus.md) | Study commands added after the rules corpus was recorded are told apart before the recorded ones |
 | [0592](0592-database-guess-latest-game-wins.md) | The Database page opens only the game asked for last to guess its moves |
 | [0593](0593-app-follows-each-platforms-app-lifecycle.md) | The app opens no console on Windows and lives on without a window on macOS |

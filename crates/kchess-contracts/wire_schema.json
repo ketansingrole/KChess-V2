@@ -6,7 +6,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameId"
+            "type": "string"
           }
         }
       ],
@@ -20,7 +20,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         }
       ],
@@ -41,7 +41,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         }
       ],
@@ -62,7 +62,7 @@
           "name": "username",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         }
       ],
@@ -79,7 +79,7 @@
           "name": "username",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         }
       ],
@@ -152,14 +152,14 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
           "name": "username",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -276,7 +276,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LibraryId"
+            "type": "string"
           }
         },
         {
@@ -300,7 +300,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -314,7 +314,7 @@
           "name": "username",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -411,7 +411,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         }
       ],
@@ -444,7 +444,7 @@
           "name": "tour_id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LichessId"
+            "type": "string"
           }
         },
         {
@@ -465,7 +465,7 @@
           "name": "tour_id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LichessId"
+            "type": "string"
           }
         }
       ],
@@ -482,7 +482,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LichessId"
+            "type": "string"
           }
         }
       ],
@@ -496,7 +496,7 @@
           "name": "tour_id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LichessId"
+            "type": "string"
           }
         }
       ],
@@ -513,7 +513,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LichessId"
+            "type": "string"
           }
         }
       ],
@@ -551,14 +551,14 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LichessId"
+            "type": "string"
           }
         }
       ],
@@ -579,14 +579,14 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LichessId"
+            "type": "string"
           }
         },
         {
@@ -614,7 +614,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         }
       ],
@@ -638,7 +638,7 @@
           "name": "username",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         }
       ],
@@ -652,14 +652,14 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LichessId"
+            "type": "string"
           }
         }
       ],
@@ -680,7 +680,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameId"
+            "type": "string"
           }
         }
       ],
@@ -694,14 +694,14 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameId"
+            "type": "string"
           }
         }
       ],
@@ -760,7 +760,7 @@
           "name": "username",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         }
       ],
@@ -839,7 +839,7 @@
           "name": "fen",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Position"
+            "type": "string"
           }
         },
         {
@@ -875,14 +875,14 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameId"
+            "type": "string"
           }
         },
         {
@@ -905,7 +905,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -933,14 +933,14 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
           "name": "tour_id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LichessId"
+            "type": "string"
           }
         },
         {
@@ -968,7 +968,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -1017,7 +1017,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -1052,7 +1052,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -1080,7 +1080,7 @@
           "name": "username",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         }
       ],
@@ -1097,14 +1097,14 @@
           "name": "a",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
           "name": "b",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         }
       ],
@@ -1118,7 +1118,7 @@
           "name": "username",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         }
       ],
@@ -1147,7 +1147,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameId"
+            "type": "string"
           }
         },
         {
@@ -1174,14 +1174,14 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LibraryId"
+            "type": "string"
           }
         },
         {
           "name": "chapter",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LibraryId"
+            "type": "string"
           }
         }
       ],
@@ -1208,7 +1208,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -1263,7 +1263,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameId"
+            "type": "string"
           }
         }
       ],
@@ -1277,7 +1277,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -1298,7 +1298,7 @@
           "name": "pgn",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/PgnText"
+            "type": "string"
           }
         }
       ],
@@ -1364,7 +1364,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameId"
+            "type": "string"
           }
         }
       ],
@@ -1381,7 +1381,7 @@
           "name": "pgn",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/PgnText"
+            "type": "string"
           }
         },
         {
@@ -1430,7 +1430,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LichessId"
+            "type": "string"
           }
         },
         {
@@ -1887,13 +1887,9 @@
           "name": "study",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LibraryId"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         },
@@ -1965,7 +1961,7 @@
           "name": "fen",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Fen"
+            "type": "string"
           }
         },
         {
@@ -2042,7 +2038,7 @@
           "name": "fen",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Fen"
+            "type": "string"
           }
         }
       ],
@@ -2229,7 +2225,7 @@
           "name": "pgn",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/PgnText"
+            "type": "string"
           }
         }
       ],
@@ -2351,7 +2347,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameId"
+            "type": "string"
           }
         }
       ],
@@ -2422,14 +2418,14 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/OptionalAccount"
+            "type": "string"
           }
         },
         {
           "name": "pgn",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/PgnText"
+            "type": "string"
           }
         }
       ],
@@ -2443,7 +2439,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         }
       ],
@@ -2487,7 +2483,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -2557,7 +2553,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -2615,7 +2611,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -2629,7 +2625,7 @@
           "name": "username",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         }
       ],
@@ -2667,7 +2663,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -2709,7 +2705,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         }
       ],
@@ -2744,7 +2740,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -2778,7 +2774,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         }
       ],
@@ -2822,7 +2818,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         }
       ],
@@ -2846,7 +2842,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         }
       ],
@@ -2870,7 +2866,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LichessId"
+            "type": "string"
           }
         },
         {
@@ -2891,14 +2887,14 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LichessId"
+            "type": "string"
           }
         }
       ],
@@ -2919,14 +2915,14 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LichessId"
+            "type": "string"
           }
         }
       ],
@@ -3009,7 +3005,7 @@
           "name": "username",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         }
       ],
@@ -3053,7 +3049,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameId"
+            "type": "string"
           }
         }
       ],
@@ -3067,7 +3063,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -3120,7 +3116,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         }
       ],
@@ -3177,7 +3173,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameId"
+            "type": "string"
           }
         },
         {
@@ -3207,7 +3203,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameId"
+            "type": "string"
           }
         }
       ],
@@ -3224,14 +3220,14 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameId"
+            "type": "string"
           }
         }
       ],
@@ -3283,14 +3279,14 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameId"
+            "type": "string"
           }
         },
         {
@@ -3313,7 +3309,7 @@
           "name": "r#move",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Uci"
+            "type": "string"
           }
         }
       ],
@@ -3327,14 +3323,14 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameId"
+            "type": "string"
           }
         },
         {
           "name": "r#move",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Uci"
+            "type": "string"
           }
         }
       ],
@@ -3357,7 +3353,7 @@
           "name": "username",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         }
       ],
@@ -3374,14 +3370,14 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
           "name": "username",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         }
       ],
@@ -3405,7 +3401,7 @@
           "name": "username",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -3433,7 +3429,7 @@
           "name": "fen",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Fen"
+            "type": "string"
           }
         },
         {
@@ -3502,7 +3498,7 @@
           "name": "username",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         }
       ],
@@ -3541,21 +3537,21 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
           "name": "round_id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LichessId"
+            "type": "string"
           }
         },
         {
           "name": "pgn",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/PgnText"
+            "type": "string"
           }
         }
       ],
@@ -3576,7 +3572,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -3627,7 +3623,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -3728,7 +3724,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -3793,7 +3789,7 @@
           "name": "username",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         }
       ],
@@ -3810,7 +3806,7 @@
           "name": "username",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -3875,7 +3871,7 @@
           "name": "fen",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Position"
+            "type": "string"
           }
         }
       ],
@@ -3895,7 +3891,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         }
       ],
@@ -3916,14 +3912,14 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
           "name": "username",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         }
       ],
@@ -3944,7 +3940,7 @@
           "name": "username",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         }
       ],
@@ -3958,7 +3954,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LibraryId"
+            "type": "string"
           }
         }
       ],
@@ -3995,7 +3991,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -4030,14 +4026,14 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
           "name": "round_id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LichessId"
+            "type": "string"
           }
         }
       ],
@@ -4122,7 +4118,7 @@
           "name": "fen",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Fen"
+            "type": "string"
           }
         },
         {
@@ -4391,7 +4387,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -4445,7 +4441,7 @@
           "name": "term",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         }
       ],
@@ -4495,7 +4491,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameId"
+            "type": "string"
           }
         },
         {
@@ -4523,14 +4519,14 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
           "name": "username",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -4593,7 +4589,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -4621,14 +4617,14 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LichessId"
+            "type": "string"
           }
         },
         {
@@ -4656,7 +4652,7 @@
           "name": "tour_id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LichessId"
+            "type": "string"
           }
         },
         {
@@ -4670,13 +4666,9 @@
           "name": "round_id",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LichessId"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         }
@@ -4694,7 +4686,7 @@
           "name": "username",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -4715,14 +4707,14 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
           "name": "username",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -4798,14 +4790,14 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameId"
+            "type": "string"
           }
         }
       ],
@@ -4842,14 +4834,14 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LichessId"
+            "type": "string"
           }
         }
       ],
@@ -4870,21 +4862,21 @@
           "name": "game",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameId"
+            "type": "string"
           }
         },
         {
           "name": "white",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
           "name": "black",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         }
       ],
@@ -4919,7 +4911,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/OptionalAccount"
+            "type": "string"
           }
         }
       ],
@@ -5003,7 +4995,7 @@
           "name": "username",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -5105,13 +5097,9 @@
           "name": "username",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/Username"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         }
@@ -5150,7 +5138,7 @@
           "name": "id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/GameId"
+            "type": "string"
           }
         }
       ],
@@ -5202,7 +5190,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/OptionalAccount"
+            "type": "string"
           }
         }
       ],
@@ -5223,7 +5211,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/OptionalAccount"
+            "type": "string"
           }
         }
       ],
@@ -5240,7 +5228,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -5288,7 +5276,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -5335,7 +5323,7 @@
           "name": "username",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         }
       ],
@@ -5366,7 +5354,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         }
       ],
@@ -5419,7 +5407,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/OptionalAccount"
+            "type": "string"
           }
         },
         {
@@ -5491,7 +5479,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/OptionalAccount"
+            "type": "string"
           }
         }
       ],
@@ -5545,14 +5533,14 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
           "name": "tour_id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LichessId"
+            "type": "string"
           }
         },
         {
@@ -5580,14 +5568,14 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
           "name": "round_id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LichessId"
+            "type": "string"
           }
         },
         {
@@ -5615,7 +5603,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -5650,7 +5638,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -5694,7 +5682,7 @@
           "name": "account",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -5756,7 +5744,7 @@
           "name": "username",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/Username"
+            "type": "string"
           }
         },
         {
@@ -5892,7 +5880,7 @@
           "name": "round_id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LichessId"
+            "type": "string"
           }
         }
       ],
@@ -5908,20 +5896,16 @@
           "name": "tour_id",
           "optional": false,
           "schema": {
-            "$ref": "#/$defs/LichessId"
+            "type": "string"
           }
         },
         {
           "name": "group_id",
           "optional": true,
           "schema": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LichessId"
-              },
-              {
-                "type": "null"
-              }
+            "type": [
+              "string",
+              "null"
             ]
           }
         }
@@ -9063,9 +9047,6 @@
         }
       }
     },
-    "Fen": {
-      "type": "string"
-    },
     "FideId": {
       "type": "integer",
       "format": "uint64",
@@ -10541,9 +10522,6 @@
         }
       }
     },
-    "GameId": {
-      "type": "string"
-    },
     "GameIds": {
       "type": "array",
       "items": {
@@ -11416,9 +11394,6 @@
         "repertoireSchedule"
       ]
     },
-    "LibraryId": {
-      "type": "string"
-    },
     "LichessArchive": {
       "type": "object",
       "properties": {
@@ -11632,9 +11607,6 @@
         "minRating",
         "months"
       ]
-    },
-    "LichessId": {
-      "type": "string"
     },
     "LichessMonth": {
       "type": "string"
@@ -13451,9 +13423,6 @@
         }
       }
     },
-    "OptionalAccount": {
-      "type": "string"
-    },
     "Page": {
       "type": "string",
       "enum": [
@@ -13754,9 +13723,6 @@
       "type": "string"
     },
     "PgnSavePath": {
-      "type": "string"
-    },
-    "PgnText": {
       "type": "string"
     },
     "Phase": {
@@ -14104,9 +14070,6 @@
         "share",
         "games"
       ]
-    },
-    "Position": {
-      "type": "string"
     },
     "PositionLookup": {
       "type": "object",
@@ -18562,9 +18525,6 @@
         "orientation"
       ]
     },
-    "Uci": {
-      "type": "string"
-    },
     "UploadedGame": {
       "type": "object",
       "properties": {
@@ -18767,9 +18727,6 @@
         "online",
         "playing"
       ]
-    },
-    "Username": {
-      "type": "string"
     },
     "Utterance": {
       "type": "object",

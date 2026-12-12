@@ -44,6 +44,10 @@ and macOS delays clicks there to tell double ones apart.
   `Window::set_traffic_light_centre`, each time the zoom is applied (`traffic_lights`,
   `TRAFFIC_LIGHT_X`).
 
+On macOS the sidebar's 1 px edge leaves the header row and is drawn only on the body below it,
+where it would otherwise cut through the traffic lights; elsewhere the whole sidebar carries it
+(`Workspace::render_sidebar`). The app's name beside the sidebar toggle is a `drag_area` over the
+sidebar's header, which alone answers its presses (`Workspace::render_sidebar_toggle`).
 The main window is opened with `app_owns_titlebar_drag`, so only KChess's own title bar
 (`shell::title_bar`, GPUI Kit's `TitleBar`) moves and zooms it. The window opens with its traffic
 lights 12 points in and 21 down, beside the sidebar toggle; `interface_zoom::apply` then keeps them
@@ -58,4 +62,5 @@ interface size.
 ## Where
 - `apps/gpui/src/shell.rs`: `over_title_bar`, `drag_area`, `title_bar`, `toggle_left`, `toggle_style`, `Workspace::render_topbar`, `Workspace::render_topbar_content`, `Workspace::render_topbar_right`, `window_title`
 - `crates/kchess-ui-nav/src/interface_zoom.rs`: `apply`, `traffic_lights`, `TRAFFIC_LIGHT_X`
+- `apps/gpui/src/shell/sidebar.rs`: `Workspace::render_sidebar`, `Workspace::render_sidebar_toggle`
 - `apps/gpui/src/main.rs`: `main_window_options_at`

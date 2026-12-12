@@ -45,3 +45,6 @@ A change to the sign-in's give-up time or the report's writing must stay well in
   `regressions`
 - `apps/gpui/src/bench.rs`: `log_in_and_quit`
 - `docs/benchmarks/frame-guards.md`
+- `apps/gpui/src/bench.rs`: `log_in_and_quit`, `set_up` (the `lichess-*` scenarios start signed
+  in by the earlier `lichess-login` launch), `Totals` (`checks` and `visible`, which make
+  `visible_fraction`; a covered or minimized window draws no frames)

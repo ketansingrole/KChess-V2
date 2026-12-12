@@ -1,13 +1,3 @@
-//! An argument's check is its type: a core method receives each argument as the type's
-//! `Deserialize` reads it, which checks it, and whose refusal is the message the caller sees.
-//!
-//! Arguments arrive as the JSON a frontend sent, where a `null` at the top is an argument not
-//! given, read as [`decoder`] describes. A value of the wrong type takes the message its type names for that place
-//! (`decode`'s `messages`, by the keys of the rejected value's path, `[]` for a list position);
-//! without one, the decoder's own text prefixed by the path (`speeds[0]: unknown variant …`).
-//! The rules corpus (`kchess-domain/tests/rules_corpus.rs`) pins these messages: each type answers
-//! the cases recorded for the validator it replaced.
-
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
@@ -51,10 +41,8 @@ pub use teams::*;
 pub use themes::ThemeFile;
 pub use tournaments::*;
 
-/// Why an argument was refused, as the caller is told.
 pub(crate) type Refusal = crate::said::Said;
 
-/// `value` read as `T`, which checks it.
 pub fn check<T: DeserializeOwned>(value: Value) -> Result<T, Refusal> {
     decode(value, plain)
 }
@@ -213,13 +201,8 @@ macro_rules! value {
 
 pub(crate) use {list, number, parsed, shaped, text, value};
 
-/* ── Decoding and the shared checks ── */
-
-/// A custom message for a rejected value.
 pub(crate) type Msg = Option<crate::said::Said>;
 
-/// Decodes `value` as `T`. A rejection takes the message `messages` names for the keys of the
-/// rejected value's path, else the decoder's own text.
 pub fn decode<T: DeserializeOwned>(
     value: Value,
     messages: fn(&[&str]) -> Msg,
@@ -243,17 +226,14 @@ pub(crate) fn serde_refusal(path: &str, error: impl std::fmt::Display) -> Refusa
     crate::said::Said::data(text)
 }
 
-/// No custom messages.
 pub(crate) fn plain(_: &[&str]) -> Msg {
     None
 }
 
-/// Whether `typeof value === 'object'` holds of a value that is not `null`: an object, or a list.
 pub(crate) fn is_object(value: &Value) -> bool {
     value.is_object() || value.is_array()
 }
 
-/// `msg`, or a description of what the value at `path` should have been.
 fn reject(msg: Msg, path: &str, expected: &str) -> Refusal {
     match msg {
         Some(message) => message,
@@ -275,14 +255,12 @@ pub(crate) fn ensure(
     }
 }
 
-/// At most `max` UTF-16 units.
 pub(crate) fn max_chars(text: &str, max: usize, msg: Msg, path: &str) -> Result<(), Refusal> {
     ensure(js::utf16_len(text) <= max, msg, path, || {
         format!("at most {max} characters")
     })
 }
 
-/// At least `min` UTF-16 units.
 pub(crate) fn min_chars(text: &str, min: usize, msg: Msg, path: &str) -> Result<(), Refusal> {
     ensure(js::utf16_len(text) >= min, msg, path, || match min {
         1 => "at least 1 character".into(),
@@ -323,8 +301,6 @@ pub(crate) fn matches(
     ensure(test(text), msg, path, || what.to_owned())
 }
 
-/// A string from `options` (a wire enum's values), read as `T`; any rejection is `msg`, or the
-/// decoder's or the list's own text without one.
 pub(crate) fn picked<T: DeserializeOwned>(
     value: Value,
     options: &[&str],
@@ -336,7 +312,6 @@ pub(crate) fn picked<T: DeserializeOwned>(
         .map_err(|error| crate::said::Said::data(error.to_string()))
 }
 
-/// A whole number from `MIN` to `MAX`: any other is refused with the range.
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 #[schemars(inline)]
@@ -368,22 +343,15 @@ impl<'de, const MIN: u64, const MAX: u64> Deserialize<'de> for Bounded<MIN, MAX>
     }
 }
 
-/// An analysis request's `clientId`: a stop that names it ends only that search.
 pub type AnalysisClient = Bounded<1, 9_007_199_254_740_991>;
 
-/// The rating of the people the computer plays like (`humanMove`).
 pub type Rating = Bounded<400, 3000>;
 
-/* ── Positions ── */
-
-/// A position: at most 100 characters (`length` when longer), then the FEN shape (`msg`).
 pub(crate) fn fen(text: &str, length: Msg, msg: Msg, path: &str) -> Result<(), Refusal> {
     max_chars(text, 100, length, path)?;
     matches(text, patterns::fen, msg, path, "a FEN position")
 }
 
-/// A position the engine can be given: Stockfish refuses more than 16 pieces for a side, and
-/// quits rather than search it.
 pub(crate) fn engine_position(text: &str) -> Result<(), Refusal> {
     if kchess_domain::position::fen_problem(text)
         == Some(kchess_domain::position::FenProblem::TooManyPieces)
@@ -393,13 +361,10 @@ pub(crate) fn engine_position(text: &str) -> Result<(), Refusal> {
     Ok(())
 }
 
-/// The variant when its rules are not standard chess's.
 pub(crate) fn other_variant(variant: Option<Variant>) -> Option<Variant> {
     variant.filter(|variant| !variant.standard_rules())
 }
 
-/// A position to analyse in `variant` (standard chess without one), as an analysis request of it
-/// alone checks it.
 pub(crate) fn analysis_position(text: &str, variant: Option<Variant>) -> Result<(), Refusal> {
     if let Some(variant) = other_variant(variant) {
         max_chars(text, 120, None, "fen")?;
@@ -416,8 +381,6 @@ pub(crate) fn analysis_position(text: &str, variant: Option<Variant>) -> Result<
     Ok(())
 }
 
-/// A FEN as sent, read as text ("Invalid position." otherwise); what it must be is the method's
-/// to check, as it may depend on another argument (a variant's position).
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct Fen(String);
@@ -430,7 +393,6 @@ impl TryFrom<Value> for Fen {
     }
 }
 
-/// A standard chess position the engine can analyse.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct Position(String);
@@ -445,11 +407,8 @@ impl TryFrom<Value> for Position {
     }
 }
 
-/* ── Accounts ── */
-
 const USERNAME: crate::said::Said = crate::said::CHECK_ENTER_A_VALID_LICHESS_USERNAME;
 
-/// A Lichess username, trimmed.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct Username(String);
@@ -463,14 +422,12 @@ impl TryFrom<Value> for Username {
     }
 }
 
-/// A Lichess username, trimmed.
 pub(crate) fn username(text: &str) -> Result<String, Refusal> {
     let trimmed = js::trim(text);
     matches(trimmed, patterns::username, Some(USERNAME), "", "")?;
     Ok(trimmed.to_owned())
 }
 
-/// A connected account, or empty for none; a name is trimmed.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, Default, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct OptionalAccount(String);
@@ -487,9 +444,6 @@ impl TryFrom<Value> for OptionalAccount {
     }
 }
 
-/* ── Ids ── */
-
-/// The id of a Lichess study, chapter, broadcast or round.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct LichessId(String);
@@ -532,9 +486,6 @@ impl TryFrom<Value> for LichessPictureUrl {
     }
 }
 
-/* ── Games ── */
-
-/// One UCI move (`e2e4`, `e7e8q`).
 pub(crate) fn uci(text: &str) -> Result<(), Refusal> {
     matches(
         text,
@@ -545,7 +496,6 @@ pub(crate) fn uci(text: &str) -> Result<(), Refusal> {
     )
 }
 
-/// A move in UCI notation (`e2e4`, `e7e8q`).
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct Uci(String);
@@ -562,7 +512,6 @@ impl TryFrom<Value> for Uci {
 
 const GAME_ID: crate::said::Said = crate::said::CHECK_INVALID_GAME_ID;
 
-/// A game's id: a Lichess game, or a Chess.com one as KChess keeps it (`cc-l…`, `cc-d…`).
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct GameId(String);
@@ -577,7 +526,6 @@ impl TryFrom<Value> for GameId {
     }
 }
 
-/// A game or study as PGN text: 1 to 500,000 characters, not all blank. As sent.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct PgnText(String);
@@ -613,9 +561,6 @@ impl TryFrom<Value> for ReviewKey {
     }
 }
 
-/* ── Library ids ── */
-
-/// The id of a library entry (a played game, a drill): 1 to 80 characters.
 #[derive(Serialize, Debug, Clone, PartialEq, Eq, Hash, schemars::JsonSchema)]
 #[serde(transparent)]
 pub struct LibraryId(String);
@@ -631,7 +576,6 @@ impl TryFrom<Value> for LibraryId {
     }
 }
 
-/// What `T` makes of `value` as sent: the value it keeps, as JSON, or its refusal.
 #[cfg(test)]
 fn checked<T: DeserializeOwned + Serialize>(value: Value) -> Result<Value, Refusal> {
     check::<T>(value).map(|kept| serde_json::to_value(kept).expect("writes"))
