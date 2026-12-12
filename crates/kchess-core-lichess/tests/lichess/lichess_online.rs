@@ -1,7 +1,3 @@
-//! The online-play session over local fixtures: recovery, protection, attachments and
-//! cancellation; actions, chat, lobby, challenges and seeks; and that a move is sent once,
-//! a dropped game stream reconnects, and a tournament join and withdrawal use the account's login.
-
 use crate::fixtures;
 use crate::support::until;
 
@@ -24,15 +20,11 @@ use kchess_core_lichess::lichess::stream::Backoff;
 use serde_json::{Number, Value, json};
 use tokio_util::sync::CancellationToken;
 
-/// One scripted answer of the token source.
 #[derive(Clone)]
 enum Script {
-    /// The token, or none when the account has no login.
     Now(Option<String>),
 }
 
-/// Tokens per account. Each account answers with its queued scripts in order; the last one
-/// repeats. An account with nothing queued answers `<account>-token`.
 #[derive(Default)]
 struct ScriptedTokens {
     queued: Mutex<HashMap<String, VecDeque<Script>>>,
@@ -71,7 +63,6 @@ fn policy(host: &Arc<Recording>) -> Arc<Policy> {
     )
 }
 
-/// A session over the fixture at `base`, with `store`'s accounts and `tokens`.
 fn session(
     base: &str,
     host: &Arc<Recording>,
@@ -81,7 +72,6 @@ fn session(
     session_with(base, host, store, tokens, Backoff::default())
 }
 
-/// `session`, with dropped streams reconnecting after `backoff`.
 fn session_with(
     base: &str,
     host: &Arc<Recording>,
@@ -164,10 +154,6 @@ fn seek_options(target: Option<&str>) -> OnlineOptions {
     }
 }
 
-/* ── session ───────────────────────────────────────────────── */
-
-/// 2026-11-15: the cancel of a challenge ended by Cancel waited on the session staying the same,
-/// so a seek started before that cancel ran left the challenge open on Lichess to be accepted.
 #[tokio::test]
 async fn a_seek_started_right_after_cancel_still_withdraws_the_challenge() {
     let fixture = serve(|seen| match (seen.method.as_str(), seen.path()) {
@@ -186,20 +172,15 @@ async fn a_seek_started_right_after_cancel_still_withdraws_the_challenge() {
         .await
         .expect("the challenge is sent");
     online.cancel();
-    // The seek begins before the cancel's own task has run.
     let seeking = online.clone();
-    let mut seek = Box::pin(async move { seeking.start(&seek_options(None)).await });
-    let _ = futures_util::poll!(&mut seek);
+    let mut seek_before_cancel_runs =
+        Box::pin(async move { seeking.start(&seek_options(None)).await });
+    let _ = futures_util::poll!(&mut seek_before_cancel_runs);
     fixture.requested("/api/challenge/AbCd1234/cancel", 1).await;
     online.close();
-    drop(seek);
+    drop(seek_before_cancel_runs);
 }
 
-/* ── actions ───────────────────────────────────────────────── */
-
-/// 2026-11-20: a failed check for a game in progress left help locked while every frontend took
-/// it as lent. Each change of the lock is now reported, once, so they follow it: locked while
-/// the check runs, still locked when it fails, lent once a check finds no game.
 #[tokio::test]
 async fn each_change_of_the_assistance_lock_is_reported_once() {
     let failing = Arc::new(AtomicBool::new(true));
@@ -505,8 +486,6 @@ async fn each_account_stream_opens_at_once_and_the_lobby_takes_over_the_open_one
 
 type Senders = Arc<Mutex<Vec<tokio::sync::mpsc::UnboundedSender<String>>>>;
 
-/// Serves each account's event stream, kept open by a sender kept per account (`Bob` or the
-/// rest), and no game in progress; `bob` answers Bob's stream instead when given.
 async fn two_accounts(bob: Option<Reply>) -> (fixtures::Fixture, Senders, Senders) {
     let (alice_streams, bob_streams): (Senders, Senders) = Default::default();
     let (alice_slot, bob_slot) = (Arc::clone(&alice_streams), Arc::clone(&bob_streams));
@@ -531,10 +510,6 @@ async fn two_accounts(bob: Option<Reply>) -> (fixtures::Fixture, Senders, Sender
     (fixture, alice_streams, bob_streams)
 }
 
-/// 2026-11-24: only the selected account's event stream was open, so a real-time game started on
-/// another connected account (on the website, or a phone) went unseen while help was lent, until
-/// a check of every account that the correspondence setting can turn off. Every connected
-/// account's games are followed now, each account by one stream.
 #[tokio::test]
 async fn a_game_started_on_another_account_locks_help_at_once() {
     let (fixture, _alice, bob) = two_accounts(None).await;
@@ -601,8 +576,6 @@ async fn accepts_a_challenge_as_its_account_and_opens_the_game_at_once() {
     online.cancel();
     online.close();
 }
-
-/* ── Recovery, ownership and duplicate scenarios ─────────── */
 
 struct Outage {
     down: AtomicBool,
