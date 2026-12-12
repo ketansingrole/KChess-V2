@@ -1,5 +1,3 @@
-//! The app's menus and their shortcuts: macOS's menu bar, and the top bar's menu button elsewhere.
-
 use crate::pages::PageExt as _;
 use gpui_kit::component::input::{Copy, Cut, Paste, Redo, SelectAll, Undo};
 use gpui_kit::*;
@@ -55,18 +53,12 @@ mod actions {
     );
 }
 
-// A new game on the page shown and Settings, which pages name too (`kchess_ui_nav::page`), and
-// the interface size's steps, which Settings names (`kchess_ui_nav::interface_zoom`).
 pub(crate) use kchess_ui_nav::interface_zoom::{ZoomIn, ZoomOut};
 pub(crate) use kchess_ui_nav::page::{New, OpenSettings};
 
-// The board's actions, its own (`kchess-ui-board`), and the keys bound to an action
-// (`kchess_ui::keys`).
 pub(crate) use kchess_ui::keys::{all_keys, keys};
 pub(crate) use kchess_ui_board::{FlipBoard, ToggleSound, ToggleZen};
 
-/// Act on the window in front. A key reaches its action while that window is being updated, so
-/// the window is changed just after.
 fn on_window(cx: &mut App, change: impl FnOnce(&mut Window, &mut App) + 'static) {
     cx.defer(move |cx| {
         if let Some(window) = cx.active_window() {
@@ -102,21 +94,18 @@ fn open_menu(name: text::Message, cx: &mut App) {
     });
 }
 
-/// Interface size one step either way, or back to Auto; changed after the key's dispatch.
 fn zoom(direction: i8, cx: &mut App) {
     on_window(cx, move |window, cx| {
         crate::interface_zoom::step_window(direction, window, cx)
     });
 }
 
-/// Back (-1) or forward (1) through the pages visited, as a swipe goes; after the key's dispatch.
 fn go(direction: crate::swipe::Direction, cx: &mut App) {
     on_window(cx, move |window, cx| {
         crate::shell::go(direction, window, cx)
     });
 }
 
-/// ⌘K (`prefix` empty) or ⇧⌘P (`>`): the palette, open.
 fn show_palette(prefix: &'static str, cx: &mut App) {
     let Some(palette) = cx
         .try_global::<crate::palette::PaletteHandle>()
@@ -129,8 +118,6 @@ fn show_palette(prefix: &'static str, cx: &mut App) {
     });
 }
 
-/// Close `window` once everything is saved, with it still open to say what could not be: its
-/// pages own the unsaved work, and closing it may leave KChess running (`background`).
 pub(crate) fn close_window(window: AnyWindowHandle, cx: &mut App) {
     unless_leaving_a_game(text::app::CLOSE.as_str(), cx, move |cx| {
         crate::quit::prepare_quit(
@@ -146,8 +133,6 @@ pub(crate) fn close_window(window: AnyWindowHandle, cx: &mut App) {
     });
 }
 
-/// Run `then`, after asking first while a real-time Lichess game is on: its clock keeps running
-/// once KChess is gone, and the game is lost on time.
 fn unless_leaving_a_game(leave: &'static str, cx: &mut App, then: impl FnOnce(&mut App) + 'static) {
     let on = cx
         .try_global::<crate::online::OnlineHandle>()
@@ -155,7 +140,6 @@ fn unless_leaving_a_game(leave: &'static str, cx: &mut App, then: impl FnOnce(&m
     if !on {
         return then(cx);
     }
-    // After the update that brought the key or the click: the window cannot ask during it.
     cx.defer(move |cx| {
         let window = cx.active_window().or_else(|| cx.windows().first().copied());
         let answer = window.and_then(|window| {
@@ -183,8 +167,6 @@ fn unless_leaving_a_game(leave: &'static str, cx: &mut App, then: impl FnOnce(&m
     });
 }
 
-/// A binding whose `secondary-` is the host's Cmd or Ctrl. GPUI resolves `secondary-` only when
-/// it loads a binding for the running platform (`KeyBinding::new` refuses it).
 fn bind(keystrokes: &str, action: impl Action, cx: &App) -> KeyBinding {
     KeyBinding::load(keystrokes, Box::new(action), None, false, None, cx)
         .unwrap_or_else(|error| panic!("menu binding {keystrokes:?}: {error:?}"))
@@ -196,14 +178,10 @@ pub(crate) fn init(cx: &mut App) {
     set_menus(&MenuState::default(), cx);
 }
 
-/// The app's shortcuts.
 fn bind_keys(cx: &mut App) {
-    // Ctrl+Y redoes too, as text fields take it outside macOS; the shortcuts list shows it.
     if !cfg!(target_os = "macos") {
         cx.bind_keys([bind("ctrl-y", Redo, cx)]);
     }
-    // macOS's own, on macOS alone: elsewhere `cmd` is the Windows or Super key, and Windows
-    // has no Hide Others (GPUI's Windows backend panics on it).
     if cfg!(target_os = "macos") {
         cx.bind_keys([
             bind("cmd-h", Hide, cx),
@@ -225,7 +203,6 @@ fn bind_keys(cx: &mut App) {
         ]);
     }
     let bindings = [
-        // Cmd on macOS and Ctrl elsewhere.
         bind("secondary-q", Quit, cx),
         bind("secondary-w", CloseWindow, cx),
         bind("secondary-k", Search, cx),
@@ -234,7 +211,6 @@ fn bind_keys(cx: &mut App) {
         bind("shift-secondary-p", Commands, cx),
         bind("shift-secondary-n", ShowNotifications, cx),
         bind("secondary-,", OpenSettings, cx),
-        // Interface size: with or without Shift, and the keypad's.
         bind("secondary-+", ZoomIn, cx),
         bind("secondary-=", ZoomIn, cx),
         bind("secondary-shift-=", ZoomIn, cx),
@@ -244,12 +220,8 @@ fn bind_keys(cx: &mut App) {
         bind("secondary-/", ShowShortcuts, cx),
         bind("f6", FocusPane, cx),
         bind("shift-f6", FocusPane, cx),
-        // Outside a text field, Undo and Redo reach the page (the analysis board's edits); a
-        // field keeps its own binding for its text.
         bind("secondary-z", Undo, cx),
         bind("shift-secondary-z", Redo, cx),
-        // Outside a text field, Paste opens a copied game, position or Lichess link, and Copy
-        // copies the board's game or position.
         bind("secondary-v", Paste, cx),
         bind("secondary-c", Copy, cx),
     ];
@@ -265,8 +237,6 @@ fn bind_keys(cx: &mut App) {
         )
         .unwrap_or_else(|error| panic!("page {number}: {error:?}"))]);
     }
-    // Back and forward through the pages, as a browser takes them: ⌘[ and ⌘] on macOS, Alt
-    // with an arrow elsewhere.
     cx.bind_keys(if cfg!(target_os = "macos") {
         [bind("cmd-[", GoBack, cx), bind("cmd-]", GoForward, cx)]
     } else {
@@ -275,7 +245,6 @@ fn bind_keys(cx: &mut App) {
             bind("alt-right", GoForward, cx),
         ]
     });
-    // The sidebar as macOS apps take it (View > Show Sidebar), and as editors do elsewhere.
     cx.bind_keys([if cfg!(target_os = "macos") {
         bind("ctrl-cmd-s", ToggleSidebar, cx)
     } else {
@@ -298,7 +267,6 @@ fn bind_keys(cx: &mut App) {
     ]);
 }
 
-/// What the app's actions do, and how closing the last window quits.
 fn handle_actions(cx: &mut App) {
     cx.on_action(|_: &ShowShortcuts, cx| on_window(cx, crate::shortcuts::open));
     cx.on_action(|_: &ShowWhatsNew, cx| on_window(cx, crate::whats_new::open));
@@ -346,7 +314,6 @@ fn handle_actions(cx: &mut App) {
     cx.on_action(|_: &ZoomOut, cx| zoom(-1, cx));
     cx.on_action(|_: &ActualSize, cx| zoom(0, cx));
     cx.on_action(|_: &Search, cx| show_palette("", cx));
-    // Find searches the page where it has a search field of its own, and everything elsewhere.
     cx.on_action(|_: &Find, cx| {
         cx.defer(|cx| {
             let found = cx.active_window().is_some_and(|window| {
@@ -365,7 +332,6 @@ fn handle_actions(cx: &mut App) {
             crate::shell::open(crate::pages::Page::Settings, window, cx)
         })
     });
-    // Everything is saved, with the window still open to say what could not be, before quitting.
     cx.on_action(|_: &Quit, cx| {
         unless_leaving_a_game(text::app::QUIT.as_str(), cx, |cx| {
             crate::quit::prepare_quit(
@@ -376,7 +342,6 @@ fn handle_actions(cx: &mut App) {
             );
         });
     });
-    // The KChess menu's, which only macOS has.
     if cfg!(target_os = "macos") {
         cx.on_action(|_: &Hide, cx| cx.hide());
         cx.on_action(|_: &HideOthers, cx| cx.hide_other_apps());
@@ -398,10 +363,6 @@ fn handle_actions(cx: &mut App) {
     cx.on_action(|_: &Minimize, cx| on_window(cx, |window, _| window.minimize_window()));
     cx.on_action(|_: &Zoom, cx| on_window(cx, |window, _| window.zoom_window()));
     cx.on_action(|_: &ToggleFullScreen, cx| on_window(cx, |window, _| window.toggle_fullscreen()));
-    // Closing the last window quits, which saves and closes the core, or keeps KChess running in
-    // the background, as the person chose (`background`). That choice alone quits: GPUI's own
-    // default quits on Windows and Linux once the last window closes, even when KChess keeps
-    // running in the tray.
     cx.set_quit_mode(QuitMode::Explicit);
     cx.on_window_closed(|cx, _| crate::background::window_closed(cx))
         .detach();
@@ -464,7 +425,6 @@ fn toggled(name: &str, action: impl Action, checked: bool) -> MenuItem {
     MenuItem::action(name.to_string(), action).checked(checked)
 }
 
-/// The menus, the same for macOS's menu bar and the top bar's menu button (`primary_menu`).
 pub(crate) fn menus(state: &MenuState) -> Vec<Menu> {
     let mac = cfg!(target_os = "macos");
     let file = Menu::new(text::app::FILE).items(

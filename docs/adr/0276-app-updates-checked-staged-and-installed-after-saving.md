@@ -64,3 +64,4 @@ will be shown again on every start.
 - `apps/gpui/update-key.pub`
 - `crates/kchess-updater/src/lib.rs`
 - `crates/kchess-ui-app/src/quit.rs`: `prepare_quit`, `after_quit`, `finish`
+- `apps/gpui/src/updates/view.rs`: `ask_restart`, `primary_button`

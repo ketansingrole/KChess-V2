@@ -44,3 +44,7 @@ latest. A comparison must stay on content as this release reads it, not on clock
   kind's base, as read then as last saved, and sends it as `based_on`)
 - `crates/kchess-contracts/src/check/library.rs`: `SessionBase`, `ChapterPgn`
 - `crates/kchess-contracts/tests/core_api.rs`: test `a_save_may_be_based_on_a_large_chapter`
+- `apps/cli/src/play.rs`: `Session::based_on`, `Session::save_session`, `interactive` (`play`
+  and `local` save their session and Game history entry in the core's library as the app does,
+  so either can carry the game on; each session save names the session as read, or as last
+  saved by this command, so a save over one continued elsewhere since is refused)
