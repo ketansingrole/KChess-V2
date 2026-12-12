@@ -39,6 +39,21 @@ impl Article {
             .unwrap_or(self.key)
     }
 
+    fn topic(&self) -> &'static str {
+        use kchess_ui::text;
+        match self.pages {
+            [Page::Puzzles] => text::PAGE_PUZZLES.as_str(),
+            [Page::Tournaments] => text::PAGE_TOURNAMENTS.as_str(),
+            [Page::Openings, Page::Books] => text::app::OPENINGS_AND_BOOKS.as_str(),
+            [Page::Friends, Page::Players, Page::Teams] => text::app::PLAYERS_AND_TEAMS.as_str(),
+            [Page::Local] => text::PAGE_LOCAL.as_str(),
+            [Page::Computer] => text::PAGE_COMPUTER.as_str(),
+            [Page::Analysis] => text::PAGE_ANALYSIS.as_str(),
+            [Page::Editor] => text::PAGE_EDITOR.as_str(),
+            _ => self.title(),
+        }
+    }
+
     fn body(&self) -> &'static str {
         self.text
             .split_once('\n')
@@ -309,7 +324,7 @@ impl Render for HelpView {
                                     .test_support()
                                     .min_w_0()
                                     .truncate()
-                                    .child(article.title()),
+                                    .child(article.topic()),
                             ),
                     )
                     .selected(selected)

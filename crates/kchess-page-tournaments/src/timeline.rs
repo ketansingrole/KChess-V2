@@ -29,6 +29,15 @@ const AXIS: f32 = 30.;
 const ROW: f32 = 46.;
 const ROW_GAP: f32 = 8.;
 
+fn visible_span(left: f32, right: f32, scroll: f32, width: f32) -> (f32, f32) {
+    let start = left.max(scroll);
+    let end = right.min(scroll + width);
+    (
+        (start - left).min((right - left).max(0.)),
+        (end - start).max(0.),
+    )
+}
+
 const SPEEDS: [Speed; 5] = [
     Speed::Bullet,
     Speed::Blitz,
@@ -291,6 +300,7 @@ impl TournamentsPage {
         let ticks = ticks((start, end), x);
         let height = AXIS + 8. + lanes.len() as f32 * (ROW + ROW_GAP) + 10.;
         let scrolled = f32::from(-self.schedule.offset().x).max(0.);
+        let viewport = self.schedule_area.size().width.as_f32();
         let mut index = 0usize;
         let bars: Vec<AnyElement> = lanes
             .iter()
@@ -302,11 +312,11 @@ impl TournamentsPage {
                         let left = x(start_of(arena)).max(0.);
                         let right = x(end_of(arena).min(end));
                         let joined = self.is_joined("arena", &arena.id, account.as_deref(), cx);
-                        let pinned = (scrolled - left).max(0.).min((right - left - 40.).max(0.));
+                        let (pinned, visible) = visible_span(left, right, scrolled, viewport);
                         self.schedule_bar(
                             arena,
                             (index, row),
-                            (left, right, pinned),
+                            (left, right, pinned, visible),
                             joined,
                             cx,
                             palette,
@@ -379,7 +389,7 @@ impl TournamentsPage {
         &self,
         arena: &TournamentSummary,
         (index, row): (usize, usize),
-        (left, right, pinned): (f32, f32, f32),
+        (left, right, pinned, visible): (f32, f32, f32, f32),
         joined: bool,
         cx: &Context<Self>,
         palette: &Palette,
@@ -391,16 +401,6 @@ impl TournamentsPage {
             .map_or(CATEGORIES[0].2, |(_, _, slot)| *slot);
         let color = categorical(slot, palette.dark);
         let finished = arena.status == TournamentStatus::Finished;
-        let players = arena.nb_players.as_f64().unwrap_or_default();
-        let sub = format!(
-            "{} {}",
-            control(&arena.clock),
-            if arena.rated {
-                text::tournaments::RATED
-            } else {
-                text::tournaments::CASUAL
-            }
-        );
         h_flex()
             .id(("arena", index))
             .test_support()
@@ -412,24 +412,27 @@ impl TournamentsPage {
             .top(px(AXIS + 8. + row as f32 * (ROW + ROW_GAP)))
             .w(px((right - left).max(1.)))
             .h(px(ROW))
-            .pl(px(8. + pinned))
-            .pr(space::M)
-            .gap(space::S)
             .overflow_hidden()
             .rounded(radii::BOX)
             .border_1()
-            .border_color(tint(color, Tint::Strong))
-            .bg(tint(
+            .border_color(tint(
                 color,
-                if palette.dark {
-                    Tint::Medium
-                } else {
-                    Tint::Light
-                },
+                if finished { Tint::Light } else { Tint::Medium },
             ))
-            .text_color(palette.highlighted)
-            .when(finished, |bar| {
-                bar.opacity(kchess_ui::theme::fade::DISABLED)
+            .bg(palette.bg.blend(tint(
+                color,
+                if finished {
+                    Tint::Wash
+                } else if palette.dark {
+                    Tint::Light
+                } else {
+                    Tint::Faint
+                },
+            )))
+            .text_color(if finished {
+                palette.text_muted
+            } else {
+                palette.highlighted
             })
             .cursor_pointer()
             .pressable_fade(0.9)
@@ -440,27 +443,22 @@ impl TournamentsPage {
                 }
             })
             .on_click(cx.listener(move |this, _, _, cx| this.show_event("arena", &id, cx)))
-            .child(perf_icon(arena).size(icon_size::XL).flex_none())
-            .child(
-                v_flex()
-                    .min_w_0()
-                    .child(div().text_label().truncate().child(arena.name.clone()))
-                    .child(
-                        h_flex()
-                            .gap(space::XS)
-                            .text_size(font::BODY)
-                            .opacity(kchess_ui::theme::fade::SUBDUED)
-                            .child(div().truncate().child(sub))
-                            .when(players > 0., |line| {
-                                line.child("·")
-                                    .child(icon("user").size(icon_size::TINY))
-                                    .child(format!("{players}"))
-                            })
-                            .when(joined, |line| {
-                                line.child(icon("check").size(icon_size::TINY))
-                            }),
-                    ),
-            )
+            .when(visible >= 44., |bar| {
+                bar.child(
+                    h_flex()
+                        .absolute()
+                        .left(px(pinned))
+                        .top_0()
+                        .h_full()
+                        .w(px(visible))
+                        .px(space::S)
+                        .gap(space::S)
+                        .child(perf_icon(arena).size(icon_size::XL).flex_none())
+                        .when(visible >= 128., |content| {
+                            content.child(arena_label(arena, visible, joined, palette))
+                        }),
+                )
+            })
             .into_any_element()
     }
 
@@ -533,6 +531,42 @@ fn ticks((start, end): (f64, f64), x: impl Fn(f64) -> f32) -> Vec<(f32, bool, St
     ticks
 }
 
+fn arena_label(arena: &TournamentSummary, visible: f32, joined: bool, palette: &Palette) -> Div {
+    let players = arena.nb_players.as_f64().unwrap_or_default();
+    let mut detail = control(&arena.clock);
+    if visible >= 168. {
+        let mode = if arena.rated {
+            text::tournaments::RATED
+        } else {
+            text::tournaments::CASUAL
+        };
+        detail = format!("{detail} {mode}");
+    }
+    v_flex()
+        .min_w_0()
+        .flex_1()
+        .child(div().text_label().truncate().child(arena.name.clone()))
+        .child(
+            h_flex()
+                .gap(space::XS)
+                .text_size(font::BODY)
+                .text_color(if arena.status == TournamentStatus::Finished {
+                    palette.text_muted
+                } else {
+                    palette.text
+                })
+                .child(div().min_w_0().truncate().child(detail))
+                .when(players > 0. && visible >= 224., |line| {
+                    line.child("·")
+                        .child(icon("user").size(icon_size::TINY))
+                        .child(format!("{players}"))
+                })
+                .when(joined, |line| {
+                    line.child(icon("check").size(icon_size::TINY))
+                }),
+        )
+}
+
 fn schedule_canvas(
     (width, height): (f32, f32),
     ticks: Vec<(f32, bool, String)>,
@@ -563,9 +597,9 @@ fn schedule_canvas(
                         .pt(space::S)
                         .border_l_1()
                         .border_color(if hour {
-                            palette.border_accented
-                        } else {
                             palette.border
+                        } else {
+                            tint(palette.border, Tint::Heavy)
                         })
                         .text_size(font::SMALL)
                         .text_color(if hour {
@@ -577,7 +611,6 @@ fn schedule_canvas(
                         .child(label)
                 })),
         )
-        .children(bars)
         .child(
             div()
                 .absolute()
@@ -587,4 +620,18 @@ fn schedule_canvas(
                 .h(px(height))
                 .bg(palette.error),
         )
+        .children(bars)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::visible_span;
+
+    #[test]
+    fn schedule_content_fits_between_both_viewport_edges() {
+        assert_eq!(visible_span(0., 120., 100., 300.), (100., 20.));
+        assert_eq!(visible_span(380., 520., 100., 300.), (0., 20.));
+        assert_eq!(visible_span(0., 520., 100., 300.), (100., 300.));
+        assert_eq!(visible_span(0., 90., 100., 300.), (90., 0.));
+    }
 }

@@ -33,6 +33,8 @@ labels! {
     CLOSE = "app-close";
     KCHESS_HELP = "app-kchess-help";
     ARTICLES = "app-articles";
+    OPENINGS_AND_BOOKS = "app-openings-and-books";
+    PLAYERS_AND_TEAMS = "app-players-and-teams";
     STARTING_KCHESS = "app-starting-kchess";
     ANSWER_THIS_CHALLENGE = "app-answer-this-challenge";
     OPEN_THIS_STUDY_CHAPTER_ON_THE = "app-open-this-study-chapter-on-the";

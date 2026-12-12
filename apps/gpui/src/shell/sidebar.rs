@@ -60,12 +60,19 @@ impl SidebarItem for NavBlock {
         window: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement {
+        let palette = cx.global::<Palette>();
+        let (heading_color, border) = (
+            if palette.dark {
+                palette.text_muted
+            } else {
+                palette.dimmed
+            },
+            palette.border,
+        );
         match self {
             NavBlock::Menu(None, menu, _) => menu.render(id, window, cx).into_any_element(),
             NavBlock::Menu(Some(heading), menu, mark) => {
                 let collapsed = menu.is_collapsed();
-                let palette = cx.global::<Palette>();
-                let (dimmed, border) = (palette.dimmed, palette.border);
                 v_flex()
                     .when(collapsed, |group| {
                         group.child(
@@ -84,7 +91,7 @@ impl SidebarItem for NavBlock {
                                 .text_size(font::SMALL)
                                 .line_height(px(20.))
                                 .font_weight(FontWeight::MEDIUM)
-                                .text_color(dimmed)
+                                .text_color(heading_color)
                                 .child(heading),
                         )
                     })
@@ -106,33 +113,29 @@ impl SidebarItem for NavBlock {
                     })
                     .into_any_element()
             }
-            NavBlock::Group(heading, menu) => {
-                let palette = cx.global::<Palette>();
-                let (dimmed, border) = (palette.dimmed, palette.border);
-                v_flex()
-                    .id(SharedString::from(format!("group-{heading}")))
-                    .test_support()
-                    .role(Role::Group)
-                    .aria_label(heading)
-                    .child(if menu.is_collapsed() {
-                        div()
-                            .h(px(1.))
-                            .w(px(16.))
-                            .mx_auto()
-                            .my(space::XS)
-                            .bg(border)
-                    } else {
-                        div()
-                            .px(space::S_NUDGE)
-                            .text_size(font::SMALL)
-                            .line_height(px(24.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(dimmed)
-                            .child(heading)
-                    })
-                    .child(menu.render(id, window, cx))
-                    .into_any_element()
-            }
+            NavBlock::Group(heading, menu) => v_flex()
+                .id(SharedString::from(format!("group-{heading}")))
+                .test_support()
+                .role(Role::Group)
+                .aria_label(heading)
+                .child(if menu.is_collapsed() {
+                    div()
+                        .h(px(1.))
+                        .w(px(16.))
+                        .mx_auto()
+                        .my(space::XS)
+                        .bg(border)
+                } else {
+                    div()
+                        .px(space::S_NUDGE)
+                        .text_size(font::SMALL)
+                        .line_height(px(24.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(heading_color)
+                        .child(heading)
+                })
+                .child(menu.render(id, window, cx))
+                .into_any_element(),
         }
     }
 }
@@ -323,7 +326,11 @@ impl Workspace {
             .w(width)
             .h_full()
             .bg(cx.theme().tokens.sidebar)
-            .text_color(cx.theme().sidebar_foreground)
+            .text_color(if cx.global::<Palette>().dark {
+                cx.global::<Palette>().text
+            } else {
+                cx.theme().sidebar_foreground
+            })
             .border_color(border)
             .when(!mac, |sidebar| sidebar.border_end(SIDEBAR_BORDER))
             .child(

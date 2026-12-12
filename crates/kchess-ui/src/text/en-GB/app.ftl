@@ -54,6 +54,8 @@ app-diagnostics = Diagnostics
 app-close = Close
 app-kchess-help = KChess Help
 app-articles = Articles
+app-openings-and-books = Openings and books
+app-players-and-teams = Players and teams
 
 ## Launch
 

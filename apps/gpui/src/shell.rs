@@ -927,7 +927,7 @@ impl Workspace {
             )
             .child(
                 over_title_bar(self.palette.clone())
-                    .flex_basis(px(600.))
+                    .flex_basis(px(420.))
                     .flex_shrink_1()
                     .min_w_0(),
             )

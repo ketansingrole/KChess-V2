@@ -82,7 +82,11 @@ impl Render for CommandPalette {
             .inset_end_0()
             .rounded(radii::BOX)
             .border_1()
-            .border_color(palette.border_accented)
+            .border_color(if open {
+                palette.border_accented
+            } else {
+                palette.border
+            })
             .bg(if open && palette.dark {
                 palette.elevated
             } else {
