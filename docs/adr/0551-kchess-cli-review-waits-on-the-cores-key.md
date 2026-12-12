@@ -41,3 +41,6 @@ anything but the end would leave the command waiting forever.
 - `crates/kchess-core-engine/src/engine/review/request.rs`: `job_for`, `review_key`
 - `crates/kchess-core-engine/src/engine/review/service.rs`: `Reviews::restart_review_engine`
 - `crates/kchess-core-engine/src/engine/review/run.rs`: `run`, `left_incomplete`
+- `crates/kchess-contracts/src/types/review.rs`: `ReviewStatus` (its `cancelled` names the key of
+  the last review stopped before it was done, by whichever client stopped it, so another client
+  waiting for the same review learns it will not come)

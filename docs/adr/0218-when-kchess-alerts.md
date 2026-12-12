@@ -35,3 +35,5 @@ notification centre. Moving toasts to the top right covers page controls.
   `kept_read`, `init`
 - `crates/kchess-ui-app/src/core.rs`: `alerts_here`
 - `crates/kchess-ui-app/src/notifications.rs`: `announce`, `set_announcer`, `handle`
+- `crates/kchess-contracts/src/types/notifications.rs`: `NotificationInputFields` (`read` is true
+  when the notification was seen as it arrived, inside the window, so it does not count as unread)

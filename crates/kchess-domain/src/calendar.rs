@@ -1,8 +1,3 @@
-//! Calendar dates and UTC timestamps: day counts since 1970-01-01, `YYYY-MM-DD` days, ISO 8601
-//! text and millisecond timestamps. Dates are proleptic Gregorian and lie in years
-//! -9999..=9999; anything outside that range is unreadable. Text follows ECMAScript's date-time
-//! string format, the ISO 8601 subset `Date.parse` and `toISOString` use.
-
 const MIN_YEAR: i64 = -9999;
 const MAX_YEAR: i64 = 9999;
 const DAY_MS: i64 = 86_400_000;
@@ -20,10 +15,7 @@ fn days_in_month(year: i64, month: i64) -> i64 {
     }
 }
 
-/// The date `days` days after 1970-01-01, as (year, month 1-12, day 1-31)
-/// (Howard Hinnant's `civil_from_days`).
 pub fn civil_from_days(days: i64) -> Option<(i64, i64, i64)> {
-    // Bounded first so the arithmetic below cannot overflow.
     if !(days_from_civil(MIN_YEAR, 1, 1)?..=days_from_civil(MAX_YEAR, 12, 31)?).contains(&days) {
         return None;
     }
@@ -44,7 +36,6 @@ pub fn civil_from_days(days: i64) -> Option<(i64, i64, i64)> {
     Some((year, month, day))
 }
 
-/// Days since 1970-01-01 of a real calendar date (Howard Hinnant's `days_from_civil`).
 pub fn days_from_civil(year: i64, month: i64, day: i64) -> Option<i64> {
     if !(MIN_YEAR..=MAX_YEAR).contains(&year)
         || !(1..=12).contains(&month)
@@ -61,7 +52,6 @@ pub fn days_from_civil(year: i64, month: i64, day: i64) -> Option<i64> {
     Some(era * 146_097 + day_of_era - 719_468)
 }
 
-/// Reads ASCII digits from the front of the text, keeping the rest.
 struct Cursor<'a>(&'a [u8]);
 
 impl Cursor<'_> {
@@ -87,9 +77,6 @@ impl Cursor<'_> {
     }
 }
 
-/// `YYYY-MM-DD` at the cursor, as days since 1970-01-01. With `expanded`, the year may also be
-/// a sign and six digits (`-000001`, never `-000000`), as `toISOString` writes years outside
-/// 0..=9999.
 fn date(cursor: &mut Cursor, expanded: bool) -> Option<i64> {
     let year = match expanded.then(|| cursor.eat(b"+-")).flatten() {
         Some(b'-') => -cursor.digits(6).filter(|year| *year != 0)?,
@@ -103,15 +90,12 @@ fn date(cursor: &mut Cursor, expanded: bool) -> Option<i64> {
     days_from_civil(year, month, day)
 }
 
-/// Days since 1970-01-01 of a `YYYY-MM-DD` calendar day (ASCII digits, exactly that shape).
 pub(crate) fn day_number(day: &str) -> Option<i64> {
     let mut cursor = Cursor(day.as_bytes());
     let days = date(&mut cursor, false)?;
     cursor.done().then_some(days)
 }
 
-/// Milliseconds since the epoch of ISO 8601 text: a date, optionally with a time (`T` or space),
-/// seconds, fraction and offset (`Z`, `±HH:MM` or `±HHMM`). A date or time without an offset is UTC.
 pub fn parse_iso_millis(text: &str) -> Option<i64> {
     let mut cursor = Cursor(text.as_bytes());
     let days = date(&mut cursor, true)?;
@@ -126,7 +110,6 @@ pub fn parse_iso_millis(text: &str) -> Option<i64> {
         }
         let mut fraction_ms = 0;
         if cursor.eat(b".,").is_some() {
-            // Up to nanoseconds; digits past milliseconds are truncated, as `Date.parse` does.
             let mut count = 0;
             while count < 9 && cursor.0.first().is_some_and(u8::is_ascii_digit) {
                 let digit = cursor.digits(1)?;
@@ -154,14 +137,12 @@ pub fn parse_iso_millis(text: &str) -> Option<i64> {
     cursor.done().then_some(ms)
 }
 
-/// `new Date(ms).toISOString()` (`1970-01-01T00:00:00.000Z`) for a whole millisecond count.
 pub fn iso_millis(ms: i64) -> Option<String> {
     let (year, month, day) = civil_from_days(ms.div_euclid(DAY_MS))?;
     let time = ms.rem_euclid(DAY_MS);
     let year = if (0..=9999).contains(&year) {
         format!("{year:04}")
     } else {
-        // Years outside 0..=9999 are written with a sign and six digits, as JavaScript does.
         format!("{}{:06}", if year < 0 { '-' } else { '+' }, year.abs())
     };
     Some(format!(

@@ -24,6 +24,9 @@ decide how it is read:
   surely than where the pieces stand.
 - Books print their diagrams from White's side, and in an endgame both kings may stand far up
   the board; a board on a screen is as often seen from Black's side.
+- A printed diagram's dark squares are hatching, thin parallel lines on white; seen from further
+  away they are a tone. A line drawn between pixels lands on either, so the spacing between lines
+  varies by a pixel, and a texture's period may be a fraction of a pixel.
 
 ## Decision
 `Recogniser::read_picture` reads in four steps:
@@ -66,6 +69,12 @@ A failure is a `Refusal` (`Unreadable`, `NoBoard`), never a panic.
   eight a side into another piece. A rule may only choose a piece at most `RULE_MAY_COST` (0.35)
   further than the nearest; a square a rule touches is doubtful whether or not it changed, and
   no piece is ever invented on an empty square.
+- `texture::period` finds the dips in each row and column (a point at least `LEAST_LINE_DEPTH`
+  (32) darker than the brightest each side, a flat bottom counted once at its start), counts the
+  spacings up to `LONGEST_PERIOD` (32) pixels, takes the commonest spacing together with its two
+  neighbours, and gives their mean as the period when the lines spaced so cover at least 0.15 of
+  the picture. `texture::smooth` averages over a window that may be a fraction of a pixel wider
+  than whole pixels, a pixel covered in part weighed in part (`box_line`).
 
 ## Consequences
 A change to a threshold or step is measured with the picture sweep
@@ -96,3 +105,5 @@ as it was.
 - `crates/kchess-recognise/src/position.rs`: `PRINTED_WHITE_BELOW`
 - `crates/kchess-recognise/src/position.rs`: `settle`
 - `crates/kchess-page-books/src/study.rs`: `BooksPage::switch_side`
+- `crates/kchess-recognise/src/texture.rs`: `period`, `dips`, `smooth`, `box_line`,
+  `LEAST_LINE_DEPTH`, `LONGEST_PERIOD`

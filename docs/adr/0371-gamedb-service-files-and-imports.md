@@ -42,6 +42,10 @@ in the middle of one long SQLite statement. A system can fail to give random byt
   second apart.
 - **Tests.** A held `Reporter` blocks on cancellation inside `reading`, which runs on the
   import's own blocking thread, so waiting holds only the import.
+- **An unreadable file is left out, never removed.** A database file that cannot be read is
+  logged and left out of the list (`GameDbService::status`), so it does not hide the others; its
+  file stays, since it is the person's and deleting it is theirs to ask (test
+  `an_unreadable_database_does_not_hide_the_others`).
 
 A file opened to add games to (`schema::open_write`) is migrated, its position index built
 first, and its journal WAL so searches go on meanwhile; `schema::open_read` opens read-only so a
@@ -62,3 +66,4 @@ in practice, never unguessable.
 - `crates/kchess-core-gamedb/src/gamedb/references.rs`
 - `crates/kchess-core-gamedb/src/gamedb/editing.rs`
 - `crates/kchess-core-gamedb/src/gamedb/schema.rs`: `open_read`, `open_write`, `upgrade`, `player_column`
+- `crates/kchess-core-gamedb/src/gamedb/databases.rs`: `GameDbService::status`

@@ -29,3 +29,5 @@ kept inside an isolated profile. An isolated profile downloads its own engine.
   `legacy_database`, the tests `a_scratch_profile_keeps_its_own_engine` and
   `only_a_macos_profile_of_ones_own_imports_the_earlier_database`
 - `crates/kchess-delta/src/installed.rs`: `own_profile`
+- `apps/cli/tests/cli.rs`: `a_scratch_profile_keeps_its_own_engine` (the 2026-11-11 regression,
+  through the command line with `--data-dir` alone)

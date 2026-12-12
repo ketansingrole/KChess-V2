@@ -1,6 +1,3 @@
-//! The review queue's surroundings: a temporary profile's `kchess.db` holding its games and
-//! reviews, and a scripted `ReviewHost`.
-
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -17,7 +14,6 @@ use tempfile::TempDir;
 
 use crate::host::Recording;
 
-/// A synced game, as a test adds it to the profile.
 #[derive(Clone)]
 pub struct GameRow {
     pub id: String,
@@ -28,7 +24,6 @@ pub struct GameRow {
     pub created_at: i64,
 }
 
-/// A fresh profile whose database the review queue stores into.
 pub struct ReviewDb {
     _dir: TempDir,
     pub database: Arc<Database>,
@@ -53,7 +48,6 @@ impl ReviewDb {
             .expect("account");
     }
 
-    /// Adds a game of `game.account`, which is added first when it is not on this device.
     pub fn add_game(&self, game: GameRow) {
         let known = self
             .database
@@ -87,7 +81,6 @@ impl ReviewDb {
             .expect("review read")
     }
 
-    /// Whether a game is linked to a review with this key.
     pub fn linked(&self, game: &str, key: &str) -> bool {
         self.database
             .read(|ctx| {
@@ -105,14 +98,12 @@ impl ReviewDb {
             .expect("link read")
     }
 
-    /// Stores `review` directly, as an earlier session would have.
     pub fn put(&self, review: StoredReview) {
         self.database
             .write(|ctx| reviews::write_review(ctx.host, ctx.db, review).map(drop))
             .expect("review write");
     }
 
-    /// Marks these games as looked up on Lichess.
     pub async fn mark_checked(&self, ids: Vec<String>) -> Result<()> {
         let at = kchess_core_base::time::now_ms() as f64;
         self.database
@@ -121,24 +112,17 @@ impl ReviewDb {
     }
 }
 
-/// A host whose settings, accounts and busy state the test sets, recording what the review sends.
 pub struct ScriptedHost {
     pub settings: Mutex<ReviewSettings>,
     pub accounts: Mutex<Vec<String>>,
     pub busy: Mutex<Option<Pause>>,
     pub store: Arc<ReviewDb>,
-    /// The `(account, ids)` of each Lichess lookup.
     pub fetched: Mutex<Vec<(String, Vec<String>)>>,
     pub updates: Mutex<Vec<ReviewUpdate>>,
     pub statuses: Mutex<Vec<ReviewStatus>>,
-    /// When set, the next settings read waits until it is answered: a test holds the review
-    /// queue inside one pass with it.
     pub hold_settings: Mutex<Option<tokio::sync::oneshot::Receiver<()>>>,
-    /// How many settings reads have started.
     pub settings_reads: AtomicUsize,
-    /// When set, the next update panics, as a broken window would.
     pub panic_on_update: AtomicBool,
-    /// When set, every Lichess lookup fails, as one made offline does.
     pub fail_lookups: AtomicBool,
 }
 
@@ -174,8 +158,6 @@ impl ScriptedHost {
     }
 }
 
-/// Settings that name `engine` as the configured engine: the testing crate's
-/// `fake_engine!`'s `reviews::settings` names its scripted engine.
 pub fn settings_for(engine: String, auto: &str, on_battery: bool) -> ReviewSettings {
     ReviewSettings {
         review_auto: serde_json::from_value(auto.into()).expect("a review_auto value"),
@@ -221,7 +203,6 @@ impl ReviewHost for ScriptedHost {
                     kchess_contracts::said::Said::data("offline"),
                 ));
             }
-            // What the real host does: the games are marked checked, nothing came back.
             self.store.mark_checked(ids).await?;
             Ok(Vec::new())
         })

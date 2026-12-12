@@ -30,3 +30,6 @@ Comparing states must cover every field a page uses to refuse a move.
 - `crates/kchess-ui-board/src/board/mod.rs`: `ChessBoard::set_state`, `ChessBoard::undo_move`
 - `crates/kchess-ui-board/src/puzzle_board.rs`: `PuzzleBoard::on_move`
 - `crates/kchess-page-books/src/study.rs`: `BooksPage::play`
+- `crates/kchess-page-computer/src/state.rs`: `ComputerPage::put_back_refused_move` (a move
+  refused while it is still the player's turn redraws the same position, so
+  `ChessBoard::undo_move` puts the piece back)

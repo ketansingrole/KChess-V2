@@ -36,9 +36,16 @@ A page that shows profile data through `Live` must make its own changes through 
 no `profile:changed` from this connection will correct it. A call made live must declare what it
 reads.
 
+A live read is read again whenever its areas change, so the core method behind it may change
+nothing itself: a method that wrote as it read would write again on every change it caused. A
+method declared with `#[reads(..)]` declares no writes, and its typed call names the same areas as
+its row in `METHODS`.
+
 ## Where
 - `crates/kchess-ui-app/src/live.rs`: `Live`, `Live::new`, `Live::refresh`, `Live::settle`, `Live::edit`, `Live::adopt`, `Live::write`, `Live::send`
 - `crates/kchess-ui-app/src/core.rs`: `profile_changes`, `Reads`
 - `crates/kchess-page-watch/src/broadcasts.rs`: `Broadcasts::alerts` (the round alerts the player
   set; an alert set here makes reads asked before it out of date: such a read, answered after the
   bell was pressed, once turned the alert back off)
+- `crates/kchess-contracts/tests/core_api.rs`: test
+  `a_live_read_writes_nothing_and_its_call_names_its_areas`

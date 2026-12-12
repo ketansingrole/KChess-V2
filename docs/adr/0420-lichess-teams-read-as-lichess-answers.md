@@ -28,3 +28,6 @@ leader of teams Lichess still answers in the older shape.
 ## Where
 - `crates/kchess-core-lichess/src/lichess/teams.rs`: `RawTeam`, `RawTeam::read`, `teams_of`,
   `team`, `team_members`, `TEAM_MEMBERS`
+- `crates/kchess-contracts/src/types/teams.rs`: `LichessTeam` (`joined` and `requested` are absent
+  when the team was asked for without the account's login; `requested` means it waits for a
+  leader's approval)

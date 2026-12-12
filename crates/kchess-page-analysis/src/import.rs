@@ -1,6 +1,3 @@
-//! Importing onto the analysis board: pasted or dropped PGN and FEN, files, and Lichess games
-//! and studies fetched by link.
-
 use super::Opening;
 use super::*;
 use crate::game::played::GameOrigin;
@@ -47,7 +44,6 @@ impl AnalysisPage {
                                 .aria_label(text::analysis::FEN_PGN_OR_LICHESS_LINK),
                         )
                         .child(crate::widgets::dialog_footer(
-                            // Spoken when it appears: a link's fetch fails after Import was pressed.
                             error.map(|error| ("import-error", error)),
                             Some({
                                 let page = run.clone();
@@ -68,7 +64,6 @@ impl AnalysisPage {
                                         .ghost()
                                         .label(text::CANCEL)
                                         .on_click(move |_, window, cx| {
-                                            // A link still being fetched is dropped with it.
                                             page.update(cx, |page, _| page.importing = None).ok();
                                             window.close_dialog(cx);
                                         })
@@ -91,8 +86,6 @@ impl AnalysisPage {
         });
     }
 
-    /// Pick a PGN or FEN file and import it, as if its text were pasted; one that cannot be
-    /// read says so under the field.
     pub(super) fn choose_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         kchess_ui_board::export::choose_game_file(
             window,
@@ -111,8 +104,6 @@ impl AnalysisPage {
         );
     }
 
-    /// Import `text` as the import dialog would, from a file dropped on the window: the dialog
-    /// closes once the board has it, or stays open with the text and why it was refused.
     pub fn import_text(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
         self.open_import(window, cx);
         self.import
@@ -120,14 +111,11 @@ impl AnalysisPage {
         self.run_import(window, cx);
     }
 
-    /// A FEN starts a new analysis there; a Lichess game link fetches that game, a Chess.com
-    /// one opens it from the synced games; otherwise the text is read as one PGN game.
     pub(super) fn run_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = self.import.read(cx).value().trim().to_string();
         if text.is_empty() {
             return;
         }
-        // A Lichess game or study link is read as Paste and Quick Pick read it.
         match kchess_domain::pasted::classify(&text) {
             Some(kchess_domain::pasted::Pasted::Game(link)) => {
                 return self.import_game(link, window, cx);
@@ -135,7 +123,6 @@ impl AnalysisPage {
             Some(kchess_domain::pasted::Pasted::StudyChapter { study, chapter }) => {
                 return self.import_study(study, chapter, window, cx);
             }
-            // Opened from the synced games, where a missing one is said with Sync.
             Some(kchess_domain::pasted::Pasted::ChesscomGame(id)) => {
                 self.importing = None;
                 window.close_dialog(cx);
@@ -171,7 +158,6 @@ impl AnalysisPage {
         window.close_dialog(cx);
     }
 
-    /// Fetch a Lichess game by its link and open it facing as linked, at the move linked.
     pub(super) fn import_game(
         &mut self,
         link: crate::game::GameLink,
@@ -191,7 +177,6 @@ impl AnalysisPage {
             }
         };
         let opening = Opening {
-            // A link without a move opens at the start, as Lichess does.
             ply: link.ply.unwrap_or(0),
             orientation: Some(link.orientation),
             origin: Some(GameOrigin::lichess(link.id)),
@@ -200,7 +185,6 @@ impl AnalysisPage {
         self.import_fetched(pgn, opening, window, cx);
     }
 
-    /// Fetch a public Lichess study's chapter by its link and open it as the study shows it.
     pub(super) fn import_study(
         &mut self,
         study: String,
@@ -224,7 +208,6 @@ impl AnalysisPage {
         self.import_fetched(pgn, Opening::default(), window, cx);
     }
 
-    /// Open a game being fetched for the import (`None` when Lichess sent nothing readable).
     pub(super) fn import_fetched(
         &mut self,
         pgn: impl std::future::Future<Output = Result<Option<String>, Said>> + 'static,
@@ -240,7 +223,6 @@ impl AnalysisPage {
         cx.spawn_in(window, async move |this, cx| {
             let pgn = pgn.await;
             this.update_in(cx, |this, window, cx| {
-                // Dismissed meanwhile (Cancel, Escape or a click outside): nobody waits for it.
                 if this.importing != Some(turn) || !window.has_active_dialog(cx) {
                     this.importing = this.importing.filter(|pending| *pending != turn);
                     return;
@@ -279,6 +261,5 @@ impl AnalysisPage {
     }
 }
 
-/// Why a game in another variant is not imported.
 pub(super) const UNPLAYABLE_VARIANT: kchess_ui::text::Message =
     text::analysis::KCHESS_DOESNT_PLAY_THIS_VARIANT;

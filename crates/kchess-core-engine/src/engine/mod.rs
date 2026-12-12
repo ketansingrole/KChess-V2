@@ -1,9 +1,3 @@
-//! Chess engines: UCI processes, the scheduler, search, the managed engine, analysis and review.
-//!
-//! `search`, `analysis` and `review` each own an engine slot and their state, one per core
-//! instance. They share an `EngineContext`: the host, the process registry, the engine budget and
-//! where engines are found.
-
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -28,12 +22,8 @@ pub(crate) mod slot;
 pub mod status;
 pub mod uci;
 
-/// How a status becomes the process that runs it. The default runs the engine
-/// `status` names; tests substitute a scripted engine.
 pub(crate) type CommandFactory = Arc<dyn Fn(&EngineStatus) -> Command + Send + Sync>;
 
-/// What the engine services share with the core: the host, the process registry, the engine
-/// budget, and where engines are found.
 #[derive(Clone)]
 pub struct EngineContext {
     pub host: Arc<dyn Host>,
@@ -61,8 +51,6 @@ impl EngineContext {
         }
     }
 
-    /// Waits for the engine budget at `priority`, then runs `work` under it. The budget is
-    /// released on every exit path; a higher priority cancels `token`, which stops the search.
     pub(crate) async fn lease<T>(
         &self,
         priority: Priority,
@@ -72,15 +60,12 @@ impl EngineContext {
         self.scheduler.with_lease(priority, token, work).await
     }
 
-    /// Refuses while an executable is being replaced, then starts the process.
     pub(crate) fn spawn(&self, status: &EngineStatus) -> Result<UciController> {
         self.hub.assert_available()?;
         UciController::start(&self.hub, (self.command)(status), uci::DEFAULT_DEADLINE)
     }
 }
 
-/// Stops every engine owner: the computer's search, the analysis and the running review, whose
-/// engine closes. With `close`, the search's and the analysis' engines close too.
 pub fn stop_engines(
     search: &search::Search,
     analysis: &analysis::Analysis,
@@ -92,8 +77,6 @@ pub fn stop_engines(
     reviews.restart_review_engine();
 }
 
-/// Runs `action` after `ms`, unless the returned handle is aborted first. Without
-/// a Tokio runtime nothing is scheduled.
 pub(crate) fn after(ms: u64, action: impl FnOnce() + Send + 'static) -> Option<AbortHandle> {
     let runtime = tokio::runtime::Handle::try_current().ok()?;
     let task = crate::tasks::spawn_on(&runtime, async move {
@@ -103,7 +86,6 @@ pub(crate) fn after(ms: u64, action: impl FnOnce() + Send + 'static) -> Option<A
     Some(task.abort_handle())
 }
 
-/// Replaces a timer, aborting the previous one.
 pub(crate) fn replace_timer(slot: &mut Option<AbortHandle>, next: Option<AbortHandle>) {
     if let Some(old) = slot.take() {
         old.abort();
@@ -115,14 +97,12 @@ pub(crate) fn clear_timer(slot: &mut Option<AbortHandle>) {
     replace_timer(slot, None);
 }
 
-/// A uniform number in [0, 1).
 pub(crate) fn random_unit() -> f64 {
     let mut bytes = [0u8; 8];
     let filled = getrandom::fill(&mut bytes).is_ok();
     let bits = if filled {
         u64::from_le_bytes(bytes)
     } else {
-        // Without OS entropy, the clock still varies between calls.
         u64::try_from(
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

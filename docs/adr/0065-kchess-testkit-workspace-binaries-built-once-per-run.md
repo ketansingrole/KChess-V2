@@ -35,6 +35,10 @@ folder the test runs from. The returned `Built` holds the lock until dropped, an
 copies whole under another name first, so a test starting at the same time never runs half a
 copy, and only when the copy differs, as Windows refuses to replace a program that is running.
 
+The command line's tests copy the scripted engine into a folder of each call's own (the process
+ID and a counter), because the tests of one test binary run at once in one process, so no test
+ever runs or replaces another's half-written copy.
+
 ## Consequences
 Callers copy the binary before dropping `Built`. A change to how the profile folder is found must
 hold for both Cargo layouts and a copied target folder.
@@ -48,3 +52,4 @@ hold for both Cargo layouts and a copied target folder.
 - `crates/kchess-testkit/src/build.rs`: `build_command`
 - `crates/kchess-testkit/src/build.rs`: `is_package_variable`
 - `apps/gpui/src/e2e/mod.rs`: `engine`
+- `apps/cli/tests/cli.rs`: `scripted_engine_in`

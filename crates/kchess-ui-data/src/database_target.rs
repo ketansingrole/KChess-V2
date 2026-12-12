@@ -1,8 +1,3 @@
-//! Choose where games go: a database already on this computer or a study in the library, or a
-//! new one named here. Copying games from the Database page and saving the analysis board's game
-//! ask it for a database, merging games (the Database page's `merge`) for a study, and Watch
-//! for the database a broadcast's games go to.
-
 use crate::game_db::{Chosen, GameDbHandle};
 use crate::widgets;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -21,13 +16,10 @@ use kchess_ui::text;
 use crate::widgets::Choice;
 use kchess_ui::theme::Palette;
 
-/// The target that makes a new database or study.
-const NEW: &str = "";
+const NEW_TARGET: &str = "";
 
-/// The databases games may go into: not `except` (the one they come from), and not Your games,
-/// which holds only your own.
 pub fn targets(databases: &[DatabaseInfo], except: Option<&str>) -> Vec<Choice> {
-    std::iter::once(Choice::new(NEW, text::data::NEW_DATABASE))
+    std::iter::once(Choice::new(NEW_TARGET, text::data::NEW_DATABASE))
         .chain(
             databases
                 .iter()
@@ -38,9 +30,8 @@ pub fn targets(databases: &[DatabaseInfo], except: Option<&str>) -> Vec<Choice> 
         .collect()
 }
 
-/// The studies games may go into as a new chapter: a new one, or one with room for a chapter.
 pub fn study_targets(studies: &[Study]) -> Vec<Choice> {
-    std::iter::once(Choice::new(NEW, text::data::NEW_STUDY))
+    std::iter::once(Choice::new(NEW_TARGET, text::data::NEW_STUDY))
         .chain(
             studies
                 .iter()
@@ -50,26 +41,18 @@ pub fn study_targets(studies: &[Study]) -> Vec<Choice> {
         .collect()
 }
 
-/// Where the games go: the target chosen, or a new one's name.
 type Pick = Box<dyn Fn(Option<String>, Option<String>, &mut Window, &mut App)>;
 
-/// What the dialog asks and does.
 pub struct Ask {
     pub title: &'static str,
-    /// The targets offered, a new one first (`targets`, `study_targets`).
     pub choices: Vec<Choice>,
-    /// What a target is, naming its list: "Database", "Study".
     pub kind: &'static str,
-    /// The target chosen at first, when it is offered; a new one otherwise.
     pub first: Option<String>,
-    /// A new target's name at first.
     pub name: String,
-    /// The confirm button's label and icon.
     pub confirm: String,
     pub glyph: &'static str,
 }
 
-/// Asks where the games go, then gives the choice to `pick`.
 pub fn open(
     ask: Ask,
     window: &mut Window,
@@ -91,7 +74,6 @@ pub fn open(
     });
 }
 
-/// Asks where the `chosen` games (`count` of them) of `from` go, then copies them there.
 pub fn copy(from: DatabaseInfo, chosen: Chosen, count: u64, window: &mut Window, cx: &mut App) {
     let ask = Ask {
         title: text::data::COPY_TO_A_DATABASE.as_str(),
@@ -126,7 +108,6 @@ pub(crate) struct TargetDialog {
     ask: Ask,
     pick: Pick,
     target: Entity<SelectState<Vec<Choice>>>,
-    /// The target chosen; `None` for a new one.
     into: Option<String>,
     name: Entity<InputState>,
     _subscriptions: Vec<Subscription>,
@@ -150,7 +131,7 @@ impl TargetDialog {
         let subscriptions = vec![
             cx.subscribe(&target, |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
                 if let SelectEvent::Confirm(Some(value)) = event {
-                    this.into = (value.as_ref() != NEW).then(|| value.to_string());
+                    this.into = (value.as_ref() != NEW_TARGET).then(|| value.to_string());
                     cx.notify();
                 }
             }),

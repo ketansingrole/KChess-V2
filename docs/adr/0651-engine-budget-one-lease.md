@@ -30,3 +30,6 @@ threads or the two on battery changes every search's speed and the machine's loa
 
 ## Where
 - `crates/kchess-core-engine/src/engine/scheduler.rs`: `Scheduler`, `Priority`, `Lease`, `Queued`, `Shared::pump`, `State::end_active`, `default_budget`, `Scheduler::acquire`, `Scheduler::with_lease`, `Scheduler::search_threads`
+- `crates/kchess-core-engine/src/engine/mod.rs`: `EngineContext::lease` (every engine service
+  takes the budget through it: it waits at its `priority`, then runs `work` under
+  `Scheduler::with_lease`, and a higher priority cancels its `token`, which stops the search)

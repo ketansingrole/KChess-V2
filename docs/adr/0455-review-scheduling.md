@@ -61,6 +61,18 @@ Lichess, which is cheaper to ask for than to compute.
 - A review saved while a live game is in progress (`ReviewHost::busy` answering `Pause::Online`)
   is written to the store but sent to no window (`publish`): the pages read the review again once
   the game is over.
+- A pass of the review pump that fails or panics still ends as a pass (`pump` catches
+  `pump_loop`): `pumping` and `idle_tx` are reset, or no review runs again and quitting waits on
+  `idle_tx` forever. It schedules a recheck after `RECHECK_MS`, since the timer that started it
+  has fired and nothing else may.
+- Every pass ends with `State::running` cleared: only a pass runs reviews, and a pass that failed
+  mid-review once left its job named as running, so every later request for that game joined the
+  dead job.
+- A review asked for while a pass was deciding it had nothing to do found the pump still running
+  and left the work to it, so a pass that ends idle (`pump_loop` answering true) starts another
+  at once when reviews are asked for (`after_pass`). A pass that ends paused does not, or it
+  would start again at once, forever: it waits for its recheck.
+- The host hears the status (`send_status`) outside the state lock.
 
 ## Consequences
 A change to the scheduling must keep requested reviews ahead of automatic ones, keep automatic
@@ -76,7 +88,8 @@ field's type; `games_to_review_rows_parse_as_the_queue_expects` holds this.
   `PendingReview`, `QUICK_DEPTH`, `FULL_DEPTH`, `RECHECK_MS`, `RECENT_MS`
 - `crates/kchess-core-engine/src/engine/review/run.rs`: `should_yield`, `run`, `publish`
 - `crates/kchess-core-engine/src/engine/review/background.rs`
-- `crates/kchess-core-engine/src/engine/review/pump.rs`
+- `crates/kchess-core-engine/src/engine/review/pump.rs`: `pump`, `pump_loop`, `after_pass`,
+  `send_status`
 - `crates/kchess-core-engine/src/engine/bridge.rs`: `ReviewBridge`, `FetchLichess`,
   `COMPUTER_GAME_GOES_ON_MS`
 - `crates/kchess-core-engine/src/engine/review/service.rs`: `Reviews::request_review`

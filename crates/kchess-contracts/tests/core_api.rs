@@ -1,6 +1,3 @@
-//! The core's methods as one declaration makes them: the typed calls a frontend sends, the
-//! argument check every call passes before it runs, and the dispatch that runs it.
-
 #![allow(
     clippy::disallowed_types,
     reason = "tests write their fixtures as JSON"
@@ -23,9 +20,6 @@ fn passes(method: &str, args: &[Value]) -> bool {
     matches!(check(method, args), Some(Ok(_)))
 }
 
-/// A live read (`#[reads(..)]`) is read again whenever its areas change, so it may change
-/// nothing itself: a method that wrote as it read would write again on every change it caused.
-/// Its typed call names the same areas as its row in `METHODS`.
 #[test]
 fn a_live_read_writes_nothing_and_its_call_names_its_areas() {
     let live: Vec<_> = METHODS
@@ -66,8 +60,6 @@ fn a_picture_is_asked_only_of_lichess_over_https() {
     }
 }
 
-/// A variant's position is looked up by its own rules: a Crazyhouse FEN with its pockets passes
-/// with its variant and is refused without one; an unknown variant is refused.
 #[test]
 fn a_position_lookup_checks_a_variant_position_by_its_rules() {
     let zh = json!("rnb1kbnr/ppp1pppp/8/3q4/8/8/PPPP1PPP/RNBQKBNR[Pp] w KQkq - 0 3");
@@ -79,14 +71,12 @@ fn a_position_lookup_checks_a_variant_position_by_its_rules() {
     assert!(!lookup(&zh, json!({ "variant": "bughouse" })));
     let start = json!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
     assert!(lookup(&start, json!({ "variant": "standard" })));
-    // The arguments reach the lookup as sent.
     assert_eq!(
         check("positionLookup", &[json!("opening"), start.clone()]),
         Some(Ok(vec![json!("opening"), start, Value::Null]))
     );
 }
 
-/// A stored review of a variant game is checked with its moves by the variant's rules.
 #[test]
 fn a_stored_review_checks_a_variant_game_by_its_rules() {
     let zh = json!("rnb1kbnr/ppp1pppp/8/3q4/8/8/PPPP1PPP/RNBQKBNR[Pp] w KQkq - 0 3");
@@ -100,8 +90,6 @@ fn a_stored_review_checks_a_variant_game_by_its_rules() {
     assert!(!passes("reviewGet", &[start, json!(["e9e4"])]));
 }
 
-/// A save is based on a chapter as large as a chapter may be: it was checked as a game's PGN,
-/// capped at 500,000 characters, so every save of a larger chapter was refused.
 #[test]
 fn a_save_may_be_based_on_a_large_chapter() {
     use kchess_contracts::check::{ChapterPgn, check};
@@ -116,14 +104,12 @@ fn a_save_may_be_based_on_a_large_chapter() {
     assert!(check::<ChapterPgn>(Value::String(too_large)).is_err());
 }
 
-/// A core that records what the dispatch asked of it.
 #[derive(Default)]
 struct Recorder {
     blocked: Mutex<Vec<Assistance>>,
     refused: Mutex<Vec<String>>,
     changed: Mutex<Vec<&'static [ProfileArea]>>,
-    /// The failure the next method runs into, if any.
-    failing: Mutex<Option<CoreError>>,
+    next_failure: Mutex<Option<CoreError>>,
     failed: Mutex<Vec<String>>,
 }
 
@@ -137,7 +123,6 @@ impl Recorder {
 fn the_dispatch_gates_assistance_before_and_after_and_reports_writes() {
     let api = recorder::Api::default();
     let fen = json!("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
-    // Blocked before it runs: the stored review is refused until the game status is known.
     api.0.blocked_after(&[Unverified]);
     let refused = futures_lite_block_on(dispatch(&api, "reviewGet", vec![fen.clone(), json!([])]));
     assert_eq!(
@@ -145,7 +130,6 @@ fn the_dispatch_gates_assistance_before_and_after_and_reports_writes() {
         "Review is unavailable until your Lichess game status is verified."
     );
     assert_eq!(api.calls(), Vec::<String>::new());
-    // During a live game, the refusal says so.
     api.0.blocked_after(&[LiveGame]);
     let refused = futures_lite_block_on(dispatch(&api, "reviewGet", vec![fen.clone(), json!([])]));
     assert_eq!(
@@ -153,7 +137,6 @@ fn the_dispatch_gates_assistance_before_and_after_and_reports_writes() {
         "Review is unavailable during a live Lichess game."
     );
     assert_eq!(api.calls(), Vec::<String>::new());
-    // A game started while it ran: the answer is held back.
     api.0.blocked_after(&[Allowed, LiveGame]);
     let held = futures_lite_block_on(dispatch(&api, "reviewGet", vec![fen.clone(), json!([])]));
     assert_eq!(
@@ -165,7 +148,6 @@ fn the_dispatch_gates_assistance_before_and_after_and_reports_writes() {
     let answered = futures_lite_block_on(dispatch(&api, "reviewGet", vec![fen, json!([])]));
     assert_eq!(answered, Ok(Value::Null));
     assert_eq!(api.calls(), ["reviewGet"]);
-    // A write reports what it changed, and only once it succeeded.
     let saved = futures_lite_block_on(dispatch(&api, "removeArchivedGame", vec![json!("game-1")]));
     assert_eq!(saved, Ok(Value::Null));
     assert_eq!(api.calls(), ["removeArchivedGame"]);
@@ -175,7 +157,6 @@ fn the_dispatch_gates_assistance_before_and_after_and_reports_writes() {
     );
 }
 
-/// Runs a future that never waits on anything outside itself.
 fn futures_lite_block_on<F: std::future::Future>(future: F) -> F::Output {
     let mut future = std::pin::pin!(future);
     let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
@@ -199,10 +180,9 @@ mod recorder {
             std::mem::take(&mut self.1.lock().unwrap())
         }
 
-        /// Every method answers `null`, which reads as any answer that may be nothing.
         fn ran(&self, method: &str) -> Result<Value, CoreError> {
             self.1.lock().unwrap().push(method.into());
-            match self.0.failing.lock().unwrap().take() {
+            match self.0.next_failure.lock().unwrap().take() {
                 Some(cause) => Err(cause),
                 None => Ok(Value::Null),
             }

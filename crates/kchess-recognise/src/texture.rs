@@ -1,24 +1,16 @@
-//! Textured squares: a printed diagram's dark squares are hatching, thin parallel lines on
-//! white, not a colour. Seen from further away they are a tone, so a picture whose squares are
-//! textured is read through that tone: the picture averaged over the texture's period.
-
 use crate::picture::Picture;
 
-/// The least depth, in brightness, of a texture's line against what lies either side of it.
-const DEPTH: f32 = 32.;
-/// The longest period looked for, in pixels.
-const LONGEST: usize = 32;
+const LEAST_LINE_DEPTH: f32 = 32.;
+const LONGEST_PERIOD: usize = 32;
 
-/// The period, in pixels, of a texture covering much of `luma` (`width` × `height`): lines
-/// whose spacing along the rows or the columns repeats. `None` when nothing repeats so.
 pub(crate) fn period(luma: &[f32], width: usize, height: usize) -> Option<f32> {
-    let mut spacings = [0usize; LONGEST + 1];
+    let mut spacings = [0usize; LONGEST_PERIOD + 1];
     let mut count = |line: &mut dyn Iterator<Item = f32>| {
         let values: Vec<f32> = line.collect();
         let mut last: Option<usize> = None;
         for at in dips(&values) {
             if let Some(last) = last
-                && at - last <= LONGEST
+                && at - last <= LONGEST_PERIOD
             {
                 spacings[at - last] += 1;
             }
@@ -31,8 +23,7 @@ pub(crate) fn period(luma: &[f32], width: usize, height: usize) -> Option<f32> {
     for x in 0..width {
         count(&mut (0..height).map(|y| luma[y * width + x]));
     }
-    // The commonest spacing, with its neighbours (a line drawn between pixels lands on either).
-    let (best, covered) = (2..LONGEST)
+    let (best, covered) = (2..LONGEST_PERIOD)
         .map(|at| {
             let near = spacings[at - 1] + spacings[at] + spacings[at + 1];
             (at, near)
@@ -43,22 +34,18 @@ pub(crate) fn period(luma: &[f32], width: usize, height: usize) -> Option<f32> {
         .map(|at| at as f32 * spacings[at] as f32)
         .sum::<f32>()
         / near.max(1.);
-    // What the repeating lines cover, along the rows and the columns, as a part of the picture.
-    let share = covered as f32 * mean / (2 * width * height) as f32;
-    (share >= 0.15).then_some(mean)
+    let share_covered = covered as f32 * mean / (2 * width * height) as f32;
+    (share_covered >= 0.15).then_some(mean)
 }
 
-/// Where `values` dip: a darker point at least `DEPTH` below the brightest each side of it,
-/// up to where the brightness falls again.
 fn dips(values: &[f32]) -> Vec<usize> {
     let mut found = Vec::new();
     let n = values.len();
     let mut at = 1;
     while at + 1 < n {
         let v = values[at];
-        // The bottom of a dip: lower than the pixel before, no higher than the one after; a
-        // flat bottom counts once, at its start.
-        if !(v < values[at - 1] && v <= values[at + 1]) {
+        let first_of_bottom = v < values[at - 1] && v <= values[at + 1];
+        if !first_of_bottom {
             at += 1;
             continue;
         }
@@ -70,7 +57,7 @@ fn dips(values: &[f32]) -> Vec<usize> {
         while right + 1 < n && values[right + 1] >= values[right] {
             right += 1;
         }
-        if values[left].min(values[right]) - v >= DEPTH {
+        if values[left].min(values[right]) - v >= LEAST_LINE_DEPTH {
             found.push(at);
         }
         at += 1;
@@ -78,8 +65,6 @@ fn dips(values: &[f32]) -> Vec<usize> {
     found
 }
 
-/// `picture` averaged over a `window`-pixel square around each pixel. The window may be a
-/// fraction of a pixel wider than whole pixels, as a texture's period is.
 pub(crate) fn smooth(picture: &Picture, window: f32) -> Picture {
     let (width, height) = (picture.width, picture.height);
     let mut rows = vec![[0f32; 3]; width * height];
@@ -106,8 +91,6 @@ pub(crate) fn smooth(picture: &Picture, window: f32) -> Picture {
     }
 }
 
-/// `line` averaged over `window` around each value's middle, each value weighed by how much of
-/// it the window covers; the ends average what lies within the line.
 fn box_line(line: &[[f32; 3]], out: &mut [[f32; 3]], window: f32) {
     let n = line.len();
     let mut prefix = vec![[0f32; 3]; n + 1];
@@ -116,8 +99,7 @@ fn box_line(line: &[[f32; 3]], out: &mut [[f32; 3]], window: f32) {
             prefix[at + 1][c] = prefix[at][c] + colour[c];
         }
     }
-    // The sum of the line from its start to `t`, a value covered in part counted in part.
-    let sum = |t: f32, c: usize| {
+    let sum_to = |t: f32, c: usize| {
         let whole = (t.floor() as usize).min(n);
         let part = if whole < n {
             (t - whole as f32) * line[whole][c]
@@ -131,7 +113,7 @@ fn box_line(line: &[[f32; 3]], out: &mut [[f32; 3]], window: f32) {
         let low = (middle - window / 2.).max(0.);
         let high = (middle + window / 2.).min(n as f32);
         for (c, value) in slot.iter_mut().enumerate() {
-            *value = (sum(high, c) - sum(low, c)) / (high - low);
+            *value = (sum_to(high, c) - sum_to(low, c)) / (high - low);
         }
     }
 }

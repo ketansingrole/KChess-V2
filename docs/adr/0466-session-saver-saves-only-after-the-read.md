@@ -54,3 +54,8 @@ a game continued elsewhere.
 - `apps/gpui/src/bench.rs`: `set_up` (`local-move` and `local-clock` set up their game through
   `SessionSaver::when_read`; before the read, the first move was not taken and the clock never
   started, so `local-clock` drew nothing for its clock)
+- `crates/kchess-page-computer/src/state.rs`: `ComputerPage::play` (puts the player's move back
+  until the saved game is restored, which would replace it), `ComputerPage::interactive` (the
+  player may not move before then, and nothing is saved before then),
+  `ComputerPage::reset_archive` (a new game after a saved game that could not be read calls
+  `SessionSaver::open`, making that game the player's to keep)

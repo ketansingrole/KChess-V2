@@ -76,6 +76,11 @@ online session's own check (`assistance_blocked`) says help is withheld.
 - That ask is deferred until after the current update (`cx.defer`), as `again` may replace the
   task that delivered the answer; a view closed meanwhile asks nothing.
 - `asking` clears both marks: a newer request, or none, makes an earlier refusal irrelevant.
+- The wire's `Assistance`, reported on `online:assistance` whenever it changes and answered by
+  `assistanceStatus`, says why help is withheld: `LiveGame` while a live Lichess game is played
+  or its end has not been seen; `Unverified` while Lichess has not confirmed that no game is in
+  progress (the check is running, or failed); `Arena` while an account is in a Lichess arena and
+  not paused, since Lichess may pair it at any moment and its stream can take a while to say so.
 
 The Books page observes the live game (`kchess_ui_board::live_game::handle`): the moment a live
 Lichess game starts its search stops and its arrows go, on screen too; once it is over, the
@@ -114,3 +119,4 @@ check must keep a failed check retried by the app, or help stays locked for good
   computer starts, so the core checks for a live Lichess game and refuses engine help on every
   search while one is live)
 - `crates/kchess-core-lichess/src/lichess/services.rs`: `Services::new`, `adopt_state`
+- `crates/kchess-contracts/src/types/review.rs`: `Assistance`

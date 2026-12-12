@@ -27,6 +27,9 @@ dates, 2 where they do not); a row with nothing to show is still drawn, empty, a
 
 `StudyCard::found` holds the search's words already in lower case.
 
+A broadcast card in the Watch page's directory rounds its cover the same way: the card's radius
+less 1px for its border on top, since GPUI does not clip the cover to the card's rounded corners.
+
 ## Consequences
 A page showing a board in a card must pass `card_picture_corners` as the board's corners, and
 every card of one grid must be given the same `rows`. A caller that passes words in another case
@@ -38,3 +41,4 @@ gets nothing lit.
 - `crates/kchess-page-studies/src/lib.rs`
 - `crates/kchess-page-openings/src/lib.rs`
 - `crates/kchess-page-books/src/shelf.rs`
+- `crates/kchess-page-watch/src/broadcasts/directory.rs`: `WatchPage::broadcast_card`

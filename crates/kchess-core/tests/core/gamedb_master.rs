@@ -1,6 +1,3 @@
-//! The broadcast games download through the core's methods, against a local copy of Lichess's
-//! broadcast archive: `list.txt`, `sha256sums.txt` and tiny monthly `.pgn.zst` files.
-
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -15,11 +12,11 @@ use crate::support;
 
 const ARCHIVE: &str = "/database/broadcast/";
 
-/// Plies of `long_line`: past the opening tree (40), so its games reach the position index.
-const LONG_PLIES: usize = 44;
+const TREE_PLIES: usize = 40;
 
-/// Knights out and back, `LONG_PLIES` plies: the start's pawns and pieces throughout.
-fn long_line() -> String {
+const LONG_PLIES: usize = TREE_PLIES + 4;
+
+fn knights_out_and_back() -> String {
     (0..LONG_PLIES / 2)
         .map(|n| {
             let (white, black) = if n % 2 == 0 {
@@ -33,10 +30,9 @@ fn long_line() -> String {
         .join(" ")
 }
 
-/// A month's file: two games, the first one long, packed as the archive packs them.
 fn month_file(month: &str) -> Vec<u8> {
     let date = month.replace('-', ".");
-    let long = long_line();
+    let long = knights_out_and_back();
     let pgn = format!(
         "[Event \"Open {month}\"]\n[Date \"{date}.01\"]\n[White \"Ana {month}\"]\n\
          [Black \"Ben\"]\n[Result \"1-0\"]\n[WhiteElo \"2700\"]\n[BlackElo \"2650\"]\n\n\
@@ -51,7 +47,6 @@ fn file_name(month: &str) -> String {
     format!("lichess_db_broadcast_{month}.pgn.zst")
 }
 
-/// The archive the fixture serves: its files by name, and months whose body a test streams.
 #[derive(Clone, Default)]
 struct Archive {
     files: Arc<Mutex<HashMap<String, Vec<u8>>>>,
@@ -59,9 +54,7 @@ struct Archive {
 }
 
 impl Archive {
-    /// Publishes `months` (newest first in `list.txt`, as Lichess lists them), each with its
-    /// digest, except `wrong`, whose digest is not its file's.
-    fn publish(&self, months: &[&str], wrong: Option<&str>) {
+    fn publish(&self, months: &[&str], wrong_digest: Option<&str>) {
         let mut files = self.files.lock().unwrap();
         let mut list = Vec::new();
         let mut sums = Vec::new();
@@ -69,10 +62,9 @@ impl Archive {
             let name = file_name(month);
             let body = month_file(month);
             let mut digest = kchess_delta::hex(&Sha256::digest(&body));
-            if wrong == Some(*month) {
+            if wrong_digest == Some(*month) {
                 digest = "0".repeat(64);
             }
-            // Lichess lists its own links: only the names are taken from them.
             list.push(format!("https://database.lichess.org/broadcast/{name}"));
             sums.push(format!("{digest}  {name}"));
             files.insert(name, body);
@@ -122,7 +114,6 @@ fn open(profile: &Path, base: &str) -> (Arc<Core>, Arc<support::Recording>) {
     )
 }
 
-/// What the databases folder holds besides the databases themselves.
 fn leftovers(profile: &Path) -> Vec<String> {
     std::fs::read_dir(profile.join("databases"))
         .map(|entries| {
@@ -148,9 +139,7 @@ fn phases(host: &support::Recording) -> Vec<(String, Option<String>)> {
         .collect()
 }
 
-/// The games the master database's position index lists past the tree for the start's
-/// structure, where only the long games stay.
-fn deep_games(profile: &Path) -> usize {
+fn games_indexed_past_the_tree(profile: &Path) -> usize {
     use shakmaty::variant::{Variant, VariantPosition};
     let db = rusqlite::Connection::open_with_flags(
         profile.join("databases/master.kdb"),
@@ -189,7 +178,6 @@ async fn the_master_games_install_by_month_and_a_later_call_brings_only_new_mont
         "Lichess broadcast games, database.lichess.org, CC BY-SA 4.0"
     );
     let reported = phases(&host);
-    // Each month arrives, then is read; the run ends once, as done.
     let downloads: Vec<Option<String>> = reported
         .iter()
         .filter(|(phase, _)| phase == "downloading")
@@ -208,7 +196,6 @@ async fn the_master_games_install_by_month_and_a_later_call_brings_only_new_mont
     );
     assert!(leftovers(profile.path()).is_empty());
 
-    // A month later: only the new month is downloaded.
     archive.publish(&["2026-08", "2026-09", "2026-10"], None);
     let topped = core
         .call("gameDbMasterInstall", vec![])
@@ -220,10 +207,7 @@ async fn the_master_games_install_by_month_and_a_later_call_brings_only_new_mont
         ["2026-08", "2026-09", "2026-10"].map(|m| month_requests(&fixture, m)),
         [1, 1, 1]
     );
-    // The added month reaches the position index past the tree, as an import's games do: each
-    // month's long game is there.
-    assert_eq!(deep_games(profile.path()), 3);
-    // Nothing new: nothing downloaded, the database as it was.
+    assert_eq!(games_indexed_past_the_tree(profile.path()), 3);
     let again = core
         .call("gameDbMasterInstall", vec![json!(2)])
         .await
@@ -231,7 +215,6 @@ async fn the_master_games_install_by_month_and_a_later_call_brings_only_new_mont
     assert_eq!(again["added"], 0);
     assert_eq!(again["database"]["games"], 6);
     assert_eq!(month_requests(&fixture, "2026-10"), 1);
-    // The games are searchable as any database's.
     core.call("resumeOnline", vec![])
         .await
         .expect("no game is live");

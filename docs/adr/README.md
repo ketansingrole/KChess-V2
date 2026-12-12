@@ -659,6 +659,19 @@ the old one's status `Superseded by NNNN`.
 | [0657](0657-database-page-leaves-download-notices-to-the-asking-page.md) | The Database page says nothing of a tournament or broadcast download: the page that asked does |
 | [0658](0658-watch-chat-read-on-a-timer.md) | The Watch page reads a watched game's chat every 15 seconds while it goes on and once after it ends, and only the latest read counts |
 | [0659](0659-fide-players-read-from-lichess-and-cached-outside-accounts.md) | FIDE players are read from Lichess's encoding and cached outside every account |
+| [0660](0660-computer-random-draw-falls-back-to-clock.md) | The computer player's random draw falls back to the clock when the system has no randomness |
+| [0661](0661-core-source-scans.md) | The core's source scans read every core crate by name, leave out its tests' helpers, and read a split method chain as one |
+| [0662](0662-gamedb-opening-report-lines-and-strongest-games.md) | The opening report follows each main line while its top move is common, and finds the strongest games through the opening tree |
+| [0663](0663-notification-centre-wire-meanings.md) | The notification centre keeps each notification once by its key, and its panel opens over the page |
+| [0664](0664-teams-wire-meanings.md) | The teams' wire types carry Lichess's units, numbering and meanings their names do not show |
+| [0665](0665-voice-runtime-staged-beside-the-helper.md) | The voice runtime is staged as one folder beside the helper, thinned and completed for each platform, and restaged only when the helper is newer |
+| [0666](0666-broadcast-directory-cards-and-rows.md) | The broadcast directory shows live and coming tournaments as cards with Lichess's covers, and finished ones as compact rows |
+| [0667](0667-analysis-import-opens-lichess-links-as-lichess-and-drops-dismissed-fetches.md) | A Lichess link imported onto the analysis board opens as Lichess shows it, and a fetch the player dismissed is dropped |
+| [0668](0668-analysis-threat-is-a-null-move-searched-on-its-own.md) | The analysis threat is the best line after a null move, searched as a position of its own |
+| [0669](0669-game-result-written-as-its-pgn-string.md) | A game's result is one type written as its PGN string, so fields that were strings read and write as before |
+| [0670](0670-calendar-ecmascript-dates.md) | Dates are read and written in ECMAScript's date-time format, proleptic Gregorian, in years -9999 to 9999 |
+| [0671](0671-one-core-per-profile-claim.md) | One core per profile: a claim in this process and an OS lock on a file in the profile, freed as the core closes |
+| [0672](0672-settings-dialog-below-the-top-bar.md) | Settings is a dialog below the top bar, and its rounded corners are kept by what it holds |
 | [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |
