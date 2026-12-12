@@ -10,7 +10,7 @@ use rusqlite::{Connection, OptionalExtension as _, params};
 use super::deep::{self, DeepBuilder};
 use super::schema;
 use super::tree::{Stats, TreeBuilder};
-use crate::store::sql::{Sql as _, transaction};
+use crate::store::sql::{Sql as _, batched, transaction};
 use kchess_contracts::check::PgnPacking;
 use kchess_contracts::error::{CoreError, Result};
 use kchess_contracts::types::DatabaseSource;
@@ -831,8 +831,7 @@ fn read_games(
         total_bytes,
         ..Count::default()
     };
-    let mut open = false;
-    let result = (|| {
+    batched(db, GAMES_PER_COMMIT, |batches| {
         for item in PgnReader::new(input) {
             let item = item.map_err(|e| {
                 CoreError::caused_by(kchess_contracts::said::COULD_NOT_READ_THAT_FILE, e)
@@ -845,37 +844,22 @@ fn read_games(
                 count.skipped += 1;
                 continue;
             };
-            if !open {
-                db.execute_batch("BEGIN").sql()?;
-                open = true;
-            }
-            let id = insert_game(db, import, &stored, &mut players, &mut events)?;
-            index_game(&mut tree, &mut deep, id, &stored, depth)?;
-            count.games += 1;
-            if (count.games + count.skipped).is_multiple_of(1_000) {
-                if watch.cancelled() {
-                    return Err(cancelled_error());
+            batches.write(|| {
+                let id = insert_game(db, import, &stored, &mut players, &mut events)?;
+                index_game(&mut tree, &mut deep, id, &stored, depth)?;
+                count.games += 1;
+                if (count.games + count.skipped).is_multiple_of(1_000) {
+                    if watch.cancelled() {
+                        return Err(cancelled_error());
+                    }
+                    count.bytes = read.load(Ordering::Relaxed);
+                    watch.reading(count);
                 }
-                count.bytes = read.load(Ordering::Relaxed);
-                watch.reading(count);
-            }
-            if count.games.is_multiple_of(GAMES_PER_COMMIT) {
-                db.execute_batch("COMMIT").sql()?;
-                open = false;
-            }
-        }
-        if open {
-            db.execute_batch("COMMIT").sql()?;
-            open = false;
+                Ok(())
+            })?;
         }
         Ok(())
-    })();
-    if let Err(error) = result {
-        if open && let Err(rollback) = db.execute_batch("ROLLBACK") {
-            return Err(error.with_rollback_failure(rollback));
-        }
-        return Err(error);
-    }
+    })?;
     count.bytes = read.load(Ordering::Relaxed);
     watch.reading(count);
     Ok((count, tree, deep))
