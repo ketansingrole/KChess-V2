@@ -47,7 +47,7 @@ fn named_calls(files: &[(String, String)]) -> Vec<String> {
 #[test]
 fn the_frontends_call_the_core_with_typed_calls() {
     let mut files = Vec::new();
-    for dir in FRONTENDS {
+    for dir in frontends() {
         sources_under(&root(), dir, &mut files).expect("the frontends' sources");
     }
     let found = named_calls(&files);
