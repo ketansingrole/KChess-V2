@@ -30,3 +30,4 @@ sections remain in the file.
 - `crates/kchess-delta/src/notes.rs`: `NEXT`, `MAX_ITEM`, `MAX_SUMMARY`, `next_item`, `with_next`, `problems`
 - `tooling/xtask/src/release.rs`
 - `apps/gpui/whats-new/README.md`
+- `apps/gpui/src/whats_new.rs`: `the_next_releases_items_are_files_of_their_own`, `the_shipped_notes_are_well_formed`

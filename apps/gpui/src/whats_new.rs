@@ -1,18 +1,3 @@
-//! What's new: each release's notes (`WHATS_NEW.md`, built into the app), whenever asked for from
-//! the sidebar's account menu, Settings → Updates, Quick Pick or the menu; and with each update,
-//! once: before it installs, from its GitHub releases (`open_before_update`), or else on the first
-//! start after it (`on_start`). `updateShowNotes` turns both off; the box in either dialog is that
-//! setting. Each shows only the releases new to this profile, newest first.
-//!
-//! A release reads as its summary, then its items under Added, Changed and Fixed, each with its
-//! group's icon. A release from before the groups lists its titled items as it was published.
-//!
-//! The version last shown is a view preference (`kchess:whats-new-seen`), so a profile shared by
-//! several installs shows a release's notes once, and notes read before installing are not shown
-//! again after the restart. The mark only moves forward: an install that failed after its notes
-//! were read leaves them read. A fresh profile starts with nothing to catch up
-//! on; a profile from before this preference existed gets the running release's notes.
-
 use crate::prefs::ViewPreference;
 use crate::theme::font;
 use crate::theme::icon_size;
@@ -30,18 +15,13 @@ use crate::theme::Palette;
 use crate::theme::font::TextRole as _;
 use crate::updates::parse_version;
 
-/// The notes, newest release first, with the unreleased section that `release-version` dates.
 const NOTES: &str = include_str!("../WHATS_NEW.md");
-/// The next release's items, one file each (`whats-new/`, `kchess_delta::notes::NEXT`), as
-/// `(name, text)`: `release-version` writes them into the notes as it dates them.
 const NEXT: &[(&str, &str)] = include!(concat!(env!("OUT_DIR"), "/whats_new.rs"));
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Release {
     pub version: String,
-    /// `YYYY-MM-DD`.
     pub date: Option<String>,
-    /// What the release is about, in a few sentences.
     pub summary: Option<String>,
     pub items: Vec<Item>,
 }
@@ -56,8 +36,6 @@ impl Release {
         }
     }
 
-    /// Release `version`'s notes from its GitHub release's text (its section's Markdown,
-    /// `kchess_delta::notes::Section::body`), released on `date` (`YYYY-MM-DD`).
     pub(crate) fn from_body(version: &str, date: Option<&str>, body: &str) -> Release {
         Release::of(&kchess_delta::notes::Section {
             version,
@@ -66,7 +44,6 @@ impl Release {
         })
     }
 
-    /// Whether there is anything to read.
     pub(crate) fn is_empty(&self) -> bool {
         self.summary.is_none() && self.items.is_empty()
     }
@@ -74,9 +51,6 @@ impl Release {
 
 pub(crate) use kchess_delta::notes::{Item, Kind};
 
-/// The released sections of `text`, in its order: `## 2026.11.4 (2026-11-20)` headings, each with
-/// its summary and items. The `## Unreleased` section and anything before the first heading are
-/// left out.
 pub(crate) fn parse(text: &str) -> Vec<Release> {
     kchess_delta::notes::sections(text)
         .into_iter()
@@ -85,7 +59,6 @@ pub(crate) fn parse(text: &str) -> Vec<Release> {
         .collect()
 }
 
-/// Every release up to `current`, newest first.
 pub(crate) fn releases_up_to(text: &str, current: &str) -> Vec<Release> {
     let current = parse_version(current);
     let mut releases: Vec<Release> = parse(text)
@@ -96,18 +69,19 @@ pub(crate) fn releases_up_to(text: &str, current: &str) -> Vec<Release> {
     releases
 }
 
-/// What to show at startup, from the release last shown (`seen`) and whether the profile was in use
-/// before (any view preference saved): the releases after `seen` up to `current`, or for a profile
-/// that never recorded one, the running release's alone. A fresh profile is shown nothing.
-pub(crate) fn to_show(text: &str, current: &str, seen: Option<&str>, used: bool) -> Vec<Release> {
+pub(crate) fn to_show(
+    text: &str,
+    current: &str,
+    seen: Option<&str>,
+    profile_was_used: bool,
+) -> Vec<Release> {
     let all = releases_up_to(text, current);
     match seen.map(parse_version) {
         Some(Some(seen)) => all
             .into_iter()
             .filter(|release| parse_version(&release.version).is_some_and(|v| v > seen))
             .collect(),
-        // An unreadable mark counts as an old profile's.
-        Some(None) | None if used || seen.is_some() => all
+        Some(None) | None if profile_was_used || seen.is_some() => all
             .into_iter()
             .filter(|release| release.version == current)
             .collect(),
@@ -115,8 +89,6 @@ pub(crate) fn to_show(text: &str, current: &str, seen: Option<&str>, used: bool)
     }
 }
 
-/// Every release's notes up to the running one, newest first. A development build shows the
-/// unreleased notes first, as players will read them.
 pub(crate) fn releases() -> Vec<Release> {
     let mut releases = releases_up_to(NOTES, &crate::updates::current_version());
     if cfg!(debug_assertions)
@@ -128,16 +100,12 @@ pub(crate) fn releases() -> Vec<Release> {
     releases
 }
 
-/// The `## Unreleased` notes, when there are any.
 fn unreleased(text: &str) -> Option<Release> {
     kchess_delta::notes::section(text, kchess_delta::notes::UNRELEASED)
         .map(|section| Release::of(&section))
         .filter(|release| !release.is_empty())
 }
 
-/// The first start after an update: show what it brought, once, unless the notes were read
-/// before it installed or updates show no notes. Waits for a later start while a Lichess game is
-/// on, so nothing covers its board.
 pub(crate) fn on_start(window: &mut Window, cx: &mut App) {
     let current = crate::updates::current_version();
     let seen = crate::prefs::get(cx).whats_new_seen.clone();
@@ -168,7 +136,6 @@ pub(crate) fn on_start(window: &mut Window, cx: &mut App) {
     crate::prefs::set(cx, ViewPreference::WhatsNewSeen(Some(current)));
 }
 
-/// Every release's notes, from the account menu, Settings → Updates, Quick Pick and the menu.
 pub(crate) fn open(window: &mut Window, cx: &mut App) {
     let releases = releases();
     crate::widgets::open_dialog(window, cx, move |dialog, window, cx| {
@@ -181,7 +148,6 @@ pub(crate) fn open(window: &mut Window, cx: &mut App) {
     });
 }
 
-/// The box that turns the notes off for later updates (`updateShowNotes`), in both dialogs.
 fn skip_box(cx: &App) -> Checkbox {
     Checkbox::new("whats-new-skip")
         .checked(!crate::settings::frontend(cx).update_show_notes)
@@ -192,7 +158,6 @@ fn skip_box(cx: &App) -> Checkbox {
         })
 }
 
-/// What the update just installed brought: `releases`, those new to this profile.
 pub(crate) fn open_after_update(releases: Vec<Release>, window: &mut Window, cx: &mut App) {
     crate::widgets::open_dialog(window, cx, move |dialog, window, cx| {
         let palette = *cx.global::<Palette>();
@@ -217,10 +182,6 @@ pub(crate) fn open_after_update(releases: Vec<Release>, window: &mut Window, cx:
     });
 }
 
-/// What the update `version` brings, `releases` newest first (its own and those it skips), with
-/// what restarting would cost now (`cost`): Restart and install marks them read and puts it in
-/// place (`install`), Cancel leaves it for later, and the box turns the notes off for later
-/// updates (`updateShowNotes`).
 pub(crate) fn open_before_update(
     version: String,
     releases: Vec<Release>,
@@ -279,11 +240,8 @@ pub(crate) fn open_before_update(
     });
 }
 
-/// The dialog's width, and the height its notes may take before they scroll: a short window
-/// scrolls them rather than cut them off, leaving `chrome` for the title and buttons.
 fn room(window: &Window, chrome: Pixels) -> (Pixels, Pixels) {
     let viewport = window.viewport_size();
-    // Wide enough that most notes take a line or two, inside a narrow window's margins.
     let width = (viewport.width - px(64.))
         .clamp(px(320.), kchess_ui::dialog_size::DialogSize::Large.width());
     (width, (viewport.height - chrome).max(px(160.)))
@@ -295,8 +253,7 @@ fn date_label(date: &str) -> Option<String> {
         .map(|date| crate::dates::date_format(date, kchess_ui::locale::Form::Date))
 }
 
-/// A group's icon and its colour.
-fn look(kind: Kind, palette: &Palette) -> (&'static str, Hsla) {
+fn group_icon(kind: Kind, palette: &Palette) -> (&'static str, Hsla) {
     match kind {
         Kind::Added => ("circle-plus", palette.success),
         Kind::Changed => ("sliders-horizontal", palette.primary),
@@ -304,7 +261,6 @@ fn look(kind: Kind, palette: &Palette) -> (&'static str, Hsla) {
     }
 }
 
-/// An item's text, its title (in a release from before the groups) leading in bold.
 fn item_text(item: &Item) -> StyledText {
     let lead = item.title.as_ref().map_or(0, |title| title.len() + 2);
     let line = match &item.title {
@@ -316,6 +272,13 @@ fn item_text(item: &Item) -> StyledText {
         ..HighlightStyle::default()
     };
     StyledText::new(line).with_highlights((lead > 0).then_some((0..lead, bold)))
+}
+
+fn release_name(release: &Release) -> String {
+    match kchess_delta::Version::parse(&release.version) {
+        Some(_) => text::app::kchess_3(&release.version),
+        None => release.version.clone(),
+    }
 }
 
 fn release_block(index: usize, release: &Release, palette: &Palette) -> impl IntoElement + use<> {
@@ -333,7 +296,7 @@ fn release_block(index: usize, release: &Release, palette: &Palette) -> impl Int
             .filter(|item| item.kind == Some(kind))
             .collect();
         (!items.is_empty()).then(|| {
-            let (name, color) = look(kind, palette);
+            let (name, color) = group_icon(kind, palette);
             v_flex()
                 .gap(space::S)
                 .child(
@@ -358,11 +321,7 @@ fn release_block(index: usize, release: &Release, palette: &Palette) -> impl Int
         })
     });
     let untitled = release.items.iter().filter(|item| item.kind.is_none());
-    // "KChess 2026.11.9"; the unreleased notes a development build shows are "Unreleased".
-    let name = match kchess_delta::Version::parse(&release.version) {
-        Some(_) => text::app::kchess_3(&release.version),
-        None => release.version.clone(),
-    };
+    let name = release_name(release);
     v_flex()
         .id(("whats-new-release", index))
         .test_support()
@@ -429,9 +388,6 @@ fn list(releases: &[Release], palette: &Palette, height: Pixels) -> impl IntoEle
 mod tests {
     use super::{NEXT, NOTES, date_label, parse};
 
-    /// The notes built into the app read (`kchess_delta::notes::problems`, which
-    /// `cargo xtask release-verify` also runs), with the next release's items as `release-version`
-    /// will write them, and the running release has its section.
     #[test]
     fn the_shipped_notes_are_well_formed() {
         assert_eq!(kchess_delta::notes::problems(NOTES), Vec::<String>::new());
@@ -456,8 +412,6 @@ mod tests {
         );
     }
 
-    /// Each pull request adds its items as files of their own in `whats-new/`: a line added to
-    /// the `## Unreleased` list instead is what made every two open pull requests conflict.
     #[test]
     fn the_next_releases_items_are_files_of_their_own() {
         let written = kchess_delta::notes::section(NOTES, kchess_delta::notes::UNRELEASED)
@@ -468,7 +422,6 @@ mod tests {
             "WHATS_NEW.md lists items under Unreleased: move each to a file of its own in \
              apps/gpui/whats-new/, named <name>.added.md, .changed.md or .fixed.md. {written:?}"
         );
-        // The list the build writes holds them.
         assert!(
             NEXT.iter()
                 .all(|(name, _)| name.ends_with(".md") && *name != "README.md")

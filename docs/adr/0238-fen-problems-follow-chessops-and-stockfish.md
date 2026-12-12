@@ -28,4 +28,5 @@ pieces never reaches Stockfish. Allowing more pieces would let Stockfish quit mi
 ## Where
 - `crates/kchess-domain/src/position.rs`: `FenProblem`, `fen_problem`, `explains_unplayable_fens`
 - `crates/kchess-domain/tests/corpus/rules.rs`
-- `crates/kchess-contracts/src/check.rs`
+- `crates/kchess-contracts/src/check.rs`: `engine_position` (refuses `TooManyPieces` with
+  `said::CHECK_EACH_SIDE_CAN_HAVE_AT_MOST_16_PIECES`, since Stockfish quits rather than search it)

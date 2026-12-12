@@ -1,6 +1,3 @@
-//! The sidebar: the pages in their groups, the footer with the account menu and Settings,
-//! the toggle that opens it or narrows it to a rail of icons, and the Lichess game's mark.
-
 use super::*;
 use crate::prefs::ViewPreference;
 use crate::theme::font;
@@ -9,7 +6,6 @@ use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use kchess_ui::space;
 use kchess_ui::text::{self, Message};
 
-/// A row of the sidebar's navigation: 32px tall, an 18px icon 8px from its label.
 pub(super) fn nav_item(label: impl Into<SharedString>, glyph: Icon) -> SidebarMenuItem {
     SidebarMenuItem::new(label)
         .icon(glyph.size(NAV_ICON))
@@ -27,10 +23,8 @@ fn current_mark(item: SidebarMenuItem, color: Hsla) -> SidebarMenuItem {
 
 const CURRENT_MARK: Pixels = px(3.);
 
-/// The sidebar's pages in their groups, in order.
 pub(crate) fn nav_groups() -> Vec<(NavGroup, Vec<Page>)> {
     let mut groups: Vec<(NavGroup, Vec<Page>)> = Vec::new();
-    // The sidebar's pages are the pages with a group (`Page::in_sidebar`).
     for (page, group) in
         Page::in_sidebar_groups().filter_map(|page| Some((page, page.info().group?)))
     {
@@ -42,11 +36,8 @@ pub(crate) fn nav_groups() -> Vec<(NavGroup, Vec<Page>)> {
     groups
 }
 
-/// What the sidebar lists: menus, each under its group's heading (on the rail, a short rule
-/// instead), and while Settings is open its categories in headed groups.
 #[derive(Clone)]
 pub(super) enum NavBlock {
-    /// A group: its heading, its rows, and which of its rows carries the Lichess game's mark.
     Menu(Option<Message>, Box<SidebarMenu>, Option<(usize, GameMark)>),
     Group(&'static str, Box<SidebarMenu>),
 }
@@ -84,8 +75,6 @@ impl SidebarItem for NavBlock {
                 let palette = cx.global::<Palette>();
                 let (dimmed, border) = (palette.dimmed, palette.border);
                 v_flex()
-                    // Midway between the groups: the row above ends 7px below its icon and the
-                    // sidebar's 4px gap follows, so the rule keeps 4px to the rows it heads.
                     .when(collapsed, |group| {
                         group.child(
                             div()
@@ -108,9 +97,6 @@ impl SidebarItem for NavBlock {
                         )
                     })
                     .child(menu.render(id, window, cx))
-                    // On the rail the row has no room beside its icon: the mark sits on the
-                    // icon's top right corner, cut out of it by a ring of the sidebar's color,
-                    // below the rule and 32px down per row before it.
                     .when_some(mark.filter(|_| collapsed), |group, (row, mark)| {
                         group.relative().child(
                             div()
@@ -128,12 +114,9 @@ impl SidebarItem for NavBlock {
                     })
                     .into_any_element()
             }
-            // The heading on the rows' icon column, dimmed under the rows' labels; on the rail,
-            // where there is no room for it, a short rule.
             NavBlock::Group(heading, menu) => {
                 let palette = cx.global::<Palette>();
                 let (dimmed, border) = (palette.dimmed, palette.border);
-                // Named for its heading, which a screen reader announces entering it.
                 v_flex()
                     .id(SharedString::from(format!("group-{heading}")))
                     .test_support()
@@ -162,7 +145,6 @@ impl SidebarItem for NavBlock {
     }
 }
 
-/// What the sidebar shows (`render_sidebar`): it is drawn again when one of these changes.
 #[derive(PartialEq)]
 pub(super) struct SidebarInputs {
     open: bool,
@@ -194,7 +176,6 @@ impl SidebarInputs {
 }
 
 impl Workspace {
-    /// The pages in their groups, the one under Settings marked while its dialog is open.
     fn nav_blocks(&self, open: bool, cx: &mut Context<Self>) -> Vec<NavBlock> {
         let current = self.shown_page();
         let marker = cx.global::<Palette>().primary;
@@ -300,7 +281,6 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Whether the sidebar is open as shown: in a narrow window, only while opened there.
     pub(super) fn shown(&self) -> bool {
         if self.narrow {
             self.narrow_open
@@ -309,8 +289,6 @@ impl Workspace {
         }
     }
 
-    /// Open or close the sidebar; `ease` widens or narrows it over `SIDEBAR_EASE` (a click on its
-    /// toggle, where the motion shows where it went) instead of at once.
     pub(super) fn toggle_sidebar(&mut self, ease: bool, cx: &mut Context<Self>) {
         self.sidebar_width_from = sidebar_width(self.shown());
         if self.narrow {
@@ -327,9 +305,6 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Follow the window across `NARROW_WINDOW`: the rail below it, and above it the sidebar as
-    /// kept. A resize changes the width at once, without the toggle's easing. Called as the
-    /// window opens, is resized or zoomed.
     pub(super) fn fit_window(&mut self, window: &Window, cx: &mut Context<Self>) {
         let narrow = window.viewport_size().width < NARROW_WINDOW;
         if narrow != self.narrow {
@@ -340,9 +315,6 @@ impl Workspace {
         }
     }
 
-    /// The sidebar: the header row the toggle floats over, the pages, and the footer, divided
-    /// by lines; 256px open, a 64px rail of icons collapsed,
-    /// its width easing between the two in 200ms.
     pub(super) fn render_sidebar(
         &self,
         window: &mut Window,
@@ -352,8 +324,6 @@ impl Workspace {
         let in_settings = self.pages.current() == Page::Settings;
         let width = sidebar_width(open);
         let border = cx.theme().sidebar_border;
-        // macOS keeps the rail's edge out of the header row, where it would cut through the
-        // traffic lights (`.is-mac .kchess-sidebar-container::after`).
         let mac = cfg!(target_os = "macos");
         let blocks: Vec<AnyElement> = self
             .nav_blocks(open, cx)
@@ -433,7 +403,6 @@ impl Workspace {
             .into_any_element()
     }
 
-    /// The account menu with Settings beside it on the right; on the rail, Settings above it.
     fn footer_row(&self, open: bool, in_settings: bool, cx: &mut Context<Self>) -> AnyElement {
         let settings = footer_button(
             "settings",
@@ -443,7 +412,6 @@ impl Workspace {
             cx,
         )
         .tooltip_with_action(text::SETTINGS, &crate::menu::OpenSettings, None)
-        // Open while Settings is, and a second press closes it.
         .when(in_settings, |button| {
             button.custom(open_sidebar(cx)).selected(true).toggled(true)
         })
@@ -475,13 +443,11 @@ impl Workspace {
         }
     }
 
-    /// Whether the sidebar's width has finished easing since it last opened or closed.
     fn sidebar_settled(&self) -> bool {
         self.sidebar_toggled
             .is_none_or(|toggled| toggled.elapsed() > SIDEBAR_EASE + Duration::from_millis(50))
     }
 
-    /// The sidebar as its `Part` once settled, at its width; while it eases, drawn here.
     pub(super) fn sidebar_element(
         &self,
         window: &mut Window,
@@ -497,9 +463,6 @@ impl Workspace {
         self.sidebar.clone().cached(style).into_any_element()
     }
 
-    /// The sidebar toggle: one button at the same place in the window
-    /// whether the sidebar is open or a rail, beside the macOS traffic lights (which ignore the
-    /// interface size, so its offset does too), else at the window's edge.
     pub(super) fn render_sidebar_toggle(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let label = if self.shown() {
             text::HIDE_SIDEBAR
@@ -522,7 +485,6 @@ impl Workspace {
                     })),
             ))
             .when(self.shown(), |wrap| {
-                // Over the sidebar's header, which answers its presses.
                 wrap.child(
                     drag_area("sidebar-name")
                         .flex()
@@ -539,15 +501,12 @@ impl Workspace {
     }
 }
 
-/// The Lichess game the sidebar marks: your move (in a live game, or in a
-/// correspondence one), or a game going on.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum GameMark {
     Turn,
     Live,
 }
 
-/// The Lichess game's mark: the primary color on your move, else muted.
 fn game_color(mark: GameMark, cx: &App) -> Hsla {
     let theme = cx.theme();
     if mark == GameMark::Turn {
@@ -557,8 +516,6 @@ fn game_color(mark: GameMark, cx: &App) -> Hsla {
     }
 }
 
-/// The mark beside Play on Lichess: an 8px dot, in a soft round halo on your move. (A box
-/// shadow's spread ignores the corners and drew the halo square.)
 fn game_dot(mark: GameMark, cx: &App) -> Div {
     let color = game_color(mark, cx);
     div()
@@ -595,8 +552,6 @@ fn game_mark(cx: &App) -> Option<GameMark> {
     }
 }
 
-/// The neutral ghost button: the text color, the accented
-/// background on hover and while pressed.
 fn ghost_neutral(cx: &App) -> ButtonCustomVariant {
     let palette = cx.global::<Palette>();
     ButtonCustomVariant::new(cx)
@@ -605,7 +560,6 @@ fn ghost_neutral(cx: &App) -> ButtonCustomVariant {
         .active(palette.accented)
 }
 
-/// The sidebar footer's buttons: muted like the navigation above them.
 pub(crate) fn ghost_sidebar(cx: &App) -> ButtonCustomVariant {
     let palette = cx.global::<Palette>();
     ButtonCustomVariant::new(cx)
@@ -614,8 +568,6 @@ pub(crate) fn ghost_sidebar(cx: &App) -> ButtonCustomVariant {
         .active(palette.elevated)
 }
 
-/// A footer button whose page is open: on the current row's background, in the rows' own text
-/// color, so the category open in it stays the one accented row.
 fn open_sidebar(cx: &App) -> ButtonCustomVariant {
     let theme = cx.theme();
     ButtonCustomVariant::new(cx)
@@ -625,9 +577,6 @@ fn open_sidebar(cx: &App) -> ButtonCustomVariant {
         .active(theme.sidebar_accent)
 }
 
-/// A footer button drawn as a navigation row: 32px tall, an 18px icon on the rows' column with
-/// the label beside it while the sidebar is open. On the rail the icon stands alone, with the
-/// label as its tooltip.
 fn footer_button(
     id: &'static str,
     glyph: Icon,
@@ -652,9 +601,6 @@ fn footer_button(
         .when(!open, |button| button.tooltip(label))
 }
 
-/// Marks a debug build (`cargo run -p kchess-gpui`) above Settings.
-/// Release builds compile none of it; packaging checks the binary for
-/// its id.
 #[cfg(debug_assertions)]
 fn dev_build_badge(open: bool, cx: &App) -> Option<AnyElement> {
     const LABEL: Message = text::DEVELOPMENT_BUILD;
