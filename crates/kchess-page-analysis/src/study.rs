@@ -1,5 +1,3 @@
-//! The board kept in a study: saving to its chapter, opening, saving as and closing a study.
-
 use super::*;
 use crate::game::tree::TreePgn as _;
 use kchess_contracts::CoreError;
@@ -7,8 +5,6 @@ use kchess_contracts::types::{StudyCommandFields, StudyCommandResult};
 use kchess_ui::text;
 
 impl AnalysisPage {
-    /// Write the board to its study when it changed there; the answer, for a
-    /// quit to wait on.
     pub(super) fn persist_study(&mut self, cx: &mut Context<Self>) -> Option<StudySave> {
         self.study_save.cancel();
         if self.study.is_empty() {
@@ -20,7 +16,6 @@ impl AnalysisPage {
         if text == self.study_pgn {
             return None;
         }
-        // Counted as saved while the core writes it; a failure makes it unsaved again.
         let previous = std::mem::replace(&mut self.study_pgn, text.clone());
         let (study, chapter) = (self.study.clone(), self.chapter.clone());
         let command = library.read(cx).command_answer(StudyCommandFields::Save {
@@ -46,8 +41,6 @@ impl AnalysisPage {
                 }
                 match result {
                     Ok(_) => this.study_error = None,
-                    // Another window changed the chapter: the board keeps its moves as an unsaved
-                    // copy rather than overwriting that window's, or blocking every later save.
                     Err(cause)
                         if crate::studies::is_stale(&cause)
                             && this.study == study
@@ -58,8 +51,6 @@ impl AnalysisPage {
                         this.study_pgn.clear();
                         this.study_error = Some(STALE_COPY.into());
                     }
-                    // The failure is the study's: shown while the board still holds it, and not on a
-                    // game or study opened since.
                     Err(cause) if this.study == study && this.chapter == chapter => {
                         if this.study_pgn == text {
                             this.study_pgn = previous;
@@ -76,12 +67,10 @@ impl AnalysisPage {
         Some(answer)
     }
 
-    /// Every edit so far written to the study, or why it could not be.
     pub(crate) fn flush_study(
         &mut self,
         cx: &mut Context<Self>,
     ) -> impl Future<Output = Result<(), Said>> + 'static + use<> {
-        // Nothing new to write: the write still on its way (an autosave) is what to wait for.
         let save = self
             .persist_study(cx)
             .or_else(|| self.study_writing.as_ref().map(|(_, save)| save.clone()));
@@ -93,7 +82,6 @@ impl AnalysisPage {
         }
     }
 
-    /// Show a study's chapter (its first by default); its edits are saved to it from now on.
     pub(crate) fn open_study(
         &mut self,
         id: &str,
@@ -123,7 +111,6 @@ impl AnalysisPage {
         Ok(())
     }
 
-    /// Keep the board as a new study (named), and save its edits to it from now on.
     pub(crate) fn save_as_study(
         &mut self,
         name: String,
@@ -151,8 +138,6 @@ impl AnalysisPage {
                     library.apply(&result);
                     cx.notify();
                 });
-                // The new study stays in the library either way; only the board it was made
-                // from links to it.
                 if this.navigation != navigation {
                     return Ok(id.clone());
                 }
@@ -175,8 +160,6 @@ impl AnalysisPage {
         })
     }
 
-    /// Save the open study, then return to an empty board; the study stays open when it cannot
-    /// be saved.
     #[doc(hidden)]
     pub fn close_study(&mut self, cx: &mut Context<Self>) -> Task<bool> {
         use std::ops::ControlFlow::{Break, Continue};
@@ -186,11 +169,7 @@ impl AnalysisPage {
             loop {
                 let saved = flush.await;
                 let next = this.update(cx, |this, cx| match saved {
-                    // A game or study opened while it saved has the board now: it stays.
                     _ if this.navigation != navigation => Break(true),
-                    // An edit made while it saved is saved too before the board empties. A board
-                    // no longer linked to its study (another window changed it) is not written:
-                    // it stays as the unsaved copy.
                     Ok(()) if this.root.pgn_text() != this.study_pgn => {
                         let again = this.flush_study(cx);
                         if this.root.pgn_text() == this.study_pgn {
@@ -222,15 +201,11 @@ impl AnalysisPage {
         })
     }
 
-    /// The empty board `close_study` leaves, as it is now (its document and its text), to tell
-    /// later whether anything changed it: another game opened, a move entered, a detail typed
-    /// in. `None` while it is not empty.
     pub(crate) fn empty_board(&self) -> Option<(u64, String)> {
         (self.study.is_empty() && self.root.children.is_empty())
             .then(|| (self.navigation, self.root.pgn_text()))
     }
 
-    /// Link the board to a study again (a deleted one restored), while the board still holds it.
     pub(crate) fn relink(
         &mut self,
         id: String,

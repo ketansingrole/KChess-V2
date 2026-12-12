@@ -1,8 +1,3 @@
-//! Engines registered on Lichess (`/api/external-engine`): an account's list, registering this
-//! computer's engine, renaming and unregistering one, and on Lichess's engine host the provider's
-//! work (acquire a request, stream the search up) and a client's analysis with a registered
-//! engine.
-
 use std::time::Duration;
 
 use futures_util::future::BoxFuture;
@@ -16,11 +11,8 @@ use super::decode::Loose;
 use super::policy::Lane;
 use kchess_contracts::error::{CoreError, Result as CoreResult};
 use kchess_contracts::types::{LichessEngine, UsageKind};
-// The protocol's shapes, below both this client and the engines that serve and use them.
 use kchess_core_base::external_engine::{Acquired, Analysed, ExternalEngineHost, Work};
 
-/// An engine as Lichess sends it. Its client secret lets anyone holding it request analysis, so
-/// it stays in the core.
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 struct EngineRaw {
@@ -38,7 +30,6 @@ struct EngineRaw {
     variants: Loose<Vec<String>>,
 }
 
-/// An engine registered on Lichess with the secret that requests its analysis.
 #[derive(Clone, Debug)]
 pub struct Registered {
     pub engine: LichessEngine,
@@ -61,7 +52,6 @@ impl From<EngineRaw> for Registered {
     }
 }
 
-/// What an engine is registered with (`ExternalEngineRegistration`).
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Registration {
@@ -69,7 +59,6 @@ pub struct Registration {
     pub max_threads: u32,
     pub max_hash: u32,
     pub variants: Vec<String>,
-    /// The token this computer waits for the engine's work with; Lichess never shows it again.
     pub provider_secret: String,
     pub provider_data: String,
 }
@@ -79,7 +68,6 @@ fn engine_path(id: &str) -> String {
 }
 
 impl Lichess {
-    /// The engines registered on `account`'s Lichess. Needs `engine:read`.
     pub async fn external_engines(&self, account: &str) -> CoreResult<Reply<Vec<Registered>>> {
         self.as_account(account, UsageKind::Analysis, |auth| async move {
             let list: Vec<EngineRaw> = self
@@ -92,7 +80,6 @@ impl Lichess {
         .await
     }
 
-    /// One engine registered on `account`'s Lichess. Needs `engine:read`.
     pub async fn external_engine(&self, account: &str, id: &str) -> CoreResult<Reply<Registered>> {
         self.as_account(account, UsageKind::Analysis, |auth| async move {
             let raw: EngineRaw = self
@@ -105,7 +92,6 @@ impl Lichess {
         .await
     }
 
-    /// Registers an engine on `account`'s Lichess. Needs `engine:write`.
     pub async fn register_external_engine(
         &self,
         account: &str,
@@ -124,7 +110,6 @@ impl Lichess {
         .await
     }
 
-    /// Replaces an engine's registration. Needs `engine:write`.
     pub async fn update_external_engine(
         &self,
         account: &str,
@@ -144,7 +129,6 @@ impl Lichess {
         .await
     }
 
-    /// Unregisters an engine. Needs `engine:write`.
     pub async fn delete_external_engine(&self, account: &str, id: &str) -> CoreResult<Reply<bool>> {
         self.as_account(account, UsageKind::Analysis, |auth| async move {
             self.client()
@@ -171,7 +155,6 @@ struct AcquiredRaw {
     engine: EngineRaw,
 }
 
-/// Lichess's engine host (`engine.lichess.ovh`), which carries no login: its secrets say who asks.
 #[derive(Clone)]
 pub struct EngineHost {
     client: LichessClient,
@@ -182,8 +165,6 @@ impl EngineHost {
         EngineHost { client }
     }
 
-    /// Waits for a request for any engine registered with `provider_secret`. `None` when none
-    /// came before Lichess ended the poll.
     pub async fn acquire(
         &self,
         provider_secret: &str,
@@ -211,8 +192,6 @@ impl EngineHost {
         }))
     }
 
-    /// Streams the search's UCI output for request `id` as `body` yields it. Ends when the body
-    /// does, or when Lichess closes the request because the asker went away.
     pub(crate) async fn submit(
         &self,
         id: &str,
@@ -232,8 +211,6 @@ impl EngineHost {
             .await
     }
 
-    /// Analyses `work` with registered engine `id`, handing each report to `on_report` until the
-    /// search ends or `cancel` stops it.
     pub(crate) async fn analyse(
         &self,
         id: &str,
@@ -266,7 +243,6 @@ impl EngineHost {
     }
 }
 
-/// The engines reach the engine host through this, without building the Lichess client.
 impl ExternalEngineHost for EngineHost {
     fn acquire<'a>(
         &'a self,

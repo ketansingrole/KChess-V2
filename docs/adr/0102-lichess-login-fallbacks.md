@@ -41,3 +41,5 @@ may ask a player to reconnect. A sync that fell back to anonymous must not move 
 - `crates/kchess-core-lichess/src/lichess/accounts/mod.rs`: `Lichess::as_owner`, `Lichess::as_owner_downgraded`, `Lichess::owner_or_anonymous`, `Lichess::as_any_account`, `Lichess::as_account`, `Lichess::revoke_logins`, `Lichess::export_pgn`
 - `crates/kchess-core-lichess/src/lichess/accounts/sync.rs`: `Lichess::run_sync`
 - `crates/kchess-core-lichess/src/lichess/watch/organise.rs`: `broadcast_games`
+- `crates/kchess-core-lichess/src/lichess/tournaments/list.rs`: `team_problem`, which words a
+  team's failed events as `login` only for an error of kind `Login`

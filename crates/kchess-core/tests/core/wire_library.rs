@@ -1,7 +1,3 @@
-//! The bytes of the puzzle, library, view-preference and system methods' answers, as a frontend
-//! reads them through the core (`support::wire`). What the core stamps itself (times, sizes on
-//! disk, new ids) is replaced by a fixed value of the same JSON kind before comparing.
-
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -15,8 +11,7 @@ use crate::support::wire::assert_wire;
 
 const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
-/// Keys whose numbers the core stamps (a clock, a size on disk).
-const STAMPED: &[&str] = &[
+const STAMPED_NUMBERS: &[&str] = &[
     "at",
     "playedAt",
     "updatedAt",
@@ -30,9 +25,7 @@ const STAMPED: &[&str] = &[
     "due",
 ];
 
-/// `answer` with what the core stamped replaced: numbers under `STAMPED` keys by a zero of the
-/// same kind, generated ids (UUIDs) by `id-N` in order of appearance, and ISO times by `time`.
-fn steady(answer: Value, ids: &mut HashMap<String, String>) -> Value {
+fn unstamped(answer: Value, ids: &mut HashMap<String, String>) -> Value {
     match answer {
         Value::Object(map) => {
             Value::Object(
@@ -40,18 +33,20 @@ fn steady(answer: Value, ids: &mut HashMap<String, String>) -> Value {
                     .map(|(key, value)| {
                         let value =
                             match value {
-                                Value::Number(n) if STAMPED.contains(&key.as_str()) => {
+                                Value::Number(n) if STAMPED_NUMBERS.contains(&key.as_str()) => {
                                     if n.is_f64() { json!(0.0) } else { json!(0) }
                                 }
                                 Value::String(_) if key == "time" => json!("time"),
-                                value => steady(value, ids),
+                                value => unstamped(value, ids),
                             };
                         (key, value)
                     })
                     .collect(),
             )
         }
-        Value::Array(items) => Value::Array(items.into_iter().map(|v| steady(v, ids)).collect()),
+        Value::Array(items) => {
+            Value::Array(items.into_iter().map(|v| unstamped(v, ids)).collect())
+        }
         Value::String(text) if is_uuid(&text) => {
             let next = format!("id-{}", ids.len() + 1);
             Value::String(ids.entry(text).or_insert(next).clone())
@@ -74,14 +69,13 @@ struct Recorder<'a> {
 }
 
 impl Recorder<'_> {
-    /// `method(args)` answered, and its answer's bytes as recorded under `name`.
     async fn wire(&mut self, name: &str, method: &str, args: Vec<Value>) -> Value {
         let answer = self
             .core
             .call(method, args)
             .await
             .unwrap_or_else(|error| panic!("{name}: {}", error.message));
-        let answer = steady(answer, &mut self.ids);
+        let answer = unstamped(answer, &mut self.ids);
         assert_wire(name, &answer);
         answer
     }
@@ -139,11 +133,9 @@ async fn local_answers_keep_their_bytes() {
         ids: HashMap::new(),
     };
 
-    // System.
     r.wire("usage.empty", "usage", vec![]).await;
     r.wire("resetUsage", "resetUsage", vec![]).await;
 
-    // View preferences.
     r.wire("viewPreferences.empty", "viewPreferences", vec![])
         .await;
     r.wire(
@@ -172,7 +164,6 @@ async fn local_answers_keep_their_bytes() {
     r.wire("viewPreferences.after", "viewPreferences", vec![])
         .await;
 
-    // The voice log.
     let full = json!({
         "source": "computer", "heard": "knight f three", "confidence": 0.75,
         "words": [{ "word": "knight", "conf": 1 }, { "word": "f", "conf": 0.5 }],
@@ -204,13 +195,12 @@ async fn local_answers_keep_their_bytes() {
         .await
         .expect("document");
     let parsed: Value = serde_json::from_str(document.as_str().expect("text")).expect("JSON");
-    assert_wire("voiceHistoryDocument", &steady(parsed, &mut HashMap::new()));
+    assert_wire("voiceHistoryDocument", &unstamped(parsed, &mut HashMap::new()));
     r.wire("clearVoiceHistory", "clearVoiceHistory", vec![])
         .await;
     r.wire("voiceHistory.empty", "voiceHistory", vec![json!(10)])
         .await;
 
-    // Runs.
     let run = json!({
         "kind": "storm", "variant": "3min", "score": 12,
         "detail": { "combo": 4, "accuracy": 0.5, "mode": "fast", "timed": true },
@@ -226,7 +216,6 @@ async fn local_answers_keep_their_bytes() {
         .await;
     r.wire("clearRuns", "clearRuns", vec![]).await;
 
-    // The puzzle database.
     r.wire("puzzleDbStatus", "puzzleDbStatus", vec![]).await;
     r.wire(
         "localPuzzles.theme",
@@ -240,7 +229,6 @@ async fn local_answers_keep_their_bytes() {
         vec![json!({ "minRating": 1700, "maxRating": 2000, "count": 5 })],
     )
     .await;
-    // The ladder draws at random: its puzzles are compared in the order of their ids.
     let mut ladder = core
         .call(
             "localLadder",
@@ -278,8 +266,7 @@ async fn local_answers_keep_their_bytes() {
     core.close().await;
 }
 
-/// A complete review of a game whose sixth move (Black's) blunders mate in one.
-fn store_review(core: &Core) -> String {
+fn store_blundered_review(core: &Core) -> String {
     const BLUNDER: [&str; 7] = ["e2e4", "e7e5", "d1h5", "b8c6", "f1c4", "g8f6", "h5f7"];
     let key = kchess_domain::records::review::review_key(START, &BLUNDER, None);
     let mut evals: Vec<Value> = (0..5)
@@ -310,7 +297,6 @@ async fn library_answers_keep_their_bytes() {
     };
     r.wire("library.empty", "library", vec![]).await;
 
-    // Studies, one command of each kind.
     let saved = r
         .wire(
             "studyCommand.saveChapters",
@@ -424,7 +410,7 @@ async fn library_answers_keep_their_bytes() {
         .call("studyCommand", vec![json!({ "op": "remove", "id": id })])
         .await
         .expect("removed");
-    assert_wire("studyCommand.remove", &steady(gone.clone(), &mut r.ids));
+    assert_wire("studyCommand.remove", &unstamped(gone.clone(), &mut r.ids));
     r.wire(
         "studyCommand.restore",
         "studyCommand",
@@ -441,7 +427,6 @@ async fn library_answers_keep_their_bytes() {
     )
     .await;
 
-    // Played games and sessions.
     let game = json!({
         "id": "game-1", "source": "computer", "startedAt": 5, "updatedAt": 6,
         "white": "You", "black": "Stockfish", "result": "*", "reason": "Unfinished",
@@ -477,8 +462,7 @@ async fn library_answers_keep_their_bytes() {
     r.wire("joinedTournaments", "joinedTournaments", vec![])
         .await;
 
-    // Mistake drills.
-    let key = store_review(&core);
+    let key = store_blundered_review(&core);
     r.wire(
         "addMistakes.white",
         "addMistakes",
@@ -508,7 +492,6 @@ async fn library_answers_keep_their_bytes() {
     .await;
     r.wire("mistakeGames", "mistakeGames", vec![]).await;
 
-    // Repertoire notes.
     let fen = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
     r.wire(
         "recordRepertoireMiss",
@@ -699,12 +682,9 @@ async fn lichess_puzzle_answers_keep_their_bytes() {
         vec![json!("Alice"), json!(30)],
     )
     .await;
-    // What those downloads counted, per account and kind.
     r.wire("usage", "usage", vec![]).await;
 }
 
-/// The recordings read back as each method's contract answer and written again unchanged: a
-/// frontend decoding the answer (`kchess_contracts::calls`) loses nothing it was sent.
 #[test]
 fn recorded_answers_read_back_as_their_contract_types() {
     use kchess_contracts::calls::{self, CoreCall};
@@ -729,7 +709,6 @@ fn recorded_answers_read_back_as_their_contract_types() {
             [$((calls::$call::METHOD, reads_back::<calls::$call> as fn(&str)),)*]
         };
     }
-    // The voice log document is recorded parsed, so it is not read back here.
     let readers = readers!(
         PuzzleNext,
         PuzzleSolve,

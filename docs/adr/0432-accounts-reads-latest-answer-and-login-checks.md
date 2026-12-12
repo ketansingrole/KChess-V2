@@ -29,6 +29,8 @@ at once, answered by the core on its own threads in any order.
   and the connected accounts' details with them. `details_asked` keeps the accounts, in lower
   case, asked about since the last check; an account first known from a later accounts read is
   asked about then (`read_new_details`), as part of that check.
+- A failed login check keeps the checks already known and is logged; each feature still asks to
+  reconnect when Lichess refuses it.
 - `login_reads` is an `Epoch` over the login checks and the details read with them: only the
   latest check's answers count.
 - `kid_writes` holds an `Epoch` per account, by its name in lower case: a details answer asked

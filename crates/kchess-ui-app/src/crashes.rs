@@ -1,12 +1,3 @@
-//! What a crash leaves in the log, as Zed keeps its panics and crash reports: a panic's message,
-//! where it happened and its backtrace, and on the next start a line saying the last run ended
-//! without quitting (a native crash, a force quit, power lost), naming macOS's crash report.
-//!
-//! Each running app holds a lock on its own marker in the profile's `logs/` (`running-<session>`),
-//! made at start and removed when it quits. A marker nobody holds is a run that ended without
-//! quitting: the system releases a lock when its process ends, however it ends, so a second app
-//! open on the same profile holds its marker and is never taken for a crash.
-
 use std::fs::{self, File};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -17,13 +8,9 @@ use kchess_contracts::Level;
 
 use crate::log::{IoResultExt as _, ResultExt as _};
 
-/// The marker of this run, removed when it quits.
 static MARKER: Mutex<Option<Marker>> = Mutex::new(None);
 const PREFIX: &str = "running-";
 
-/// Log every panic in this process from now on, keeping the previous hook (stderr) as well. The
-/// core logs its own panics where it runs; this is for an app whose core is the profile's service
-/// (in an embedded core, the core's hook already sees the app's panics).
 pub fn report_panics() {
     static INSTALL: Once = Once::new();
     INSTALL.call_once(|| {
@@ -35,17 +22,14 @@ pub fn report_panics() {
     });
 }
 
-/// The panic as Rust's own hook words it, then the backtrace.
 fn describe(info: &std::panic::PanicHookInfo<'_>) -> String {
     let backtrace = std::backtrace::Backtrace::force_capture();
     format!("{}\n{backtrace}", kchess_host::panic_message(info))
 }
 
-/// Report the runs before this one that ended without quitting, then mark this one as running.
-/// `version` is this app's, written in the marker for the next start to name.
 pub fn watch(data_dir: &Path, version: &str) {
     let dir = data_dir.join("logs");
-    for line in report_leftovers(&dir, crash_reports().as_deref()) {
+    for line in report_leftovers(&dir, system_crash_report_dir().as_deref()) {
         crate::log::write(Level::Warn, "diagnostics", &line);
     }
     if let Some(marker) = Marker::create(&dir, crate::log::session_id(), version).warn_on_err()
@@ -55,8 +39,6 @@ pub fn watch(data_dir: &Path, version: &str) {
     }
 }
 
-/// This run is quitting: its marker goes. Called as the quit begins, so a quit that outlasts the
-/// time the system gives it is not taken for a crash.
 pub(crate) fn closed() {
     let marker = MARKER.lock().ok().and_then(|mut current| current.take());
     if let Some(marker) = marker {
@@ -64,7 +46,6 @@ pub(crate) fn closed() {
     }
 }
 
-/// A run's marker, locked for as long as it runs.
 struct Marker {
     file: File,
     path: PathBuf,
@@ -80,14 +61,11 @@ impl Marker {
     }
 
     fn remove(self) -> std::io::Result<()> {
-        // Closed first: Windows removes no file that is open.
         drop(self.file);
         fs::remove_file(&self.path).ok_if_missing()
     }
 }
 
-/// One line for each marker in `dir` that no running app holds, which it removes; with the newest
-/// crash report in `reports` written since that run started.
 fn report_leftovers(dir: &Path, reports: Option<&Path>) -> Vec<String> {
     let Ok(entries) = fs::read_dir(dir) else {
         return Vec::new();
@@ -104,8 +82,8 @@ fn report_leftovers(dir: &Path, reports: Option<&Path>) -> Vec<String> {
         let Ok(mut file) = fs::OpenOptions::new().read(true).write(true).open(&path) else {
             continue;
         };
-        // Held: another app is running on this profile.
-        if file.try_lock().is_err() {
+        let held_by_a_running_app = file.try_lock().is_err();
+        if held_by_a_running_app {
             continue;
         }
         let mut version = String::new();
@@ -129,8 +107,7 @@ fn report_leftovers(dir: &Path, reports: Option<&Path>) -> Vec<String> {
     lines
 }
 
-/// Where the system keeps crash reports: macOS's `~/Library/Logs/DiagnosticReports`.
-fn crash_reports() -> Option<PathBuf> {
+fn system_crash_report_dir() -> Option<PathBuf> {
     if !cfg!(target_os = "macos") {
         return None;
     }
@@ -138,7 +115,6 @@ fn crash_reports() -> Option<PathBuf> {
     Some(Path::new(&home).join("Library/Logs/DiagnosticReports"))
 }
 
-/// The name of the newest KChess crash report in `dir` written at or after `since`.
 fn newest_report(dir: &Path, since: SystemTime) -> Option<String> {
     fs::read_dir(dir)
         .ok()?

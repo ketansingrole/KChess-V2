@@ -17,6 +17,12 @@ were made in (`Preview`), forgotten for boards that are gone and when the engine
 changes. None of it runs while engine help is withheld for the player's own Lichess game
 (`assistance`).
 
+Every change of the board shown tells the engine (`WatchPage::engine_changed`): leaving the
+tournament (`WatchPage::leave_tour`), Back to the round's boards (`WatchPage::all_boards`) and a
+swipe out of or back into a board (`WatchPage::step`), as a card does. Without it, a swipe out of
+a board left the engine searching the board left, and a swipe back into it showed it with nothing
+asked.
+
 ## Consequences
 Grid estimates are shallow and fill in one board after another, never in parallel, and stop while
 a board is open. A change that adds searches must keep the open board's search first and every
@@ -26,3 +32,5 @@ estimate bounded, so the grid cannot hold the engine.
 - `crates/kchess-page-watch/src/broadcast_engine.rs`: `BroadcastEngine`, `Preview`,
   `PREVIEW_DEPTH`, `PREVIEW_TIME`, `WatchPage::engine_request`, `WatchPage::engine_changed`,
   `WatchPage::finish_preview`, `WatchPage::engine_update`, `assistance`
+- `crates/kchess-page-watch/src/broadcasts/navigate.rs`: `WatchPage::leave_tour`,
+  `WatchPage::step`, `WatchPage::all_boards`

@@ -1,6 +1,3 @@
-//! The library snapshot (`library`), its readers, and the studies-table migration.
-//! Named `library_import` because `store::import` already owns the JSON-backup/legacy-database profile migration.
-
 use kchess_contracts::types::{
     Drill, JoinedTournament, Library, PlayedGame, RepertoireMisses, RepertoireSchedule,
     SessionDocument, SessionKind, Sessions, Study,
@@ -22,14 +19,10 @@ use kchess_contracts::error::Result;
 use kchess_domain::js::utf16_len;
 use kchess_domain::library::MAX_STUDIES;
 
-/// Migrate an earlier release's document atomically, retaining it unchanged on any failure.
 pub fn migrate_studies(db: &Connection) -> Result<()> {
     let Some(body) = read_document_text(db, STUDIES)? else {
         return Ok(());
     };
-    // A migrated marker is any document whose `version` is 3; extra keys,
-    // whitespace and key order must not un-migrate a healthy library.
-    // A number that is 3 as an integer is 3.0 too.
     let migrated = parse_text(&body).and_then(|doc| super::documents::version(&doc)) == Some(3.0);
     if migrated {
         return Ok(());
@@ -69,15 +62,11 @@ pub(crate) fn read_studies(db: &Connection) -> Result<Vec<Study>> {
         .collect())
 }
 
-/// Which stored studies a read decodes; the rest are their id alone.
 pub enum StudyBodies<'a> {
     All,
-    /// Only the study with this id (none: no study at all).
     Only(Option<&'a str>),
 }
 
-/// The `studies` table in order. A damaged row, one stored under another id, or more studies
-/// than the library holds refuses the whole read, so no edit can drop what it could not read.
 pub fn read_study_rows(db: &Connection, bodies: StudyBodies) -> Result<Vec<Stored>> {
     let (all, target) = match bodies {
         StudyBodies::All => (true, None),
@@ -108,8 +97,6 @@ pub fn read_study_rows(db: &Connection, bodies: StudyBodies) -> Result<Vec<Store
     Ok(items)
 }
 
-/// A study's row with its chapters' rows; a row that still holds its chapters (one stored before
-/// they had rows of their own, and left whole as it could not be read) is read as it is.
 fn decode_study_row(db: &Connection, id: &str, body: &str) -> Result<Study> {
     let damaged = || damaged_studies();
     let mut raw = parse_text(body).ok_or_else(damaged)?;
@@ -149,7 +136,6 @@ pub(crate) fn read_misses(host: &dyn Host, db: &Connection) -> Result<Repertoire
     ))
 }
 
-/// The repertoire schedule's lines, `key` → line → card; none in a profile from before it.
 pub(crate) fn read_schedule_lines(host: &dyn Host, db: &Connection) -> Result<RepertoireSchedule> {
     let raw = read_document(host, db, SCHEDULE)?.unwrap_or(Value::Null);
     Ok(kchess_domain::training::repetition::decode_schedule(&raw))
@@ -162,7 +148,6 @@ pub(crate) fn read_joined(host: &dyn Host, db: &Connection) -> Result<Vec<Joined
     ))
 }
 
-/// The decoded session, none when there is none (or it is no longer one of its kind).
 pub(crate) fn read_session(
     host: &dyn Host,
     db: &Connection,
@@ -172,7 +157,6 @@ pub(crate) fn read_session(
     Ok(stored.and_then(|stored| SessionDocument::from_stored(kind, &stored)))
 }
 
-/// The played games, newest first; a game that no longer replays is skipped.
 pub(crate) fn read_games(host: &dyn Host, db: &Connection) -> Result<Vec<PlayedGame>> {
     let mut statement = db
         .prepare("SELECT id, body FROM archived_games ORDER BY seq DESC")
@@ -197,9 +181,6 @@ pub(crate) fn read_games(host: &dyn Host, db: &Connection) -> Result<Vec<PlayedG
     Ok(games)
 }
 
-/// `library(now)` as the store answers it: the snapshot read last, when none of its tables has
-/// changed since, else read afresh. Every frontend reads the whole library to start, and pages read
-/// it again to resume their sessions; reading it decodes every study and replays every played game.
 pub fn cached_library(ctx: &StoreContext, now: f64) -> Result<Library> {
     let mut snapshot = with_library(ctx, Library::clone)?;
     snapshot
@@ -208,14 +189,11 @@ pub fn cached_library(ctx: &StoreContext, now: f64) -> Result<Library> {
     Ok(snapshot)
 }
 
-/// `work` over the library snapshot, read afresh only when one of its tables changed: a part of
-/// the library (its games, its studies) is answered without copying the rest.
 pub fn with_library<T>(ctx: &StoreContext, work: impl FnOnce(&Library) -> T) -> Result<T> {
     let snapshot = match ctx.cache.library(ctx.db) {
         Some(snapshot) => snapshot,
         None => {
             let snapshot = Arc::new(library(ctx.host, ctx.db, f64::NEG_INFINITY)?);
-            // Reading may migrate an earlier release's studies: kept as of after that write.
             ctx.cache.remember_library(ctx.db, Arc::clone(&snapshot));
             snapshot
         }
@@ -223,7 +201,6 @@ pub fn with_library<T>(ctx: &StoreContext, work: impl FnOnce(&Library) -> T) -> 
     Ok(work(&snapshot))
 }
 
-/// `library(now)`: the whole snapshot.
 pub fn library(host: &dyn Host, db: &Connection, now: f64) -> Result<Library> {
     let mut sessions = Sessions::default();
     for &kind in SessionKind::ALL {

@@ -34,6 +34,20 @@ confirmed `fen` and `plies` so the core can refuse a reply to a turn that has pa
 completed FEN can wrongly allow a castling or miss an en passant capture; Lichess's refusal is the
 safeguard, at the cost of a refused reply instead of a prevented one.
 
+Lichess cannot be asked to play a move only on a given turn, so a move from the player's other
+device (Alice's phone) between the core's turn check and its move may still beat it, and the reply
+lands on a later turn. The seeded simulation plays a correspondence game from notifications:
+the player confirms a reply for a turn (`correspondenceTurn`), types it, sometimes for minutes, and
+sends it (`playCorrespondence`), while the phone sometimes plays first and the script brings the
+start position back at plies 0, 4 and 8 (both knights out and home twice, then the Scholar's
+mate), so a reply typed for an earlier turn meets its own position again; now and then the player
+moves on the board instead, which is for the position it shows, whichever turn that is. After
+every seed each move KChess sent reached Lichess on the turn its reply was confirmed for, unless
+the phone moved while it was on its way or it was made on the board; no reply was sent twice; a
+reply the core called sent reached Lichess; and the game ended.
+
 ## Where
 - `apps/gpui/src/notifications/move_reply.rs`: `Reply`, `position`, `read`, `hold`, `take`, `turn`, `send`
 - `apps/gpui/src/notifications/mod.rs`: `your_move`, `answer_move`, `confirm_reply`, `confirm_move`
+- `crates/kchess-core/tests/core/simulation/correspondence.rs`: `SCRIPT`, `simulate`,
+  `random_correspondence_replies_land_on_their_turn`

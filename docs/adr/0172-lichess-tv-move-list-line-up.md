@@ -56,3 +56,6 @@ track) must be kept.
 - `crates/kchess-core-lichess/src/lichess/watch/feed.rs`: `tv_moves`, `tv_moves_since`,
   `align_tv_moves`, `MOST_BRIDGED`, `TvMoves`, `fen_ply`
 - `crates/kchess-core-lichess/src/lichess/watch.rs`: `LineUpTiming`
+- `crates/kchess-core-lichess/tests/lichess/lichess_watch.rs`:
+  `moves_brought_up_to_a_feed_that_reconnected_count_the_plies_it_missed`,
+  `the_moves_an_export_leaves_out_are_found_from_the_feeds_position`

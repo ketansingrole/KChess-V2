@@ -17,6 +17,14 @@ recording, as `kchess-core`'s tests read `kchess-core-lichess`'s. `assert_wire_s
 replaces values that change from run to run (times, temporary paths) with one of the same kind.
 `KCHESS_WRITE_WIRE=1` writes the recordings instead of comparing.
 
+The puzzle, library, view-preference and system recordings replace what the core stamps itself
+before comparing: numbers under clock and size keys by a zero of the same JSON kind, generated
+UUIDs by `id-N` in order of appearance, and `time` strings by `time`. `localLadder` draws its
+puzzles at random, so its answer is compared sorted by id. Each recording is also read back as
+its method's contract answer (`kchess_contracts::calls`) and written again unchanged, so a
+frontend decoding it loses nothing it was sent; `voiceHistoryDocument` answers a JSON document as
+text and is recorded parsed, so it is not read back.
+
 ## Consequences
 To change an answer's type safely, record with `KCHESS_WRITE_WIRE=1` on the code being replaced,
 then change it and run the test again without the variable: a failure means the bytes a frontend
@@ -28,3 +36,5 @@ reads changed. A recording rewritten after the change proves nothing.
 - `crates/kchess-core-engine/tests/support/mod.rs`: `wire_recordings!()`
 - `crates/kchess-core/tests/support/mod.rs`: `wire_recordings!()`
 - `crates/kchess-core-voice/tests/voice/main.rs`: `wire_recordings!()`
+- `crates/kchess-core/tests/core/wire_library.rs`: `STAMPED_NUMBERS`, `unstamped`,
+  `local_answers_keep_their_bytes`, `recorded_answers_read_back_as_their_contract_types`

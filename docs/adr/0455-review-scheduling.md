@@ -58,6 +58,9 @@ Lichess, which is cheaper to ask for than to compute.
   stop for every game, not just that one.
 - A Chess.com game (id starting `cc-`) has no Lichess analysis to look up, so
   `reviews::games_to_review` answers it as already checked and the queue reviews it locally.
+- A review saved while a live game is in progress (`ReviewHost::busy` answering `Pause::Online`)
+  is written to the store but sent to no window (`publish`): the pages read the review again once
+  the game is over.
 
 ## Consequences
 A change to the scheduling must keep requested reviews ahead of automatic ones, keep automatic
@@ -71,7 +74,7 @@ field's type; `games_to_review_rows_parse_as_the_queue_expects` holds this.
 ## Where
 - `crates/kchess-core-engine/src/engine/review/mod.rs`: `ReviewHost`, `Job`, `State`, `Shared`,
   `PendingReview`, `QUICK_DEPTH`, `FULL_DEPTH`, `RECHECK_MS`, `RECENT_MS`
-- `crates/kchess-core-engine/src/engine/review/run.rs`: `should_yield`, `run`
+- `crates/kchess-core-engine/src/engine/review/run.rs`: `should_yield`, `run`, `publish`
 - `crates/kchess-core-engine/src/engine/review/background.rs`
 - `crates/kchess-core-engine/src/engine/review/pump.rs`
 - `crates/kchess-core-engine/src/engine/bridge.rs`: `ReviewBridge`, `FetchLichess`,

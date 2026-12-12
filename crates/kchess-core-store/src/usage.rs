@@ -1,9 +1,3 @@
-//! Network accounting batches: what the Lichess policy and the downloads count (`Meter`)
-//! accumulates in memory per account and kind, and reaches `kchess.db` at most every five
-//! seconds, or on demand before a report. Traffic of an account whose epoch moved
-//! on is dropped by the policy before it is counted; `forget` drops what is still pending for
-//! those accounts.
-
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex, Weak};
@@ -19,7 +13,6 @@ use kchess_contracts::types::UsageReport;
 
 pub(crate) const FLUSH_EVERY: Duration = Duration::from_secs(5);
 
-/// The counters of one account and kind, not yet written.
 #[derive(Clone, Copy, Debug, Default)]
 struct Cell {
     requests: i64,
@@ -33,7 +26,6 @@ struct Pending {
 }
 
 pub struct UsageBatch {
-    /// This batch, for the flush timer it starts.
     me: Weak<UsageBatch>,
     database: Arc<Database>,
     host: Arc<dyn Host>,
@@ -56,8 +48,6 @@ impl UsageBatch {
         })
     }
 
-    /// Counts `requests` and `bytes` for `account` and `kind`. The first
-    /// count starts the flush timer; without a runtime the counters are written at once.
     pub(crate) fn record(&self, account: &str, kind: &str, requests: i64, bytes: i64) {
         let immediate = {
             let mut pending = lock(&self.pending);
@@ -113,7 +103,6 @@ impl UsageBatch {
         );
     }
 
-    /// Writes every pending counter. A failed write drops the batch and logs it.
     pub async fn flush(&self) {
         let rows = self.take_rows();
         if rows.is_empty() {
@@ -138,7 +127,6 @@ impl UsageBatch {
         }
     }
 
-    /// Drops the pending counters of `accounts`.
     pub fn forget(&self, accounts: &[String]) {
         let mut pending = lock(&self.pending);
         pending
@@ -146,8 +134,6 @@ impl UsageBatch {
             .retain(|(account, _), _| !accounts.iter().any(|name| name.to_lowercase() == *account));
     }
 
-    /// The pending counters are written first, then the stored report with the
-    /// size of the databases on disk.
     pub async fn report(&self) -> Result<UsageReport> {
         self.flush().await;
         let mut report = self.database.read_async(store::usage::usage_report).await?;
@@ -163,7 +149,6 @@ impl UsageBatch {
         Ok(report)
     }
 
-    /// The pending counters and the stored ones are cleared.
     pub async fn reset(&self) -> Result<()> {
         lock(&self.pending).cells.clear();
         self.database
@@ -171,7 +156,6 @@ impl UsageBatch {
             .await
     }
 
-    /// Stops the timer and drops what is pending.
     pub fn close(&self) {
         let mut pending = lock(&self.pending);
         if let Some(timer) = pending.timer.take() {
@@ -181,9 +165,6 @@ impl UsageBatch {
     }
 }
 
-/// The size of the profile's own database on disk (the report's `dbBytes`): games, studies and
-/// accounts, with its write-ahead log. The puzzles and game databases report their own sizes.
-/// A missing file counts as zero.
 fn database_bytes(data_dir: &Path) -> u64 {
     ["kchess.db", "kchess.db-wal"]
         .iter()
@@ -200,9 +181,6 @@ use kchess_contracts::types::UsageKind;
 
 pub use kchess_core_base::meter::{Meter, Unmetered};
 
-/// Tests: every count, as `{ account, category, requests, bytes }`. Built always: behind a
-/// feature of the store's own, the services' tests built the store and every crate above it a
-/// second time (`ARCHITECTURE.md`).
 #[doc(hidden)]
 #[derive(Default)]
 pub struct UsageLog(Mutex<Vec<Value>>);

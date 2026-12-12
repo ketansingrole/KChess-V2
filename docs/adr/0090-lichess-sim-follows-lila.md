@@ -36,6 +36,12 @@ systems that the simulation's code cannot show on its own:
   it. It can be deleted only before its games are made.
 - Lila keeps the latest 150 lines of each room of a game's chat, the players' and the
   spectators' separately (`ChatApi.persistLine`'s `$slice`).
+- Lila's flood control drops a line its sender repeats soon after (the simulation takes ten
+  seconds) silently: the post still answers `ok`. A line said is heard as a `chatLine` on the
+  game's streams open at that moment; one said after the game ended, its streams closed, is heard
+  by no one. The Board API reads the players' room (`GET /api/board/game/{id}/chat`) as an array
+  of lines; anyone reads the spectators' room (`GET /api/game/{id}/chat`) as `{ "lines": [...] }`;
+  both give only the lines lila keeps.
 - A Lichess team (`controllers/TeamApi`, `controllers/team/Team`, `lila.team.TeamApi`,
   `TeamUpdateApi`): joining an open team needs its password when it has one; joining a closed team
   needs a message and asks its leaders, once only: a member, or a player who asked before (a
@@ -81,3 +87,5 @@ expects.
 - `crates/kchess-core/tests/core/simulation/chat.rs`: `simulate`, `shows_all`
 - `crates/kchess-core/tests/support/lichess_sim_teams.rs`: `PER_PAGE`, `DEDUP_MS`, `PER_WEEK`,
   `Teams::answer`, `Teams::page`
+- `crates/kchess-core/tests/support/lichess_sim_chat.rs`: `FLOOD_WINDOW`, `KEPT`, `Chat::say`,
+  `Chat::end`, `Chat::said_while_on`, `Chat::players_json`, `Chat::spectators_json`

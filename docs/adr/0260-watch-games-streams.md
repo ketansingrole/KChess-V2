@@ -65,7 +65,7 @@ the export to it ([0565](0565-line-between-search.md)).
 - `crates/kchess-page-watch/src/games.rs`: `WatchPage::follow_players_games`,
   `WatchPage::receive_games`, `WatchPage::replay_early_games`, `WatchPage::remove_board`,
   `WatchPage::start_boards`, `WatchPage::following_rows`
-- `crates/kchess-page-watch/src/feed.rs`: `WatchPage::receive`
+- `crates/kchess-page-watch/src/feed.rs`: `WatchPage::receive`, `MOST_EARLY_FEED_UPDATES_KEPT`
 - `crates/kchess-core-lichess/src/lichess/watch/games.rs`: `REFRESH`, `MOST_BOARDS`,
   `GameStreams::add_boards`, `GameStreams::players_stream`, `GameStreams::boards_stream`,
   `GameStreams::read_boards`, `merge`

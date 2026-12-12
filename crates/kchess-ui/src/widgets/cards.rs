@@ -1,12 +1,9 @@
-//! Choice and study cards.
-
 use super::*;
 use crate::space;
 use crate::theme::font;
 use crate::theme::font::TextRole as _;
 use crate::theme::icon_size;
 
-/// A select's entry, known by its value: two entries may share a label (a study and an opening).
 #[derive(Clone)]
 pub struct Choice {
     pub value: SharedString,
@@ -34,35 +31,24 @@ impl Choice {
     }
 }
 
-/// A card's picture.
 pub enum CardPicture {
-    /// A position as a small board: a still picture, kept from frame to frame until it changes.
     Board(AnyView),
-    /// A picture of its own shape, a book's cover say, fitted in whole.
     Image(std::sync::Arc<RenderImage>),
 }
 
-/// What a study card shows: a study, an opening or a book as a card in a grid.
 #[derive(IntoElement)]
 pub struct StudyCard {
     pub id: String,
     pub name: String,
-    /// Its picture; a book stands in when there is none.
     pub picture: Option<CardPicture>,
-    /// The first detail line (where it is kept, or an opening's code).
     pub location: String,
-    /// The second line (its players and event, or an opening's moves).
     pub description: Option<String>,
-    /// "Edited 2 days ago".
     pub edited: Option<String>,
-    /// Detail rows kept for every card, so cards in a grid line up (3 with dates, 2 without).
     pub rows: usize,
     pub menu: Option<AnyElement>,
     pub action: AnyElement,
     pub width: Pixels,
-    /// Clicking its picture or its name opens it.
     pub on_open: OpenHandler,
-    /// The words a search found it by (in lower case), lit in its name and second line.
     pub found: Vec<String>,
 }
 
@@ -72,9 +58,6 @@ impl RenderOnce for StudyCard {
     }
 }
 
-/// The corners of a card's picture: the card's own on top, 1px in for its border, and square
-/// where the card's text begins. A board shown there takes them (`BoardState::corners`), so its
-/// corner squares follow the card's outline.
 pub fn card_picture_corners() -> Corners<Pixels> {
     let top = radii::BOX - px(1.);
     Corners {
@@ -127,14 +110,12 @@ fn study_card(card: StudyCard, palette: &Palette) -> AnyElement {
                 .flex()
                 .items_center()
                 .justify_center()
-                // GPUI does not clip to the card's rounded corners.
                 .rounded_t(card_picture_corners().top_left)
                 .bg(palette.bg)
                 .cursor_pointer()
                 .on_click(move |_, window, cx| open(window, cx))
                 .child(match card.picture {
                     Some(CardPicture::Board(board)) => {
-                        // A still picture: kept from frame to frame until it changes.
                         let mut style = StyleRefinement::default();
                         style.size.width = Some(relative(1.).into());
                         style.size.height = Some(relative(1.).into());
@@ -174,7 +155,6 @@ fn study_card(card: StudyCard, palette: &Palette) -> AnyElement {
                                 .min_h(px(44.))
                                 .text_title()
                                 .line_height(relative(1.4))
-                                // `-webkit-line-clamp: 2`: a longer name ends in "…".
                                 .line_clamp(2)
                                 .text_ellipsis()
                                 .cursor_pointer()
@@ -189,8 +169,6 @@ fn study_card(card: StudyCard, palette: &Palette) -> AnyElement {
         .into_any_element()
 }
 
-/// A grid's last card, the place another goes: an outline as wide as the cards and as tall as
-/// their row, naming what it adds.
 pub fn add_card(
     id: &'static str,
     label: &'static str,

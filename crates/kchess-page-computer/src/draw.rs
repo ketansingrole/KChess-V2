@@ -1,6 +1,3 @@
-//! What the page draws: the board with its players and clocks, the banner above it, and the
-//! panel beside it.
-
 use super::*;
 use kchess_ui::direction::LogicalEdges as _;
 use kchess_ui::space;
@@ -19,7 +16,6 @@ impl ComputerPage {
         }
     }
 
-    /// The opening the moves on the board reached, as `(eco, name)`.
     fn opening(&self) -> Option<(SharedString, SharedString)> {
         let opening = crate::game::opening_at(self.game.setup(), &self.moves(), self.ply())?;
         Some((opening.eco.into(), opening.name.into()))
@@ -37,7 +33,6 @@ impl ComputerPage {
         if self.engine == Engine::Missing {
             return self.render_missing_engine(cx);
         }
-        // The computer waits for a check for a Lichess game that failed: say so, not nothing.
         use kchess_ui_board::live_game::{Pause, check_again_button};
         let pause = kchess_ui_board::live_game::handle(cx).read(cx).pause();
         if pause == Some(Pause::Unverified) && !self.game.over() {
@@ -107,7 +102,6 @@ impl ComputerPage {
         .into_any_element()
     }
 
-    /// The banner when the engine is missing, with the ways to set it up and to look for it.
     fn render_missing_engine(&self, cx: &Context<Self>) -> AnyElement {
         let checking = self.engine == Engine::Checking;
         let check = Button::new("check-engine")
@@ -135,7 +129,6 @@ impl ComputerPage {
         .into_any_element()
     }
 
-    /// The opponent's avatar, name, level and material.
     fn render_opponent_identity(&self, turn: Color, fen: &str, palette: &Palette, cx: &App) -> Div {
         let user = self.user_color();
         let live = self.game.result().is_none();
@@ -151,7 +144,6 @@ impl ComputerPage {
                 palette,
             ))
             .child(widgets::spoken(self.opponent_name()))
-            // Whether the moves still come from their games, or Stockfish took over.
             .children(self.out_of_their_games().map(|out| {
                 div()
                     .flex_none()
@@ -164,7 +156,6 @@ impl ComputerPage {
                         text::computer::THEIR_OPENINGS.text()
                     })
             }))
-            // People of a band play at their own strength: no level to choose.
             .when(self.opponent().people().is_none(), |line| {
                 line.child(
                     h_flex()
@@ -186,8 +177,6 @@ impl ComputerPage {
                                 Select::new(&self.level)
                                     .small()
                                     .appearance(false)
-                                    // Wider than its trigger: every level's name and rating
-                                    // in full ("International Master · ~2400").
                                     .menu_width(px(260.))
                                     .accessibility_label(text::computer::DIFFICULTY),
                             ),
@@ -202,7 +191,6 @@ impl ComputerPage {
             ))
     }
 
-    /// The game's setup and clock, its options, export and view toggles.
     fn render_panel_head(&self, palette: &Palette, cx: &Context<Self>) -> Div {
         let clock_label = self
             .game
@@ -239,7 +227,6 @@ impl ComputerPage {
             .child(widgets::view_toggles(cx))
     }
 
-    /// Taking back, resigning and starting a new game.
     fn render_game_actions(&self, narrow: bool, palette: &Palette, cx: &Context<Self>) -> Div {
         let in_progress = self.in_progress();
         let result = self.game.result();
@@ -292,13 +279,10 @@ impl ComputerPage {
             ))
     }
 
-    /// Whether `color`'s clock is lit as the one running: the live game's side to move's,
-    /// whichever move is looked back at, as the times it shows are the time left now.
     pub(crate) fn clock_lit(&self, color: Color) -> bool {
         self.game.result().is_none() && self.game.timed() && self.game.board().turn() == color
     }
 
-    /// The board between the players' lines, with the voice bar and the move box's message.
     fn render_board_column(
         &self,
         board_size: Pixels,
@@ -317,7 +301,6 @@ impl ComputerPage {
             .map(kchess_domain::rules::make_fen)
             .unwrap_or_default();
         let piece_set = crate::settings::frontend(cx).piece_set.clone();
-        // A running clock says whose turn it is; only an untimed game needs the outline.
         let untimed = !self.game.timed();
         let computer_line = widgets::player_line(
             self.render_opponent_identity(turn, &fen, palette, cx),
@@ -365,7 +348,6 @@ impl ComputerPage {
                 widgets::clock(user, text, self.clock_lit(user), palette).into_any_element()
             }),
         );
-        // The lines stay with their sides when the board turns.
         let (top, bottom) = if self.flipped {
             (you_line, computer_line)
         } else {
@@ -476,7 +458,6 @@ impl Render for ComputerPage {
         let page = self
             .layout
             .render("computer-page", board_column, panel, window, cx)
-            // ⌘Z outside the move box takes back, as the button does.
             .on_action(
                 cx.listener(|this, _: &Undo, window, cx| this.act(Action::TakeBack, window, cx)),
             )
@@ -487,8 +468,6 @@ impl Render for ComputerPage {
 }
 
 impl ComputerPage {
-    /// What went wrong that the player should know: the engine's failure, the saved game that
-    /// could not be read, a save that failed.
     fn errors(&self, cx: &App) -> Vec<SharedString> {
         self.error
             .as_ref()
@@ -499,7 +478,6 @@ impl ComputerPage {
     }
 }
 
-/// The side a player's color plays.
 fn side_of(color: Color) -> Side {
     if color == Color::White {
         Side::White

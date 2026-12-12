@@ -45,3 +45,7 @@ game's move list survives a reconnect.
   `Inner::tv_featured`, `Featured::go_on`, `Inner::follow_game`, `Inner::follow_game_once`,
   `GameRecord`, `Inner::fetch_tv_game`, `Inner::follow_pgn`, `take_pgn_games`, `Spectator::watch`
 - `crates/kchess-core-lichess/src/lichess/stream.rs`: `Followed`
+- `crates/kchess-core-lichess/tests/lichess/lichess_watch.rs`:
+  `a_game_that_ends_keeps_its_final_position` (the description Lichess sends again as a game ends
+  has no `fen`; seen 2026-11-15, when the last frame went back to the start and lost the last
+  move)

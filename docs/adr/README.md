@@ -615,6 +615,32 @@ the old one's status `Superseded by NNNN`.
 | [0616](0616-stockfish-download-asks-for-room.md) | A Stockfish download asks the disk for 200 MB of room |
 | [0617](0617-review-store-reads-unreadable-rows-leniently.md) | A stored review that cannot be read reads as none, and a summary that cannot be read is worked out again |
 | [0618](0618-online-board-stream-events-read-once-and-sent-typed.md) | An online game's stream events are read once, leniently, and sent on typed |
+| [0619](0619-controls-caught-up-after-the-update.md) | Controls that need the window are caught up once the update under way ends |
+| [0620](0620-icon-names-written-as-literals.md) | An icon's name is written as a whole string literal |
+| [0621](0621-kchess-ui-logs-through-the-apps-logger.md) | kchess-ui logs through the logger the app gives it, and to stderr without panicking |
+| [0622](0622-part-cached-view.md) | A part of a view is drawn as a cached view of its own |
+| [0623](0623-pasted-position-castling-chess960.md) | A position that castles from unusual squares starts a Chess960 game |
+| [0624](0624-crashes-leave-a-line-in-the-log.md) | A panic is logged with its backtrace, and a run that ended without quitting is found by a marker no running app holds |
+| [0625](0625-game-row-columns-one-line.md) | A game row's columns keep their text on one line, at widths that fit their longest label |
+| [0626](0626-recognise-diagrams-found-on-a-book-page.md) | A book page's diagrams are found as roughly square patches of ink, each then located as a picture of its own |
+| [0627](0627-watch-page-asks-for-one-feed-at-a-time.md) | The Watch page asks for a feed only once the one before has answered, and stops only the sessions it knows of |
+| [0628](0628-lichess-keys-kept-as-sent.md) | A key Lichess names a value by is kept as Lichess sent it, known or not |
+| [0629](0629-chatgpt-connection-written-over-what-is-stored.md) | The ChatGPT connection is changed on the copy stored now, under the renewal lock, and an unreadable one is never written over |
+| [0630](0630-palette-page-commands-read-when-shown.md) | The palette reads the page's commands each time it shows its results, and keeps the rest while choosing |
+| [0631](0631-study-bar-chapter-changes-wait-for-the-board.md) | A chapter change from the study bar waits for the board's save, and opens its result only over a board that has not moved on |
+| [0632](0632-lichess-external-engine-secrets-and-host.md) | A Lichess external engine's secrets stay in the core, and the engine host is reached through a trait with no login |
+| [0633](0633-tournament-timeline-keeps-finished-arenas-and-team-events-once.md) | The tournament timeline keeps recently finished arenas, lists a team's arena once and names a failing team once |
+| [0634](0634-otb-clock-monotonic-milliseconds.md) | The chess clock counts milliseconds on a monotonic time its caller passes in, its top face the player across the table |
+| [0635](0635-studies-table-migration-and-whole-read.md) | Studies move to the `studies` table once, marked by version 3, and a read that cannot read every row refuses them all |
+| [0636](0636-select-choice-known-by-value.md) | A select's entry is known by its value, not its label |
+| [0637](0637-study-card-picture-and-rows.md) | A study card rounds its own picture and keeps a fixed number of detail rows |
+| [0638](0638-online-add-time-where-lichess-gives-it.md) | A live game offers "+15 seconds" only where Lichess gives time |
+| [0639](0639-online-live-row-holds-still.md) | Takeback and Offer draw keep their places in the live game's row |
+| [0640](0640-computer-player-lines-show-the-live-turn.md) | On the computer page, the running clock shows the live game's turn, and the avatar's outline only in an untimed game |
+| [0641](0641-history-account-lists-read-as-their-account.md) | The History page's bookmarks and imported games belong to the account they were read as |
+| [0642](0642-release-checksums-read-by-one-parser.md) | The release tooling and the app read checksums, their signature and the release key through one parser, which accepts exactly `sha256sum`'s two line forms |
+| [0643](0643-lichess-pictures-from-either-picture-host.md) | Pictures are taken from either of Lichess's picture hosts, over https only |
+| [0644](0644-usage-counted-in-memory-and-written-every-five-seconds.md) | Network usage is counted in memory per account and kind, and written at most every five seconds |
 | [0900](0900-fluent-message-catalog-and-pseudo-locale.md) | The interface's words live in one Fluent catalog, with a pseudo-locale the layout audit runs |
 | [0901](0901-right-to-left-layout.md) | The layout reads right to left through logical edges and direction-following rows |
 | [0902](0902-german-and-arabic-drafts-and-the-language-setting.md) | German and Arabic ship as machine drafts, chosen from the system or in Settings |

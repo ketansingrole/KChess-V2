@@ -1,6 +1,3 @@
-//! The app's game helpers: the shared session drivers (`kchess-games`), and the replay, tree,
-//! puzzle and view helpers the pages use.
-
 pub mod history;
 pub mod low_time;
 pub mod new_game;
@@ -11,10 +8,7 @@ pub mod surface;
 pub mod tree;
 pub mod view;
 
-/// The clocks both new-game dialogs offer (Play with computer, Over the board: `new_game`), as
-/// minutes and increment.
 pub const CLOCKS: &[(&str, Option<(f64, f64)>)] = &[
-    // No clock: infinite time, as the clock reads.
     ("∞", None),
     ("3+2", Some((3., 2.))),
     ("5+0", Some((5., 0.))),
@@ -27,7 +21,6 @@ pub const CLOCKS: &[(&str, Option<(f64, f64)>)] = &[
     ("90+30", Some((90., 30.))),
 ];
 
-/// The usual starting position.
 pub const STANDARD_FEN: &str = kchess_domain::rules::INITIAL_FEN;
 
 use kchess_domain::variant::{Setup, Variant};
@@ -40,52 +33,39 @@ pub use kchess_domain::links::{
     study_link,
 };
 
-/// A random draw, or none when the system had no randomness to give, which is logged: the
-/// caller then leaves things as they are.
 pub fn drawn<T>(draw: Result<T, String>) -> Option<T> {
     draw.map_err(|cause| crate::log::write(kchess_contracts::Level::Warn, "random", &cause))
         .ok()
 }
 
-/// A setup's UCI moves as PGN, as far as they are legal, after `headers` (each a name and its
-/// value). `None` when the setup is not a legal one.
 pub fn setup_pgn(setup: &Setup, moves: &[String], headers: &[(&str, &str)]) -> Option<String> {
     kchess_domain::pgn::setup_pgn(setup.variant, &setup.fen, moves, headers).ok()
 }
 
 use kchess_domain::training::openings::{self, OpeningName};
 
-/// The opening a game set up as `setup` reached after `ply` of `moves`.
 pub fn opening_at<S: AsRef<str>>(setup: &Setup, moves: &[S], ply: usize) -> Option<OpeningName> {
     openings::opening_at(setup.variant.as_str(), &setup.fen, moves, ply as f64)
 }
 
-/// "Oct 22, 2026" in local time.
 pub fn game_date(millis: f64) -> String {
     crate::dates::local_format(millis, kchess_ui::locale::Form::Date)
 }
 
-/// "Nov 4", or "Nov 4, 2025" outside this year: a game's day where space is short.
 pub(crate) fn short_game_date(millis: f64) -> String {
     crate::dates::local_day(millis)
 }
 
-/// The Chess960 start numbered `n`.
 pub fn chess960(n: i64) -> String {
     kchess_domain::rules::chess960_fen(n)
 }
 
-/// Why a position cannot be played, in the words the board editor uses.
 pub fn position_problem(fen: &str) -> Option<kchess_contracts::said::Said> {
     kchess_domain::position::fen_problem(fen).map(|problem| problem.message())
 }
 
-/// An opening chosen to drill or opened lately, kept by the Openings page and Practice's
-/// repertoire.
 pub use kchess_contracts::types::OpeningChoice;
 
-/// Why a typed FEN cannot start a new game of `variant`: what is wrong with a standard position,
-/// or that another variant's rules refuse it.
 pub fn setup_problem(variant: Variant, fen: &str) -> Option<kchess_contracts::said::Said> {
     if variant == Variant::Standard
         && let Some(problem) = position_problem(fen)
@@ -97,9 +77,6 @@ pub fn setup_problem(variant: Variant, fen: &str) -> Option<kchess_contracts::sa
         .then(|| text::board::THAT_FEN_IS_NOT_A_LEGAL.into())
 }
 
-/// A position's setup for a game started from it: Chess960 when it can still castle with a king
-/// or rook off their usual squares, which an engine reads only with `UCI_Chess960` on, and
-/// standard otherwise.
 pub fn setup_from_fen(fen: &str) -> Setup {
     Setup {
         variant: if chess960_castling(fen) {
@@ -135,14 +112,10 @@ fn chess960_castling(fen: &str) -> bool {
     })
 }
 
-/// A variant's name ("King of the Hill") from its Lichess key ("kingOfTheHill"); the key itself
-/// for one KChess does not know.
 pub fn variant_label(key: &str) -> &str {
     Variant::from_key(key).map_or(key, |variant| text::variant_named(variant).as_str())
 }
 
-/// What a game page names its start by: the variant ("Crazyhouse"), or "From position" for
-/// standard chess from another position; nothing for the ordinary game.
 pub fn setup_label(setup: &Setup) -> Option<&'static str> {
     if setup.variant == Variant::Standard {
         (setup.fen != STANDARD_FEN).then_some(text::board::FROM_POSITION.as_str())
@@ -166,14 +139,12 @@ mod setup_tests {
             variant("1rk4r/8/8/8/8/8/8/1RK4R w HBhb - 0 1"),
             Variant::Chess960
         );
-        // Its king and rooks moved, so the position no longer castles at all.
         assert_eq!(
             variant("1r5r/2k5/8/8/8/8/2K5/1R5R w - - 0 1"),
             Variant::Standard
         );
     }
 
-    /// A Chess960 position pasted into the board editor plays as Chess960 from there.
     #[test]
     fn the_editor_keeps_a_chess960_position() {
         let pasted = "bbqnnrkr/pppppppp/8/8/8/8/PPPPPPPP/BBQNNRKR w HFhf - 0 1";

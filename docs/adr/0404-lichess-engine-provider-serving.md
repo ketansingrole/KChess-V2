@@ -53,3 +53,5 @@ slowly while the person works.
   `Inner::end_job`, `serve`, `answer`, `rules`, `MIN_POLL`, `BLOCKED_WAIT`
 - `crates/kchess-core-engine/src/engine/slot.rs`: `EngineSlot::keep`, `EngineSlot::release`
 - `crates/kchess-core-base/src/external_engine.rs`: `ExternalEngineHost`
+- `crates/kchess-core-lichess/src/lichess/external_engine.rs`: `EngineHost::submit`, whose upload
+  ends when its body ends, or when Lichess closes the request because the asker went away

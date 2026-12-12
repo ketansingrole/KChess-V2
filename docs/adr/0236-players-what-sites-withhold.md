@@ -31,3 +31,5 @@ Chess.com change these behaviours, the workarounds can go.
 - `crates/kchess-page-players/src/lib.rs`: `PlayersPage::act`, `PlayersPage::search_names`
 - `crates/kchess-ui-nav/src/link.rs`: `Link::WatchPlayer`
 - `crates/kchess-ui-data/src/player_search.rs`: `remember`
+- `crates/kchess-ui-app/src/accounts/details.rs`: `Accounts::kid_mode` (the online account in kid
+  mode on Lichess: KChess then hides chat, messages and notes, as Lichess does)

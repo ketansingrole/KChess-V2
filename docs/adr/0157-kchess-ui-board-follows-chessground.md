@@ -27,6 +27,17 @@ back or off the board, is let go. Only a click-to-move slides its piece (`anim` 
 `selectSquare`); a dragged move lands where it was let go. While premoving with the queue, pieces
 are picked where the queued premoves left them (`ChessBoard::planned`).
 
+The squares a piece may be premoved to follow Chessground's `premove` with the requirements lila
+adds (`ui/round/src/premove.ts`): a square is offered only when the move could still be legal
+once the opponent has moved. What stands between the piece and its destination must be able to
+be gone by its turn: at most one piece of each side, an enemy pawn there must be able to move off
+the line, and a friendly piece there only counts as going if it is a pawn just pushed two squares
+that an enemy pawn could take en passant. So a rook behind its own pawn offers nothing, and a
+pawn offers a capture only where something could stand to be taken. A king on the e-file castles
+two squares over or onto its rook; in Chess960 it castles by moving onto its rook wherever they
+start; Antichess has no castling; in Atomic and Crazyhouse anything can happen to the squares
+between, so every square the piece's moves reach is offered.
+
 ## Decision
 `ChessBoard` copies these rules: `DRAG_THRESHOLD` is 3 pixels and applies only after a
 click-to-move (`ChessBoard::dragged`); `Drag` carries `again` and `left`; `apply_move` castles
@@ -47,6 +58,9 @@ both forms.
 `ChessBoard::press`, `ChessBoard::decide` and `ChessBoard::release` copy these steps;
 `ChessBoard::cancel_gesture` ends a gesture under way.
 
+`targets` weighs each square with `Mobility` (Chessground's `MobilityContext`) under the
+variant's `PremoveRules` (`PremoveRules::of`).
+
 ## Consequences
 A change to pressing, dragging, selection, premoves or the own-move preview must be checked
 against Chessground's and lila's behaviour, not designed afresh. The board carries extra state
@@ -60,3 +74,4 @@ against Chessground's and lila's behaviour, not designed afresh. The board carri
 - `crates/kchess-ui-board/src/board/input/moves.rs`
 - `crates/kchess-ui-board/src/board/view.rs`: `ChessBoard::pointer_style`
 - `crates/kchess-ui-board/src/board/state.rs`: `BoardEvent::Move`
+- `crates/kchess-ui-board/src/board/premove.rs`: `PremoveRules`, `Mobility`, `targets`

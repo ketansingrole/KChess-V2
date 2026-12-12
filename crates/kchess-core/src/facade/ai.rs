@@ -1,6 +1,3 @@
-//! The facade's ChatGPT methods: connecting a plan, the model and effort every AI feature uses,
-//! and explanations. Explanations are engine assistance, so a live game refuses them.
-
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -34,21 +31,17 @@ const CALLBACK_CLOSED: kchess_contracts::said::Said =
 const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(300);
 const UNREADABLE: kchess_contracts::said::Said =
     kchess_contracts::said::THE_CHATGPT_CONNECTION_SAVED_IN_THIS_PROFILE;
-/// How long the engine looks for the answer to a wrong puzzle move, in milliseconds.
-const REFUTATION_TIME: u64 = 500;
+const REFUTATION_MOVETIME_MS: u64 = 500;
 
-/// The connection document.
 #[derive(Serialize, Deserialize, Default, Debug, Clone)]
 #[serde(rename_all = "camelCase", default)]
 struct Connection {
     host_id: String,
     client_id: Option<String>,
     email: Option<String>,
-    /// `Tokens` as JSON, sealed.
     sealed: Option<String>,
     model: Option<String>,
     effort: Option<AiEffort>,
-    /// The chosen model refused an effort; requests leave it out.
     effort_refused: bool,
 }
 
@@ -84,8 +77,6 @@ async fn seal(capabilities: &crate::capabilities::Capabilities, tokens: &Tokens)
     capabilities.encrypt(&text).await
 }
 
-/// A renewal of the tokens and its save, which end together however its caller ends
-/// (`Core::ai_access`).
 struct Renewal {
     ai: std::sync::Arc<crate::ai::Ai>,
     capabilities: std::sync::Arc<crate::capabilities::Capabilities>,
@@ -139,8 +130,6 @@ fn problem(refusal: Problem) -> AiExplanation {
 }
 
 impl Core {
-    /// The saved connection; none yet is the default. One this release cannot read (damaged,
-    /// or written by another release) is an error, so nothing is saved over it.
     async fn ai_connection(&self) -> Result<Connection> {
         let stored = self
             .database
@@ -164,7 +153,6 @@ impl Core {
         seal(&self.capabilities, tokens).await
     }
 
-    /// A usable access token, renewed when due. A sign-in OpenAI ended is forgotten.
     async fn ai_access(&self) -> std::result::Result<String, Refusal> {
         let unavailable = |detail: &str| Refusal {
             problem: Problem::Unavailable,
@@ -201,9 +189,6 @@ impl Core {
             database: std::sync::Arc::clone(&self.database),
             host: std::sync::Arc::clone(&self.host),
         };
-        // On its own task, holding the lock until it is saved: OpenAI rotates the refresh token
-        // as it answers, so a caller that went away before the save (a closed window) left the
-        // profile the used-up token, and the next access ended the sign-in.
         let Some(renewing) = self.ai.renew(async move {
             let _renewing = renewing;
             renewal.run(connection, tokens, client_id, now).await
@@ -215,7 +200,6 @@ impl Core {
             .unwrap_or_else(|_| Err(unavailable("stopped")))
     }
 
-    /// Signs a ChatGPT account in through the browser.
     async fn ai_sign_in(&self) -> Result<AiConnection> {
         let disconnects = *self.ai.refreshing.lock().await;
         let mut connection = self.ai_connection().await?;
@@ -295,8 +279,6 @@ impl Core {
             )
             .await?;
         let sealed = self.seal_tokens(&signed.tokens).await?;
-        // The sign-in took minutes: merge into the connection as saved now, so a model or effort
-        // chosen meanwhile (in this window or another) is kept.
         let renewing = self.ai.refreshing.lock().await;
         if *renewing != disconnects {
             return Err(CoreError::new(
@@ -330,7 +312,6 @@ impl Core {
         })
     }
 
-    /// The answer of `brief`, checked, with one more try after a reply outside the facts.
     async fn ai_answer(
         &self,
         connection: &mut Connection,
@@ -384,9 +365,6 @@ impl Core {
         })
     }
 
-    /// Records that the plan refused the effort chosen with `model`, on the connection as saved
-    /// now: the copy an explanation read before it may hold tokens a refresh has since replaced.
-    /// A model or effort chosen since is not marked refused.
     async fn refuse_ai_effort(
         &self,
         model: Option<String>,
@@ -401,7 +379,6 @@ impl Core {
         self.save_ai_connection(&connection).await
     }
 
-    /// The engine's reply to `played` in `fen`, when an engine can give one.
     async fn ai_refutation(&self, fen: &str, played: &str) -> Vec<String> {
         let Some(mut after) = kchess_domain::rules::standard_from_fen(fen) else {
             return Vec::new();
@@ -414,7 +391,7 @@ impl Core {
         kchess_domain::rules::san_and_play(&mut after, chosen);
         let Ok(options) = BestMoveOptions::new(BestMoveOptionsFields {
             fen: Some(kchess_domain::rules::make_fen(&after)),
-            movetime: Some(REFUTATION_TIME),
+            movetime: Some(REFUTATION_MOVETIME_MS),
             ..BestMoveOptionsFields::default()
         }) else {
             return Vec::new();
@@ -555,7 +532,6 @@ impl AiApi for Core {
         self.ai_state().await
     }
 
-    // Assistance: the dispatch refuses it during a live game, before and after.
     async fn ai_explain(&self, request: AiRequest) -> Result<AiExplanation> {
         self.explain(request).await
     }

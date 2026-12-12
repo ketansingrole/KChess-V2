@@ -1,6 +1,3 @@
-//! Finding and opening broadcasts: the search, a tournament and its rounds, leaving it, stepping
-//! through its boards, and Analyse.
-
 use super::draw::analyse_board;
 use super::organise::ALL_ROUNDS;
 use super::{Broadcasts, SEARCH_DELAY, want_covers};
@@ -15,7 +12,6 @@ use kchess_ui::text;
 use std::time::Duration;
 
 impl WatchPage {
-    /// A search, once typing pauses.
     pub(crate) fn search(&mut self, cx: &mut Context<Self>) {
         let broadcasts = &mut self.broadcasts;
         let query = broadcasts.query.read(cx).value().trim().to_string();
@@ -30,13 +26,11 @@ impl WatchPage {
         self.find(query, 1, SEARCH_DELAY, cx);
     }
 
-    /// Page `page` of a creator's broadcasts the search shows.
     pub(super) fn search_page(&mut self, page: u32, cx: &mut Context<Self>) {
         let query = self.broadcasts.query.read(cx).value().trim().to_string();
         self.find(query, page, Duration::ZERO, cx);
     }
 
-    /// Broadcasts named by `query`, or made by "@name" (page `page` of theirs), after `delay`.
     fn find(&mut self, query: String, page: u32, delay: Duration, cx: &mut Context<Self>) {
         let broadcasts = &mut self.broadcasts;
         let turn = broadcasts.searching.start();
@@ -79,14 +73,11 @@ impl WatchPage {
         }));
     }
 
-    /// The broadcast round being followed, for the tests.
     #[cfg(any(test, feature = "test-support"))]
     pub fn broadcast_round(&self) -> String {
         self.broadcasts.round.clone()
     }
 
-    /// Whether the account runs the open tournament, so its menu offers the organiser's tools,
-    /// for the tests.
     #[cfg(any(test, feature = "test-support"))]
     pub fn organises_broadcast(&self, cx: &App) -> bool {
         self.broadcasts
@@ -95,18 +86,15 @@ impl WatchPage {
             .is_some_and(|tour| self.broadcasts.directory.owns(&tour.id, cx))
     }
 
-    /// The broadcast board open, for the tests.
     #[cfg(any(test, feature = "test-support"))]
     pub fn broadcast_board(&self) -> String {
         self.broadcasts.selected.clone()
     }
 
-    /// The tournament, at its default round (or the live one, or the last).
     pub(super) fn open_tour(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
         self.open_tour_at(id, None, String::new(), window, cx);
     }
 
-    /// The tournament at `round` when it has that round (a link's), with `game` selected.
     pub(crate) fn open_tour_at(
         &mut self,
         id: String,
@@ -140,7 +128,6 @@ impl WatchPage {
                             .or_else(|| kchess_games::broadcast::opening_round(&tour))
                             .map(|r| r.id.clone());
                         let linked = linked.is_some();
-                        // Every live round at once, while there is more than none.
                         let all = tour
                             .rounds
                             .iter()
@@ -179,7 +166,6 @@ impl WatchPage {
         self.epoch.hold(task);
     }
 
-    /// A round's live feed; `game` stays selected once its board arrives.
     pub(crate) fn open_round(
         &mut self,
         round: String,
@@ -200,7 +186,6 @@ impl WatchPage {
         broadcasts.round_select.update(cx, |select, cx| {
             select.set_selected_value(&shown, window, cx)
         });
-        // Every live round: the tournament's, or its group's, in one feed.
         let whole = (round == ALL_ROUNDS).then(|| {
             let tour = broadcasts.tour.as_ref();
             (
@@ -244,18 +229,14 @@ impl WatchPage {
         broadcasts.tabs.reset();
         broadcasts.tour = None;
         broadcasts.round.clear();
-        // No board stays selected: its keys belong to the tour just left.
         broadcasts.selected.clear();
         broadcasts.games.clear();
         broadcasts.clocks.clear();
         broadcasts.ended = false;
         self.stop(cx);
-        // The engine searched the board left with the tour.
         self.engine_changed(cx);
     }
 
-    /// A swipe steps out of a broadcast's board, then its tournament, before leaving the page;
-    /// forward returns to what it left while that is still there.
     pub(crate) fn can_step(&self, direction: kchess_ui_nav::swipe::Direction) -> bool {
         if self.tab != crate::Tab::Broadcasts {
             return false;
@@ -304,13 +285,10 @@ impl WatchPage {
                 self.broadcasts.select_game(game, cx);
             }
         }
-        // The engine follows the board shown, as a card or Back does: a swipe out of a board left it
-        // searching the board left, and one back into it showed it starting with nothing asked.
         self.engine_changed(cx);
         cx.notify();
     }
 
-    /// Back from the board open to the round's boards.
     pub(crate) fn all_boards(&mut self, cx: &mut Context<Self>) {
         self.broadcasts.selected.clear();
         self.broadcasts.redo = None;
@@ -318,8 +296,6 @@ impl WatchPage {
         self.engine_changed(cx);
     }
 
-    /// The board open, on the analysis board at the move shown; once this page is no longer being
-    /// updated, as leaving Watch tells it it is hidden.
     pub(crate) fn analyse_broadcast(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(game) = self.broadcasts.current() else {
             return;

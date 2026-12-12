@@ -11,6 +11,11 @@ GUID `6bb66f38-a1a5-5ec8-b24f-c899466885ca`. An Electron installation does not u
 a KChess package: it updates to a frozen stepping-stone release, whose manifests the release adds
 (`tooling/xtask/src/electron_step.rs`).
 
+Installed apps ask a release for the package they were installed from by its name,
+`KChess-<version>-<platform>-<arch><suffix>`, and for its update patch by
+`<package stem>.from-<old version>.delta`; the packaging writes these names and the release
+tooling reads them back (`Asset::parse`).
+
 ## Decision
 `Identity::new` gives every package the same fixed identity: the name `KChess` (the Mac app
 `KChess.app`, the Windows product and install folder, the Linux folder `/opt/KChess`), the bundle
@@ -22,7 +27,11 @@ None of these values may change: a package with a new identity installs beside t
 instead of upgrading it, and installations stop updating. A new platform field is added to
 `Identity` the same way, fixed for good once released.
 
+The package names, like the identity, never change: a renamed package or platform or
+architecture spelling is one installed apps can no longer find, and they stop updating.
+
 ## Where
 - `tooling/xtask/src/package/mod.rs`: `Identity`, `Identity::new`, `NAME`, `GUID`
 - `tooling/xtask/src/package/windows.rs`: `uninstaller`
 - `tooling/xtask/src/electron_step.rs`
+- `crates/kchess-delta/src/assets.rs`: `PREFIX`, `Asset::name`, `Asset::parse`, `Asset::patch`
